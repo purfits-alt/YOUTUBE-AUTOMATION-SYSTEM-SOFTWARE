@@ -19,6 +19,8 @@ from tests.integration.conftest import BASE_URL, Env, login
 from tubeforge.main import create_app
 
 pytestmark = pytest.mark.integration
+# Raw audio bodies (narration takes, Phase 8 C) are sent as bytes, like the octet-stream ones.
+schemathesis.serializer.alias("audio/wav", "application/octet-stream")
 
 
 @pytest.fixture

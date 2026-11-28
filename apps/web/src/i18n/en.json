@@ -1679,5 +1679,53 @@
       "part": "Part",
       "total": "Of"
     }
+  },
+  "voicePage": {
+    "settings": "How this channel is narrated",
+    "source": "Narration source",
+    "sources": {
+      "OWNER_RECORDING": "My own voice (I record each scene)",
+      "TTS": "A free TubeForge voice"
+    },
+    "voices": "Voices for this channel's language",
+    "notInstalled": "not installed yet (run setup)",
+    "commercial": {
+      "OK": "Commercial use OK",
+      "UNVERIFIED": "Commercial use not confirmed",
+      "NO": "No commercial use"
+    },
+    "sample": "Sample of {voice}",
+    "listen": "Listen",
+    "accept": "Sounds right: accept",
+    "reject": "Withdraw acceptance",
+    "accepted": "{voice} accepted.",
+    "rejected": "{voice} is no longer accepted.",
+    "previewQueued": "A sample of {voice} is being made.",
+    "rate": "Speaking speed {rate}×",
+    "saveVoice": "Save the voice choice",
+    "saved": "Voice choice saved.",
+    "micDenied": "The microphone is not allowed. Allow it in the browser's site settings, or upload a WAV file.",
+    "record": "Record this scene",
+    "stop": "Stop and save the take",
+    "upload": "or upload a WAV file",
+    "uploaded": "Your take for scene {n} is being checked and levelled.",
+    "hasTake": "Narrated",
+    "noTake": "No take yet",
+    "planned": "Planned length {s}",
+    "take": "Take {n}",
+    "takeLabel": "Play take {n}",
+    "yourRecording": "Your recording",
+    "inUse": "In use",
+    "useTake": "Use this take",
+    "summary": "{missing} scene(s) without narration · {total} in total",
+    "again": "Make the voice-over again",
+    "finish": "Use this narration",
+    "done": {
+      "retry-voice": "The voice-over is being made again; your own recordings stay.",
+      "finish-narration": "Narration saved: the video moves on to editing."
+    },
+    "hint": "Listen to every scene. Record any scene yourself (your take is trimmed and levelled), or keep TubeForge's voice. When it sounds right, press Use this narration.",
+    "locked": "The narration can be changed while the project is at Voice-over.",
+    "toVisuals": "Open the Visual Studio"
   }
 }

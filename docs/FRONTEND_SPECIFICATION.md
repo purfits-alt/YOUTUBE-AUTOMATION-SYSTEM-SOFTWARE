@@ -396,6 +396,7 @@ The router reads `/auth/me` permissions. Pages the user can't view show a 403 pa
 |---|---|
 | **Route** | `/projects/:id/voice` |
 | **Purpose** | Produce narration per scene: record own voice, use own voice clone, or licensed TTS; manage voice profiles. |
+| **Built (Phase 8 step C)** | Real API. **How this channel is narrated:** your own voice or a free TubeForge voice of the channel's language, each with its licence, commercial badge, **Listen** (sample job), **Sounds right: accept** for voices that need a listening check, why a voice is blocked, and the speaking speed. **Per scene:** the words, every take with a player (TubeForge's voice or Your recording, seconds), **Use this take**, **Record this scene** (microphone with noise suppression; encoded as WAV in the browser) or **upload a WAV file**. **Make the voice-over again** and **Use this narration** (disabled while a scene has no take); live job bars. Voice profiles and clone arrive in step D. |
 | **Layout — desktop** | Tabs: Narration (scene list with take player, record button, generate buttons), Voice settings (channel voice config), My voice profiles (create/enrol/consent/delete). |
 | **Layout — mobile** | Scene-by-scene recorder. |
 | **Components** | SceneNarrationList, Recorder (level meter, countdown, noise reduction toggle), TakeSelector, VoicePicker (licence badges), VoiceProfileWizard (samples → consent code → verify), ConsentCodeCard |

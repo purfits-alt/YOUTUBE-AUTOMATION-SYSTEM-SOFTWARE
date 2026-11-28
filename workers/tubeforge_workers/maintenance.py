@@ -9,6 +9,7 @@ import uuid
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import asdict
+from pathlib import Path
 from typing import Any
 
 from sqlalchemy import select
@@ -296,6 +297,8 @@ def _content_failed(db: Session, kind: str, subject_id: str, link: str, exc: Any
         "parts": "Suggestions for your part could not be made",
         "storyboard": "The storyboard could not be made",
         "visuals": "The scene visuals could not be made",
+        "narration": "The narration could not be made",
+        "preview": "The voice sample could not be made",
     }
     notify_owners(
         db,
@@ -309,6 +312,7 @@ def _content_failed(db: Session, kind: str, subject_id: str, link: str, exc: Any
                 "script": " — Open the project and press Write again.",
                 "storyboard": " — Open the Storyboard Studio and press Make the storyboard again.",
                 "visuals": " — Open the Visual Studio and press Make the visuals again.",
+                "narration": " — Open the Voiceover Studio: record it yourself or press Make it again.",
             }.get(kind, "")
         )[:300],
         dedup_key=f"content:{kind}:{subject_id}:{exc.status}",
@@ -407,6 +411,62 @@ def content_visuals(project_id: str) -> str:
             return _content_failed(db, "visuals", project_id, f"/projects/{project_id}/visuals", exc)
     log.info("content.visuals", project_id=project_id, scenes=len(result.scenes), changed=result.changed)
     return f"{len(result.scenes)} scene visuals ({result.changed} changed by checks)"
+
+
+def content_narration(project_id: str, redo: bool = False) -> str:
+    """content.narration: speak every scene without a take with the channel's licensed voice."""
+    from tubeforge_agents.discovery import PipelineError
+    from tubeforge_agents.narration import run_narration
+
+    data_dir = get_settings().resolved_data_dir
+    with _tracked("content.narration", project_id=project_id), _research() as (db, _gateway, _fetcher):
+        try:
+            result = run_narration(db, data_dir, uuid.UUID(project_id), redo=redo)
+        except PipelineError as exc:
+            db.rollback()
+            return _content_failed(db, "narration", project_id, f"/projects/{project_id}/voice", exc)
+    log.info(
+        "content.narration", project_id=project_id, spoken=result.spoken, waiting=result.waiting_for_owner
+    )
+    return f"{result.spoken} scenes spoken, {result.waiting_for_owner} to record"
+
+
+def voice_preview(channel_id: str, voice_id: str, text: str = "") -> str:
+    """media.voice_preview: a short sample of a voice for the owner to listen to."""
+    from tubeforge_agents.discovery import PipelineError
+    from tubeforge_agents.narration import make_preview
+
+    data_dir = get_settings().resolved_data_dir
+    with _tracked("media.voice_preview", channel_id=channel_id), _deps() as (db, *_):
+        try:
+            make_preview(db, data_dir, uuid.UUID(channel_id), voice_id, text)
+        except PipelineError as exc:
+            db.rollback()
+            return _content_failed(db, "preview", channel_id, f"/channels/{channel_id}", exc)
+        db.commit()
+    return f"sample of {voice_id}"
+
+
+def recording(scene_id: str, file: str, user_id: str) -> str:
+    """media.recording: the owner's uploaded take — checked, cleaned, stored with rights, selected."""
+    from tubeforge_agents.narration import add_recording
+    from tubeforge_media.audio import AudioError
+
+    data_dir = get_settings().resolved_data_dir
+    staged = data_dir / "uploads" / "recordings" / Path(file).name  # only a file name is accepted
+    with _tracked("media.recording", scene_id=scene_id), _deps() as (db, *_):
+        try:
+            if not staged.is_file():
+                raise AudioError("The uploaded take is missing; record it again.")
+            add_recording(db, data_dir, uuid.UUID(scene_id), staged.read_bytes(), uuid.UUID(user_id))
+        except AudioError as exc:
+            db.rollback()
+            progress.finish("FAILED", str(exc))
+            return "refused"
+        finally:
+            staged.unlink(missing_ok=True)
+        db.commit()
+    return "take saved"
 
 
 def scene_visual(scene_id: str, template_id: str, params: dict[str, Any]) -> str:

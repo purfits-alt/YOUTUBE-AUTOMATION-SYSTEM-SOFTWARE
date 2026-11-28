@@ -1,0 +1,284 @@
+{
+ "_doc": "TTS voice licence registry (ADR-0008, ADR-0033). One entry per voice; commercial_use: OK | NO | UNVERIFIED. NO and UNVERIFIED voices are never used on a monetised channel. listening_check: true means the owner must listen and accept the voice first. Files are pinned by size and sha256.",
+ "engines": {
+  "KOKORO": {
+   "label": "Kokoro-82M (int8)",
+   "licence": "Apache-2.0",
+   "licence_url": "https://huggingface.co/hexgrad/Kokoro-82M",
+   "package": "kokoro-onnx==0.6.1",
+   "files": {
+    "kokoro-v1.0.int8.onnx": {
+     "url": "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/kokoro-v1.0.int8.onnx",
+     "size": 92361271,
+     "sha256": "6e742170d309016e5891a994e1ce1559c702a2ccd0075e67ef7157974f6406cb"
+    },
+    "voices-v1.0.bin": {
+     "url": "https://github.com/thewh1teagle/kokoro-onnx/releases/download/model-files-v1.0/voices-v1.0.bin",
+     "size": 28214398,
+     "sha256": "bca610b8308e8d99f32e6fe4197e7ec01679264efed0cac9140fe9c29f1fbf7d"
+    }
+   }
+  },
+  "PIPER": {
+   "label": "Piper",
+   "licence": "GPL-3.0 engine, run as a separate program; voices have their own licences",
+   "licence_url": "https://github.com/OHF-Voice/piper1-gpl",
+   "package": "piper-tts==1.8.0",
+   "files": {}
+  }
+ },
+ "voices": [
+  {
+   "id": "kokoro:af_heart",
+   "engine": "KOKORO",
+   "engine_voice": "af_heart",
+   "lang_code": "en-us",
+   "language": "en",
+   "label": "Heart (US English, female)",
+   "licence": "Apache-2.0",
+   "licence_url": "https://huggingface.co/hexgrad/Kokoro-82M",
+   "commercial_use": "OK",
+   "listening_check": false
+  },
+  {
+   "id": "kokoro:am_michael",
+   "engine": "KOKORO",
+   "engine_voice": "am_michael",
+   "lang_code": "en-us",
+   "language": "en",
+   "label": "Michael (US English, male)",
+   "licence": "Apache-2.0",
+   "licence_url": "https://huggingface.co/hexgrad/Kokoro-82M",
+   "commercial_use": "OK",
+   "listening_check": false
+  },
+  {
+   "id": "kokoro:bf_emma",
+   "engine": "KOKORO",
+   "engine_voice": "bf_emma",
+   "lang_code": "en-gb",
+   "language": "en",
+   "label": "Emma (UK English, female)",
+   "licence": "Apache-2.0",
+   "licence_url": "https://huggingface.co/hexgrad/Kokoro-82M",
+   "commercial_use": "OK",
+   "listening_check": false
+  },
+  {
+   "id": "kokoro:bm_george",
+   "engine": "KOKORO",
+   "engine_voice": "bm_george",
+   "lang_code": "en-gb",
+   "language": "en",
+   "label": "George (UK English, male)",
+   "licence": "Apache-2.0",
+   "licence_url": "https://huggingface.co/hexgrad/Kokoro-82M",
+   "commercial_use": "OK",
+   "listening_check": false
+  },
+  {
+   "id": "kokoro:af_bella",
+   "engine": "KOKORO",
+   "engine_voice": "af_bella",
+   "lang_code": "en-us",
+   "language": "en",
+   "label": "Bella (US English, female)",
+   "licence": "Apache-2.0",
+   "licence_url": "https://huggingface.co/hexgrad/Kokoro-82M",
+   "commercial_use": "OK",
+   "listening_check": false
+  },
+  {
+   "id": "kokoro:af_nicole",
+   "engine": "KOKORO",
+   "engine_voice": "af_nicole",
+   "lang_code": "en-us",
+   "language": "en",
+   "label": "Nicole (US English, soft female)",
+   "licence": "Apache-2.0",
+   "licence_url": "https://huggingface.co/hexgrad/Kokoro-82M",
+   "commercial_use": "OK",
+   "listening_check": false
+  },
+  {
+   "id": "kokoro:af_sarah",
+   "engine": "KOKORO",
+   "engine_voice": "af_sarah",
+   "lang_code": "en-us",
+   "language": "en",
+   "label": "Sarah (US English, female)",
+   "licence": "Apache-2.0",
+   "licence_url": "https://huggingface.co/hexgrad/Kokoro-82M",
+   "commercial_use": "OK",
+   "listening_check": false
+  },
+  {
+   "id": "kokoro:am_adam",
+   "engine": "KOKORO",
+   "engine_voice": "am_adam",
+   "lang_code": "en-us",
+   "language": "en",
+   "label": "Adam (US English, male)",
+   "licence": "Apache-2.0",
+   "licence_url": "https://huggingface.co/hexgrad/Kokoro-82M",
+   "commercial_use": "OK",
+   "listening_check": false
+  },
+  {
+   "id": "kokoro:am_fenrir",
+   "engine": "KOKORO",
+   "engine_voice": "am_fenrir",
+   "lang_code": "en-us",
+   "language": "en",
+   "label": "Fenrir (US English, deep male)",
+   "licence": "Apache-2.0",
+   "licence_url": "https://huggingface.co/hexgrad/Kokoro-82M",
+   "commercial_use": "OK",
+   "listening_check": false
+  },
+  {
+   "id": "kokoro:bf_isabella",
+   "engine": "KOKORO",
+   "engine_voice": "bf_isabella",
+   "lang_code": "en-gb",
+   "language": "en",
+   "label": "Isabella (UK English, female)",
+   "licence": "Apache-2.0",
+   "licence_url": "https://huggingface.co/hexgrad/Kokoro-82M",
+   "commercial_use": "OK",
+   "listening_check": false
+  },
+  {
+   "id": "kokoro:bm_daniel",
+   "engine": "KOKORO",
+   "engine_voice": "bm_daniel",
+   "lang_code": "en-gb",
+   "language": "en",
+   "label": "Daniel (UK English, calm male)",
+   "licence": "Apache-2.0",
+   "licence_url": "https://huggingface.co/hexgrad/Kokoro-82M",
+   "commercial_use": "OK",
+   "listening_check": false
+  },
+  {
+   "id": "kokoro:bm_lewis",
+   "engine": "KOKORO",
+   "engine_voice": "bm_lewis",
+   "lang_code": "en-gb",
+   "language": "en",
+   "label": "Lewis (UK English, male)",
+   "licence": "Apache-2.0",
+   "licence_url": "https://huggingface.co/hexgrad/Kokoro-82M",
+   "commercial_use": "OK",
+   "listening_check": false
+  },
+  {
+   "id": "kokoro:ef_dora",
+   "engine": "KOKORO",
+   "engine_voice": "ef_dora",
+   "lang_code": "es",
+   "language": "es",
+   "label": "Dora (Spanish, female)",
+   "licence": "Apache-2.0",
+   "licence_url": "https://huggingface.co/hexgrad/Kokoro-82M",
+   "commercial_use": "OK",
+   "listening_check": false
+  },
+  {
+   "id": "kokoro:em_alex",
+   "engine": "KOKORO",
+   "engine_voice": "em_alex",
+   "lang_code": "es",
+   "language": "es",
+   "label": "Alex (Spanish, male)",
+   "licence": "Apache-2.0",
+   "licence_url": "https://huggingface.co/hexgrad/Kokoro-82M",
+   "commercial_use": "OK",
+   "listening_check": false
+  },
+  {
+   "id": "kokoro:ff_siwis",
+   "engine": "KOKORO",
+   "engine_voice": "ff_siwis",
+   "lang_code": "fr-fr",
+   "language": "fr",
+   "label": "Siwis (French, female)",
+   "licence": "Apache-2.0",
+   "licence_url": "https://huggingface.co/hexgrad/Kokoro-82M",
+   "commercial_use": "OK",
+   "listening_check": false
+  },
+  {
+   "id": "piper:de_DE-thorsten-medium",
+   "engine": "PIPER",
+   "engine_voice": "de_DE-thorsten-medium",
+   "lang_code": "de",
+   "language": "de",
+   "label": "Thorsten (German, male)",
+   "licence": "CC0 (dataset), Piper voice",
+   "licence_url": "https://huggingface.co/rhasspy/piper-voices/blob/main/de/de_DE/thorsten/medium/MODEL_CARD",
+   "commercial_use": "OK",
+   "listening_check": false,
+   "files": {
+    "de_DE-thorsten-medium.onnx": {
+     "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/thorsten/medium/de_DE-thorsten-medium.onnx",
+     "size": 63221984,
+     "sha256": "fd270eb3d1ebf91d763f8a0f949b1b1bebdfefaea18c3aaf8577dd34536e064f"
+    },
+    "de_DE-thorsten-medium.onnx.json": {
+     "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/thorsten/medium/de_DE-thorsten-medium.onnx.json",
+     "size": 6455,
+     "sha256": "e5bb7410dcbbcc0be6f4544f6bc66612b315ab5cb3099ec44bb46d860bc7cca9"
+    }
+   }
+  },
+  {
+   "id": "piper:ur_PK-fasih-medium",
+   "engine": "PIPER",
+   "engine_voice": "ur_PK-fasih-medium",
+   "lang_code": "ur",
+   "language": "ur",
+   "label": "Fasih (Urdu, male)",
+   "licence": "MIT (model card); dataset licence not stated",
+   "licence_url": "https://huggingface.co/rhasspy/piper-voices/blob/main/ur/ur_PK/fasih/medium/MODEL_CARD",
+   "commercial_use": "UNVERIFIED",
+   "listening_check": true,
+   "files": {
+    "ur_PK-fasih-medium.onnx": {
+     "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ur/ur_PK/fasih/medium/ur_PK-fasih-medium.onnx",
+     "size": 64832023,
+     "sha256": "dd90575d8729222b1a90b3fc7137118588f7e3c89c41e4b88dfc8e4194313522"
+    },
+    "ur_PK-fasih-medium.onnx.json": {
+     "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ur/ur_PK/fasih/medium/ur_PK-fasih-medium.onnx.json",
+     "size": 3237,
+     "sha256": "05709bd87f1b619e4d359a7d731246d09686dc11c3adce23b09ea9faa4fd4a62"
+    }
+   }
+  },
+  {
+   "id": "piper:ur_PK-aegis_female-medium",
+   "engine": "PIPER",
+   "engine_voice": "ur_PK-aegis_female-medium",
+   "lang_code": "ur",
+   "language": "ur",
+   "label": "Aegis (Urdu, female)",
+   "licence": "MIT (model card); dataset licence not stated",
+   "licence_url": "https://huggingface.co/rhasspy/piper-voices/blob/main/ur/ur_PK/aegis_female/medium/MODEL_CARD",
+   "commercial_use": "UNVERIFIED",
+   "listening_check": true,
+   "files": {
+    "ur_PK-aegis_female-medium.onnx": {
+     "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ur/ur_PK/aegis_female/medium/ur_PK-aegis_female-medium.onnx",
+     "size": 63515589,
+     "sha256": "3ec306035cfd0bbc22342fee5890450708a16dd231809522731678aa583c961f"
+    },
+    "ur_PK-aegis_female-medium.onnx.json": {
+     "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/ur/ur_PK/aegis_female/medium/ur_PK-aegis_female-medium.onnx.json",
+     "size": 5236,
+     "sha256": "a8385c217a7e276acf5234bf01dbd0adb007a57c32ffbcc57d2db7eac3979bb6"
+    }
+   }
+  }
+ ]
+}

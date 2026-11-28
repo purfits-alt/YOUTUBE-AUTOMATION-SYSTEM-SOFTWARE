@@ -325,13 +325,15 @@ Legend: **Perm** = permission code (OAUTH_SECURITY §3) · 🔁 = `Idempotency-K
 
 | Method | Path | Request → Response | Perm |
 |---|---|---|---|
-| GET/PUT | `/channels/{id}/voice-config/{language}` | `{source, tts_provider_code?, tts_voice_id?, voice_profile_id?, clone_mode?, speaking_rate}` | `voice.manage` |
-| GET | `/voices/tts?language=` | available TTS voices with licence and commercial flag (blocked ones marked) | `voice.view` |
-| POST | `/voices/tts/preview` | `{voice, text ≤ 300}` → audio (cached) | `voice.view` |
-| POST | `/projects/{id}/narration/generate` 🔁⚙ | `{scene_ids?[]}` (uses voice config) | `content.edit` |
-| POST | `/projects/{id}/scenes/{scene_id}/recordings/session` | → `{recording_token}` (single-use, 10 min) | `content.edit` |
-| POST | `/projects/{id}/scenes/{scene_id}/recordings` (multipart) 🔁 | audio + `recording_token` → narration take (noise reduction ⚙) | `content.edit` |
-| POST | `/narration/{id}/select` | choose take | `content.edit` |
+| GET/PUT | `/channels/{id}/voice` | VoiceSettingsOut: the channel language's `{source: OWNER_RECORDING\|TTS, voice_id, speaking_rate 0.8–1.2}` plus every registry voice with licence, commercial flag, installed, accepted and the reason it is blocked. PUT refuses a blocked voice (409 `VOICE_BLOCKED`) | view `content.view` · save `content.edit` |
+| POST | `/channels/{id}/voice/preview` ⚙ | `{voice_id, text ≤ 300}` → 202, job `media.voice_preview`; the sample's `preview_url` then appears on the voice | `content.edit` |
+| POST | `/voices/{voice_id}/listening-check` | `{accepted}`: the owner listened (voices with `listening_check`, e.g. Urdu) | `content.approve` |
+| GET | `/projects/{id}/narration` | NarrationOut: scenes with takes (source, voice, duration, `audio_url`), missing count, total, voice settings, running job | `content.view` |
+| POST | `/projects/{id}/scenes/{scene_id}/recording` ⚙ | raw `audio/wav` body (16-bit, 16–48 kHz, ≤ 10 min, ≤ 60 MB; else 413/415) → 202, job `media.recording` cleans it (trim, −1 dBFS peak) and selects it | `content.edit` |
+| POST | `/narration/{id}/select` | choose take (409 after VOICEOVER) | `content.edit` |
+| POST | `/projects/{id}/commands/retry-voice` · `finish-narration` | speak TubeForge's takes again (your recordings stay) · **Use this narration** → ASSEMBLY (guards `narration_complete`, `voice_consent_valid`) | `content.edit` |
+
+**Phase 8 step C (built 2026-11-28, ADR-0033).** Narration takes need no recording token: they are the owner's own content uploaded as WAV. Live-recording tokens stay for voice-profile samples and consent (step D, below). The browser recorder asks for the browser's noise suppression, echo cancellation and automatic gain; the worker trims and levels.
 | GET | `/voice-profiles` | own profiles | `voice.profile` (owner only) |
 | POST | `/voice-profiles` 🔁 | `{label, engine}` → RECORDING_SAMPLES | `voice.profile` |
 | POST | `/voice-profiles/{id}/samples/session` | → `{recording_token, prompt_text}` | `voice.profile` |

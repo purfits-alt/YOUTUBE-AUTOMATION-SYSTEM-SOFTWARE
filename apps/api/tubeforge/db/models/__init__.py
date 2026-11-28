@@ -642,6 +642,36 @@ class VoiceProfile(Base):
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class VoiceConfiguration(Base):
+    """A channel's narration choice for one language (Phase 8 step C)."""
+
+    __tablename__ = "voice_configurations"
+    id: Mapped[uuid.UUID] = _id()
+    channel_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("channels.id"))
+    language: Mapped[str] = mapped_column(Text)
+    source: Mapped[str] = mapped_column(Text)
+    tts_provider_code: Mapped[str | None] = mapped_column(Text)
+    tts_voice_id: Mapped[str | None] = mapped_column(Text)
+    voice_profile_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("voice_profiles.id"))
+    clone_mode: Mapped[str | None] = mapped_column(Text)
+    speaking_rate: Mapped[Decimal] = mapped_column(Numeric(3, 2), default=Decimal("1.0"))
+
+
+class NarrationSegment(Base):
+    """One take of a scene's narration: TTS, the owner's recording or (step D) the owner's clone."""
+
+    __tablename__ = "narration_segments"
+    id: Mapped[uuid.UUID] = _id()
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("video_projects.id"))
+    scene_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("scenes.id"))
+    source: Mapped[str] = mapped_column(Text)
+    audio_asset_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("media_assets.id"))
+    text_sha256: Mapped[str] = mapped_column(String(64))
+    take: Mapped[int] = mapped_column(Integer, default=1)
+    selected: Mapped[bool] = mapped_column(Boolean, default=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
+
+
 class StockPurchase(Base):
     __tablename__ = "stock_purchases"
     id: Mapped[uuid.UUID] = _id()
@@ -876,6 +906,7 @@ __all__ = [
     "JobProgress",
     "KillSwitch",
     "MediaAsset",
+    "NarrationSegment",
     "Notification",
     "NotificationDelivery",
     "OAuthClient",
@@ -905,6 +936,7 @@ __all__ = [
     "UserRole",
     "VideoIdea",
     "VideoProject",
+    "VoiceConfiguration",
     "VoiceProfile",
     "WorkflowTransition",
     "YoutubeApiCache",

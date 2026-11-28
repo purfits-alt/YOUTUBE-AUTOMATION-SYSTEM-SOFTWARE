@@ -313,7 +313,11 @@ def choose_channel_art(
         "requestBody": {
             "required": True,
             "description": "Your own brand logo as the raw request body (PNG, JPEG or WebP, ≤ 5 MB).",
-            "content": {mime: {"schema": {"type": "string", "format": "binary"}} for mime in EXTENSIONS},
+            "content": {
+                mime: {"schema": {"type": "string", "format": "binary"}}
+                for mime in EXTENSIONS
+                if mime.startswith("image/")
+            },
         }
     },
 )

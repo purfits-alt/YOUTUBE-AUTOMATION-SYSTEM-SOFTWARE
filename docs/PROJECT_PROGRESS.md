@@ -1043,6 +1043,48 @@ Both are done (see below). Decision: an existing channel takes a blueprint by **
   - *Owner part:* record voice samples and consent; optional free Pexels/Pixabay keys.
 - **Free-tier check:** introduces no paid dependency ✔. Kokoro is Apache-2.0, OpenVoice and Chatterbox are MIT, and Piper voices are checked per licence. Paid stock stays disabled, with budget 0.
 
+**Phase 8 step C done (2026-11-28): voice-over — free licensed voices and your own recordings (ADR-0033).**
+- **Flow:** visuals ready → Voice-over. TubeForge speaks every scene with the channel's voice. Then it is **your turn**: listen, record any scene yourself, pick takes, and press **Use this narration**. The project then moves to video editing (Phase 9).
+- **Voices** (`workers/tubeforge_media/tts/voices.json`, each with licence, source and commercial flag):
+  - **Kokoro int8:** 12 English voices (US and UK, female and male: Heart, Bella, Nicole, Sarah, Michael, Adam, Fenrir, Emma, Isabella, George, Daniel, Lewis); ES Dora, Alex; FR Siwis. Apache-2.0.
+  - **Piper:** DE Thorsten (CC0), and UR Fasih and Aegis.
+  - **Urdu:** the model cards say MIT, but the recordings they were trained on state no licence. So they are **"commercial use not confirmed"**: never on a monetised channel, and elsewhere only after you listen and accept them.
+- **Engines:** `tubeforge-admin fetch-voices` (run by setup; optional) installs them in their **own environment** (`data\tools\tts`) and downloads ≈ 380 MB of voices, each checked by sha256. The worker runs them as **separate programs**: their GPL parts never mix with TubeForge's code.
+- **Your recordings:** the browser recorder uses the browser's noise suppression, echo cancellation and automatic gain, and sends WAV. The job `media.recording` checks the file, trims silence and levels peaks to −1 dBFS. You can also upload a WAV file.
+- **Rules:**
+  - every take has a rights record (`MODEL_OUTPUT` with the voice licence, or `OWNER_CREATED`);
+  - "Use this narration" is refused while a scene has no take, or if a TTS take's licence does not fit a monetised channel;
+  - a take belongs to the scene's words, so it survives a new storyboard version.
+- **Jobs** (live on the Pipeline page): `content.narration`, `media.voice_preview`, `media.recording`. The Voice-over station is live; after TubeForge's job it shows **Your turn**.
+- **API:** `GET`/`PUT /channels/{id}/voice`, voice preview, listening check, `GET /projects/{id}/narration`, the recording upload, take select; commands `retry-voice` and `finish-narration`.
+- **Web:** Voiceover Studio (page 15) on the real API.
+- **Checked for real here:**
+  - `fetch-voices` installed Kokoro, and all 15 Kokoro voices spoke (3.5 s of audio in 1.9 s).
+  - The narration pipeline ran against a real database with real Kokoro: 3 scenes in 5.2 s, then Use this narration → editing. The Piper voice files are blocked by this sandbox's network, so Piper was not run here; its command line and files are pinned.
+- **Tests:**
+  - Python: registry rules, engine argv, WAV clean-up and refusals, installer checksum and host rules; the narration pipeline (TTS → owner take → reselect → redo keeps your take → finish; Urdu unchecked → record; accepted → speaks; monetised → refused); the voice API.
+  - Vitest: 3 new (WAV encoder, takes and upload, voice choice).
+  - e2e: routes × states, axe and mobile for page 15.
+- Free-tier check: introduces no paid dependency ✔.
+- **Owner part (now):**
+  1. Run setup again (it installs the voices).
+  2. Open a project at Voice-over, listen, record a scene yourself if you like, and press **Use this narration**.
+  3. For Urdu: press **Listen** on Fasih and Aegis and accept the one that sounds right.
+- **Open question (owner):** the Urdu voices' training-data licences. Should we ask their authors, or keep recording Urdu yourself on monetised channels?
+
+**Owner request (2026-11-28, during step C), to be built in step D: a voice-cloning and recording section in the Voiceover Studio, with documentary-style narration ("BBC, wildlife documentary, etc.").**
+- **Plan for step D:** a **My voice** section. You record voice samples live and read a consent sentence with a one-time code; TubeForge checks the code with local speech-to-text and checks it is the same speaker. Only then is your voice profile READY, and it can narrate any scene in your own voice (OpenVoice V2 converter, licence re-checked first).
+- **Narration styles:** presets such as *Nature documentary* (calm, slower, longer pauses, warm), *Explainer* and *Storytelling*. They work with your voice, your clone and the free voices.
+- **Not allowed (ADR-0019, CLAUDE.md):** cloning or imitating any real narrator (for example BBC or wildlife-documentary presenters). Only your own voice can be cloned, with recorded consent.
+- **Asked the owner to confirm** that this is what they meant.
+
+**Owner request (2026-11-28): background music, and more voices.**
+- **More voices:** done in step C. 8 more free English Kokoro voices were added (Apache-2.0; each one was tested), for 18 in all. More languages and voices can be added to the registry whenever their licence is clear.
+- **Background music:** planned for step D (music library), then mixed in Phase 9.
+  - **Sources, each with a rights record (VIDEO_PRODUCTION_SPEC §7):** your own music; YouTube Audio Library tracks you download in YouTube Studio and import with their licence; CC0 tracks; and music beds TubeForge makes itself. No CapCut or Canva library music.
+  - **Moods:** e.g. calm documentary, upbeat, suspense.
+  - **Mixing:** in Phase 9 the music sits under the narration, quieter by 10 dB.
+
 **Phase 8 step B done (2026-11-27): storyboard and scene visuals.**
 - **Flow:** approving the script now queues the storyboard. Storyboard → Visuals → Voice-over happens by itself, with live progress on the Pipeline page and in both studios. If a step fails, the owner gets a notification and a **Make … again** button.
 - **A12 Storyboard v1.1** (job `content.storyboard`):

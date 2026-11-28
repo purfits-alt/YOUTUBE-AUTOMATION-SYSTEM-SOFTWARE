@@ -25,6 +25,7 @@ import { IdeasPage } from "../pages/content/IdeasPage";
 import { ProjectsIndexPage } from "../pages/content/ProjectsIndexPage";
 import { ScriptStudioPage } from "../pages/content/ScriptStudioPage";
 import { StoryboardPage, VisualsPage } from "../pages/content/StoryboardPages";
+import { VoicePage } from "../pages/content/VoicePage";
 import { AuthGate } from "./AuthGate";
 import { Layout } from "./Layout";
 
@@ -49,6 +50,7 @@ const REAL_PAGES: Record<string, () => React.JSX.Element> = {
   script: () => <ScriptStudioPage />,
   storyboard: () => <StoryboardPage />,
   visuals: () => <VisualsPage />,
+  voice: () => <VoicePage />,
   pipeline: () => <PipelinePage />,
   assets: () => <AssetsPage />,
 };

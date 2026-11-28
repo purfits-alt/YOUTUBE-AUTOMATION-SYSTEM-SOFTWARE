@@ -23,7 +23,7 @@ Each phase lists its steps and **your part** for that module.
 
 | | |
 |---|---|
-| **Current module** | **Phase 8 step B done** (storyboard and scene visuals). Next: step C (voice). Your part now: look through a storyboard and its pictures; draw and pick your channel art; upload your SEMRS logo for the watermark. |
+| **Current module** | **Phase 8 step C done** (voice-over: free licensed voices and your own recordings). Next: step D (your own voice clone with consent, narration styles, stock, uploads). Your part now: run setup again, listen to a narration and press Use this narration; listen to the Urdu voices. |
 | Your channel | **Open Node AI**, handle **@OpenNodeAIHQ**, https://www.youtube.com/@OpenNodeAIHQ (created 2026-11-15; name, description and handle set from the setup kit) |
 | Created in TubeForge | yes, from the approved blueprint, as a test channel (private uploads only) |
 | Connected | ✅ 2026-11-15: Google sign-in done; private test upload visible (private) in YouTube Studio |
@@ -132,8 +132,9 @@ Each phase lists its steps and **your part** for that module.
 | Asset library, rights forms, manual licensed import | 🟡 library with rights records and downloads ✅ (step A); rights form and manual import in step D |
 | Pexels/Pixabay free adapters (off by default) | ⬜ |
 | Paid stock | ⛔ interface only, disabled (paid) |
-| Voice: recorder, Kokoro and Piper TTS with licence registry | ⬜ |
-| Own-voice clone with live consent (owner's voice only) | ⬜ |
+| Voice: recorder, Kokoro and Piper TTS with licence registry | ✅ step C (2026-11-28): Voiceover Studio, 18 registry voices, own TTS environment, recordings cleaned, Use this narration · your part: listen and confirm a narration; listen to the Urdu voices ⬜ · open question: Urdu voices' dataset licences |
+| Background music library (owner request 2026-11-28): your music, YouTube Audio Library imports with licence, CC0, TubeForge-made beds; moods; mixed under the narration in Phase 9 | ⬜ step D (library), Phase 9 (mix) |
+| Own-voice clone with live consent (owner's voice only) | ⬜ step D. Owner request 2026-11-28: a My voice section in the Voiceover Studio and narration styles such as Nature documentary (never imitating a real narrator) |
 | Image-provider spike (only free, commercial-OK; otherwise off) | ⬜ |
 | **Channel art:** logo 800×800 and banner 2560×1440 from the blueprint, in Branding Studio and the setup kit; Download/Copy; you upload | ✅ step A (2026-11-27) · your part: draw, pick, upload in YouTube Studio ⬜ |
 | **Video watermark with your SEMRS brand:** 150×150 PNG from your SEMRS logo file (yours, with a rights record), shown next to the channel art; Download; you set it in YouTube Studio › Customization › Branding › Video watermark | ✅ step A (2026-11-27) · your part: upload your SEMRS logo file ⬜ |

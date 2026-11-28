@@ -53,6 +53,7 @@ class Station:
     phase: int
     job: str | None = None
     built: bool = False  # True once TubeForge can do this station's work (per station since Phase 8 B)
+    then_owner: bool = False  # after TubeForge's job the owner checks and moves it on (voice-over)
 
 
 STATIONS: tuple[Station, ...] = (
@@ -64,7 +65,7 @@ STATIONS: tuple[Station, ...] = (
     ),
     Station("storyboard", "Storyboard", "TUBEFORGE", ("STORYBOARDING",), 8, "content.storyboard", True),
     Station("visuals", "Visuals", "TUBEFORGE", ("ASSET_GENERATION",), 8, "content.visuals", True),
-    Station("voice", "Voice-over", "TUBEFORGE", ("VOICEOVER",), 8),
+    Station("voice", "Voice-over", "TUBEFORGE", ("VOICEOVER",), 8, "content.narration", True, True),
     Station("edit", "Video edit", "TUBEFORGE", ("ASSEMBLY",), 9),
     Station("cut_review", "Check the rough cut", "OWNER", ("ROUGH_CUT_REVIEW", "EXTERNAL_EDITING"), 9),
     Station("render", "Render", "TUBEFORGE", ("RENDERING",), 9),
@@ -305,7 +306,7 @@ def _activity(project: VideoProject, index: int, progress: JobProgressOut | None
         return "NOT_BUILT"
     if project.state == "IDEA":
         return "YOUR_TURN"  # the owner presses Start
-    if station.who == "OWNER":
+    if station.who == "OWNER" or (station.then_owner and (progress is None or progress.status == "DONE")):
         if progress is not None and progress.status in ("QUEUED", "RUNNING"):
             return "WORKING"  # e.g. fact-checking the owner's own edit
         return "YOUR_TURN"

@@ -1,0 +1,121 @@
+"""Voice licence registry, engine commands, WAV clean-up and the voice installer (Phase 8 step C)."""
+
+from __future__ import annotations
+
+import hashlib
+import io
+import wave
+from array import array
+from pathlib import Path
+
+import httpx
+import pytest
+from tubeforge_media import audio
+from tubeforge_media.tts import engines, install, registry
+
+
+def test_registry_lists_licensed_voices_for_every_channel_language() -> None:
+    langs = {v.language for v in registry.voices().values()}
+    assert langs == {"en", "es", "fr", "de", "ur"}
+    for v in registry.voices().values():
+        assert (
+            v.licence
+            and v.licence_url.startswith("https://")
+            and v.commercial_use in ("OK", "NO", "UNVERIFIED")
+        )
+        for f in registry.files_for(v):
+            assert len(f.sha256) == 64 and f.size > 0 and f.url.startswith("https://")
+    urdu = registry.for_language("ur")
+    assert urdu and all(v.listening_check and v.commercial_use == "UNVERIFIED" for v in urdu)
+    assert registry.get("piper:de_DE-thorsten-medium").commercial_use == "OK"  # type: ignore[union-attr]
+
+
+def test_voices_unfit_for_the_channel_are_blocked_with_a_reason() -> None:
+    fasih = registry.get("piper:ur_PK-fasih-medium")
+    heart = registry.get("kokoro:af_heart")
+    assert fasih is not None and heart is not None
+    assert registry.blocked_reason(heart, language="en", monetised=True, accepted=False) is None
+    assert "language" in (
+        registry.blocked_reason(heart, language="de", monetised=False, accepted=False) or ""
+    )
+    assert "monetised" in (registry.blocked_reason(fasih, language="ur", monetised=True, accepted=True) or "")
+    assert "Listen to" in (
+        registry.blocked_reason(fasih, language="ur", monetised=False, accepted=False) or ""
+    )
+    assert registry.blocked_reason(fasih, language="ur", monetised=False, accepted=True) is None
+    assert registry.default_voice("ur", monetised=False, accepted=set()) is None
+    assert registry.default_voice("ur", monetised=False, accepted={fasih.id}) == fasih
+    assert registry.default_voice("en", monetised=True, accepted=set()) == heart
+
+
+def test_engines_run_as_separate_programs_with_argv_lists(tmp_path: Path) -> None:
+    data = tmp_path / "TubeForge data"  # the owner's install path has spaces
+    piper = registry.get("piper:de_DE-thorsten-medium")
+    kokoro = registry.get("kokoro:ff_siwis")
+    assert piper is not None and kokoro is not None
+    argv = engines.command(data, piper, tmp_path / "t.txt", tmp_path / "o.wav", 1.25)
+    assert argv[0].endswith(("piper", "piper.exe")) and "--input-file" in argv
+    assert argv[argv.index("--length-scale") + 1] == "0.800"
+    assert argv[argv.index("--model") + 1].endswith("de_DE-thorsten-medium.onnx")
+    kargv = engines.command(data, kokoro, tmp_path / "t.txt", tmp_path / "o.wav", 1.0)
+    assert kargv[1].endswith("kokoro_runner.py") and '"lang": "fr-fr"' in kargv[2]
+    assert not engines.installed(data, kokoro)
+    with pytest.raises(engines.TtsError, match="not installed yet"):
+        engines.speak(data, kokoro, "Bonjour.")
+
+
+def wav(samples: list[int], rate: int = 24_000, channels: int = 1) -> bytes:
+    buf = io.BytesIO()
+    with wave.open(buf, "wb") as w:
+        w.setnchannels(channels)
+        w.setsampwidth(2)
+        w.setframerate(rate)
+        w.writeframes(array("h", samples).tobytes())
+    return buf.getvalue()
+
+
+def test_takes_are_trimmed_and_levelled_and_bad_files_refused() -> None:
+    def take(level: int) -> list[int]:  # 3 s: 1 s of sound between two seconds of silence
+        return [0] * 24_000 + [level if i % 2 else -level for i in range(24_000)] + [0] * 24_000
+
+    pcm = audio.clean(audio.read_wav(wav(take(8000))))
+    assert 1.0 < pcm.seconds < 1.4  # silence trimmed, a short pause kept
+    assert round(audio.dbfs(max(abs(x) for x in pcm.samples))) == -1  # peak at −1 dBFS
+    faint = audio.clean(audio.read_wav(wav(take(1000))))
+    assert max(abs(x) for x in faint.samples) == 10_000  # gain limited to +20 dB
+    stereo = audio.read_wav(wav([3000, 1000] * 12_000, channels=2))
+    assert stereo.samples[0] == 2000 and stereo.seconds == 0.5
+    for data, why in [
+        (b"not audio at all", "not a WAV"),
+        (wav([0] * 8000, rate=8000), "16 and 48 kHz"),
+        (wav([0] * 1000), "quarter of a second"),
+    ]:
+        with pytest.raises(audio.AudioError, match=why):
+            audio.read_wav(data)
+    with pytest.raises(audio.AudioError, match="silent"):
+        audio.clean(audio.read_wav(wav([0] * 24_000)))
+    assert audio.read_wav(audio.tone(0.5)).seconds == 0.5
+
+
+def test_installer_keeps_only_files_that_match_their_checksum(tmp_path: Path) -> None:
+    good = b"model bytes"
+    f = registry.ModelFile(
+        "m.onnx", "https://huggingface.co/x/m.onnx", len(good), hashlib.sha256(good).hexdigest()
+    )
+    served = {"body": good}
+    client = httpx.Client(
+        transport=httpx.MockTransport(lambda _r: httpx.Response(200, content=served["body"]))
+    )
+    assert install.fetch_file(client, f, tmp_path) and (tmp_path / "m.onnx").read_bytes() == good
+    assert not install.fetch_file(client, f, tmp_path)  # already right: skipped
+    (tmp_path / "m.onnx").unlink()
+    served["body"] = b"tampered!!!"
+    with pytest.raises(ValueError, match="checksum"):
+        install.fetch_file(client, f, tmp_path)
+    assert not (tmp_path / "m.onnx").exists() and not (tmp_path / "m.onnx.part").exists()
+    with pytest.raises(ValueError, match="Refusing"):
+        install._check_host(httpx.Request("GET", "https://example.com/voice.onnx"))
+    install._check_host(httpx.Request("GET", "https://us.aws.cdn.hf.co/xet-bridge/abc"))
+    assert {v.id for v in install.chosen(["de", "kokoro:af_heart"])} == {
+        "piper:de_DE-thorsten-medium", "kokoro:af_heart",
+    }  # fmt: skip
