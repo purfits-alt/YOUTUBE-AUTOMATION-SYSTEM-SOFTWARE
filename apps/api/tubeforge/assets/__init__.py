@@ -11,6 +11,7 @@ from __future__ import annotations
 import hashlib
 import uuid
 from dataclasses import dataclass, field
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -19,7 +20,12 @@ from sqlalchemy.orm import Session
 from tubeforge.db.ids import uuid7
 from tubeforge.db.models import AssetRights, MediaAsset
 
-EXTENSIONS: dict[str, str] = {"image/png": "png", "image/jpeg": "jpg", "image/webp": "webp"}
+EXTENSIONS: dict[str, str] = {
+    "image/png": "png",
+    "image/jpeg": "jpg",
+    "image/webp": "webp",
+    "audio/wav": "wav",
+}
 
 
 @dataclass(frozen=True)
@@ -72,6 +78,7 @@ def add_asset(
     project_id: uuid.UUID | None = None,
     width: int | None = None,
     height: int | None = None,
+    duration_s: float | None = None,
     retention_class: str = "MASTER",
 ) -> MediaAsset:
     """Store the file and add its asset and rights rows (flushed, not committed)."""
@@ -87,6 +94,7 @@ def add_asset(
         size_bytes=len(data),
         sha256=sha,
         width=width,
+        duration_s=Decimal(str(round(duration_s, 3))) if duration_s is not None else None,
         height=height,
         origin=origin,
         retention_class=retention_class,

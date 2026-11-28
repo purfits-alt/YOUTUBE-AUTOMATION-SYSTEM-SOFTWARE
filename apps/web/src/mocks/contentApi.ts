@@ -174,7 +174,15 @@ const STATIONS: StationRow[] = [
 ];
 
 /** Stations TubeForge can work today (per station since Phase 8 step B). */
-const BUILT = new Set(["research", "research_review", "script", "script_review", "storyboard", "visuals"]);
+const BUILT = new Set([
+  "research",
+  "research_review",
+  "script",
+  "script_review",
+  "storyboard",
+  "visuals",
+  "voice",
+]);
 
 function station(i: number, count = 0) {
   const [key, label, who, phase] = STATIONS[i] ?? FIRST;
@@ -340,7 +348,86 @@ export function storyboardMock(projectId: string): StoryboardOut {
   };
 }
 
+type NarrationOut = components["schemas"]["NarrationOut"];
+type VoiceOut = components["schemas"]["VoiceOut"];
+
+/** A tiny silent WAV for the demo's audio players (the real takes come from the worker). */
+const SILENT_WAV = "data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAIA+AAACABAAZGF0YQAAAAA=";
+
+const voice = (id: string, label: string, language: string, extra: Partial<VoiceOut> = {}): VoiceOut => ({
+  id,
+  label,
+  language,
+  engine: id.startsWith("piper") ? "PIPER" : "KOKORO",
+  licence: "Apache-2.0",
+  licence_url: "https://huggingface.co/hexgrad/Kokoro-82M",
+  commercial_use: "OK",
+  listening_check: false,
+  accepted: false,
+  installed: true,
+  blocked: null,
+  preview_url: null,
+  ...extra,
+});
+
+export function narrationMock(projectId: string): NarrationOut {
+  const sb = storyboardMock(projectId);
+  return {
+    project_id: projectId,
+    project_state: "VOICEOVER",
+    working_title: sb.working_title,
+    editable: true,
+    voice: {
+      channel_id: CHANNEL,
+      language: "en",
+      monetised: false,
+      source: "TTS",
+      voice_id: "kokoro:af_heart",
+      speaking_rate: 1,
+      saved: false,
+      blocked: null,
+      voices: [
+        voice("kokoro:af_heart", "Heart (US English, female)", "en", { preview_url: SILENT_WAV }),
+        voice("kokoro:bm_george", "George (UK English, male)", "en"),
+        voice("piper:ur_PK-fasih-medium", "Fasih (Urdu, male)", "ur", {
+          licence: "MIT (model card); dataset licence not stated",
+          commercial_use: "UNVERIFIED",
+          listening_check: true,
+          blocked: "Fasih (Urdu, male) does not speak this channel's language.",
+        }),
+      ],
+      job: null,
+    },
+    scenes: sb.scenes.map((sc, i) => ({
+      scene_id: sc.id,
+      position: sc.position,
+      narration: sc.narration,
+      planned_s: sc.duration_s,
+      takes:
+        i === 2
+          ? []
+          : [
+              {
+                id: `take-${String(sc.position)}-1`,
+                take: 1,
+                source: "TTS",
+                selected: true,
+                duration_s: sc.duration_s,
+                audio_url: SILENT_WAV,
+                voice: "Heart (US English, female)",
+                created_at: NOW,
+              },
+            ],
+    })),
+    missing: 1,
+    total_s: 12.4,
+    job: null,
+  };
+}
+
 interface ContentState {
+  narration: NarrationOut;
+  narrationRequests: { kind: string; body: unknown }[];
   storyboard: StoryboardOut;
   sceneRequests: { scene: string; template_id: string; params: Record<string, unknown> }[];
   art: ChannelArtOut;
@@ -476,6 +563,8 @@ function initial(): ContentState {
       }),
     ],
     storyboard,
+    narration: narrationMock(PROJECT),
+    narrationRequests: [],
     sceneRequests: [],
     art: {
       channel_id: CHANNEL,
@@ -791,7 +880,17 @@ export const contentHandlers: HttpHandler[] = [
     HttpResponse.json(pipelineOut(new URL(request.url).searchParams.get("channel_id"))),
   ),
   http.post("/api/v1/projects/:id/commands/:cmd", ({ params }) => {
-    if (params.cmd === "retry-storyboard" || params.cmd === "retry-visuals")
+    if (params.cmd === "finish-narration") {
+      if (content.narration.missing > 0)
+        return problem(409, "GUARD_FAILED", "Some scenes have no narration.");
+      content.narration = { ...content.narration, project_state: "ASSEMBLY", editable: false };
+      return HttpResponse.json({
+        project: { ...content.project, state: "ASSEMBLY" },
+        transition_id: 9,
+        job_ids: [],
+      });
+    }
+    if (params.cmd === "retry-storyboard" || params.cmd === "retry-visuals" || params.cmd === "retry-voice")
       return HttpResponse.json(
         { project: content.project, transition_id: null, job_ids: [78] },
         { status: 202 },
@@ -808,6 +907,86 @@ export const contentHandlers: HttpHandler[] = [
       content.versions = content.versions.map((v, i) => (i === 0 ? { ...v, locked: true } : v));
     }
     return HttpResponse.json({ project: content.project, transition_id: 2, job_ids: [] });
+  }),
+  http.get("/api/v1/projects/:id/narration", ({ params }) =>
+    HttpResponse.json({ ...content.narration, project_id: String(params.id) }),
+  ),
+  http.put("/api/v1/channels/:id/voice", async ({ request }) => {
+    const body = (await request.json()) as {
+      source: "TTS" | "OWNER_RECORDING";
+      voice_id?: string;
+      speaking_rate: number;
+    };
+    content.narrationRequests.push({ kind: "voice", body });
+    content.narration = {
+      ...content.narration,
+      voice: {
+        ...content.narration.voice,
+        source: body.source,
+        voice_id: body.voice_id ?? null,
+        speaking_rate: body.speaking_rate,
+        saved: true,
+      },
+    };
+    return HttpResponse.json(content.narration.voice);
+  }),
+  http.post("/api/v1/channels/:id/voice/preview", async ({ request }) => {
+    content.narrationRequests.push({ kind: "preview", body: await request.json() });
+    return HttpResponse.json({ job_id: 81, transition_id: null, status: "QUEUED" }, { status: 202 });
+  }),
+  http.post("/api/v1/voices/:voiceId/listening-check", async ({ params, request }) => {
+    const body = (await request.json()) as { accepted: boolean };
+    content.narrationRequests.push({ kind: "check", body: { voice: params.voiceId, ...body } });
+    const v = content.narration.voice.voices.find((x) => x.id === params.voiceId);
+    return HttpResponse.json({ ...v, accepted: body.accepted });
+  }),
+  http.post("/api/v1/projects/:id/scenes/:sceneId/recording", async ({ params, request }) => {
+    const bytes = new Uint8Array(await request.arrayBuffer());
+    const riff = String.fromCharCode(...bytes.slice(0, 4));
+    if (riff !== "RIFF") return problem(415, "UNSUPPORTED_TYPE", "Send the take as a WAV file.");
+    content.narrationRequests.push({
+      kind: "recording",
+      body: { scene: params.sceneId, bytes: bytes.length },
+    });
+    content.narration = {
+      ...content.narration,
+      missing: 0,
+      scenes: content.narration.scenes.map((sc) =>
+        sc.scene_id === params.sceneId
+          ? {
+              ...sc,
+              takes: [
+                ...sc.takes.map((x) => ({ ...x, selected: false })),
+                {
+                  id: `take-${String(sc.position)}-own`,
+                  take: sc.takes.length + 1,
+                  source: "OWNER_RECORDING",
+                  selected: true,
+                  duration_s: 3.2,
+                  audio_url: SILENT_WAV,
+                  voice: null,
+                  created_at: NOW,
+                },
+              ],
+            }
+          : sc,
+      ),
+    };
+    return HttpResponse.json({ job_id: 82, transition_id: null, status: "QUEUED" }, { status: 202 });
+  }),
+  http.post("/api/v1/narration/:takeId/select", ({ params }) => {
+    content.narrationRequests.push({ kind: "select", body: params.takeId });
+    let chosen: NarrationOut["scenes"][number]["takes"][number] | null = null;
+    content.narration = {
+      ...content.narration,
+      scenes: content.narration.scenes.map((sc) => {
+        if (!sc.takes.some((x) => x.id === params.takeId)) return sc;
+        const takes = sc.takes.map((x) => ({ ...x, selected: x.id === params.takeId }));
+        chosen = takes.find((x) => x.selected) ?? null;
+        return { ...sc, takes };
+      }),
+    };
+    return HttpResponse.json(chosen);
   }),
   http.get("/api/v1/projects/:id/storyboard", ({ params }) =>
     HttpResponse.json({ ...content.storyboard, project_id: String(params.id) }),

@@ -50,6 +50,7 @@ describe("page registry", () => {
       "script",
       "storyboard",
       "visuals",
+      "voice",
       "assets",
       "usage",
       "notifications",

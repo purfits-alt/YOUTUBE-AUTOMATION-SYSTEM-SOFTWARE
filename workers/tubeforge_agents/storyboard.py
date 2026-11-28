@@ -619,6 +619,7 @@ def run_visuals(
         payload={"scenes_without_visual": missing, "unconfirmed_stock_purchases": 0},
         idempotency_key=f"assets-ready:{board.id}", now=now,
     )  # fmt: skip
+    defer_in_transaction(db, "content.narration", queue="heavy", args={"project_id": str(project.id)})
     changed = sum(1 for c in choices if c.why)
     notify_owners(
         db,

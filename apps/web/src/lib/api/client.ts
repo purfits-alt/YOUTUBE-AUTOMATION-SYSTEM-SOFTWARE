@@ -170,3 +170,9 @@ export type ValueAddIn = Schemas["ValueAddIn"];
 export type StoryboardOut = Schemas["StoryboardOut"];
 export type SceneOut = Schemas["SceneOut"];
 export type TemplateOut = Schemas["TemplateOut"];
+// Phase 8 step C
+export type NarrationOut = Schemas["NarrationOut"];
+export type SceneNarrationOut = Schemas["SceneNarrationOut"];
+export type TakeOut = Schemas["TakeOut"];
+export type VoiceOut = Schemas["VoiceOut"];
+export type VoiceSettingsOut = Schemas["VoiceSettingsOut"];

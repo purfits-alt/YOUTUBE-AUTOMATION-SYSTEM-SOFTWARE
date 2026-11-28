@@ -3,6 +3,7 @@ import { createMemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { App, makeQueryClient } from "../../app/App";
 import { routes } from "../../app/routes";
+import { encodeWav } from "../../lib/wav";
 import { content } from "../../mocks/contentApi";
 import { resetTestApi, testChannel } from "../../mocks/testApi";
 
@@ -159,7 +160,8 @@ describe("Pipeline (ADR-0031)", () => {
       "Inbox1from Script writingWhy octopuses dream",
     );
     expect(within(board).getByTestId("station-storyboard")).toHaveTextContent("TubeForge"); // built in Phase 8 B
-    expect(within(board).getByTestId("station-voice")).toHaveTextContent("Phase 8");
+    expect(within(board).getByTestId("station-voice")).toHaveTextContent("TubeForge"); // built in Phase 8 C
+    expect(within(board).getByTestId("station-edit")).toHaveTextContent("Phase 9");
 
     const working = screen.getByTestId("pipeline-p-102");
     expect(working).toHaveAttribute("data-activity", "WORKING");
@@ -349,7 +351,7 @@ describe("Storyboard and Visual Studio (Phase 8 step B)", () => {
     expect(hook).toHaveTextContent("Hook");
     expect(hook).toHaveTextContent("Your heart slows down at night.");
     expect(screen.getByTestId("scene-3")).toHaveTextContent("Pattern interrupt");
-    expect(screen.getByTestId("storyboard-summary")).toHaveTextContent("4 scenes");
+    expect(screen.getByTestId("project-header")).toHaveTextContent("4 scenes");
     const save = screen.getByRole("button", { name: "Save as a new version" });
     expect(save).toBeDisabled();
     const second = screen.getByTestId("scene-2");
@@ -390,5 +392,51 @@ describe("Storyboard and Visual Studio (Phase 8 step B)", () => {
     expect(content.sceneRequests).toEqual([
       { scene: "sc-2", template_id: "kinetic_title", params: { text: "Repair time" } },
     ]);
+  });
+});
+
+describe("Voiceover Studio (Phase 8 step C)", () => {
+  it("shows each scene's takes, records a take from a WAV file and uses the narration", async () => {
+    renderAt("/projects/p-101/voice");
+    const third = await screen.findByTestId("narration-3");
+    expect(third).toHaveTextContent("No take yet");
+    expect(screen.getByTestId("narration-1")).toHaveTextContent("Take 1 · Heart (US English, female)");
+    const finish = screen.getByRole("button", { name: "Use this narration" });
+    expect(finish).toBeDisabled(); // a scene has no take yet
+
+    const wav = encodeWav(new Float32Array(4800).fill(0.2), 48_000);
+    const file = new File([await wav.arrayBuffer()], "scene3.wav", { type: "audio/wav" });
+    fireEvent.change(within(third).getByLabelText(/or upload a WAV file/), { target: { files: [file] } });
+    expect(
+      await screen.findByText("Your take for scene 3 is being checked and levelled."),
+    ).toBeInTheDocument();
+    expect(content.narrationRequests).toContainEqual({
+      kind: "recording",
+      body: { scene: "sc-3", bytes: 9644 },
+    });
+    await waitFor(() => expect(screen.getByTestId("narration-3")).toHaveTextContent("Your recording"));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Use this narration" }));
+    expect(await screen.findByText("Narration saved: the video moves on to editing.")).toBeInTheDocument();
+  });
+
+  it("lists licensed voices for the channel's language and saves the choice", async () => {
+    renderAt("/projects/p-101/voice");
+    const settings = await screen.findByTestId("voice-settings");
+    expect(within(settings).getByTestId("voice-kokoro:af_heart")).toHaveTextContent("Commercial use OK");
+    expect(within(settings).queryByTestId("voice-piper:ur_PK-fasih-medium")).toBeNull(); // another language
+    fireEvent.click(within(settings).getByLabelText(/George/));
+    fireEvent.click(
+      within(within(settings).getByTestId("voice-kokoro:bm_george")).getByRole("button", { name: "Listen" }),
+    );
+    expect(
+      await screen.findByText("A sample of George (UK English, male) is being made."),
+    ).toBeInTheDocument();
+    fireEvent.click(within(settings).getByRole("button", { name: "Save the voice choice" }));
+    expect(await screen.findByText("Voice choice saved.")).toBeInTheDocument();
+    expect(content.narrationRequests).toContainEqual({
+      kind: "voice",
+      body: { source: "TTS", voice_id: "kokoro:bm_george", speaking_rate: 1 },
+    });
   });
 });

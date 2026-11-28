@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
-import { storyboardMock } from "../../src/mocks/contentApi";
+import { narrationMock, storyboardMock } from "../../src/mocks/contentApi";
 import { SUCCESS_FIXTURES } from "./fixtures";
 import { SEED_FILE } from "./global-setup";
 import en from "../../src/i18n/en.json" with { type: "json" };
@@ -25,18 +25,19 @@ const EMPTY_BODIES: Record<string, unknown> = {
   pipeline: { stations: [], projects: [], jobs: [], refresh_s: 20, built_phase: 8 },
   storyboard: {
     ...storyboardMock("p-101"),
-    project_state: "SCRIPT_REVIEW",
+    project_state: "STORYBOARDING",
     version: null,
     scenes: [],
     total_duration_s: 0,
   },
   visuals: {
     ...storyboardMock("p-101"),
-    project_state: "SCRIPT_REVIEW",
+    project_state: "STORYBOARDING",
     version: null,
     scenes: [],
     total_duration_s: 0,
   },
+  voice: { ...narrationMock("p-101"), scenes: [], missing: 0, total_s: 0 },
 };
 
 /** Pages with no empty state (FRONTEND_SPECIFICATION: "Empty state: N/A" / steps always exist). */

@@ -174,6 +174,7 @@ export const PAGES: readonly PageDef[] = [
     path: "/projects/:id/voice",
     group: "create",
     api: "/projects/{id}/narration",
+    real: true,
     columns: ["scene", "text", "voiceSource", "take", "duration", "status"],
     actions: ["recordTake", "generateNarration", "previewVoice"],
     safety: false,

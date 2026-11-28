@@ -69,7 +69,7 @@ DEFAULT_DURATION_S = {"LONG": 480, "SHORT": 45}
 EDITABLE_STATES = {"IDEA", "RESEARCHING", "RESEARCH_REVIEW", "SCRIPTING", "SCRIPT_REVIEW"}
 SCRIPT_EDIT_STATES = {"SCRIPTING", "SCRIPT_REVIEW"}
 Command = Literal[
-    "start", "retry-research", "retry-script", "retry-storyboard", "retry-visuals", "reopen-script", "approve-research", "request-research-changes", "approve-script", "request-script-changes",
+    "start", "retry-research", "retry-script", "retry-storyboard", "retry-visuals", "retry-voice", "finish-narration", "reopen-script", "approve-research", "request-research-changes", "approve-script", "request-script-changes",
     "approve-cut", "request-cut-changes", "retry", "pause", "resume", "cancel", "choose-fix-path",
 ]  # fmt: skip
 LATER = {"approve-cut", "request-cut-changes", "choose-fix-path"}
@@ -82,6 +82,7 @@ COMMANDS_BY_STATE: dict[str, list[str]] = {
     "SCRIPT_REVIEW": ["approve-script", "request-script-changes", "pause", "cancel"],
     "STORYBOARDING": ["retry-storyboard", "reopen-script", "pause", "cancel"],
     "ASSET_GENERATION": ["retry-visuals", "pause", "cancel"],
+    "VOICEOVER": ["finish-narration", "retry-voice", "pause", "cancel"],
     "PAUSED": ["resume", "cancel"],
     "FAILED": ["retry", "cancel"],
 }
@@ -91,6 +92,7 @@ JOB_FOR_STATE = {
     "SCRIPTING": ("content.script", "agents"),
     "STORYBOARDING": ("content.storyboard", "agents"),
     "ASSET_GENERATION": ("content.visuals", "heavy"),
+    "VOICEOVER": ("content.narration", "heavy"),
 }
 #: Run a station's job again without a state change: command → the state it is allowed in.
 RETRY = {
@@ -98,12 +100,14 @@ RETRY = {
     "retry-script": "SCRIPTING",
     "retry-storyboard": "STORYBOARDING",
     "retry-visuals": "ASSET_GENERATION",
+    "retry-voice": "VOICEOVER",
 }
 RETRY_NOT_NOW = {
     "retry-research": "Research can be run again while the project is researching.",
     "retry-script": "The script can be written again while the project is in script writing.",
     "retry-storyboard": "The storyboard can be made again while the project is at the storyboard.",
     "retry-visuals": "The visuals can be made again while the project is at scene visuals.",
+    "retry-voice": "The voice-over can be made again while the project is at Voice-over.",
 }
 
 
@@ -494,7 +498,7 @@ def list_projects(
     db: Db,
     p: View,
     channel_id: uuid.UUID | None = None,
-    state: str | None = Query(default=None, max_length=30),
+    state: str | None = Query(default=None, max_length=30, pattern=r"^[A-Z_]{1,30}$"),
     format: Format | None = None,
     include_tests: bool = False,
     limit: Limit = None,
@@ -636,6 +640,8 @@ def project_command(
             extra = [w.strip() for w in (body.note or "").replace("\n", ",").split(",") if w.strip()][:5]
             args["extra_queries"] = extra
             details = {"extra_queries": extra}
+        elif cmd == "retry-voice":
+            args["redo"] = True  # TubeForge's takes are spoken again; your own recordings stay
         elif cmd == "retry-script":
             if body.note and body.note.strip():
                 args["instruction"] = body.note.strip()
@@ -680,6 +686,11 @@ def project_command(
         payload.update(_script_facts(db, project, version))
     elif cmd == "reopen-script":
         event = "reopen_script"
+    elif cmd == "finish-narration":
+        from tubeforge_agents.narration import facts
+
+        event, actor = "narration_ready", ORCH  # the orchestrator moves it on at the owner's request
+        payload.update(facts(db, project))
     elif cmd == "request-script-changes":
         event, instruction = "request_changes", (body.note or "")
     else:
