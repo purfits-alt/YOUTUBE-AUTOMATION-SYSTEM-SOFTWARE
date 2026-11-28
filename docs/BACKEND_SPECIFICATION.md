@@ -346,6 +346,15 @@ Legend: **Perm** = permission code (OAUTH_SECURITY §3) · 🔁 = `Idempotency-K
 | POST | `/voice-profiles/{id}/commands/{cmd}` | `disable, enable` | `voice.profile` |
 | DELETE | `/voice-profiles/{id}` 🔐 | → DELETED + purge job | `voice.profile` |
 
+### 4.9a Background music (Phase 8 step D)
+
+| Method | Path | Request → Response | Perm |
+|---|---|---|---|
+| GET | `/music?mood=` | moods and tracks (each with licence, credit, commercial flag, `audio_url`) | `content.view` |
+| POST | `/music/beds` ⚙ | `{mood, seconds 10–300}` → 202, job `media.music_bed` (an original TubeForge bed, SYSTEM_GENERATED) | `content.edit` |
+| POST | `/music?title&source&confirm&mood&attribution_text&source_url` | raw WAV/MP3/OGG ≤ 40 MB; source `OWN` (OWNER_CREATED), `YOUTUBE_AUDIO_LIBRARY` (basis YOUTUBE_AUDIO_LIBRARY, with the credit text if asked), `CC0` (needs the https source page); `confirm` required | `content.edit` |
+| GET/PUT | `/projects/{id}/music` | `{asset_id \| null, volume_db −30…−6}`; a non-commercial track is refused on a monetised channel (409 `MUSIC_BLOCKED`); stored in `video_projects.music`, mixed in Phase 9 | view `content.view` · set `content.edit` |
+
 ### 4.10 Timeline, render, captions
 
 | Method | Path | Request → Response | Perm |

@@ -1043,6 +1043,19 @@ Both are done (see below). Decision: an existing channel takes a blueprint by **
   - *Owner part:* record voice samples and consent; optional free Pexels/Pixabay keys.
 - **Free-tier check:** introduces no paid dependency ✔. Kokoro is Apache-2.0, OpenVoice and Chatterbox are MIT, and Piper voices are checked per licence. Paid stock stays disabled, with budget 0.
 
+**Phase 8 step D2 done (2026-11-28): background music library (owner request).**
+- **Voiceover Studio › Background music:** every track needs a licence.
+  - **TubeForge-made beds:** original music made in code for a mood (Calm documentary, Inspiring, Upbeat, Suspense, Neutral). About −18 dBFS with fades, so it sits under a voice. Commercial use OK.
+  - **Your own music, YouTube Audio Library tracks** (you download them in YouTube Studio › Audio Library and import them with the credit text if asked) and **CC0 tracks** (with the page you got them from). You tick a box to confirm the licence.
+  - **No CapCut or Canva library music.**
+- **Choose a track for each video.** On a monetised channel, tracks that do not allow commercial use are refused. Phase 9 mixes the music under the narration (about 10 dB quieter).
+- **Data:** migration 0020 (`video_projects.music`). **New free dependency:** numpy, declared directly (BSD-3-Clause; it was already installed through another package).
+- **Tests:**
+  - Python: 6 music-bed tests (level, fades, determinism, moods differ, file types) and the music API (confirm required, CC0 needs a source, non-audio refused, credit kept, bed job, project choice, non-commercial refused when monetised, none).
+  - Vitest: 1 new. e2e: the voice page with music.
+- Free-tier check: introduces no paid dependency ✔.
+- **Your part (D2):** in a project's Voiceover Studio, make a Calm documentary bed and choose it, or import a YouTube Audio Library track with its credit text.
+
 **Phase 8 step D1 done (2026-11-28): narration styles and your own voice clone (ADR-0034).**
 - **Owner decision:** the "BBC / wildlife documentary" request means a **narration style**, used optionally with your own voice and with the free voices. No real narrator is imitated, and only your own voice can be cloned.
 - **Styles:** Natural, **Nature documentary** (slower, calm, warm, long pauses), Explainer, Storytelling, Calm news.

@@ -19,6 +19,7 @@ import { encodeWav, MIC_CONSTRAINTS, mono } from "../../lib/wav";
 import { inputCls, problemText } from "../channels/common";
 import { asProblem, LoadingSkeleton, PageTitle } from "../PageView";
 import { getPage } from "../registry";
+import { MusicSection } from "./MusicSection";
 import { MyVoice, useVoiceProfiles } from "./MyVoice";
 
 type Command = "retry-voice" | "finish-narration";
@@ -426,6 +427,7 @@ export function VoicePage() {
           {data.voice.job && <JobProgress job={data.voice.job} />}
           <VoiceSettings data={data} onChanged={refresh} />
           <MyVoice />
+          <MusicSection projectId={id} />
           {data.scenes.length === 0 ? (
             <StateCard message={t("pages.voice.empty")} />
           ) : (

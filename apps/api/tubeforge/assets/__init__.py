@@ -25,6 +25,8 @@ EXTENSIONS: dict[str, str] = {
     "image/jpeg": "jpg",
     "image/webp": "webp",
     "audio/wav": "wav",
+    "audio/mpeg": "mp3",
+    "audio/ogg": "ogg",
     "application/x-tubeforge-sealed": "sealed",  # encrypted voice samples (ADR-0019); never served
 }
 

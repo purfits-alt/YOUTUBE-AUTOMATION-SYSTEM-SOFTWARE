@@ -137,6 +137,8 @@ Sources:
 - procedurally generated beds;
 - stock imports with a licence.
 
+**Built in Phase 8 step D:** the music library in the Voiceover Studio. It holds TubeForge-made beds (original synthesis per mood: Calm documentary, Inspiring, Upbeat, Suspense, Neutral; about −18 dBFS average with fades; `tubeforge_media.music`), your own music, YouTube Audio Library imports with their licence and credit text, and CC0 tracks with their source page. Each video picks one track (`video_projects.music`), and Phase 9 mixes it under the narration.
+
 **Not allowed by default:** CapCut library music, Canva Popular Music (ADR-0021), and any track without a rights record. Music ducks under narration by 10 dB.
 
 ## 8. Quality control (A23, after every FINAL render and on re-imported external edits)

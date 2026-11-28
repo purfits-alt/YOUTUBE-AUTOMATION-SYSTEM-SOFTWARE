@@ -1774,5 +1774,39 @@
       "enable": "Your cloned voice is on again.",
       "delete": "Your voice profile and everything made from it are deleted."
     }
+  },
+  "music": {
+    "title": "Background music",
+    "intro": "Every track needs a licence. TubeForge can make an original music bed for a mood, or add your own music, a YouTube Audio Library track, or a CC0 track. The music is mixed quietly under your narration when the video is edited.",
+    "current": "This video uses: {title}",
+    "noneYet": "No music chosen for this video yet.",
+    "none": "This video has no background music now.",
+    "chosen": "Music chosen for this video.",
+    "mood": "Mood",
+    "makeBed": "Make a TubeForge music bed",
+    "bedQueued": "TubeForge is making a music bed; it appears in the list in a moment.",
+    "tracks": "Music tracks",
+    "credit": "credit: {text}",
+    "play": "Play {title}",
+    "use": "Use for this video",
+    "removeMusic": "No music for this video",
+    "addTitle": "Add a music file",
+    "source": "Where is it from?",
+    "sources": {
+      "YOUTUBE_AUDIO_LIBRARY": "YouTube Audio Library (YouTube Studio › Audio Library)",
+      "OWN": "My own music",
+      "CC0": "A CC0 (public domain) track"
+    },
+    "trackTitle": "Track title",
+    "attribution": "Attribution text, if the Audio Library asks for one (copy it exactly)",
+    "sourceUrl": "The page you got it from",
+    "confirm": {
+      "YOUTUBE_AUDIO_LIBRARY": "I downloaded this from the YouTube Audio Library, and I copied any attribution it asks for.",
+      "OWN": "This music is mine: I made it or own its rights.",
+      "CC0": "This track is CC0 at the page above."
+    },
+    "pickFile": "Choose the file (WAV, MP3 or OGG)",
+    "added": "Track added with its licence.",
+    "notAllowed": "Not allowed: CapCut or Canva library music, or any track without a licence you can show."
   }
 }

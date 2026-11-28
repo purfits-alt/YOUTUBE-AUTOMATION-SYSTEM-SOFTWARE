@@ -169,7 +169,10 @@ export const SUCCESS_FIXTURES: Record<string, Record<string, unknown>> = {
   storyboard: { "/api/v1/projects/p-101/storyboard": storyboardMock("p-101") },
   visuals: { "/api/v1/projects/p-101/storyboard": storyboardMock("p-101") },
   // Narration takes (Phase 8 step C): no worker speaks or cleans takes in e2e.
-  voice: { "/api/v1/projects/p-101/narration": narrationMock("p-101") },
+  voice: {
+    "/api/v1/projects/p-101/narration": narrationMock("p-101"),
+    "/api/v1/projects/p-101/music": { track: null, volume_db: -18 },
+  },
   // One drawn logo with its rights record (Phase 8): the e2e database has no worker to draw it.
   assets: {
     "/api/v1/assets": {

@@ -472,3 +472,37 @@ describe("Narration styles and My voice (Phase 8 step D)", () => {
     expect(within(profile).getByRole("button", { name: "I have recorded enough" })).toBeDisabled();
   });
 });
+
+describe("Background music (Phase 8 step D)", () => {
+  it("chooses a TubeForge bed for the video and adds an Audio Library track with its credit", async () => {
+    renderAt("/projects/p-101/voice");
+    const box = await screen.findByTestId("music");
+    expect(within(box).getByTestId("music-chosen")).toHaveTextContent("No music chosen");
+    fireEvent.click(await within(box).findByRole("button", { name: "Use for this video" }));
+    await waitFor(() =>
+      expect(within(box).getByTestId("music-chosen")).toHaveTextContent("Calm documentary bed"),
+    );
+    fireEvent.click(within(box).getByRole("button", { name: "Make a TubeForge music bed" }));
+    expect(await screen.findByText(/making a music bed/)).toBeInTheDocument();
+
+    fireEvent.change(within(box).getByLabelText("Track title"), { target: { value: "Morning Mist" } });
+    fireEvent.change(within(box).getByLabelText(/Attribution text/), {
+      target: { value: "Morning Mist by A Composer" },
+    });
+    const file = within(box).getByLabelText(/Choose the file/);
+    expect(file).toBeDisabled(); // confirm first
+    fireEvent.click(within(box).getByLabelText(/I downloaded this from the YouTube Audio Library/));
+    fireEvent.change(file, {
+      target: { files: [new File(["ID3data"], "mist.mp3", { type: "audio/mpeg" })] },
+    });
+    expect(await screen.findByText("Track added with its licence.")).toBeInTheDocument();
+    expect(content.narrationRequests).toContainEqual({
+      kind: "music",
+      body: expect.objectContaining({
+        title: "Morning Mist",
+        source: "YOUTUBE_AUDIO_LIBRARY",
+        attribution_text: "Morning Mist by A Composer",
+      }) as unknown,
+    });
+  });
+});

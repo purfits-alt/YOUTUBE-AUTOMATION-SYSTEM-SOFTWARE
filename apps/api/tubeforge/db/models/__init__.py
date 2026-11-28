@@ -306,6 +306,7 @@ class VideoProject(Base):
     target_duration_s: Mapped[int] = mapped_column(Integer)
     render_profile: Mapped[dict[str, Any]] = mapped_column(JSONB)
     locked_script_version_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    music: Mapped[dict[str, Any] | None] = mapped_column(JSONB)  # {asset_id, volume_db}, Phase 8 D
     originality_score: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
     inauthentic_risk: Mapped[str | None] = mapped_column(Text)
     youtube_video_id: Mapped[str | None] = mapped_column(Text, unique=True)

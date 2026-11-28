@@ -457,7 +457,31 @@ export function narrationMock(projectId: string): NarrationOut {
   };
 }
 
+type TrackOut = components["schemas"]["TrackOut"];
+const MOOD_LIST = [
+  { id: "CALM_DOCUMENTARY", label: "Calm documentary" },
+  { id: "INSPIRING", label: "Inspiring" },
+  { id: "UPBEAT", label: "Upbeat" },
+  { id: "SUSPENSE", label: "Suspense" },
+  { id: "NEUTRAL", label: "Neutral background" },
+];
+export function trackMock(id = "mu-1", title = "Calm documentary bed"): TrackOut {
+  return {
+    id,
+    title,
+    mood: "CALM_DOCUMENTARY",
+    source: "TUBEFORGE",
+    licence: "Made by TubeForge (original music bed)",
+    attribution: null,
+    commercial_use_allowed: true,
+    duration_s: 90,
+    audio_url: SILENT_WAV,
+  };
+}
+
 interface ContentState {
+  tracks: TrackOut[];
+  projectMusic: string | null;
   profiles: VoiceProfileOut[];
   narration: NarrationOut;
   narrationRequests: { kind: string; body: unknown }[];
@@ -596,6 +620,8 @@ function initial(): ContentState {
       }),
     ],
     storyboard,
+    tracks: [trackMock()],
+    projectMusic: null,
     profiles: [],
     narration: narrationMock(PROJECT),
     narrationRequests: [],
@@ -941,6 +967,38 @@ export const contentHandlers: HttpHandler[] = [
       content.versions = content.versions.map((v, i) => (i === 0 ? { ...v, locked: true } : v));
     }
     return HttpResponse.json({ project: content.project, transition_id: 2, job_ids: [] });
+  }),
+  http.get("/api/v1/music", () => HttpResponse.json({ moods: MOOD_LIST, tracks: content.tracks })),
+  http.post("/api/v1/music/beds", async ({ request }) => {
+    content.narrationRequests.push({ kind: "bed", body: await request.json() });
+    return HttpResponse.json({ job_id: 90, transition_id: null, status: "QUEUED" }, { status: 202 });
+  }),
+  http.post("/api/v1/music", ({ request }) => {
+    const q = new URL(request.url).searchParams;
+    if (q.get("confirm") !== "true")
+      return problem(422, "CONFIRM", "Tick the box to confirm where the music comes from.");
+    const track = {
+      ...trackMock(`mu-${String(content.tracks.length + 1)}`, q.get("title") ?? "Track"),
+      source: q.get("source") ?? "OWN",
+      attribution: q.get("attribution_text"),
+    };
+    content.tracks = [track, ...content.tracks];
+    content.narrationRequests.push({ kind: "music", body: Object.fromEntries(q.entries()) });
+    return HttpResponse.json(track, { status: 201 });
+  }),
+  http.get("/api/v1/projects/:id/music", () =>
+    HttpResponse.json({
+      track: content.tracks.find((x) => x.id === content.projectMusic) ?? null,
+      volume_db: -18,
+    }),
+  ),
+  http.put("/api/v1/projects/:id/music", async ({ request }) => {
+    const body = (await request.json()) as { asset_id: string | null };
+    content.projectMusic = body.asset_id;
+    return HttpResponse.json({
+      track: content.tracks.find((x) => x.id === body.asset_id) ?? null,
+      volume_db: -18,
+    });
   }),
   http.get("/api/v1/voice-profiles", () => HttpResponse.json(content.profiles)),
   http.post("/api/v1/voice-profiles", () => {

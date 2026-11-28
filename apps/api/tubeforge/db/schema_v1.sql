@@ -397,6 +397,7 @@ CREATE TABLE video_projects (
   final_render_job_id uuid NULL,
   selected_thumbnail_id uuid NULL,
   seo_package_id uuid NULL,
+  music jsonb NULL,
   originality_score numeric(5,2) NULL,
   inauthentic_risk text NULL,
   youtube_video_id text NULL UNIQUE,

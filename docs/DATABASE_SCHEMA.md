@@ -303,6 +303,7 @@ CREATE TABLE video_projects (                         -- (SD)
   render_profile jsonb NOT NULL,                      -- resolution, fps, codec, loudness_lufs
   locked_script_version_id uuid NULL, approved_timeline_version_id uuid NULL, final_render_job_id uuid NULL,
   selected_thumbnail_id uuid NULL, seo_package_id uuid NULL,
+  music jsonb NULL,                                   -- background music for this video (Phase 8 D): {asset_id, volume_db}
   originality_score numeric(5,2) NULL, inauthentic_risk text NULL,
   youtube_video_id text NULL UNIQUE,
   is_test boolean NOT NULL DEFAULT false,
