@@ -25,6 +25,7 @@ EXTENSIONS: dict[str, str] = {
     "image/jpeg": "jpg",
     "image/webp": "webp",
     "audio/wav": "wav",
+    "application/x-tubeforge-sealed": "sealed",  # encrypted voice samples (ADR-0019); never served
 }
 
 
@@ -121,9 +122,27 @@ def add_asset(
     return asset
 
 
+def add_sensitive(
+    db: Session, data_dir: Path, sealed: bytes, *, kind: str, created_by: tuple[str, str], duration_s: float
+) -> MediaAsset:
+    """Store an already-encrypted file (voice samples, consent, ADR-0019). It gets **no** rights record:
+    it can never be served, downloaded or rendered, only decrypted by the worker that verifies or
+    builds the owner's voice profile."""
+    mime = "application/x-tubeforge-sealed"
+    sha, _ = write_blob(data_dir, sealed, mime)
+    asset = MediaAsset(
+        id=uuid7(), channel_id=None, project_id=None, kind=kind, mime_type=mime, size_bytes=len(sealed),
+        sha256=sha, duration_s=Decimal(str(round(duration_s, 3))), origin="OWNER_RECORDING",
+        retention_class="SENSITIVE", created_by_type=created_by[0], created_by_id=created_by[1],
+    )  # fmt: skip
+    db.add(asset)
+    db.flush()
+    return asset
+
+
 def usable(db: Session, asset: MediaAsset) -> AssetRights | None:
-    """The asset's rights record if the asset may be used at all (not deleted or quarantined)."""
-    if asset.deleted_at is not None or asset.quarantined:
+    """The asset's rights record if the asset may be used at all (not deleted, quarantined or sensitive)."""
+    if asset.deleted_at is not None or asset.quarantined or asset.retention_class == "SENSITIVE":
         return None
     return db.get(AssetRights, asset.id)
 

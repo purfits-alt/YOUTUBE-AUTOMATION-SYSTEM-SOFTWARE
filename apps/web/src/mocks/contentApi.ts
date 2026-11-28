@@ -370,6 +370,35 @@ const voice = (id: string, label: string, language: string, extra: Partial<Voice
   ...extra,
 });
 
+/** Mirror of voices.json "styles" (owner request 2026-11-28: documentary-style narration). */
+const NARRATION_STYLES: NarrationOut["voice"]["styles"] = [
+  { id: "NONE", label: "Natural (no style)", speed: 1, pause_s: 0.25, tip: "Speak as you normally would." },
+  {
+    id: "NATURE_DOCUMENTARY",
+    label: "Nature documentary",
+    speed: 0.88,
+    pause_s: 0.7,
+    tip: "Calm and warm, a little slower than normal, soft and close to the microphone; let each sentence land with a pause.",
+  },
+  { id: "EXPLAINER", label: "Explainer", speed: 1.05, pause_s: 0.3, tip: "Clear and friendly, steady pace." },
+];
+
+type VoiceProfileOut = components["schemas"]["VoiceProfileOut"];
+
+export function voiceProfileMock(state: VoiceProfileOut["state"] = "RECORDING_SAMPLES"): VoiceProfileOut {
+  return {
+    id: "vp-1",
+    label: "My voice",
+    state,
+    samples: 2,
+    sample_seconds: 95,
+    need_seconds: 180,
+    consent: null,
+    clone_installed: true,
+    job: null,
+  };
+}
+
 export function narrationMock(projectId: string): NarrationOut {
   const sb = storyboardMock(projectId);
   return {
@@ -396,6 +425,9 @@ export function narrationMock(projectId: string): NarrationOut {
           blocked: "Fasih (Urdu, male) does not speak this channel's language.",
         }),
       ],
+      style: "NONE",
+      styles: NARRATION_STYLES,
+      voice_profile_id: null,
       job: null,
     },
     scenes: sb.scenes.map((sc, i) => ({
@@ -426,6 +458,7 @@ export function narrationMock(projectId: string): NarrationOut {
 }
 
 interface ContentState {
+  profiles: VoiceProfileOut[];
   narration: NarrationOut;
   narrationRequests: { kind: string; body: unknown }[];
   storyboard: StoryboardOut;
@@ -563,6 +596,7 @@ function initial(): ContentState {
       }),
     ],
     storyboard,
+    profiles: [],
     narration: narrationMock(PROJECT),
     narrationRequests: [],
     sceneRequests: [],
@@ -907,6 +941,37 @@ export const contentHandlers: HttpHandler[] = [
       content.versions = content.versions.map((v, i) => (i === 0 ? { ...v, locked: true } : v));
     }
     return HttpResponse.json({ project: content.project, transition_id: 2, job_ids: [] });
+  }),
+  http.get("/api/v1/voice-profiles", () => HttpResponse.json(content.profiles)),
+  http.post("/api/v1/voice-profiles", () => {
+    content.profiles = [{ ...voiceProfileMock(), samples: 0, sample_seconds: 0 }];
+    content.narrationRequests.push({ kind: "profile", body: null });
+    return HttpResponse.json(content.profiles[0], { status: 201 });
+  }),
+  http.post("/api/v1/voice-profiles/:id/recording-session", async ({ request }) => {
+    const { purpose } = (await request.json()) as { purpose: "SAMPLE" | "CONSENT" };
+    return HttpResponse.json({
+      token: `tok-${purpose}`,
+      prompt_text:
+        purpose === "SAMPLE"
+          ? "The morning light crept over the hills, and one by one the birds began to sing."
+          : "I am the owner. This is my own voice, recorded live. My code is 4 7 1 9 2 0 3 8.",
+      one_time_code: purpose === "CONSENT" ? "47192038" : null,
+      expires_at: NOW,
+    });
+  }),
+  http.post("/api/v1/voice-profiles/:id/commands/:cmd", ({ params }) => {
+    const next: Record<string, VoiceProfileOut["state"]> = {
+      "samples-done": "CONSENT_PENDING",
+      disable: "DISABLED",
+      enable: "READY",
+      delete: "DELETED",
+    };
+    content.profiles = content.profiles
+      .map((p) => ({ ...p, state: next[String(params.cmd)] ?? p.state }))
+      .filter((p) => p.state !== "DELETED");
+    content.narrationRequests.push({ kind: "profile-command", body: params.cmd });
+    return HttpResponse.json(content.profiles[0] ?? voiceProfileMock("DELETED"));
   }),
   http.get("/api/v1/projects/:id/narration", ({ params }) =>
     HttpResponse.json({ ...content.narration, project_id: String(params.id) }),

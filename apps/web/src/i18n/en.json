@@ -1685,7 +1685,8 @@
     "source": "Narration source",
     "sources": {
       "OWNER_RECORDING": "My own voice (I record each scene)",
-      "TTS": "A free TubeForge voice"
+      "TTS": "A free TubeForge voice",
+      "OWNER_CLONE": "My cloned voice (after my consent)"
     },
     "voices": "Voices for this channel's language",
     "notInstalled": "not installed yet (run setup)",
@@ -1726,6 +1727,52 @@
     },
     "hint": "Listen to every scene. Record any scene yourself (your take is trimmed and levelled), or keep TubeForge's voice. When it sounds right, press Use this narration.",
     "locked": "The narration can be changed while the project is at Voice-over.",
-    "toVisuals": "Open the Visual Studio"
+    "toVisuals": "Open the Visual Studio",
+    "style": "Narration style (optional)",
+    "cloneBase": "Your clone starts from the TubeForge voice you pick below and gives it your voice; pick one close to yours."
+  },
+  "myVoice": {
+    "title": "My voice (your own voice only)",
+    "intro": "Record about 3 minutes of yourself reading, then a short consent sentence with a code. TubeForge checks the code and that it is your voice, then your voice can narrate any scene. Everything stays on this PC, encrypted; only your own voice can be cloned, recorded live (no file uploads).",
+    "defaultLabel": "My voice",
+    "create": "Create my voice profile",
+    "tryAgain": "Start again",
+    "notInstalled": "(voice clone not installed yet: run setup with the voice clone option)",
+    "state": {
+      "RECORDING_SAMPLES": "Recording samples",
+      "CONSENT_PENDING": "Consent needed",
+      "VERIFYING": "Checking…",
+      "READY": "Ready",
+      "DISABLED": "Turned off",
+      "REJECTED": "Not accepted",
+      "DELETED": "Deleted"
+    },
+    "progress": "{have}:{secs} of {need} minutes recorded ({n} samples)",
+    "recordSample": "Record a sample (read the text aloud)",
+    "recordConsent": "Record my consent",
+    "stopSave": "Stop and save",
+    "sampleSaved": "Sample saved (encrypted).",
+    "consentSaved": "Consent saved: TubeForge is checking it.",
+    "samplesDone": "I have recorded enough",
+    "consentHint": "Read the consent sentence with the code aloud, in your normal voice.",
+    "verifying": "TubeForge is checking the code and that it is the same voice…",
+    "consentResult": "Consent {result}: {code}; voice match {sim} (needs {min}).",
+    "result": {
+      "ACCEPTED": "accepted",
+      "REJECTED": "not accepted"
+    },
+    "codeOk": "code heard correctly",
+    "codeWrong": "code not heard",
+    "noMic": "Use a browser and PC with a microphone to record your voice.",
+    "disable": "Turn off",
+    "enable": "Turn on",
+    "delete": "Delete my voice",
+    "confirmDelete": "Delete your voice samples, consent recording, voice profile and every narration made with your cloned voice?",
+    "done": {
+      "samples-done": "Now record your consent.",
+      "disable": "Your cloned voice is turned off.",
+      "enable": "Your cloned voice is on again.",
+      "delete": "Your voice profile and everything made from it are deleted."
+    }
   }
 }

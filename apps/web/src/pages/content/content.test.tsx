@@ -436,7 +436,39 @@ describe("Voiceover Studio (Phase 8 step C)", () => {
     expect(await screen.findByText("Voice choice saved.")).toBeInTheDocument();
     expect(content.narrationRequests).toContainEqual({
       kind: "voice",
-      body: { source: "TTS", voice_id: "kokoro:bm_george", speaking_rate: 1 },
+      body: { source: "TTS", voice_id: "kokoro:bm_george", speaking_rate: 1, style: "NONE" },
     });
+  });
+});
+
+describe("Narration styles and My voice (Phase 8 step D)", () => {
+  it("offers a nature-documentary style with a reading tip, for the free voices too", async () => {
+    renderAt("/projects/p-101/voice");
+    const settings = await screen.findByTestId("voice-settings");
+    fireEvent.change(within(settings).getByLabelText(/Narration style/), {
+      target: { value: "NATURE_DOCUMENTARY" },
+    });
+    expect(within(settings).getByTestId("style-tip")).toHaveTextContent("Calm and warm");
+    expect(within(settings).getByLabelText("My cloned voice (after my consent)")).toBeDisabled(); // no READY profile
+    fireEvent.click(within(settings).getByRole("button", { name: "Save the voice choice" }));
+    await waitFor(() =>
+      expect(content.narrationRequests).toContainEqual({
+        kind: "voice",
+        body: { source: "TTS", voice_id: "kokoro:af_heart", speaking_rate: 1, style: "NATURE_DOCUMENTARY" },
+      }),
+    );
+  });
+
+  it("creates your own voice profile; samples need the live microphone (no file upload)", async () => {
+    renderAt("/projects/p-101/voice");
+    const mine = await screen.findByTestId("my-voice");
+    expect(mine).toHaveTextContent("only your own voice can be cloned");
+    fireEvent.click(await within(mine).findByRole("button", { name: "Create my voice profile" }));
+    const profile = await screen.findByTestId("profile-vp-1");
+    expect(profile).toHaveTextContent("Recording samples");
+    expect(profile).toHaveTextContent("0:00 of 3 minutes recorded (0 samples)");
+    expect(profile).toHaveTextContent("Use a browser and PC with a microphone"); // jsdom has no microphone
+    expect(within(profile).queryByLabelText(/upload/i)).toBeNull();
+    expect(within(profile).getByRole("button", { name: "I have recorded enough" })).toBeDisabled();
   });
 });

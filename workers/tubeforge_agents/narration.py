@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import hashlib
 import uuid
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
@@ -27,7 +27,7 @@ from typing import Any
 from sqlalchemy import func, select, update
 from sqlalchemy.orm import Session
 from tubeforge_media import audio
-from tubeforge_media.tts import engines, registry
+from tubeforge_media.tts import clone, engines, registry
 
 from tubeforge import progress
 from tubeforge.assets import Rights, add_asset
@@ -43,12 +43,14 @@ from tubeforge.db.models import (
     SystemSettings,
     VideoProject,
     VoiceConfiguration,
+    VoiceProfile,
 )
 from tubeforge.notifications import notify_owners
 from tubeforge.orchestrator import engine
 from tubeforge.orchestrator.machines import MACHINES
+from tubeforge.secrets import SecretBox
 from tubeforge_agents.discovery import PipelineError
-from tubeforge_agents.storyboard import latest_storyboard, scenes_of
+from tubeforge_agents.storyboard import _split, latest_storyboard, scenes_of
 
 ORCH = Actor("ORCH", "orchestrator")
 A15 = "A15_VOICEOVER"
@@ -81,18 +83,21 @@ def set_listening_check(
 
 @dataclass(frozen=True)
 class VoiceChoice:
-    source: str  # TTS | OWNER_RECORDING
-    voice: registry.Voice | None
+    source: str  # TTS | OWNER_RECORDING | OWNER_CLONE
+    voice: registry.Voice | None  # the TubeForge voice that speaks (for a clone: the base voice)
     speed: float
     saved: bool  # False: TubeForge's default (no saved choice)
-    blocked: str | None  # why TTS cannot be used (then the owner records)
+    blocked: str | None  # why TTS / the clone cannot be used (then the owner records)
+    style: registry.Style = field(default_factory=lambda: registry.style(None))
+    profile_id: uuid.UUID | None = None
 
 
 def channel_language(channel: Channel) -> str:
     return channel.content_language or "en"
 
 
-def voice_choice(db: Session, channel: Channel) -> VoiceChoice:
+def voice_choice(db: Session, channel: Channel, data_dir: Path | None = None) -> VoiceChoice:
+    """The channel's narration choice; with ``data_dir`` the clone's installation is checked too."""
     language = channel_language(channel)
     monetised = bool(channel.is_monetised)
     ok = accepted_voices(db)
@@ -102,8 +107,9 @@ def voice_choice(db: Session, channel: Channel) -> VoiceChoice:
         )
     )
     speed = float(row.speaking_rate) if row else 1.0
+    style = registry.style(row.style if row else None)
     if row is not None and row.source == "OWNER_RECORDING":
-        return VoiceChoice("OWNER_RECORDING", None, speed, True, None)
+        return VoiceChoice("OWNER_RECORDING", None, speed, True, None, style)
     voice = registry.get(row.tts_voice_id or "") if row is not None else None
     if voice is None:
         voice = registry.default_voice(language, monetised=monetised, accepted=ok)
@@ -114,7 +120,29 @@ def voice_choice(db: Session, channel: Channel) -> VoiceChoice:
                 "and accept it in the Voiceover Studio.",
             )  # fmt: skip
     blocked = registry.blocked_reason(voice, language=language, monetised=monetised, accepted=voice.id in ok)
-    return VoiceChoice("TTS", voice, speed, row is not None, blocked)
+    if row is not None and row.source == "OWNER_CLONE":
+        profile = db.get(VoiceProfile, row.voice_profile_id) if row.voice_profile_id else None
+        if profile is None or profile.state != "READY":
+            blocked = (
+                "Your voice profile is not ready: finish the consent step in My voice, or record yourself."
+            )
+        elif data_dir is not None and not clone.installed(data_dir):
+            blocked = "Your voice clone is not installed yet: run setup again with the voice clone option."
+        return VoiceChoice("OWNER_CLONE", voice, speed, True, blocked, style, profile.id if profile else None)
+    return VoiceChoice("TTS", voice, speed, row is not None, blocked, style)
+
+
+def speak_styled(
+    data_dir: Path, voice: registry.Voice, text: str, speed: float, style: registry.Style
+) -> audio.Pcm:
+    """Speak the text in a style: sentence by sentence at the style's pace, with its pauses between."""
+    parts = _split(text) or [text]
+    joined: audio.Pcm | None = None
+    for part in parts:
+        pcm = audio.read_wav(engines.speak(data_dir, voice, part, speed * style.speed))
+        joined = pcm if joined is None else audio.join(joined, pcm, pause_s=style.pause_s)
+    assert joined is not None
+    return audio.clean(joined)
 
 
 # -------------------------------------------------------------------------------------- takes
@@ -155,7 +183,7 @@ def _add_take(
         audio.to_wav(pcm),
         mime_type="audio/wav",
         kind="AUDIO_NARRATION",
-        origin="OWNER_RECORDING" if source == "OWNER_RECORDING" else "TTS",
+        origin={"OWNER_RECORDING": "OWNER_RECORDING", "OWNER_CLONE": "VOICE_CLONE"}.get(source, "TTS"),
         rights=rights,
         created_by=created_by,
         channel_id=project.channel_id,
@@ -210,6 +238,20 @@ def tts_rights(voice: registry.Voice, scene: Scene, speed: float) -> Rights:
             "scene_id": str(scene.id),
             "text_sha256": text_sha(scene.narration),
         },
+    )
+
+
+def clone_rights(base: Rights, profile_id: uuid.UUID) -> Rights:
+    """The owner's cloned voice: their own voice (consent on record), spoken via a licensed base voice."""
+    return Rights(
+        basis="MODEL_OUTPUT",
+        licence_name=f"Your own voice (clone, consent recorded) over {base.licence_name}",
+        licence_url=base.licence_url,
+        commercial_use_allowed=base.commercial_use_allowed,
+        attribution_required=base.attribution_required,
+        attribution_text=base.attribution_text,
+        source_provider="OPENVOICE_V2",
+        lineage={**base.lineage, "voice_source": "owner_clone", "voice_profile_id": str(profile_id)},
     )
 
 
@@ -277,7 +319,7 @@ def status(db: Session, project: VideoProject) -> NarrationStatus:
             missing.append(scene)
             continue
         sources.add(take.source)
-        if take.source == "TTS":
+        if take.source in ("TTS", "OWNER_CLONE"):
             asset = db.get_one(MediaAsset, take.audio_asset_id)
             rights = db.get(AssetRights, asset.id)
             commercial = bool(rights and rights.commercial_use_allowed)
@@ -289,11 +331,21 @@ def status(db: Session, project: VideoProject) -> NarrationStatus:
 def facts(db: Session, project: VideoProject) -> dict[str, Any]:
     """The guard payload for ``narration_ready`` (``narration_complete``, ``voice_consent_valid``)."""
     st = status(db, project)
-    return {
+    out: dict[str, Any] = {
         "scenes_without_narration": len(st.missing) if st.scenes else 1,
         "voice_source": "tts" if "TTS" in st.sources else "owner_recording",
         "tts_licence_commercial": st.licence_ok,
     }
+    if "OWNER_CLONE" in st.sources:
+        profiles = {
+            str(db.get_one(AssetRights, t.audio_asset_id).lineage.get("voice_profile_id"))
+            for s in st.scenes
+            if (t := selected_take(db, project.id, text_sha(s.narration))) and t.source == "OWNER_CLONE"
+        }
+        # Every clone take must come from one READY profile (the guard checks its consent).
+        out["voice_source"] = "owner_clone"
+        out["voice_profile_id"] = profiles.pop() if len(profiles) == 1 else None
+    return out
 
 
 def finish(db: Session, project: VideoProject, *, now: datetime | None = None) -> None:
@@ -313,7 +365,13 @@ class NarrationResult:
 
 
 def run_narration(
-    db: Session, data_dir: Path, project_id: uuid.UUID, *, redo: bool = False, now: datetime | None = None
+    db: Session,
+    data_dir: Path,
+    project_id: uuid.UUID,
+    *,
+    redo: bool = False,
+    box: SecretBox | None = None,
+    now: datetime | None = None,
 ) -> NarrationResult:
     project = db.get_one(VideoProject, project_id)
     if project.state != "VOICEOVER":
@@ -322,13 +380,13 @@ def run_narration(
     if not scenes:
         raise PipelineError("FAILED", "There is no storyboard yet.")
     channel = db.get_one(Channel, project.channel_id)
-    choice = voice_choice(db, channel)
+    choice = voice_choice(db, channel, data_dir)
     todo: list[Scene] = []
     for s in scenes:
         take = selected_take(db, project.id, text_sha(s.narration))
-        if take is None or (redo and take.source == "TTS"):
+        if take is None or (redo and take.source in ("TTS", "OWNER_CLONE")):
             todo.append(s)
-    if choice.source != "TTS" or choice.voice is None or choice.blocked:
+    if choice.source == "OWNER_RECORDING" or choice.voice is None or choice.blocked:
         why = choice.blocked or "This channel narrates with your own voice."
         notify_owners(
             db,
@@ -345,15 +403,32 @@ def run_narration(
         db.commit()
         return NarrationResult(0, len(todo), False)
     voice = choice.voice
+    target = None
+    if choice.source == "OWNER_CLONE":
+        from tubeforge_agents.voice_profiles import VoiceError, embedding_of
+
+        profile = db.get_one(VoiceProfile, choice.profile_id)
+        if box is None:
+            raise PipelineError("FAILED", "The voice clone needs the master key.")
+        try:
+            target = embedding_of(box, profile)
+        except VoiceError as exc:
+            raise PipelineError("FAILED", str(exc)) from exc
     for i, scene in enumerate(todo):
         progress.report(5 + 85 * i // max(len(todo), 1), f"Speaking scene {scene.position} of {len(scenes)}")
         try:
-            wav = engines.speak(data_dir, voice, scene.narration, choice.speed)
-            pcm = audio.clean(audio.read_wav(wav))
+            pcm = speak_styled(data_dir, voice, scene.narration, choice.speed, choice.style)
+            if target is not None:
+                pcm = audio.clean(audio.read_wav(clone.convert(data_dir, audio.to_wav(pcm), target)))
         except (engines.TtsError, audio.AudioError) as exc:
             raise PipelineError("FAILED", str(exc)) from exc
         rights = tts_rights(voice, scene, choice.speed)
-        _add_take(db, data_dir, project, scene, pcm, source="TTS", rights=rights, created_by=("AGENT", A15))
+        source = "TTS"
+        if target is not None and choice.profile_id is not None:
+            source = "OWNER_CLONE"
+            rights = clone_rights(rights, choice.profile_id)
+        rights.lineage["style"] = choice.style.id
+        _add_take(db, data_dir, project, scene, pcm, source=source, rights=rights, created_by=("AGENT", A15))
     db.flush()
     if todo:
         notify_owners(
@@ -361,7 +436,8 @@ def run_narration(
             event_type="narration.ready",
             severity="INFO",
             title="Narration ready: listen to it",
-            body=f"“{project.working_title}”: every scene is narrated with {voice.label}. Listen in the "
+            body=f"“{project.working_title}”: every scene is narrated with "
+            f"{'your own voice' if target is not None else voice.label}. Listen in the "
             "Voiceover Studio, record any scene yourself if you like, then press Use this narration.",
             dedup_key=f"narration-ready:{project.id}",
             channel_id=project.channel_id,

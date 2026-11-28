@@ -407,7 +407,10 @@ def _filename(db: Session, asset: MediaAsset) -> str:
 @router.get(
     "/assets/{asset_id}/download",
     response_class=FileResponse,
-    responses={200: {"content": {m: {} for m in EXTENSIONS}}, 404: problem_doc("NOT_FOUND")},
+    responses={
+        200: {"content": {m: {} for m in EXTENSIONS if "sealed" not in m}},
+        404: problem_doc("NOT_FOUND"),
+    },
 )
 def download_asset(asset_id: uuid.UUID, request: Request, db: Db, p: View) -> FileResponse:
     """The file, if it has a rights record and is not deleted or quarantined."""

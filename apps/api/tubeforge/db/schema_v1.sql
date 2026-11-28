@@ -619,7 +619,20 @@ CREATE TABLE voice_configurations (
   voice_profile_id uuid NULL,
   clone_mode text NULL CHECK (clone_mode IN ('CONVERTER','ZERO_SHOT')),
   speaking_rate numeric(3,2) NOT NULL DEFAULT 1.0,
+  style text NULL,
   UNIQUE (channel_id, language)
+);
+
+CREATE TABLE recording_tokens (
+  id uuid PRIMARY KEY,
+  voice_profile_id uuid NOT NULL,
+  purpose text NOT NULL CHECK (purpose IN ('SAMPLE','CONSENT')),
+  token_sha256 char(64) NOT NULL UNIQUE,
+  prompt_text text NOT NULL,
+  one_time_code char(8) NULL,
+  expires_at timestamptz NOT NULL,
+  used_at timestamptz NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE narration_segments (
@@ -998,7 +1011,7 @@ CREATE TABLE job_meta (
 CREATE TABLE job_progress (
   id uuid PRIMARY KEY,
   kind text NOT NULL,
-  entity_type text NOT NULL CHECK (entity_type IN ('video_project','channel','niche_report','niche_candidate','script_version','scene')),
+  entity_type text NOT NULL CHECK (entity_type IN ('video_project','channel','niche_report','niche_candidate','script_version','scene','voice_profile')),
   entity_id uuid NOT NULL,
   project_id uuid NULL,
   status text NOT NULL CHECK (status IN ('QUEUED','RUNNING','DONE','FAILED','WAITING')),
@@ -1273,6 +1286,7 @@ ALTER TABLE voice_consents ADD FOREIGN KEY (voice_profile_id) REFERENCES voice_p
 ALTER TABLE voice_consents ADD FOREIGN KEY (recording_asset_id) REFERENCES media_assets;
 ALTER TABLE voice_configurations ADD FOREIGN KEY (channel_id) REFERENCES channels;
 ALTER TABLE voice_configurations ADD FOREIGN KEY (voice_profile_id) REFERENCES voice_profiles;
+ALTER TABLE recording_tokens ADD FOREIGN KEY (voice_profile_id) REFERENCES voice_profiles;
 ALTER TABLE narration_segments ADD FOREIGN KEY (project_id) REFERENCES video_projects;
 ALTER TABLE narration_segments ADD FOREIGN KEY (scene_id) REFERENCES scenes;
 ALTER TABLE narration_segments ADD FOREIGN KEY (audio_asset_id) REFERENCES media_assets;

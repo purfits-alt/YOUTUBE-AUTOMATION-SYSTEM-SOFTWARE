@@ -1043,6 +1043,29 @@ Both are done (see below). Decision: an existing channel takes a blueprint by **
   - *Owner part:* record voice samples and consent; optional free Pexels/Pixabay keys.
 - **Free-tier check:** introduces no paid dependency ✔. Kokoro is Apache-2.0, OpenVoice and Chatterbox are MIT, and Piper voices are checked per licence. Paid stock stays disabled, with budget 0.
 
+**Phase 8 step D1 done (2026-11-28): narration styles and your own voice clone (ADR-0034).**
+- **Owner decision:** the "BBC / wildlife documentary" request means a **narration style**, used optionally with your own voice and with the free voices. No real narrator is imitated, and only your own voice can be cloned.
+- **Styles:** Natural, **Nature documentary** (slower, calm, warm, long pauses), Explainer, Storytelling, Calm news.
+  - TubeForge's voices and your clone speak sentence by sentence at the style's pace, with its pauses.
+  - For your own recordings, a reading tip is shown.
+- **My voice** (Voiceover Studio):
+  - **Samples:** create a profile, then read the shown passages into the live microphone (no file upload). Each recording needs a single-use token. Samples are encrypted and can never be downloaded.
+  - **Consent:** after 3 minutes, read the consent sentence with an 8-digit code. The job `voice.verify` checks the code (local Whisper tiny) and that it is the same voice (OpenVoice embedding), then marks the profile **Ready** or **Not accepted**.
+  - **Delete my voice** wipes everything made from your voice.
+- **Clone narration:** choose **My cloned voice**, then the TubeForge voice it starts from, and a style. Takes are labelled as your clone. "Use this narration" checks your profile is Ready.
+- **Install:** setup asks whether to install the clone (`fetch-voices --clone`, about 1.5 GB: torch CPU, OpenVoice pinned to a commit, Whisper tiny; files sha256-pinned).
+- **Not run here:** this sandbox's network blocks the PyTorch host and Hugging Face's file CDN. The clone was therefore tested with stand-ins; **the real clone and the similarity threshold get checked on your PC**.
+- **Data:** migration 0019 (`recording_tokens`, `voice_configurations.style`, job progress for voice profiles).
+- **Tests:**
+  - Python: the voice-profile API flow (no token, used token, encrypted sample never served, samples done, consent code, verify, Ready, clone narration in the documentary style, delete wipes), a wrong code rejected (security event), an expired token, styles on free voices, code-in-words parsing.
+  - Vitest: 2 new.
+- Free-tier check: introduces no paid dependency ✔.
+- **Your part (D1):**
+  1. Run setup and answer **y** to the voice clone.
+  2. In the Voiceover Studio › My voice, record about 3 minutes, then your consent.
+  3. When Ready, choose **My cloned voice** and **Nature documentary**, make a voice-over, and tell me how it sounds.
+- **Still open:** Urdu on monetised channels (ask the voices' authors, or record Urdu yourself).
+
 **Phase 8 step C done (2026-11-28): voice-over — free licensed voices and your own recordings (ADR-0033).**
 - **Flow:** visuals ready → Voice-over. TubeForge speaks every scene with the channel's voice. Then it is **your turn**: listen, record any scene yourself, pick takes, and press **Use this narration**. The project then moves to video editing (Phase 9).
 - **Voices** (`workers/tubeforge_media/tts/voices.json`, each with licence, source and commercial flag):

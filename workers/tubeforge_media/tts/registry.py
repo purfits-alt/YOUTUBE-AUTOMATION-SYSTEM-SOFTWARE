@@ -143,3 +143,51 @@ def default_voice(language: str, *, monetised: bool, accepted: set[str]) -> Voic
         ):
             return voice
     return None
+
+
+# ------------------------------------------------------------------------- styles and the clone
+@dataclass(frozen=True)
+class Style:
+    """A narration style preset (Phase 8 D, owner request): how fast, how long the pauses, and a
+    tip for reading it yourself. Applied to TubeForge's voices and to your cloned voice."""
+
+    id: str
+    label: str
+    speed: float
+    pause_s: float
+    tip: str
+
+
+@dataclass(frozen=True)
+class CloneEngine:
+    label: str
+    licence: str
+    licence_url: str
+    packages: tuple[str, ...]
+    no_deps_packages: tuple[str, ...]
+    files: tuple[ModelFile, ...]
+
+
+@cache
+def _raw() -> dict[str, Any]:
+    data: dict[str, Any] = json.loads(REGISTRY_FILE.read_text(encoding="utf-8"))
+    return data
+
+
+def styles() -> dict[str, Style]:
+    return {
+        s["id"]: Style(s["id"], s["label"], float(s["speed"]), float(s["pause_s"]), s["tip"])
+        for s in _raw()["styles"]
+    }
+
+
+def style(style_id: str | None) -> Style:
+    return styles().get(style_id or "NONE") or styles()["NONE"]
+
+
+def clone_engine() -> CloneEngine:
+    c = _raw()["clone"]
+    return CloneEngine(
+        c["label"], c["licence"], c["licence_url"], tuple(c["packages"]), tuple(c["no_deps_packages"]),
+        _files(c["files"]),
+    )  # fmt: skip

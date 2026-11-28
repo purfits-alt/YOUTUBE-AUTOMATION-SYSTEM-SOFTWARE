@@ -334,7 +334,10 @@ Legend: **Perm** = permission code (OAUTH_SECURITY §3) · 🔁 = `Idempotency-K
 | POST | `/projects/{id}/commands/retry-voice` · `finish-narration` | speak TubeForge's takes again (your recordings stay) · **Use this narration** → ASSEMBLY (guards `narration_complete`, `voice_consent_valid`) | `content.edit` |
 
 **Phase 8 step C (built 2026-11-28, ADR-0033).** Narration takes need no recording token: they are the owner's own content uploaded as WAV. Live-recording tokens stay for voice-profile samples and consent (step D, below). The browser recorder asks for the browser's noise suppression, echo cancellation and automatic gain; the worker trims and levels.
-| GET | `/voice-profiles` | own profiles | `voice.profile` (owner only) |
+| GET | `/voice-profiles` | own profiles (state, samples, seconds needed, last consent result, clone installed, verify job) | `voice.profile` (owner only) |
+| POST | `/voice-profiles/{id}/recording-session` | `{purpose: SAMPLE\|CONSENT}` → `{token, prompt_text, one_time_code?, expires_at}` (single use, 10 min) — built in Phase 8 D | `voice.profile` |
+| POST | `/voice-profiles/{id}/samples` · `/consent` ⚙ | raw `audio/wav` + header `X-Recording-Token`; consent queues `voice.verify` | `voice.profile` |
+| POST | `/voice-profiles/{id}/commands/{cmd}` | `samples-done, disable, enable, delete` (delete wipes samples, consent audio, embedding, clone takes) | `voice.profile` |
 | POST | `/voice-profiles` 🔁 | `{label, engine}` → RECORDING_SAMPLES | `voice.profile` |
 | POST | `/voice-profiles/{id}/samples/session` | → `{recording_token, prompt_text}` | `voice.profile` |
 | POST | `/voice-profiles/{id}/samples` (multipart) | live recording + token | `voice.profile` |

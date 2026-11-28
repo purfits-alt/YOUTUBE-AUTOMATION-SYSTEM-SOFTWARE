@@ -33,7 +33,7 @@ def test_every_documented_table_is_generated() -> None:
     documented = set(re.findall(r"CREATE TABLE (\w+)", doc))
     schema, _ = gen_schema_sql.build()
     assert set(gen_schema_sql.table_names(schema)) == documented
-    assert len(documented) == 82  # + job_progress (ADR-0031), channel_art (Phase 8)
+    assert len(documented) == 83  # + job_progress (ADR-0031), channel_art, recording_tokens (Phase 8)
 
 
 def test_enum_checks_are_per_table() -> None:

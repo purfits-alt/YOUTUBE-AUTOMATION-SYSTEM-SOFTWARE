@@ -103,6 +103,14 @@ def clean(pcm: Pcm) -> Pcm:
     return Pcm(out, pcm.rate)
 
 
+def join(a: Pcm, b: Pcm, *, pause_s: float = 0.0) -> Pcm:
+    """``a``, a pause of silence, then ``b`` (same sample rate)."""
+    if a.rate != b.rate:
+        raise AudioError("The parts of a take have different sample rates.")
+    gap = array("h", bytes(2 * int(pause_s * a.rate)))
+    return Pcm(a.samples + gap + b.samples, a.rate)
+
+
 def to_wav(pcm: Pcm) -> bytes:
     buf = io.BytesIO()
     with wave.open(buf, "wb") as w:

@@ -655,6 +655,39 @@ class VoiceConfiguration(Base):
     voice_profile_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("voice_profiles.id"))
     clone_mode: Mapped[str | None] = mapped_column(Text)
     speaking_rate: Mapped[Decimal] = mapped_column(Numeric(3, 2), default=Decimal("1.0"))
+    style: Mapped[str | None] = mapped_column(Text)
+
+
+class VoiceConsent(Base):
+    """The owner's live consent recording for a voice profile (append-only, ADR-0019)."""
+
+    __tablename__ = "voice_consents"
+    id: Mapped[uuid.UUID] = _id()
+    voice_profile_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("voice_profiles.id"))
+    consent_text: Mapped[str] = mapped_column(Text)
+    one_time_code: Mapped[str] = mapped_column(String(8))
+    recording_asset_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("media_assets.id"))
+    stt_transcript: Mapped[str] = mapped_column(Text)
+    code_matched: Mapped[bool] = mapped_column(Boolean)
+    speaker_similarity: Mapped[Decimal] = mapped_column(Numeric(4, 3))
+    threshold: Mapped[Decimal] = mapped_column(Numeric(4, 3))
+    result: Mapped[str] = mapped_column(Text)
+    recorded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
+
+
+class RecordingToken(Base):
+    """A single-use token for one live voice-profile recording (only its sha256 is kept)."""
+
+    __tablename__ = "recording_tokens"
+    id: Mapped[uuid.UUID] = _id()
+    voice_profile_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("voice_profiles.id"))
+    purpose: Mapped[str] = mapped_column(Text)
+    token_sha256: Mapped[str] = mapped_column(String(64))
+    prompt_text: Mapped[str] = mapped_column(Text)
+    one_time_code: Mapped[str | None] = mapped_column(String(8))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
 
 
 class NarrationSegment(Base):
@@ -919,6 +952,7 @@ __all__ = [
     "QuotaConfig",
     "QuotaLedger",
     "QuotaReservation",
+    "RecordingToken",
     "RenderJob",
     "Role",
     "RolePermission",
@@ -937,6 +971,7 @@ __all__ = [
     "VideoIdea",
     "VideoProject",
     "VoiceConfiguration",
+    "VoiceConsent",
     "VoiceProfile",
     "WorkflowTransition",
     "YoutubeApiCache",

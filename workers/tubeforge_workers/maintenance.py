@@ -9,6 +9,7 @@ import uuid
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import asdict
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
@@ -421,7 +422,8 @@ def content_narration(project_id: str, redo: bool = False) -> str:
     data_dir = get_settings().resolved_data_dir
     with _tracked("content.narration", project_id=project_id), _research() as (db, _gateway, _fetcher):
         try:
-            result = run_narration(db, data_dir, uuid.UUID(project_id), redo=redo)
+            box = SecretBox(default_store(get_settings().env))
+            result = run_narration(db, data_dir, uuid.UUID(project_id), redo=redo, box=box)
         except PipelineError as exc:
             db.rollback()
             return _content_failed(db, "narration", project_id, f"/projects/{project_id}/voice", exc)
@@ -467,6 +469,33 @@ def recording(scene_id: str, file: str, user_id: str) -> str:
             staged.unlink(missing_ok=True)
         db.commit()
     return "take saved"
+
+
+def _similarity_threshold(db: Session) -> float:
+    from tubeforge.db.models import SystemSettings
+
+    row = db.get(SystemSettings, 1)
+    return float(((row.settings if row else None) or {}).get("voice_similarity_threshold", 0.75))
+
+
+def voice_verify(profile_id: str, consent_asset_id: str, token_id: str) -> str:
+    """voice.verify: the owner's consent — spoken code (local STT) and same speaker as the samples."""
+    from tubeforge_agents.voice_profiles import VoiceError, verify
+    from tubeforge_media.tts.engines import TtsError
+
+    settings = get_settings()
+    with _tracked("voice.verify", profile_id=profile_id), _deps() as (db, box, *_):
+        try:
+            consent = verify(
+                db, box, settings.resolved_data_dir, uuid.UUID(profile_id), uuid.UUID(consent_asset_id),
+                uuid.UUID(token_id), threshold=_similarity_threshold(db), now=datetime.now(UTC),
+            )  # fmt: skip
+        except (VoiceError, TtsError) as exc:
+            db.rollback()
+            progress.finish("FAILED", str(exc))
+            return "failed"
+        db.commit()
+    return str(consent.result)
 
 
 def scene_visual(scene_id: str, template_id: str, params: dict[str, Any]) -> str:
