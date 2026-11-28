@@ -19,7 +19,7 @@ from datetime import UTC, datetime, timedelta
 from decimal import Decimal
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Request
+from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -40,8 +40,9 @@ from tubeforge.api.errors import ProblemError, not_found, problem_doc
 from tubeforge.api.idempotency import Idempotency
 from tubeforge.api.v1.pipeline import JobProgressOut, job_out
 from tubeforge.api.v1.projects import Edit, QueuedOut, View, _audit, _project
+from tubeforge.assets import Rights, add_asset
 from tubeforge.db.ids import uuid7
-from tubeforge.db.models import JobProgress, Scene, Storyboard
+from tubeforge.db.models import AssetRights, Channel, JobProgress, Scene, Storyboard
 from tubeforge.queue import defer_in_transaction
 from tubeforge.research import forbidden
 
@@ -312,3 +313,109 @@ def change_scene_visual(
     idem.store(202, out.model_dump(mode="json"))
     db.commit()
     return out
+
+
+# ------------------------------------------------------------------ your own photos and clips
+MediaSource = Literal["OWN", "LICENSED", "CC0", "PUBLIC_DOMAIN"]
+MediaTemplate = Literal["ken_burns_photo", "owner_cam_frame", "screen_recording_frame", "map_highlight"]
+MEDIA_BODY = {
+    "requestBody": {
+        "required": True,
+        "description": "Your photo (PNG/JPEG/WebP ≤ 20 MB) or clip (MP4/WebM/MOV ≤ 150 MB) as the raw body.",
+        "content": {
+            m: {"schema": {"type": "string", "format": "binary"}}
+            for m in ("image/png", "image/jpeg", "image/webp", "video/mp4", "video/webm", "video/quicktime")
+        },
+    }
+}
+
+
+@router.post(
+    "/projects/{project_id}/scenes/{scene_id}/media",
+    response_model=QueuedOut,
+    status_code=202,
+    responses={**WRITE, 413: problem_doc("TOO_LARGE"), 415: problem_doc("UNSUPPORTED_TYPE")},
+    openapi_extra=MEDIA_BODY,
+)
+async def add_scene_media(
+    project_id: uuid.UUID,
+    scene_id: uuid.UUID,
+    request: Request,
+    db: Db,
+    p: Edit,
+    template_id: MediaTemplate,
+    source: MediaSource,
+    confirm: Annotated[bool, Query(description="You confirm the source and licence are true.")] = False,
+    caption: Annotated[str, Query(max_length=80)] = "",
+    licence_name: Annotated[str | None, Query(max_length=120)] = None,
+    licence_url: Annotated[str | None, Query(max_length=500, pattern=r"^https://")] = None,
+    source_url: Annotated[str | None, Query(max_length=500, pattern=r"^https://")] = None,
+    commercial_use_allowed: bool = True,
+    editorial_only: bool = False,
+    attribution_text: Annotated[str | None, Query(max_length=300)] = None,
+) -> Any:
+    """Your own (or licensed) photo or clip for one scene, with its rights record; a job draws the
+    scene from it. On a monetised channel the file must allow commercial use and not be editorial-only."""
+    from tubeforge_media import scene_media
+
+    if not confirm:
+        raise ProblemError(
+            422, "SCENE_INVALID", "Confirm the rights", "Tick the box to confirm where the file comes from."
+        )
+    if source == "LICENSED" and not licence_name:
+        raise ProblemError(
+            422, "SCENE_INVALID", "Which licence?", "Name the licence you bought or were given."
+        )
+    if source in ("CC0", "PUBLIC_DOMAIN") and not source_url:
+        raise ProblemError(
+            422, "SCENE_INVALID", "Where is it from?", "Give the https page you got the file from."
+        )
+    data = bytearray()
+    async for chunk in request.stream():
+        data += chunk
+        if len(data) > scene_media.MAX_VIDEO_BYTES:
+            raise ProblemError(413, "TOO_LARGE", "Too large", "Clips up to 150 MB, photos up to 20 MB.")
+    mime = scene_media.sniff(bytes(data))
+    if mime is None:
+        raise ProblemError(
+            415, "UNSUPPORTED_TYPE", "Not a photo or clip", "Use PNG, JPEG, WebP, MP4, WebM or MOV."
+        )
+    if mime in scene_media.IMAGE_TYPES and len(data) > scene_media.MAX_IMAGE_BYTES:
+        raise ProblemError(413, "TOO_LARGE", "Too large", "Photos up to 20 MB.")
+    project, board = _editable(db, project_id)
+    scene = db.get(Scene, scene_id)
+    if scene is None or scene.storyboard_id != board.id:
+        raise not_found("No such scene in the latest storyboard.")
+    channel = db.get_one(Channel, project.channel_id)
+    commercial = commercial_use_allowed if source == "LICENSED" else True
+    if channel.is_monetised and (not commercial or editorial_only):
+        why = "This channel is monetised: use files that allow commercial use and are not editorial-only."
+        raise ProblemError(409, "NOT_EDITABLE", "Not for a monetised channel", why)
+    basis, licence = {
+        "OWN": ("OWNER_CREATED", "Your own photo or footage"),
+        "LICENSED": ("STOCK_PAID_LICENCE", licence_name or ""),
+        "CC0": ("CC0", "CC0 1.0 (public domain dedication)"),
+        "PUBLIC_DOMAIN": ("PUBLIC_DOMAIN", "Public domain"),
+    }[source]
+    media = add_asset(
+        db, request.app.state.settings.resolved_data_dir, bytes(data), mime_type=mime,
+        kind="VIDEO_CLIP" if mime in scene_media.VIDEO_TYPES else "IMAGE",
+        origin={"OWN": "OWNER_UPLOAD", "LICENSED": "STOCK_MANUAL_IMPORT"}.get(source, "CC0_IMPORT"),
+        rights=Rights(
+            basis=basis, licence_name=licence, licence_url=licence_url, commercial_use_allowed=commercial,
+            attribution_required=bool(attribution_text), attribution_text=attribution_text or None,
+            source_url=source_url,
+            lineage={"use": "scene media", "scene_id": str(scene.id), "confirmed_by": str(p.user.id)},
+        ),
+        created_by=("USER", str(p.user.id)), channel_id=project.channel_id, project_id=project.id,
+    )  # fmt: skip
+    if editorial_only:
+        db.get_one(AssetRights, media.id).editorial_only = True
+    job = defer_in_transaction(
+        db, "media.scene_media", queue="heavy",
+        args={"scene_id": str(scene.id), "media_asset_id": str(media.id), "template_id": template_id,
+              "caption": caption},
+    )  # fmt: skip
+    _audit(request, db, p, "scene.media_added", project, scene=scene.position, source=source, kind=media.kind)
+    db.commit()
+    return QueuedOut(job_id=job)

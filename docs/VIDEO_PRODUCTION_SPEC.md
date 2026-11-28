@@ -115,6 +115,7 @@ Rules: any one template ≤ 40 % of a video's scenes, and the template sequence 
 - One **keyframe** per scene: 1920×1080 (long-form) or 1080×1920 (Short), text always ≥ 4.5:1 contrast and inside the picture. Motion (zooms, reveals, counters) is added by the renderer in Phase 9 from the same template id and parameters.
 - Every keyframe is stored as a PROCEDURAL asset with a SYSTEM_GENERATED rights record, so `scenes_have_rights_cleared_visuals` passes and nothing without rights can enter a render.
 - Charts and big numbers show only numbers found in the cited, supported research claims (checked in code); otherwise the scene gets a text template.
+- **Phase 8 step D3:** the 4 media templates draw from the owner's own or licensed photo, or from a frame 1 s into a clip (taken with ffmpeg; without ffmpeg a branded "your clip" card), using `tubeforge_media.scene_media`. The keyframe inherits the file's rights. Editorial-only or non-commercial files never pass `scenes_have_rights_cleared_visuals` on a monetised channel.
 
 ## 6. Voice options (ADR-0019)
 

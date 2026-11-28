@@ -129,7 +129,7 @@ Each phase lists its steps and **your part** for that module.
 | Step | Status |
 |---|---|
 | Storyboard, visual plan, 16 procedural templates, renderer | ✅ step B (2026-11-27): A12 storyboard, A13 visual plan checked in code, 12 drawn templates (4 need your media, step D), keyframes with rights, Storyboard and Visual Studio · your part: look through a storyboard and its pictures ⬜ |
-| Asset library, rights forms, manual licensed import | 🟡 library with rights records and downloads ✅ (step A); rights form and manual import in step D |
+| Asset library, rights forms, manual licensed import | ✅ library (step A); rights form for your own/licensed/CC0/public-domain photos and clips per scene, licence proof (step D3, 2026-11-28) |
 | Pexels/Pixabay free adapters (off by default) | ⬜ |
 | Paid stock | ⛔ interface only, disabled (paid) |
 | Voice: recorder, Kokoro and Piper TTS with licence registry | ✅ step C (2026-11-28): Voiceover Studio, 24 registry voices in all 5 languages, own TTS environment, recordings cleaned, Use this narration · your part: listen and confirm a narration; listen to the Urdu voices ⬜ · open question: Urdu voices' dataset licences |

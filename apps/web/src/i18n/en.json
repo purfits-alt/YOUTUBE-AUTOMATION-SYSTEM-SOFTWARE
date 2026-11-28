@@ -1678,7 +1678,30 @@
       "right_items": "Right points",
       "part": "Part",
       "total": "Of"
-    }
+    },
+    "withMedia": "{label} (your photo or clip)",
+    "mediaTitle": "Your photo or clip, with its rights",
+    "mediaSource": "Where is it from?",
+    "mediaSources": {
+      "OWN": "I took or made it myself",
+      "LICENSED": "I have a licence for it (bought or given)",
+      "CC0": "CC0 (free, no rights reserved)",
+      "PUBLIC_DOMAIN": "Public domain"
+    },
+    "licenceName": "Licence name (as on your receipt)",
+    "licenceUrl": "Licence page (optional)",
+    "commercialAllowed": "The licence allows commercial use (needed on a monetised channel)",
+    "sourceUrl": "The page you got it from",
+    "credit": "Credit text, if the licence asks for one",
+    "caption": "Caption on screen (optional)",
+    "mediaConfirm": {
+      "OWN": "I took or made this myself.",
+      "LICENSED": "I have this licence and can show proof (add it in the Asset Library).",
+      "CC0": "This file is CC0 at the page above.",
+      "PUBLIC_DOMAIN": "This file is in the public domain at the page above."
+    },
+    "pickMedia": "Choose the file (photo: PNG, JPEG, WebP; clip: MP4, WebM, MOV)",
+    "mediaQueued": "Your file is saved with its rights; the scene is being drawn from it."
   },
   "voicePage": {
     "settings": "How this channel is narrated",

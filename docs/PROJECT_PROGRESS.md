@@ -1043,6 +1043,19 @@ Both are done (see below). Decision: an existing channel takes a blueprint by **
   - *Owner part:* record voice samples and consent; optional free Pexels/Pixabay keys.
 - **Free-tier check:** introduces no paid dependency ✔. Kokoro is Apache-2.0, OpenVoice and Chatterbox are MIT, and Piper voices are checked per licence. Paid stock stays disabled, with budget 0.
 
+**Phase 8 step D3 done (2026-11-28): your own photos and clips in scenes, and licensed imports with proof.**
+- **Visual Studio › Change the picture:** the 4 media templates (Photo pan, Your camera, Screen recording, Map) now open **Your photo or clip, with its rights**. You choose:
+  - **my own;**
+  - **licensed**, with the licence name, page and commercial-use flag;
+  - **CC0 or public domain**, with the page you got it from.
+
+  Then add a credit and a caption, confirm, and pick the file. The scene is drawn from it with your brand.
+- **Files:** photos (PNG/JPEG/WebP ≤ 20 MB) are decoded safely. For clips (MP4/WebM/MOV ≤ 150 MB), the keyframe is a frame from 1 s in (ffmpeg; without it a branded card until Phase 9).
+- **Rights:** every file gets its rights record, and the scene's picture inherits it. On a monetised channel, non-commercial or editorial-only files are refused at upload, and also by the check before the voice-over.
+- **Licence proof:** `POST /assets/{id}/licence-proof` keeps your receipt or licence PDF with the rights record (marked verified by you).
+- **Tests:** Python: 9 drawing tests (each media template × both sizes, contrast, the photo visible, the clip card, bad files) and the upload API (confirm, licence name, file type, own photo → scene with inherited rights, non-commercial clip allowed then refused when monetised, the guard refuses it too, proof saved). Vitest: the media form.
+- Free-tier check: introduces no paid dependency ✔.
+
 **Phase 8 step D2 done (2026-11-28): background music library (owner request).**
 - **Voiceover Studio › Background music:** every track needs a licence.
   - **TubeForge-made beds:** original music made in code for a mood (Calm documentary, Inspiring, Upbeat, Suspense, Neutral). About −18 dBFS with fades, so it sits under a voice. Commercial use OK.

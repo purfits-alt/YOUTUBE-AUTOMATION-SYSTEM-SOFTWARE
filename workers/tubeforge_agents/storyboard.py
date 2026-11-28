@@ -688,3 +688,64 @@ def redraw_scene(
     )
     db.flush()
     return scene
+
+
+# ------------------------------------------------------------------ the owner's own photos and clips
+def attach_media(
+    db: Session,
+    data_dir: Path,
+    scene_id: uuid.UUID,
+    media_asset_id: uuid.UUID,
+    template_id: str,
+    caption: str = "",
+) -> Scene:
+    """Use the owner's own (or licensed) photo/clip for a scene (job ``media.scene_media``): the
+    keyframe is drawn from it and inherits its rights (licence, commercial flag, credit)."""
+    from tubeforge_media import scene_media
+
+    from tubeforge.assets import read_blob, usable
+    from tubeforge.db.models import AssetRights, MediaAsset
+
+    scene = db.get_one(Scene, scene_id)
+    board = db.get_one(Storyboard, scene.storyboard_id)
+    project = db.get_one(VideoProject, board.project_id)
+    if project.state not in OWNER_EDIT_STATES:
+        raise SceneEditError(f"Scenes cannot be changed while the project is {project.state}.")
+    media = db.get_one(MediaAsset, media_asset_id)
+    rights = usable(db, media)
+    if rights is None:
+        raise SceneEditError("That file has no rights record, so it cannot be used.")
+    data = read_blob(data_dir, media)
+    try:
+        if media.kind == "VIDEO_CLIP":
+            picture = scene_media.video_frame(
+                data, "." + (media.mime_type.split("/")[-1].replace("quicktime", "mov"))
+            )
+        else:
+            picture = scene_media.decode_image(data)
+        channel = db.get_one(Channel, project.channel_id)
+        frame = scene_media.render(template_id, picture, channel_brand(db, channel), project.format, caption)
+    except scene_media.MediaError as exc:
+        raise SceneEditError(str(exc)) from exc
+    progress.report(70, f"Drawing scene {scene.position} from your file")
+    key = add_asset(
+        db, data_dir, png(frame.image), mime_type="image/png", kind="IMAGE", origin="PROCEDURAL",
+        rights=Rights(
+            basis=rights.rights_basis, licence_name=rights.licence_name, licence_url=rights.licence_url,
+            commercial_use_allowed=rights.commercial_use_allowed,
+            attribution_required=rights.attribution_required, attribution_text=rights.attribution_text,
+            source_provider=rights.source_provider, source_url=rights.source_url,
+            lineage={"renderer": RENDERER, "derived_from": str(media.id), "template_id": template_id,
+                     "scene_id": str(scene.id)},
+        ),
+        created_by=("SYSTEM", RENDERER), channel_id=project.channel_id, project_id=project.id,
+        width=frame.image.width, height=frame.image.height,
+    )  # fmt: skip
+    if rights.editorial_only:
+        db.get_one(AssetRights, key.id).editorial_only = True
+    scene.treatment = "OWNER_MEDIA"
+    scene.template_id = template_id
+    scene.template_params = {"media_asset_id": str(media.id), "caption": caption, "_why": "your own media"}
+    scene.visual_asset_id = key.id
+    db.flush()
+    return scene

@@ -1132,6 +1132,17 @@ export const contentHandlers: HttpHandler[] = [
     };
     return HttpResponse.json(content.storyboard);
   }),
+  http.post("/api/v1/projects/:id/scenes/:sceneId/media", ({ params, request }) => {
+    const q = new URL(request.url).searchParams;
+    if (q.get("confirm") !== "true")
+      return problem(422, "SCENE_INVALID", "Tick the box to confirm where the file comes from.");
+    content.sceneRequests.push({
+      scene: String(params.sceneId),
+      template_id: q.get("template_id") ?? "",
+      params: Object.fromEntries(q.entries()),
+    });
+    return HttpResponse.json({ job_id: 91, transition_id: null, status: "QUEUED" }, { status: 202 });
+  }),
   http.put("/api/v1/projects/:id/scenes/:sceneId/visual", async ({ params, request }) => {
     const body = (await request.json()) as { template_id: string; params: Record<string, unknown> };
     if (TEMPLATES.find((x) => x.id === body.template_id)?.needs_media)

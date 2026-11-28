@@ -383,11 +383,25 @@ describe("Storyboard and Visual Studio (Phase 8 step B)", () => {
     const second = screen.getByTestId("visual-2");
     fireEvent.click(within(second).getByRole("button", { name: "Change the picture" }));
     const form = within(second).getByRole("form", { name: "Change the picture of scene 2" });
-    const photo = within(form).getByRole("option", { name: /Photo pan \(needs your own media/ });
-    expect(photo).toBeDisabled();
-    fireEvent.change(within(form).getByLabelText("Template"), { target: { value: "kinetic_title" } });
-    fireEvent.change(within(form).getByLabelText("Text"), { target: { value: "Repair time" } });
-    fireEvent.click(within(form).getByRole("button", { name: "Draw it" }));
+    // Your own photo (Phase 8 D3): the photo templates open the rights form.
+    fireEvent.change(within(form).getByLabelText("Template"), { target: { value: "ken_burns_photo" } });
+    const media = within(form).getByTestId("media-upload");
+    const pick = within(media).getByLabelText(/Choose the file/);
+    expect(pick).toBeDisabled();
+    fireEvent.click(within(media).getByLabelText("I took or made this myself."));
+    fireEvent.change(pick, {
+      target: { files: [new File(["\xff\xd8\xff"], "valley.jpg", { type: "image/jpeg" })] },
+    });
+    expect(await screen.findByText(/Your file is saved with its rights/)).toBeInTheDocument();
+    expect(content.sceneRequests).toContainEqual(
+      expect.objectContaining({ scene: "sc-2", template_id: "ken_burns_photo" }) as unknown,
+    );
+    content.sceneRequests = [];
+    fireEvent.click(within(second).getByRole("button", { name: "Change the picture" }));
+    const form2 = within(second).getByRole("form", { name: "Change the picture of scene 2" });
+    fireEvent.change(within(form2).getByLabelText("Template"), { target: { value: "kinetic_title" } });
+    fireEvent.change(within(form2).getByLabelText("Text"), { target: { value: "Repair time" } });
+    fireEvent.click(within(form2).getByRole("button", { name: "Draw it" }));
     expect(await screen.findByText("Scene 2 is being drawn again.")).toBeInTheDocument();
     expect(content.sceneRequests).toEqual([
       { scene: "sc-2", template_id: "kinetic_title", params: { text: "Repair time" } },

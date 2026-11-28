@@ -346,6 +346,13 @@ Legend: **Perm** = permission code (OAUTH_SECURITY §3) · 🔁 = `Idempotency-K
 | POST | `/voice-profiles/{id}/commands/{cmd}` | `disable, enable` | `voice.profile` |
 | DELETE | `/voice-profiles/{id}` 🔐 | → DELETED + purge job | `voice.profile` |
 
+### 4.8a Your own photos and clips (Phase 8 step D3)
+
+| Method | Path | Request → Response | Perm |
+|---|---|---|---|
+| POST | `/projects/{id}/scenes/{scene_id}/media?template_id&source&confirm&caption&licence_name&licence_url&source_url&commercial_use_allowed&editorial_only&attribution_text` ⚙ | raw photo (PNG/JPEG/WebP ≤ 20 MB) or clip (MP4/WebM/MOV ≤ 150 MB) for a media template (`ken_burns_photo`, `owner_cam_frame`, `screen_recording_frame`, `map_highlight`); `source` OWN / LICENSED (needs the licence name) / CC0 / PUBLIC_DOMAIN (need the source page); the file gets its rights record; on a monetised channel a non-commercial or editorial-only file is refused (409); 202 → job `media.scene_media` draws the scene, the keyframe inherits the file's rights | `content.edit` |
+| POST | `/assets/{id}/licence-proof` | raw PDF/PNG/JPEG ≤ 10 MB → a `LICENCE_PROOF` asset linked as `asset_rights.proof_asset_id`, rights marked verified by you | `asset.edit` |
+
 ### 4.9a Background music (Phase 8 step D)
 
 | Method | Path | Request → Response | Perm |

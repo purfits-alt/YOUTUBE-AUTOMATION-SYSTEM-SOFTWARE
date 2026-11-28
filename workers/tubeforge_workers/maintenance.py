@@ -521,6 +521,22 @@ def music_bed(mood: str, seconds: int = 90) -> str:
     return f"{mood} bed, {seconds} s"
 
 
+def scene_media(scene_id: str, media_asset_id: str, template_id: str, caption: str = "") -> str:
+    """media.scene_media: a scene drawn from the owner's own (or licensed) photo or clip."""
+    from tubeforge_agents.storyboard import SceneEditError, attach_media
+
+    data_dir = get_settings().resolved_data_dir
+    with _tracked("media.scene_media", scene_id=scene_id), _deps() as (db, *_):
+        try:
+            attach_media(db, data_dir, uuid.UUID(scene_id), uuid.UUID(media_asset_id), template_id, caption)
+        except SceneEditError as exc:
+            db.rollback()
+            progress.finish("FAILED", str(exc))
+            return "refused"
+        db.commit()
+    return "scene drawn from your file"
+
+
 def scene_visual(scene_id: str, template_id: str, params: dict[str, Any]) -> str:
     """media.scene_visual: redraw one scene with the template and text the owner chose."""
     from tubeforge_agents.storyboard import SceneEditError, redraw_scene

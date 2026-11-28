@@ -423,6 +423,25 @@ def download_asset(asset_id: uuid.UUID, request: Request, db: Db, p: View) -> Fi
     return FileResponse(path, media_type=asset.mime_type, filename=_filename(db, asset))
 
 
+def asset_out(a: MediaAsset, r: AssetRights | None) -> AssetOut:
+    return AssetOut(
+        id=a.id,
+        channel_id=a.channel_id,
+        project_id=a.project_id,
+        kind=a.kind,
+        origin=a.origin,
+        mime_type=a.mime_type,
+        size_bytes=a.size_bytes,
+        width=a.width,
+        height=a.height,
+        created_at=a.created_at,
+        rights_basis=r.rights_basis if r else None,
+        licence=r.licence_name if r else None,
+        commercial_use_allowed=r.commercial_use_allowed if r else None,
+        download_url=f"/api/v1/assets/{a.id}/download" if r and not a.quarantined else None,
+    )
+
+
 @router.get("/assets", response_model=Page[AssetOut])
 def list_assets(
     db: Db,
@@ -447,23 +466,58 @@ def list_assets(
     rows = list(db.execute(stmt.limit(n + 1)).all())
     more = len(rows) > n
     rows = rows[:n]
-    items = [
-        AssetOut(
-            id=a.id,
-            channel_id=a.channel_id,
-            project_id=a.project_id,
-            kind=a.kind,
-            origin=a.origin,
-            mime_type=a.mime_type,
-            size_bytes=a.size_bytes,
-            width=a.width,
-            height=a.height,
-            created_at=a.created_at,
-            rights_basis=r.rights_basis if r else None,
-            licence=r.licence_name if r else None,
-            commercial_use_allowed=r.commercial_use_allowed if r else None,
-            download_url=f"/api/v1/assets/{a.id}/download" if r and not a.quarantined else None,
-        )
-        for a, r in rows
-    ]
+    items = [asset_out(a, r) for a, r in rows]
     return Page[AssetOut](items=items, next_cursor=f"c{rows[-1][0].id.int}" if more and rows else None)
+
+
+@router.post(
+    "/assets/{asset_id}/licence-proof",
+    response_model=AssetOut,
+    responses=WRITE,
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "description": "Proof of the licence (receipt, licence PDF or screenshot), raw body, ≤ 10 MB.",
+            "content": {
+                m: {"schema": {"type": "string", "format": "binary"}}
+                for m in ("application/pdf", "image/png", "image/jpeg")
+            },
+        }
+    },
+)
+async def add_licence_proof(asset_id: uuid.UUID, request: Request, db: Db, p: Edit) -> AssetOut:
+    """Keep the proof of a licensed file with its rights record (manual licensed import)."""
+    asset = db.get(MediaAsset, asset_id)
+    rights = usable(db, asset) if asset else None
+    if asset is None or rights is None:
+        raise not_found("No such file with a rights record.")
+    data = bytearray()
+    async for chunk in request.stream():
+        data += chunk
+        if len(data) > 10 * 1024 * 1024:
+            raise ProblemError(413, "TOO_LARGE", "File too large", "The proof must be 10 MB or smaller.")
+    mime = "application/pdf" if bytes(data[:5]) == b"%PDF-" else _sniff(bytes(data))
+    if mime not in ("application/pdf", "image/png", "image/jpeg"):
+        raise ProblemError(415, "UNSUPPORTED_TYPE", "Not a PDF or picture", "Send a PDF, PNG or JPEG.")
+    from tubeforge.assets import write_blob
+    from tubeforge.db.ids import uuid7
+
+    sha, _ = write_blob(_data_dir(request), bytes(data), mime)
+    proof = MediaAsset(
+        id=uuid7(), channel_id=asset.channel_id, project_id=asset.project_id, kind="LICENCE_PROOF",
+        mime_type=mime, size_bytes=len(data), sha256=sha, origin="OWNER_UPLOAD", retention_class="MASTER",
+        created_by_type="USER", created_by_id=str(p.user.id),
+    )  # fmt: skip
+    db.add(proof)
+    db.flush()
+    rights.proof_asset_id = proof.id
+    rights.verified_by, rights.verified_at = p.user.id, datetime.now(UTC)
+    record(
+        db,
+        actor=p.actor,
+        action="asset.licence_proof_added",
+        entity_type="media_asset",
+        entity_id=str(asset.id),
+    )
+    db.commit()
+    return asset_out(asset, rights)

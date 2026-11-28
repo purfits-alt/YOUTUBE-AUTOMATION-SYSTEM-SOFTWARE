@@ -27,6 +27,10 @@ EXTENSIONS: dict[str, str] = {
     "audio/wav": "wav",
     "audio/mpeg": "mp3",
     "audio/ogg": "ogg",
+    "video/mp4": "mp4",
+    "video/webm": "webm",
+    "video/quicktime": "mov",
+    "application/pdf": "pdf",
     "application/x-tubeforge-sealed": "sealed",  # encrypted voice samples (ADR-0019); never served
 }
 
