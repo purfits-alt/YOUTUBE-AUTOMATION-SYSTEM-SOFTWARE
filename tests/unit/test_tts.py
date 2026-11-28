@@ -136,3 +136,20 @@ def test_every_tubeforge_language_has_licensed_voices_and_credits_are_kept(tmp_p
     assert davefx is not None and "--speaker" not in engines.command(
         davefx_dir := tmp_path, davefx, davefx_dir, davefx_dir, 1.0
     )
+
+
+def test_consent_code_is_heard_in_digits_or_words_and_voices_are_compared() -> None:
+    from tubeforge_media.tts import clone
+
+    assert clone.spoken_digits("My code is four 7, one nine - 2 0 three eight.") == "47192038"
+    assert clone.code_matches("I am Sam. My code is 4 7 1 9, 2 0 3 8.", "47192038")
+    assert not clone.code_matches("My code is 4 7 1 9.", "47192038")
+    a = clone.Embedding((1.0, 0.0, 0.5), (1, 3, 1))
+    assert clone.Embedding.from_bytes(a.to_bytes()) == a
+    assert round(clone.similarity(a, a), 6) == 1.0
+    assert clone.similarity(a, clone.Embedding((0.0, 1.0, 0.0), (1, 3, 1))) == 0.0
+    engine = registry.clone_engine()
+    assert "MIT" in engine.licence and any("74a1d147" in p for p in engine.no_deps_packages)
+    assert {f.name for f in engine.files} >= {"openvoice/checkpoint.pth", "whisper-tiny/model.bin"}
+    assert {s for s in registry.styles()} >= {"NONE", "NATURE_DOCUMENTARY"}
+    assert registry.style("unknown").id == "NONE"

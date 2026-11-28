@@ -475,47 +475,61 @@ function SceneVisual({
                   onChange={(e) => start(e.target.value)}
                 >
                   {templates.map((x) => (
-                    <option key={x.id} value={x.id} disabled={x.needs_media}>
-                      {x.needs_media ? t("visualsPage.later", { label: x.label }) : x.label}
+                    <option key={x.id} value={x.id}>
+                      {x.needs_media ? t("visualsPage.withMedia", { label: x.label }) : x.label}
                     </option>
                   ))}
                 </select>
               </label>
               {template && <p className="text-xs text-muted">{template.use_for}</p>}
-              {fields.map(([name, f]) => {
-                const kind = kindOf(f);
-                const label = hasKey(`visualsPage.field.${name}`) ? t(`visualsPage.field.${name}`) : name;
-                return (
-                  <label key={name} className="block">
-                    <span className="font-medium">{label}</span>
-                    {kind === "lines" ? (
-                      <textarea
-                        className={`${inputCls} mt-1 min-h-16`}
-                        value={values[name] ?? ""}
-                        onChange={(e) => setValues({ ...values, [name]: e.target.value })}
-                      />
-                    ) : (
-                      <input
-                        className={`${inputCls} mt-1`}
-                        inputMode={kind === "text" ? undefined : "decimal"}
-                        value={values[name] ?? ""}
-                        maxLength={f.maxLength}
-                        onChange={(e) => setValues({ ...values, [name]: e.target.value })}
-                      />
-                    )}
-                    {kind === "lines" && (
-                      <span className="text-xs text-muted">{t("visualsPage.onePerLine")}</span>
-                    )}
-                    {kind === "numbers" && (
-                      <span className="text-xs text-muted">{t("visualsPage.commaNumbers")}</span>
-                    )}
-                  </label>
-                );
-              })}
+              {template?.needs_media && (
+                <MediaUpload
+                  projectId={projectId}
+                  sceneId={scene.id}
+                  templateId={templateId}
+                  onDone={() => {
+                    setOpen(false);
+                    onQueued();
+                  }}
+                />
+              )}
+              {!template?.needs_media &&
+                fields.map(([name, f]) => {
+                  const kind = kindOf(f);
+                  const label = hasKey(`visualsPage.field.${name}`) ? t(`visualsPage.field.${name}`) : name;
+                  return (
+                    <label key={name} className="block">
+                      <span className="font-medium">{label}</span>
+                      {kind === "lines" ? (
+                        <textarea
+                          className={`${inputCls} mt-1 min-h-16`}
+                          value={values[name] ?? ""}
+                          onChange={(e) => setValues({ ...values, [name]: e.target.value })}
+                        />
+                      ) : (
+                        <input
+                          className={`${inputCls} mt-1`}
+                          inputMode={kind === "text" ? undefined : "decimal"}
+                          value={values[name] ?? ""}
+                          maxLength={f.maxLength}
+                          onChange={(e) => setValues({ ...values, [name]: e.target.value })}
+                        />
+                      )}
+                      {kind === "lines" && (
+                        <span className="text-xs text-muted">{t("visualsPage.onePerLine")}</span>
+                      )}
+                      {kind === "numbers" && (
+                        <span className="text-xs text-muted">{t("visualsPage.commaNumbers")}</span>
+                      )}
+                    </label>
+                  );
+                })}
               <div className="flex gap-2">
-                <Button type="submit" variant="primary">
-                  {t("visualsPage.draw")}
-                </Button>
+                {!template?.needs_media && (
+                  <Button type="submit" variant="primary">
+                    {t("visualsPage.draw")}
+                  </Button>
+                )}
                 <Button onClick={() => setOpen(false)}>{t("confirm.cancel")}</Button>
               </div>
             </form>
@@ -523,6 +537,154 @@ function SceneVisual({
         </div>
       </div>
     </Card>
+  );
+}
+
+type MediaSource = "OWN" | "LICENSED" | "CC0" | "PUBLIC_DOMAIN";
+type MediaTemplate = "ken_burns_photo" | "owner_cam_frame" | "screen_recording_frame" | "map_highlight";
+
+/** Your own (or licensed) photo or clip for one scene, with its rights record (Phase 8 step D3). */
+function MediaUpload({
+  projectId,
+  sceneId,
+  templateId,
+  onDone,
+}: {
+  projectId: string;
+  sceneId: string;
+  templateId: string;
+  onDone: () => void;
+}) {
+  const toast = useToast();
+  const [source, setSource] = useState<MediaSource>("OWN");
+  const [caption, setCaption] = useState("");
+  const [licence, setLicence] = useState("");
+  const [licenceUrl, setLicenceUrl] = useState("");
+  const [sourceUrl, setSourceUrl] = useState("");
+  const [commercial, setCommercial] = useState(true);
+  const [credit, setCredit] = useState("");
+  const [confirm, setConfirm] = useState(false);
+  const send = async (file: File) => {
+    try {
+      await call(() =>
+        api.POST("/api/v1/projects/{project_id}/scenes/{scene_id}/media", {
+          params: {
+            path: { project_id: projectId, scene_id: sceneId },
+            query: {
+              template_id: templateId as MediaTemplate,
+              source,
+              confirm,
+              caption,
+              ...(source === "LICENSED" ? { licence_name: licence, commercial_use_allowed: commercial } : {}),
+              ...(licenceUrl.trim() ? { licence_url: licenceUrl.trim() } : {}),
+              ...(sourceUrl.trim() ? { source_url: sourceUrl.trim() } : {}),
+              ...(credit.trim() ? { attribution_text: credit.trim() } : {}),
+            },
+          },
+          headers: { "Content-Type": file.type || "image/jpeg" },
+          body: file as unknown as string,
+          bodySerializer: (b: unknown) => b as BodyInit,
+        }),
+      );
+      toast(t("visualsPage.mediaQueued"));
+      onDone();
+    } catch (e) {
+      toast(problemText(e), "danger");
+    }
+  };
+  return (
+    <fieldset className="space-y-2" data-testid="media-upload">
+      <legend className="font-medium">{t("visualsPage.mediaTitle")}</legend>
+      <label className="block">
+        <span>{t("visualsPage.mediaSource")}</span>
+        <select
+          className={`${inputCls} mt-1`}
+          value={source}
+          onChange={(e) => setSource(e.target.value as MediaSource)}
+        >
+          {(["OWN", "LICENSED", "CC0", "PUBLIC_DOMAIN"] as const).map((x) => (
+            <option key={x} value={x}>
+              {t(`visualsPage.mediaSources.${x}`)}
+            </option>
+          ))}
+        </select>
+      </label>
+      {source === "LICENSED" && (
+        <>
+          <label className="block">
+            <span>{t("visualsPage.licenceName")}</span>
+            <input
+              className={`${inputCls} mt-1`}
+              value={licence}
+              maxLength={120}
+              onChange={(e) => setLicence(e.target.value)}
+            />
+          </label>
+          <label className="block">
+            <span>{t("visualsPage.licenceUrl")}</span>
+            <input
+              className={`${inputCls} mt-1`}
+              value={licenceUrl}
+              placeholder="https://"
+              onChange={(e) => setLicenceUrl(e.target.value)}
+            />
+          </label>
+          <label className="flex items-center gap-2">
+            <input type="checkbox" checked={commercial} onChange={(e) => setCommercial(e.target.checked)} />
+            <span>{t("visualsPage.commercialAllowed")}</span>
+          </label>
+        </>
+      )}
+      {(source === "CC0" || source === "PUBLIC_DOMAIN") && (
+        <label className="block">
+          <span>{t("visualsPage.sourceUrl")}</span>
+          <input
+            className={`${inputCls} mt-1`}
+            value={sourceUrl}
+            placeholder="https://"
+            onChange={(e) => setSourceUrl(e.target.value)}
+          />
+        </label>
+      )}
+      {source !== "OWN" && (
+        <label className="block">
+          <span>{t("visualsPage.credit")}</span>
+          <input
+            className={`${inputCls} mt-1`}
+            value={credit}
+            maxLength={300}
+            onChange={(e) => setCredit(e.target.value)}
+          />
+        </label>
+      )}
+      <label className="block">
+        <span>{t("visualsPage.caption")}</span>
+        <input
+          className={`${inputCls} mt-1`}
+          value={caption}
+          maxLength={80}
+          onChange={(e) => setCaption(e.target.value)}
+        />
+      </label>
+      <label className="flex items-start gap-2">
+        <input type="checkbox" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} />
+        <span>{t(`visualsPage.mediaConfirm.${source}`)}</span>
+      </label>
+      <label className="block">
+        <span className="text-accent underline">{t("visualsPage.pickMedia")}</span>
+        <input
+          type="file"
+          accept="image/png,image/jpeg,image/webp,video/mp4,video/webm,video/quicktime"
+          className="sr-only"
+          disabled={!confirm}
+          onChange={(e) => {
+            const file = e.target.files?.[0];
+            if (file) void send(file);
+            e.target.value = "";
+          }}
+        />
+      </label>
+    </fieldset>
   );
 }
 

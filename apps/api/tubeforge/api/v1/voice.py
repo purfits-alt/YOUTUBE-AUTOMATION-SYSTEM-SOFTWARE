@@ -46,6 +46,7 @@ from tubeforge.db.models import (
     Scene,
     Storyboard,
     VoiceConfiguration,
+    VoiceProfile,
 )
 from tubeforge.queue import defer_in_transaction
 
@@ -57,7 +58,15 @@ WRITE: dict[int | str, dict[str, Any]] = {
     415: problem_doc("UNSUPPORTED_TYPE: send a 16-bit WAV"),
     422: problem_doc("VOICE_INVALID / VALIDATION_ERROR / IDEMPOTENCY_MISMATCH"),
 }
-Source = Literal["OWNER_RECORDING", "TTS"]
+Source = Literal["OWNER_RECORDING", "TTS", "OWNER_CLONE"]
+
+
+class StyleOut(BaseModel):
+    id: str
+    label: str
+    speed: float
+    pause_s: float
+    tip: str = Field(description="How to read it yourself in this style.")
 
 
 class VoiceOut(BaseModel):
@@ -85,13 +94,20 @@ class VoiceSettingsOut(BaseModel):
     saved: bool = Field(description="False: TubeForge's default (you have not chosen yet).")
     blocked: str | None
     voices: list[VoiceOut]
+    style: str = Field(description="The narration style preset (NONE = natural).")
+    styles: list[StyleOut]
+    voice_profile_id: uuid.UUID | None = Field(description="Your voice profile, when the clone narrates.")
     job: JobProgressOut | None
 
 
 class VoiceSettingsIn(BaseModel):
     source: Source
-    voice_id: Annotated[str, Field(max_length=80)] | None = None
+    voice_id: Annotated[str, Field(max_length=80)] | None = Field(
+        default=None, description="The TubeForge voice (for your clone: the voice it starts from)."
+    )
+    voice_profile_id: uuid.UUID | None = None
     speaking_rate: Annotated[float, Field(ge=0.8, le=1.2)] = 1.0
+    style: Annotated[str, Field(max_length=40)] = "NONE"
 
 
 class PreviewIn(BaseModel):
@@ -169,7 +185,7 @@ def _voice_out(
 def voice_settings_out(db: Session, request: Request, channel: Channel) -> VoiceSettingsOut:
     language = nar.channel_language(channel)
     accepted = nar.accepted_voices(db)
-    choice = nar.voice_choice(db, channel)
+    choice = nar.voice_choice(db, channel, _data_dir(request))
     monetised = bool(channel.is_monetised)
     voices = [
         _voice_out(db, _data_dir(request), v, language=language, monetised=monetised, accepted=accepted)
@@ -180,12 +196,18 @@ def voice_settings_out(db: Session, request: Request, channel: Channel) -> Voice
         channel_id=channel.id,
         language=language,
         monetised=bool(channel.is_monetised),
-        source="TTS" if choice.source == "TTS" else "OWNER_RECORDING",
+        source=choice.source,  # TTS | OWNER_RECORDING | OWNER_CLONE
         voice_id=choice.voice.id if choice.voice else None,
         speaking_rate=choice.speed,
         saved=choice.saved,
         blocked=choice.blocked,
         voices=voices,
+        style=choice.style.id,
+        styles=[
+            StyleOut(id=s.id, label=s.label, speed=s.speed, pause_s=s.pause_s, tip=s.tip)
+            for s in registry.styles().values()
+        ],
+        voice_profile_id=choice.profile_id,
         job=_recent_job(db, JobProgress.entity_id == channel.id, ("media.voice_preview",)),
     )
 
@@ -204,7 +226,15 @@ def put_voice(channel_id: uuid.UUID, body: VoiceSettingsIn, request: Request, db
     channel = get_channel(db, channel_id, lock=True)
     language = nar.channel_language(channel)
     voice = None
-    if body.source == "TTS":
+    if body.style not in registry.styles():
+        raise ProblemError(422, "VOICE_INVALID", "Unknown style", "Choose one of the listed styles.")
+    profile = None
+    if body.source == "OWNER_CLONE":
+        profile = db.get(VoiceProfile, body.voice_profile_id) if body.voice_profile_id else None
+        if profile is None or profile.owner_user_id != p.user.id or profile.state != "READY":
+            not_ready = "Your voice profile must be READY (samples and consent checked) first."
+            raise ProblemError(409, "VOICE_BLOCKED", "Voice not ready", not_ready)
+    if body.source in ("TTS", "OWNER_CLONE"):
         voice = registry.get(body.voice_id or "")
         if voice is None:
             raise ProblemError(422, "VOICE_INVALID", "Pick a voice", "Choose one of the listed voices.")
@@ -227,9 +257,13 @@ def put_voice(channel_id: uuid.UUID, body: VoiceSettingsIn, request: Request, db
     row.source = body.source
     row.tts_voice_id = voice.id if voice else None
     row.tts_provider_code = voice.engine if voice else None
+    row.voice_profile_id = profile.id if profile else None
+    row.clone_mode = "CONVERTER" if profile else None
     row.speaking_rate = Decimal(str(round(body.speaking_rate, 2)))
+    row.style = None if body.style == "NONE" else body.style
     db.flush()
-    details = {"source": body.source, "voice_id": row.tts_voice_id, "speaking_rate": body.speaking_rate}
+    details = {"source": body.source, "voice_id": row.tts_voice_id, "speaking_rate": body.speaking_rate,
+               "style": body.style, "voice_profile_id": str(profile.id) if profile else None}  # fmt: skip
     record(db, actor=p.actor, action="voice.config_saved", entity_type="channel", entity_id=str(channel.id),
            details=details)  # fmt: skip
     out = voice_settings_out(db, request, channel)

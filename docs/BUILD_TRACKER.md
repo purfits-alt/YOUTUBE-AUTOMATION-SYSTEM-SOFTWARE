@@ -129,12 +129,12 @@ Each phase lists its steps and **your part** for that module.
 | Step | Status |
 |---|---|
 | Storyboard, visual plan, 16 procedural templates, renderer | ✅ step B (2026-11-27): A12 storyboard, A13 visual plan checked in code, 12 drawn templates (4 need your media, step D), keyframes with rights, Storyboard and Visual Studio · your part: look through a storyboard and its pictures ⬜ |
-| Asset library, rights forms, manual licensed import | 🟡 library with rights records and downloads ✅ (step A); rights form and manual import in step D |
+| Asset library, rights forms, manual licensed import | ✅ library (step A); rights form for your own/licensed/CC0/public-domain photos and clips per scene, licence proof (step D3, 2026-11-28) |
 | Pexels/Pixabay free adapters (off by default) | ⬜ |
 | Paid stock | ⛔ interface only, disabled (paid) |
 | Voice: recorder, Kokoro and Piper TTS with licence registry | ✅ step C (2026-11-28): Voiceover Studio, 24 registry voices in all 5 languages, own TTS environment, recordings cleaned, Use this narration · your part: listen and confirm a narration; listen to the Urdu voices ⬜ · open question: Urdu voices' dataset licences |
-| Background music library (owner request 2026-11-28): your music, YouTube Audio Library imports with licence, CC0, TubeForge-made beds; moods; mixed under the narration in Phase 9 | ⬜ step D (library), Phase 9 (mix) |
-| Own-voice clone with live consent (owner's voice only) | ⬜ step D. Owner request 2026-11-28: a My voice section in the Voiceover Studio and narration styles such as Nature documentary (never imitating a real narrator) |
+| Background music library (owner request 2026-11-28): your music, YouTube Audio Library imports with licence, CC0, TubeForge-made beds; moods; mixed under the narration in Phase 9 | ✅ step D2 (2026-11-28) library and choice per video · Phase 9 (mix) ⬜ · your part: make or import a track and choose it ⬜ |
+| Own-voice clone with live consent (owner's voice only) | ✅ step D1 (2026-11-28): My voice (live samples, consent code, same-speaker check, encrypted, delete), clone narration; narration styles incl. Nature documentary for all voices (ADR-0034) · your part: install the clone, record samples and consent, try a documentary-style narration ⬜ |
 | Image-provider spike (only free, commercial-OK; otherwise off) | ⬜ |
 | **Channel art:** logo 800×800 and banner 2560×1440 from the blueprint, in Branding Studio and the setup kit; Download/Copy; you upload | ✅ step A (2026-11-27) · your part: draw, pick, upload in YouTube Studio ⬜ |
 | **Video watermark with your SEMRS brand:** 150×150 PNG from your SEMRS logo file (yours, with a rights record), shown next to the channel art; Download; you set it in YouTube Studio › Customization › Branding › Video watermark | ✅ step A (2026-11-27) · your part: upload your SEMRS logo file ⬜ |

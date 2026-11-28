@@ -155,12 +155,12 @@ def fetch_models() -> int:
     return 0
 
 
-def fetch_voices(only: str = "") -> int:
+def fetch_voices(only: str = "", clone: bool = False) -> int:
     """One-time install of the free TTS engines and voices (ADR-0033). Safe to re-run."""
     from tubeforge_media.tts.install import fetch_voices as fetch
 
     try:
-        got = fetch(get_settings().resolved_data_dir, only=only.split(","))
+        got = fetch(get_settings().resolved_data_dir, only=only.split(","), clone=clone)
     except Exception as exc:
         print(f"Could not install the voices: {exc}")
         print("TubeForge still works: record the narration yourself, or run setup again later.")
@@ -197,11 +197,12 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("similarity-check")
     voices = sub.add_parser("fetch-voices")
     voices.add_argument("--only", default="", help="voice ids or languages, comma-separated (default: all)")
+    voices.add_argument("--clone", action="store_true", help="also install your own-voice clone (~1.5 GB)")
     args = parser.parse_args(argv)
     if args.cmd == "fetch-models":
         sys.exit(fetch_models())
     if args.cmd == "fetch-voices":
-        sys.exit(fetch_voices(args.only))
+        sys.exit(fetch_voices(args.only, args.clone))
     if args.cmd == "similarity-check":
         sys.exit(similarity_check())
     if args.cmd == "init-keys":

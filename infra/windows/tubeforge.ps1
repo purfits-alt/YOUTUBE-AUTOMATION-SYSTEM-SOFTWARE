@@ -292,6 +292,13 @@ function Invoke-Setup {
         & (Join-Path $VenvScripts 'tubeforge-admin.exe') fetch-voices
         if ($LASTEXITCODE -eq 0) { Write-Check 'Voices (TTS)' 'OK' 'data\tools\tts, data\models\tts' }
         else { Write-Check 'Voices (TTS)' 'WARN' 'not installed; run setup again later (recording still works)' }
+        # Your own voice clone (ADR-0019): OpenVoice V2 + local speech-to-text, ~1.5 GB, only if asked.
+        if ($env:TUBEFORGE_VOICE_CLONE -eq '1' -or (-not $NonInteractive -and
+            (Read-Host 'Install your own-voice clone too? About 1.5 GB (y/N)') -match '^[yY]')) {
+            & (Join-Path $VenvScripts 'tubeforge-admin.exe') fetch-voices --clone
+            if ($LASTEXITCODE -eq 0) { Write-Check 'Voice clone' 'OK' 'your voice can narrate after consent' }
+            else { Write-Check 'Voice clone' 'WARN' 'not installed; run setup again later' }
+        }
 
         if (Get-Command pnpm -ErrorAction SilentlyContinue) {
             & pnpm -C (Join-Path $AppDir 'apps\web') install --frozen-lockfile

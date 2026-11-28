@@ -17,7 +17,7 @@ from pathlib import Path
 import httpx
 
 from tubeforge_media.tts.engines import models_dir, python_bin, tools_dir
-from tubeforge_media.tts.registry import ModelFile, Voice, engines, files_for, voices
+from tubeforge_media.tts.registry import ModelFile, Voice, clone_engine, engines, files_for, voices
 
 ALLOWED_DOWNLOAD_SUFFIXES = ("huggingface.co", "hf.co", "github.com", "githubusercontent.com")
 
@@ -41,6 +41,7 @@ def _sha256(path: Path) -> str:
 def fetch_file(http: httpx.Client, f: ModelFile, dest: Path) -> bool:
     """Download one file unless it is already right; True if downloaded."""
     target = dest / f.name
+    target.parent.mkdir(parents=True, exist_ok=True)
     if target.is_file() and target.stat().st_size == f.size and _sha256(target) == f.sha256:
         return False
     part = target.with_suffix(target.suffix + ".part")
@@ -57,8 +58,10 @@ def fetch_file(http: httpx.Client, f: ModelFile, dest: Path) -> bool:
     return True
 
 
-def make_environment(data_dir: Path) -> Path:
-    """Create the TTS environment and install the pinned engines (skipped if already there)."""
+def make_environment(data_dir: Path, *, clone: bool = False) -> Path:
+    """Create the TTS environment and install the pinned engines (skipped if already there). With
+    ``clone``: also the own-voice clone (OpenVoice V2 converter pinned to a commit, installed without its
+    old pinned dependencies; torch CPU, librosa, faster-whisper)."""
     python = python_bin(data_dir)
     venv = tools_dir(data_dir) / "venv"
     if not python.is_file():
@@ -68,6 +71,10 @@ def make_environment(data_dir: Path) -> Path:
     subprocess.run(  # noqa: S603 - fixed, pinned package names
         [str(python), "-m", "pip", "install", "--disable-pip-version-check", "--quiet", *packages], check=True
     )
+    if clone:
+        pip = [str(python), "-m", "pip", "install", "--disable-pip-version-check", "--quiet"]
+        subprocess.run([*pip, *clone_engine().packages], check=True)  # noqa: S603 - pinned names
+        subprocess.run([*pip, "--no-deps", *clone_engine().no_deps_packages], check=True)  # noqa: S603
     return venv
 
 
@@ -83,15 +90,20 @@ def fetch_voices(
     only: Iterable[str] = (),
     client: httpx.Client | None = None,
     environment: bool = True,
+    clone: bool = False,
 ) -> list[str]:
-    """Install the engines and the chosen voices' files; returns the names downloaded."""
+    """Install the engines and the chosen voices' files (and, with ``clone``, the own-voice clone);
+    returns the names downloaded."""
     if environment:
-        make_environment(data_dir)
+        make_environment(data_dir, clone=clone)
     dest = models_dir(data_dir)
     dest.mkdir(parents=True, exist_ok=True)
     files: dict[str, ModelFile] = {}
     for voice in chosen(only):
         for f in files_for(voice):
+            files[f.name] = f
+    if clone:
+        for f in clone_engine().files:
             files[f.name] = f
     own = client is None
     http = client or httpx.Client(

@@ -370,6 +370,35 @@ const voice = (id: string, label: string, language: string, extra: Partial<Voice
   ...extra,
 });
 
+/** Mirror of voices.json "styles" (owner request 2026-11-28: documentary-style narration). */
+const NARRATION_STYLES: NarrationOut["voice"]["styles"] = [
+  { id: "NONE", label: "Natural (no style)", speed: 1, pause_s: 0.25, tip: "Speak as you normally would." },
+  {
+    id: "NATURE_DOCUMENTARY",
+    label: "Nature documentary",
+    speed: 0.88,
+    pause_s: 0.7,
+    tip: "Calm and warm, a little slower than normal, soft and close to the microphone; let each sentence land with a pause.",
+  },
+  { id: "EXPLAINER", label: "Explainer", speed: 1.05, pause_s: 0.3, tip: "Clear and friendly, steady pace." },
+];
+
+type VoiceProfileOut = components["schemas"]["VoiceProfileOut"];
+
+export function voiceProfileMock(state: VoiceProfileOut["state"] = "RECORDING_SAMPLES"): VoiceProfileOut {
+  return {
+    id: "vp-1",
+    label: "My voice",
+    state,
+    samples: 2,
+    sample_seconds: 95,
+    need_seconds: 180,
+    consent: null,
+    clone_installed: true,
+    job: null,
+  };
+}
+
 export function narrationMock(projectId: string): NarrationOut {
   const sb = storyboardMock(projectId);
   return {
@@ -396,6 +425,9 @@ export function narrationMock(projectId: string): NarrationOut {
           blocked: "Fasih (Urdu, male) does not speak this channel's language.",
         }),
       ],
+      style: "NONE",
+      styles: NARRATION_STYLES,
+      voice_profile_id: null,
       job: null,
     },
     scenes: sb.scenes.map((sc, i) => ({
@@ -425,7 +457,32 @@ export function narrationMock(projectId: string): NarrationOut {
   };
 }
 
+type TrackOut = components["schemas"]["TrackOut"];
+const MOOD_LIST = [
+  { id: "CALM_DOCUMENTARY", label: "Calm documentary" },
+  { id: "INSPIRING", label: "Inspiring" },
+  { id: "UPBEAT", label: "Upbeat" },
+  { id: "SUSPENSE", label: "Suspense" },
+  { id: "NEUTRAL", label: "Neutral background" },
+];
+export function trackMock(id = "mu-1", title = "Calm documentary bed"): TrackOut {
+  return {
+    id,
+    title,
+    mood: "CALM_DOCUMENTARY",
+    source: "TUBEFORGE",
+    licence: "Made by TubeForge (original music bed)",
+    attribution: null,
+    commercial_use_allowed: true,
+    duration_s: 90,
+    audio_url: SILENT_WAV,
+  };
+}
+
 interface ContentState {
+  tracks: TrackOut[];
+  projectMusic: string | null;
+  profiles: VoiceProfileOut[];
   narration: NarrationOut;
   narrationRequests: { kind: string; body: unknown }[];
   storyboard: StoryboardOut;
@@ -563,6 +620,9 @@ function initial(): ContentState {
       }),
     ],
     storyboard,
+    tracks: [trackMock()],
+    projectMusic: null,
+    profiles: [],
     narration: narrationMock(PROJECT),
     narrationRequests: [],
     sceneRequests: [],
@@ -908,6 +968,69 @@ export const contentHandlers: HttpHandler[] = [
     }
     return HttpResponse.json({ project: content.project, transition_id: 2, job_ids: [] });
   }),
+  http.get("/api/v1/music", () => HttpResponse.json({ moods: MOOD_LIST, tracks: content.tracks })),
+  http.post("/api/v1/music/beds", async ({ request }) => {
+    content.narrationRequests.push({ kind: "bed", body: await request.json() });
+    return HttpResponse.json({ job_id: 90, transition_id: null, status: "QUEUED" }, { status: 202 });
+  }),
+  http.post("/api/v1/music", ({ request }) => {
+    const q = new URL(request.url).searchParams;
+    if (q.get("confirm") !== "true")
+      return problem(422, "CONFIRM", "Tick the box to confirm where the music comes from.");
+    const track = {
+      ...trackMock(`mu-${String(content.tracks.length + 1)}`, q.get("title") ?? "Track"),
+      source: q.get("source") ?? "OWN",
+      attribution: q.get("attribution_text"),
+    };
+    content.tracks = [track, ...content.tracks];
+    content.narrationRequests.push({ kind: "music", body: Object.fromEntries(q.entries()) });
+    return HttpResponse.json(track, { status: 201 });
+  }),
+  http.get("/api/v1/projects/:id/music", () =>
+    HttpResponse.json({
+      track: content.tracks.find((x) => x.id === content.projectMusic) ?? null,
+      volume_db: -18,
+    }),
+  ),
+  http.put("/api/v1/projects/:id/music", async ({ request }) => {
+    const body = (await request.json()) as { asset_id: string | null };
+    content.projectMusic = body.asset_id;
+    return HttpResponse.json({
+      track: content.tracks.find((x) => x.id === body.asset_id) ?? null,
+      volume_db: -18,
+    });
+  }),
+  http.get("/api/v1/voice-profiles", () => HttpResponse.json(content.profiles)),
+  http.post("/api/v1/voice-profiles", () => {
+    content.profiles = [{ ...voiceProfileMock(), samples: 0, sample_seconds: 0 }];
+    content.narrationRequests.push({ kind: "profile", body: null });
+    return HttpResponse.json(content.profiles[0], { status: 201 });
+  }),
+  http.post("/api/v1/voice-profiles/:id/recording-session", async ({ request }) => {
+    const { purpose } = (await request.json()) as { purpose: "SAMPLE" | "CONSENT" };
+    return HttpResponse.json({
+      token: `tok-${purpose}`,
+      prompt_text:
+        purpose === "SAMPLE"
+          ? "The morning light crept over the hills, and one by one the birds began to sing."
+          : "I am the owner. This is my own voice, recorded live. My code is 4 7 1 9 2 0 3 8.",
+      one_time_code: purpose === "CONSENT" ? "47192038" : null,
+      expires_at: NOW,
+    });
+  }),
+  http.post("/api/v1/voice-profiles/:id/commands/:cmd", ({ params }) => {
+    const next: Record<string, VoiceProfileOut["state"]> = {
+      "samples-done": "CONSENT_PENDING",
+      disable: "DISABLED",
+      enable: "READY",
+      delete: "DELETED",
+    };
+    content.profiles = content.profiles
+      .map((p) => ({ ...p, state: next[String(params.cmd)] ?? p.state }))
+      .filter((p) => p.state !== "DELETED");
+    content.narrationRequests.push({ kind: "profile-command", body: params.cmd });
+    return HttpResponse.json(content.profiles[0] ?? voiceProfileMock("DELETED"));
+  }),
   http.get("/api/v1/projects/:id/narration", ({ params }) =>
     HttpResponse.json({ ...content.narration, project_id: String(params.id) }),
   ),
@@ -1008,6 +1131,17 @@ export const contentHandlers: HttpHandler[] = [
       scenes: content.storyboard.scenes.map((s) => ({ ...s, ...(edits.get(s.id) ?? {}) })),
     };
     return HttpResponse.json(content.storyboard);
+  }),
+  http.post("/api/v1/projects/:id/scenes/:sceneId/media", ({ params, request }) => {
+    const q = new URL(request.url).searchParams;
+    if (q.get("confirm") !== "true")
+      return problem(422, "SCENE_INVALID", "Tick the box to confirm where the file comes from.");
+    content.sceneRequests.push({
+      scene: String(params.sceneId),
+      template_id: q.get("template_id") ?? "",
+      params: Object.fromEntries(q.entries()),
+    });
+    return HttpResponse.json({ job_id: 91, transition_id: null, status: "QUEUED" }, { status: 202 });
   }),
   http.put("/api/v1/projects/:id/scenes/:sceneId/visual", async ({ params, request }) => {
     const body = (await request.json()) as { template_id: string; params: Record<string, unknown> };

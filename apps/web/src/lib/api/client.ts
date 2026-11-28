@@ -176,3 +176,7 @@ export type SceneNarrationOut = Schemas["SceneNarrationOut"];
 export type TakeOut = Schemas["TakeOut"];
 export type VoiceOut = Schemas["VoiceOut"];
 export type VoiceSettingsOut = Schemas["VoiceSettingsOut"];
+// Phase 8 step D
+export type VoiceProfileOut = Schemas["VoiceProfileOut"];
+export type RecordingSessionOut = Schemas["RecordingSessionOut"];
+export type StyleOut = Schemas["StyleOut"];

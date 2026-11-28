@@ -303,6 +303,7 @@ CREATE TABLE video_projects (                         -- (SD)
   render_profile jsonb NOT NULL,                      -- resolution, fps, codec, loudness_lufs
   locked_script_version_id uuid NULL, approved_timeline_version_id uuid NULL, final_render_job_id uuid NULL,
   selected_thumbnail_id uuid NULL, seo_package_id uuid NULL,
+  music jsonb NULL,                                   -- background music for this video (Phase 8 D): {asset_id, volume_db}
   originality_score numeric(5,2) NULL, inauthentic_risk text NULL,
   youtube_video_id text NULL UNIQUE,
   is_test boolean NOT NULL DEFAULT false,
@@ -449,7 +450,16 @@ CREATE TABLE voice_configurations (                   -- per channel default nar
   tts_provider_code text NULL, tts_voice_id text NULL, voice_profile_id uuid NULL REFERENCES voice_profiles,
   clone_mode text NULL CHECK (clone_mode IN ('CONVERTER','ZERO_SHOT')),
   speaking_rate numeric(3,2) NOT NULL DEFAULT 1.0,
+  style text NULL,                                    -- narration style preset (Phase 8 D), e.g. NATURE_DOCUMENTARY
   UNIQUE (channel_id, language)
+);
+
+CREATE TABLE recording_tokens (                       -- ADR-0019: voice-profile audio only from live recordings
+  id uuid PRIMARY KEY, voice_profile_id uuid NOT NULL REFERENCES voice_profiles,
+  purpose text NOT NULL CHECK (purpose IN ('SAMPLE','CONSENT')),
+  token_sha256 char(64) NOT NULL UNIQUE,              -- the token itself is never stored
+  prompt_text text NOT NULL, one_time_code char(8) NULL,
+  expires_at timestamptz NOT NULL, used_at timestamptz NULL, created_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE narration_segments (
@@ -706,7 +716,7 @@ CREATE TABLE job_meta (                               -- our extra job info, key
 CREATE TABLE job_progress (                           -- live pipeline progress (owner request 2026-11-18, ADR-0031)
   id uuid PRIMARY KEY,
   kind text NOT NULL,                                 -- task name, e.g. 'content.research'
-  entity_type text NOT NULL CHECK (entity_type IN ('video_project','channel','niche_report','niche_candidate','script_version','scene')),
+  entity_type text NOT NULL CHECK (entity_type IN ('video_project','channel','niche_report','niche_candidate','script_version','scene','voice_profile')),
   entity_id uuid NOT NULL,
   project_id uuid NULL,                               -- the video project this job moves, when there is one
   status text NOT NULL CHECK (status IN ('QUEUED','RUNNING','DONE','FAILED','WAITING')),

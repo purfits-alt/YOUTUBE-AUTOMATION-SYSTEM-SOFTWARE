@@ -39,6 +39,8 @@ TRACKED: dict[str, str] = {
     "content.narration": "Voice-over",
     "media.voice_preview": "Voice sample",
     "media.recording": "Your recording",
+    "voice.verify": "Checking your voice consent",
+    "media.scene_media": "Scene from your file",
     "content.ideas": "New ideas",
     "research.discover": "Niche discovery",
     "research.blueprint": "Channel blueprint",
@@ -49,6 +51,7 @@ TRACKED: dict[str, str] = {
 #: Job argument → the entity the job works on.
 ENTITY_ARGS: tuple[tuple[str, str], ...] = (
     ("scene_id", "scene"),
+    ("profile_id", "voice_profile"),
     ("project_id", "video_project"),
     ("version_id", "script_version"),
     ("report_id", "niche_report"),

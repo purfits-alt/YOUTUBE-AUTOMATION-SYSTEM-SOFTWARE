@@ -16,9 +16,11 @@ import {
   type VoiceOut,
 } from "../../lib/api/client";
 import { encodeWav, MIC_CONSTRAINTS, mono } from "../../lib/wav";
-import { problemText } from "../channels/common";
+import { inputCls, problemText } from "../channels/common";
 import { asProblem, LoadingSkeleton, PageTitle } from "../PageView";
 import { getPage } from "../registry";
+import { MusicSection } from "./MusicSection";
+import { MyVoice, useVoiceProfiles } from "./MyVoice";
 
 type Command = "retry-voice" | "finish-narration";
 
@@ -36,11 +38,15 @@ function VoiceSettings({ data, onChanged }: { data: NarrationOut; onChanged: () 
   const [source, setSource] = useState(v.source);
   const [voiceId, setVoiceId] = useState(v.voice_id ?? mine.find((x) => !x.blocked)?.id ?? "");
   const [rate, setRate] = useState(v.speaking_rate);
+  const [style, setStyle] = useState(v.style);
+  const ready = (useVoiceProfiles().data ?? []).find((p) => p.state === "READY");
   useEffect(() => {
     setSource(v.source);
     setVoiceId(v.voice_id ?? "");
     setRate(v.speaking_rate);
-  }, [v.source, v.voice_id, v.speaking_rate]);
+    setStyle(v.style);
+  }, [v.source, v.voice_id, v.speaking_rate, v.style]);
+  const tip = v.styles.find((x) => x.id === style)?.tip;
   const save = async () => {
     try {
       await call(() =>
@@ -48,9 +54,15 @@ function VoiceSettings({ data, onChanged }: { data: NarrationOut; onChanged: () 
           params: { path: { channel_id: v.channel_id } },
           headers: { "Idempotency-Key": idempotencyKey() },
           body:
-            source === "TTS"
-              ? { source, voice_id: voiceId, speaking_rate: rate }
-              : { source, speaking_rate: rate },
+            source === "OWNER_RECORDING"
+              ? { source, speaking_rate: rate, style }
+              : {
+                  source,
+                  voice_id: voiceId,
+                  speaking_rate: rate,
+                  style,
+                  ...(source === "OWNER_CLONE" && ready ? { voice_profile_id: ready.id } : {}),
+                },
         }),
       );
       toast(t("voicePage.saved"));
@@ -95,9 +107,15 @@ function VoiceSettings({ data, onChanged }: { data: NarrationOut; onChanged: () 
         {v.blocked && <p className="text-warn-text">{v.blocked}</p>}
         <fieldset className="flex flex-wrap gap-4">
           <legend className="sr-only">{t("voicePage.source")}</legend>
-          {(["OWNER_RECORDING", "TTS"] as const).map((s) => (
+          {(["OWNER_RECORDING", "TTS", "OWNER_CLONE"] as const).map((s) => (
             <label key={s} className="flex items-center gap-2">
-              <input type="radio" name="voice-source" checked={source === s} onChange={() => setSource(s)} />
+              <input
+                type="radio"
+                name="voice-source"
+                checked={source === s}
+                disabled={s === "OWNER_CLONE" && !ready}
+                onChange={() => setSource(s)}
+              />
               {t(`voicePage.sources.${s}`)}
             </label>
           ))}
@@ -109,7 +127,7 @@ function VoiceSettings({ data, onChanged }: { data: NarrationOut; onChanged: () 
                 <input
                   type="radio"
                   name="tts-voice"
-                  disabled={source !== "TTS" || Boolean(x.blocked)}
+                  disabled={source === "OWNER_RECORDING" || Boolean(x.blocked)}
                   checked={voiceId === x.id}
                   onChange={() => setVoiceId(x.id)}
                 />
@@ -145,6 +163,22 @@ function VoiceSettings({ data, onChanged }: { data: NarrationOut; onChanged: () 
             </li>
           ))}
         </ul>
+        {source === "OWNER_CLONE" && <p className="text-xs text-muted">{t("voicePage.cloneBase")}</p>}
+        <label className="block">
+          <span className="font-medium">{t("voicePage.style")}</span>
+          <select className={`${inputCls} mt-1`} value={style} onChange={(e) => setStyle(e.target.value)}>
+            {v.styles.map((x) => (
+              <option key={x.id} value={x.id}>
+                {x.label}
+              </option>
+            ))}
+          </select>
+          {tip && (
+            <span className="mt-1 block text-xs text-muted" data-testid="style-tip">
+              {tip}
+            </span>
+          )}
+        </label>
         <label className="flex items-center gap-3">
           <span>{t("voicePage.rate", { rate: rate.toFixed(2) })}</span>
           <input
@@ -156,7 +190,11 @@ function VoiceSettings({ data, onChanged }: { data: NarrationOut; onChanged: () 
             onChange={(e) => setRate(Number(e.target.value))}
           />
         </label>
-        <Button variant="primary" onClick={() => void save()} disabled={source === "TTS" && !voiceId}>
+        <Button
+          variant="primary"
+          onClick={() => void save()}
+          disabled={source !== "OWNER_RECORDING" && !voiceId}
+        >
           {t("voicePage.saveVoice")}
         </Button>
       </div>
@@ -388,6 +426,8 @@ export function VoicePage() {
           {data.job && <JobProgress job={data.job} />}
           {data.voice.job && <JobProgress job={data.voice.job} />}
           <VoiceSettings data={data} onChanged={refresh} />
+          <MyVoice />
+          <MusicSection projectId={id} />
           {data.scenes.length === 0 ? (
             <StateCard message={t("pages.voice.empty")} />
           ) : (

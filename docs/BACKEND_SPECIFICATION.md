@@ -334,7 +334,10 @@ Legend: **Perm** = permission code (OAUTH_SECURITY §3) · 🔁 = `Idempotency-K
 | POST | `/projects/{id}/commands/retry-voice` · `finish-narration` | speak TubeForge's takes again (your recordings stay) · **Use this narration** → ASSEMBLY (guards `narration_complete`, `voice_consent_valid`) | `content.edit` |
 
 **Phase 8 step C (built 2026-11-28, ADR-0033).** Narration takes need no recording token: they are the owner's own content uploaded as WAV. Live-recording tokens stay for voice-profile samples and consent (step D, below). The browser recorder asks for the browser's noise suppression, echo cancellation and automatic gain; the worker trims and levels.
-| GET | `/voice-profiles` | own profiles | `voice.profile` (owner only) |
+| GET | `/voice-profiles` | own profiles (state, samples, seconds needed, last consent result, clone installed, verify job) | `voice.profile` (owner only) |
+| POST | `/voice-profiles/{id}/recording-session` | `{purpose: SAMPLE\|CONSENT}` → `{token, prompt_text, one_time_code?, expires_at}` (single use, 10 min) — built in Phase 8 D | `voice.profile` |
+| POST | `/voice-profiles/{id}/samples` · `/consent` ⚙ | raw `audio/wav` + header `X-Recording-Token`; consent queues `voice.verify` | `voice.profile` |
+| POST | `/voice-profiles/{id}/commands/{cmd}` | `samples-done, disable, enable, delete` (delete wipes samples, consent audio, embedding, clone takes) | `voice.profile` |
 | POST | `/voice-profiles` 🔁 | `{label, engine}` → RECORDING_SAMPLES | `voice.profile` |
 | POST | `/voice-profiles/{id}/samples/session` | → `{recording_token, prompt_text}` | `voice.profile` |
 | POST | `/voice-profiles/{id}/samples` (multipart) | live recording + token | `voice.profile` |
@@ -342,6 +345,22 @@ Legend: **Perm** = permission code (OAUTH_SECURITY §3) · 🔁 = `Idempotency-K
 | POST | `/voice-profiles/{id}/consent` (multipart) ⚙ | consent recording + token → VERIFYING → READY/REJECTED | `voice.profile` |
 | POST | `/voice-profiles/{id}/commands/{cmd}` | `disable, enable` | `voice.profile` |
 | DELETE | `/voice-profiles/{id}` 🔐 | → DELETED + purge job | `voice.profile` |
+
+### 4.8a Your own photos and clips (Phase 8 step D3)
+
+| Method | Path | Request → Response | Perm |
+|---|---|---|---|
+| POST | `/projects/{id}/scenes/{scene_id}/media?template_id&source&confirm&caption&licence_name&licence_url&source_url&commercial_use_allowed&editorial_only&attribution_text` ⚙ | raw photo (PNG/JPEG/WebP ≤ 20 MB) or clip (MP4/WebM/MOV ≤ 150 MB) for a media template (`ken_burns_photo`, `owner_cam_frame`, `screen_recording_frame`, `map_highlight`); `source` OWN / LICENSED (needs the licence name) / CC0 / PUBLIC_DOMAIN (need the source page); the file gets its rights record; on a monetised channel a non-commercial or editorial-only file is refused (409); 202 → job `media.scene_media` draws the scene, the keyframe inherits the file's rights | `content.edit` |
+| POST | `/assets/{id}/licence-proof` | raw PDF/PNG/JPEG ≤ 10 MB → a `LICENCE_PROOF` asset linked as `asset_rights.proof_asset_id`, rights marked verified by you | `asset.edit` |
+
+### 4.9a Background music (Phase 8 step D)
+
+| Method | Path | Request → Response | Perm |
+|---|---|---|---|
+| GET | `/music?mood=` | moods and tracks (each with licence, credit, commercial flag, `audio_url`) | `content.view` |
+| POST | `/music/beds` ⚙ | `{mood, seconds 10–300}` → 202, job `media.music_bed` (an original TubeForge bed, SYSTEM_GENERATED) | `content.edit` |
+| POST | `/music?title&source&confirm&mood&attribution_text&source_url` | raw WAV/MP3/OGG ≤ 40 MB; source `OWN` (OWNER_CREATED), `YOUTUBE_AUDIO_LIBRARY` (basis YOUTUBE_AUDIO_LIBRARY, with the credit text if asked), `CC0` (needs the https source page); `confirm` required | `content.edit` |
+| GET/PUT | `/projects/{id}/music` | `{asset_id \| null, volume_db −30…−6}`; a non-commercial track is refused on a monetised channel (409 `MUSIC_BLOCKED`); stored in `video_projects.music`, mixed in Phase 9 | view `content.view` · set `content.edit` |
 
 ### 4.10 Timeline, render, captions
 

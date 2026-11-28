@@ -383,11 +383,25 @@ describe("Storyboard and Visual Studio (Phase 8 step B)", () => {
     const second = screen.getByTestId("visual-2");
     fireEvent.click(within(second).getByRole("button", { name: "Change the picture" }));
     const form = within(second).getByRole("form", { name: "Change the picture of scene 2" });
-    const photo = within(form).getByRole("option", { name: /Photo pan \(needs your own media/ });
-    expect(photo).toBeDisabled();
-    fireEvent.change(within(form).getByLabelText("Template"), { target: { value: "kinetic_title" } });
-    fireEvent.change(within(form).getByLabelText("Text"), { target: { value: "Repair time" } });
-    fireEvent.click(within(form).getByRole("button", { name: "Draw it" }));
+    // Your own photo (Phase 8 D3): the photo templates open the rights form.
+    fireEvent.change(within(form).getByLabelText("Template"), { target: { value: "ken_burns_photo" } });
+    const media = within(form).getByTestId("media-upload");
+    const pick = within(media).getByLabelText(/Choose the file/);
+    expect(pick).toBeDisabled();
+    fireEvent.click(within(media).getByLabelText("I took or made this myself."));
+    fireEvent.change(pick, {
+      target: { files: [new File(["\xff\xd8\xff"], "valley.jpg", { type: "image/jpeg" })] },
+    });
+    expect(await screen.findByText(/Your file is saved with its rights/)).toBeInTheDocument();
+    expect(content.sceneRequests).toContainEqual(
+      expect.objectContaining({ scene: "sc-2", template_id: "ken_burns_photo" }) as unknown,
+    );
+    content.sceneRequests = [];
+    fireEvent.click(within(second).getByRole("button", { name: "Change the picture" }));
+    const form2 = within(second).getByRole("form", { name: "Change the picture of scene 2" });
+    fireEvent.change(within(form2).getByLabelText("Template"), { target: { value: "kinetic_title" } });
+    fireEvent.change(within(form2).getByLabelText("Text"), { target: { value: "Repair time" } });
+    fireEvent.click(within(form2).getByRole("button", { name: "Draw it" }));
     expect(await screen.findByText("Scene 2 is being drawn again.")).toBeInTheDocument();
     expect(content.sceneRequests).toEqual([
       { scene: "sc-2", template_id: "kinetic_title", params: { text: "Repair time" } },
@@ -436,7 +450,73 @@ describe("Voiceover Studio (Phase 8 step C)", () => {
     expect(await screen.findByText("Voice choice saved.")).toBeInTheDocument();
     expect(content.narrationRequests).toContainEqual({
       kind: "voice",
-      body: { source: "TTS", voice_id: "kokoro:bm_george", speaking_rate: 1 },
+      body: { source: "TTS", voice_id: "kokoro:bm_george", speaking_rate: 1, style: "NONE" },
+    });
+  });
+});
+
+describe("Narration styles and My voice (Phase 8 step D)", () => {
+  it("offers a nature-documentary style with a reading tip, for the free voices too", async () => {
+    renderAt("/projects/p-101/voice");
+    const settings = await screen.findByTestId("voice-settings");
+    fireEvent.change(within(settings).getByLabelText(/Narration style/), {
+      target: { value: "NATURE_DOCUMENTARY" },
+    });
+    expect(within(settings).getByTestId("style-tip")).toHaveTextContent("Calm and warm");
+    expect(within(settings).getByLabelText("My cloned voice (after my consent)")).toBeDisabled(); // no READY profile
+    fireEvent.click(within(settings).getByRole("button", { name: "Save the voice choice" }));
+    await waitFor(() =>
+      expect(content.narrationRequests).toContainEqual({
+        kind: "voice",
+        body: { source: "TTS", voice_id: "kokoro:af_heart", speaking_rate: 1, style: "NATURE_DOCUMENTARY" },
+      }),
+    );
+  });
+
+  it("creates your own voice profile; samples need the live microphone (no file upload)", async () => {
+    renderAt("/projects/p-101/voice");
+    const mine = await screen.findByTestId("my-voice");
+    expect(mine).toHaveTextContent("only your own voice can be cloned");
+    fireEvent.click(await within(mine).findByRole("button", { name: "Create my voice profile" }));
+    const profile = await screen.findByTestId("profile-vp-1");
+    expect(profile).toHaveTextContent("Recording samples");
+    expect(profile).toHaveTextContent("0:00 of 3 minutes recorded (0 samples)");
+    expect(profile).toHaveTextContent("Use a browser and PC with a microphone"); // jsdom has no microphone
+    expect(within(profile).queryByLabelText(/upload/i)).toBeNull();
+    expect(within(profile).getByRole("button", { name: "I have recorded enough" })).toBeDisabled();
+  });
+});
+
+describe("Background music (Phase 8 step D)", () => {
+  it("chooses a TubeForge bed for the video and adds an Audio Library track with its credit", async () => {
+    renderAt("/projects/p-101/voice");
+    const box = await screen.findByTestId("music");
+    expect(within(box).getByTestId("music-chosen")).toHaveTextContent("No music chosen");
+    fireEvent.click(await within(box).findByRole("button", { name: "Use for this video" }));
+    await waitFor(() =>
+      expect(within(box).getByTestId("music-chosen")).toHaveTextContent("Calm documentary bed"),
+    );
+    fireEvent.click(within(box).getByRole("button", { name: "Make a TubeForge music bed" }));
+    expect(await screen.findByText(/making a music bed/)).toBeInTheDocument();
+
+    fireEvent.change(within(box).getByLabelText("Track title"), { target: { value: "Morning Mist" } });
+    fireEvent.change(within(box).getByLabelText(/Attribution text/), {
+      target: { value: "Morning Mist by A Composer" },
+    });
+    const file = within(box).getByLabelText(/Choose the file/);
+    expect(file).toBeDisabled(); // confirm first
+    fireEvent.click(within(box).getByLabelText(/I downloaded this from the YouTube Audio Library/));
+    fireEvent.change(file, {
+      target: { files: [new File(["ID3data"], "mist.mp3", { type: "audio/mpeg" })] },
+    });
+    expect(await screen.findByText("Track added with its licence.")).toBeInTheDocument();
+    expect(content.narrationRequests).toContainEqual({
+      kind: "music",
+      body: expect.objectContaining({
+        title: "Morning Mist",
+        source: "YOUTUBE_AUDIO_LIBRARY",
+        attribution_text: "Morning Mist by A Composer",
+      }) as unknown,
     });
   });
 });
