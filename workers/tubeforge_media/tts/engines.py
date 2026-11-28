@@ -83,6 +83,7 @@ def command(data_dir: Path, voice: Voice, text_file: Path, out_file: Path, speed
             "--output-file", str(out_file),
             "--length-scale", f"{1 / speed:.3f}",
             "--sentence-silence", "0.25",
+            *(["--speaker", str(voice.speaker)] if voice.speaker is not None else []),
         ]  # fmt: skip
     if voice.engine == "KOKORO":
         job = {

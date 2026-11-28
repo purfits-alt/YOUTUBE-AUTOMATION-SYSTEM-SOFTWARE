@@ -13,6 +13,8 @@
 2. **Separate programs.** The worker runs `piper` or a tiny `kokoro_runner.py` with the TTS environment's own Python: argv list, text in a file, WAV out, 10-minute timeout. Tests replace the engine with a tone (`engines.use_engine`).
 3. **Registry** (`workers/tubeforge_media/tts/voices.json`):
    - Kokoro: 12 EN, 2 ES, 1 FR, Apache-2.0, commercial OK.
+   - Piper (owner request 2026-11-28, "all languages"): ES Davefx (CC0), Ald (Unlicense), Sharvard male and female (CC BY 3.0); FR Siwis (CC BY 4.0); DE Kerstin (CC0). For CC BY voices the registry holds a credit line that is copied into every take's rights record (`attribution_required`).
+   - **Not added:** voices fine-tuned from the lessac base (dataset licence unresolved, ADR-0008), share-alike (CC BY-SA) and AGPL voices, many-speaker MLS models, and a voice whose dataset source is unclear.
    - Piper thorsten (DE): CC0 dataset, commercial OK.
    - Urdu Fasih and Aegis: `commercial_use: UNVERIFIED`, `listening_check: true`.
    - **Rules:** a voice whose commercial use is `NO` or `UNVERIFIED` is never used on a monetised channel. A voice that needs a listening check narrates only after the owner listens and accepts it. A voice must speak the channel's language.
@@ -20,6 +22,6 @@
 5. If no voice can narrate (e.g. Urdu before the check), the owner is told to record the narration; nothing is spoken.
 
 ## Consequences
-- The 380 MB download is optional: recording always works.
+- The download (≈ 700 MB for all languages; `--only` picks some) is optional: recording always works.
 - The Urdu voices stay off monetised channels until their dataset licences are confirmed. Open question for the owner (BUILD_TRACKER): ask the voices' authors, or keep recording Urdu yourself.
 - Free-tier check: no paid dependency ✔. Apache-2.0 (Kokoro), CC0 (thorsten), GPL-3.0 engines run as separate programs.

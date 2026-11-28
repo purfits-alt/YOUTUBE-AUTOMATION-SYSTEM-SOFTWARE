@@ -117,5 +117,22 @@ def test_installer_keeps_only_files_that_match_their_checksum(tmp_path: Path) ->
         install._check_host(httpx.Request("GET", "https://example.com/voice.onnx"))
     install._check_host(httpx.Request("GET", "https://us.aws.cdn.hf.co/xet-bridge/abc"))
     assert {v.id for v in install.chosen(["de", "kokoro:af_heart"])} == {
-        "piper:de_DE-thorsten-medium", "kokoro:af_heart",
+        "piper:de_DE-thorsten-medium", "piper:de_DE-kerstin-medium", "kokoro:af_heart",
     }  # fmt: skip
+
+
+def test_every_tubeforge_language_has_licensed_voices_and_credits_are_kept(tmp_path: Path) -> None:
+    counts = {lang: len(registry.for_language(lang)) for lang in ("en", "es", "fr", "de", "ur")}
+    assert counts == {"en": 12, "es": 6, "fr": 2, "de": 2, "ur": 2}
+    for v in registry.voices().values():
+        if "CC BY" in v.licence:
+            assert v.attribution, v.id  # the licence asks for credit: it goes into every take's rights
+        assert "lessac" not in v.licence.lower() and "SA" not in v.licence.split()  # unresolved / share-alike
+    female = registry.get("piper:es_ES-sharvard-medium:F")
+    assert female is not None and female.speaker == 1 and female.engine_voice == "es_ES-sharvard-medium"
+    argv = engines.command(tmp_path, female, tmp_path / "t.txt", tmp_path / "o.wav", 1.0)
+    assert argv[argv.index("--speaker") + 1] == "1"
+    davefx = registry.get("piper:es_ES-davefx-medium")
+    assert davefx is not None and "--speaker" not in engines.command(
+        davefx_dir := tmp_path, davefx, davefx_dir, davefx_dir, 1.0
+    )

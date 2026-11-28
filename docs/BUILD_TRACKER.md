@@ -132,7 +132,7 @@ Each phase lists its steps and **your part** for that module.
 | Asset library, rights forms, manual licensed import | 🟡 library with rights records and downloads ✅ (step A); rights form and manual import in step D |
 | Pexels/Pixabay free adapters (off by default) | ⬜ |
 | Paid stock | ⛔ interface only, disabled (paid) |
-| Voice: recorder, Kokoro and Piper TTS with licence registry | ✅ step C (2026-11-28): Voiceover Studio, 18 registry voices, own TTS environment, recordings cleaned, Use this narration · your part: listen and confirm a narration; listen to the Urdu voices ⬜ · open question: Urdu voices' dataset licences |
+| Voice: recorder, Kokoro and Piper TTS with licence registry | ✅ step C (2026-11-28): Voiceover Studio, 24 registry voices in all 5 languages, own TTS environment, recordings cleaned, Use this narration · your part: listen and confirm a narration; listen to the Urdu voices ⬜ · open question: Urdu voices' dataset licences |
 | Background music library (owner request 2026-11-28): your music, YouTube Audio Library imports with licence, CC0, TubeForge-made beds; moods; mixed under the narration in Phase 9 | ⬜ step D (library), Phase 9 (mix) |
 | Own-voice clone with live consent (owner's voice only) | ⬜ step D. Owner request 2026-11-28: a My voice section in the Voiceover Studio and narration styles such as Nature documentary (never imitating a real narrator) |
 | Image-provider spike (only free, commercial-OK; otherwise off) | ⬜ |

@@ -1,6 +1,5 @@
 """Phase 8 step C: Voiceover Studio API (page 15)."""
 
-
 from __future__ import annotations
 
 import uuid

@@ -125,7 +125,7 @@ Rules: any one template ≤ 40 % of a video's scenes, and the template sequence 
 | Owner clone, zero-shot | READY profile; EN/ES/FR/DE | Slow; batch at night |
 | TTS (Kokoro EN/ES/FR, Piper DE/UR) | Commercial-OK voices only for monetised channels | Fast |
 
-**Built in Phase 8 step C (ADR-0033):** owner recording (browser recorder, cleaned: trimmed, peak −1 dBFS, gain ≤ +20 dB) and TTS with the registry voices: Kokoro int8 for EN (12 voices), ES (2) and FR (1), and Piper for DE (thorsten) and UR (Fasih and Aegis, after the owner's listening check; not on monetised channels while their dataset licences are unconfirmed). The engines run as separate programs in their own environment. The clone options arrive in step D.
+**Built in Phase 8 step C (ADR-0033):** owner recording (browser recorder, cleaned: trimmed, peak −1 dBFS, gain ≤ +20 dB) and TTS with the registry voices: Kokoro int8 for EN (12 voices), ES (2) and FR (1), and Piper for ES (Davefx, Ald, Sharvard male and female), FR (Siwis), DE (Thorsten, Kerstin) and UR (Fasih and Aegis, after the owner's listening check; not on monetised channels while their dataset licences are unconfirmed). The engines run as separate programs in their own environment. The clone options arrive in step D.
 
 Recording guidance shown in the Voiceover Studio: a quiet room, 15–20 cm from the mic, record each scene separately, −12 dBFS peaks, and a 3-s room-tone capture for noise reduction.
 

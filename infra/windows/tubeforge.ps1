@@ -288,7 +288,7 @@ function Invoke-Setup {
         else { Write-Check 'Similarity model' 'WARN' 'not downloaded; run setup again later (TubeForge still works)' }
 
         # Free TTS voices (ADR-0033): Kokoro (EN/ES/FR) and Piper (DE, UR) in their own environment,
-        # ~380 MB, checked by sha256. Optional: without them you record the narration yourself.
+        # ~700 MB for all 5 languages, checked by sha256. Optional: without them you record the narration yourself.
         & (Join-Path $VenvScripts 'tubeforge-admin.exe') fetch-voices
         if ($LASTEXITCODE -eq 0) { Write-Check 'Voices (TTS)' 'OK' 'data\tools\tts, data\models\tts' }
         else { Write-Check 'Voices (TTS)' 'WARN' 'not installed; run setup again later (recording still works)' }

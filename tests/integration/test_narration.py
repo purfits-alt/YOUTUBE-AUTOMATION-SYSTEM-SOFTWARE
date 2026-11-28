@@ -179,3 +179,16 @@ def test_unchecked_or_unlicensed_voices_never_narrate(
     assert nar.facts(db, english)["scenes_without_narration"] == 3
     with pytest.raises(engine.TransitionRejected, match="no narration"):
         nar.finish(db, english, now=NOW)
+
+
+def test_cc_by_voices_keep_their_credit_on_every_take(db: Session, tmp_path: Path) -> None:
+    spanish = voiceover_project(db, language="es", monetised=True)
+    db.add(VoiceConfiguration(id=uuid7(), channel_id=spanish.channel_id, language="es", source="TTS",
+                              tts_voice_id="piper:es_ES-sharvard-medium:F"))  # fmt: skip
+    db.commit()
+    assert nar.run_narration(db, tmp_path, spanish.id, now=NOW).spoken == 3
+    take = nar.selected_take(db, spanish.id, nar.text_sha(NARRATION[0]))
+    assert take is not None
+    rights = db.get_one(AssetRights, take.audio_asset_id)
+    assert rights.attribution_required and "SHARVARD" in (rights.attribution_text or "")
+    assert rights.commercial_use_allowed and nar.facts(db, spanish)["tts_licence_commercial"] is True

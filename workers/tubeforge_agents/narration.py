@@ -197,6 +197,8 @@ def tts_rights(voice: registry.Voice, scene: Scene, speed: float) -> Rights:
         licence_name=f"{voice.label}: {voice.licence} ({engine.label})",
         licence_url=voice.licence_url,
         commercial_use_allowed=voice.commercial_use == "OK",
+        attribution_required=voice.attribution is not None,
+        attribution_text=voice.attribution,
         source_provider=voice.engine,
         lineage={
             "voice_id": voice.id,
@@ -428,6 +430,8 @@ def make_preview(
             licence_name=f"{voice.label}: {voice.licence} ({engine_info.label})",
             licence_url=voice.licence_url,
             commercial_use_allowed=voice.commercial_use == "OK",
+            attribution_required=voice.attribution is not None,
+            attribution_text=voice.attribution,
             source_provider=voice.engine,
             lineage={"preview_voice": voice.id, "text": words},
         ),

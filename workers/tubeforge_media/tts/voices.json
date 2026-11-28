@@ -1,5 +1,5 @@
 {
- "_doc": "TTS voice licence registry (ADR-0008, ADR-0033). One entry per voice; commercial_use: OK | NO | UNVERIFIED. NO and UNVERIFIED voices are never used on a monetised channel. listening_check: true means the owner must listen and accept the voice first. Files are pinned by size and sha256.",
+ "_doc": "TTS voice licence registry (ADR-0008, ADR-0033). One entry per voice; commercial_use: OK | NO | UNVERIFIED. NO and UNVERIFIED voices are never used on a monetised channel. listening_check: true means the owner must listen and accept the voice first. Files are pinned by size and sha256. Optional: speaker (multi-speaker Piper model), attribution (credit line kept in each take's rights record).",
  "engines": {
   "KOKORO": {
    "label": "Kokoro-82M (int8)",
@@ -197,6 +197,106 @@
    "listening_check": false
   },
   {
+   "id": "piper:es_ES-davefx-medium",
+   "engine": "PIPER",
+   "engine_voice": "es_ES-davefx-medium",
+   "lang_code": "es",
+   "language": "es",
+   "label": "Davefx (Spain Spanish, male)",
+   "licence": "CC0 (dataset), Piper voice",
+   "licence_url": "https://huggingface.co/rhasspy/piper-voices/blob/main/es/es_ES/davefx/medium/MODEL_CARD",
+   "commercial_use": "OK",
+   "listening_check": false,
+   "files": {
+    "es_ES-davefx-medium.onnx": {
+     "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_ES/davefx/medium/es_ES-davefx-medium.onnx",
+     "size": 63221984,
+     "sha256": "d2c9224e122321aac3c33343957fff4d0f465226cb74c66b0f520ca3f8c0dd07"
+    },
+    "es_ES-davefx-medium.onnx.json": {
+     "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_ES/davefx/medium/es_ES-davefx-medium.onnx.json",
+     "size": 6175,
+     "sha256": "7d82d069eccca0f87963bd23c33166fe1ef6d24a6b231543931bfe692397f256"
+    }
+   }
+  },
+  {
+   "id": "piper:es_ES-sharvard-medium:M",
+   "engine": "PIPER",
+   "engine_voice": "es_ES-sharvard-medium",
+   "lang_code": "es",
+   "language": "es",
+   "label": "Sharvard (Spain Spanish, male)",
+   "licence": "CC BY 3.0 (dataset), Piper voice",
+   "licence_url": "https://huggingface.co/rhasspy/piper-voices/blob/main/es/es_ES/sharvard/medium/MODEL_CARD",
+   "commercial_use": "OK",
+   "listening_check": false,
+   "files": {
+    "es_ES-sharvard-medium.onnx": {
+     "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_ES/sharvard/medium/es_ES-sharvard-medium.onnx",
+     "size": 76753841,
+     "sha256": "234dc4cf0fdb53ccb76b9b2c4d7ef1330364762674c1b78c1b62d8608c528a54"
+    },
+    "es_ES-sharvard-medium.onnx.json": {
+     "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_ES/sharvard/medium/es_ES-sharvard-medium.onnx.json",
+     "size": 6160,
+     "sha256": "c3d92a576c2fb5ac5120c9feeb6dd09e6577a564e20c75b91981ee1ceb441a90"
+    }
+   },
+   "attribution": "SHARVARD corpus, University of Edinburgh (CC BY 3.0), Piper voice es_ES-sharvard",
+   "speaker": 0
+  },
+  {
+   "id": "piper:es_ES-sharvard-medium:F",
+   "engine": "PIPER",
+   "engine_voice": "es_ES-sharvard-medium",
+   "lang_code": "es",
+   "language": "es",
+   "label": "Sharvard (Spain Spanish, female)",
+   "licence": "CC BY 3.0 (dataset), Piper voice",
+   "licence_url": "https://huggingface.co/rhasspy/piper-voices/blob/main/es/es_ES/sharvard/medium/MODEL_CARD",
+   "commercial_use": "OK",
+   "listening_check": false,
+   "files": {
+    "es_ES-sharvard-medium.onnx": {
+     "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_ES/sharvard/medium/es_ES-sharvard-medium.onnx",
+     "size": 76753841,
+     "sha256": "234dc4cf0fdb53ccb76b9b2c4d7ef1330364762674c1b78c1b62d8608c528a54"
+    },
+    "es_ES-sharvard-medium.onnx.json": {
+     "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_ES/sharvard/medium/es_ES-sharvard-medium.onnx.json",
+     "size": 6160,
+     "sha256": "c3d92a576c2fb5ac5120c9feeb6dd09e6577a564e20c75b91981ee1ceb441a90"
+    }
+   },
+   "attribution": "SHARVARD corpus, University of Edinburgh (CC BY 3.0), Piper voice es_ES-sharvard",
+   "speaker": 1
+  },
+  {
+   "id": "piper:es_MX-ald-medium",
+   "engine": "PIPER",
+   "engine_voice": "es_MX-ald-medium",
+   "lang_code": "es",
+   "language": "es",
+   "label": "Ald (Mexican Spanish, male)",
+   "licence": "Unlicense (dataset), Piper voice",
+   "licence_url": "https://huggingface.co/rhasspy/piper-voices/blob/main/es/es_MX/ald/medium/MODEL_CARD",
+   "commercial_use": "OK",
+   "listening_check": false,
+   "files": {
+    "es_MX-ald-medium.onnx": {
+     "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_MX/ald/medium/es_MX-ald-medium.onnx",
+     "size": 63221984,
+     "sha256": "6ca4b9bc22b3fa19792c212822186fa0f34cb73c1bdced6be83e4038aa946e10"
+    },
+    "es_MX-ald-medium.onnx.json": {
+     "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/es/es_MX/ald/medium/es_MX-ald-medium.onnx.json",
+     "size": 6173,
+     "sha256": "94bd0137c7736b2b13ec5c04943e4a0a121b2793ad4bf20c64d625365839edc9"
+    }
+   }
+  },
+  {
    "id": "kokoro:ff_siwis",
    "engine": "KOKORO",
    "engine_voice": "ff_siwis",
@@ -207,6 +307,31 @@
    "licence_url": "https://huggingface.co/hexgrad/Kokoro-82M",
    "commercial_use": "OK",
    "listening_check": false
+  },
+  {
+   "id": "piper:fr_FR-siwis-medium",
+   "engine": "PIPER",
+   "engine_voice": "fr_FR-siwis-medium",
+   "lang_code": "fr",
+   "language": "fr",
+   "label": "Siwis (French, female, Piper)",
+   "licence": "CC BY 4.0 (dataset), Piper voice",
+   "licence_url": "https://huggingface.co/rhasspy/piper-voices/blob/main/fr/fr_FR/siwis/medium/MODEL_CARD",
+   "commercial_use": "OK",
+   "listening_check": false,
+   "files": {
+    "fr_FR-siwis-medium.onnx": {
+     "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx",
+     "size": 63221984,
+     "sha256": "b1d946fd68d0347155fa59bce0a018924abbef3c1561181db45ca463d83963ef"
+    },
+    "fr_FR-siwis-medium.onnx.json": {
+     "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/fr/fr_FR/siwis/medium/fr_FR-siwis-medium.onnx.json",
+     "size": 6369,
+     "sha256": "3b3efdbcdcae930c40d8255527170ec5c87bf05e510b67f53d75fd028df40f43"
+    }
+   },
+   "attribution": "SIWIS French speech synthesis database, University of Edinburgh (CC BY 4.0), Piper voice fr_FR-siwis"
   },
   {
    "id": "piper:de_DE-thorsten-medium",
@@ -229,6 +354,30 @@
      "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/thorsten/medium/de_DE-thorsten-medium.onnx.json",
      "size": 6455,
      "sha256": "e5bb7410dcbbcc0be6f4544f6bc66612b315ab5cb3099ec44bb46d860bc7cca9"
+    }
+   }
+  },
+  {
+   "id": "piper:de_DE-kerstin-medium",
+   "engine": "PIPER",
+   "engine_voice": "de_DE-kerstin-medium",
+   "lang_code": "de",
+   "language": "de",
+   "label": "Kerstin (German, female)",
+   "licence": "CC0 (dataset), Piper voice",
+   "licence_url": "https://huggingface.co/rhasspy/piper-voices/blob/main/de/de_DE/kerstin/medium/MODEL_CARD",
+   "commercial_use": "OK",
+   "listening_check": false,
+   "files": {
+    "de_DE-kerstin-medium.onnx": {
+     "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/kerstin/medium/de_DE-kerstin-medium.onnx",
+     "size": 63221984,
+     "sha256": "c56d70475fb99248a20e60dafbcd107475e60d7e01deec18ba65201d288d015d"
+    },
+    "de_DE-kerstin-medium.onnx.json": {
+     "url": "https://huggingface.co/rhasspy/piper-voices/resolve/main/de/de_DE/kerstin/medium/de_DE-kerstin-medium.onnx.json",
+     "size": 6390,
+     "sha256": "cf620f4fa16400f7e49d16b08fda3979d50f12d245870c0657e3b2e7ebf05081"
     }
    }
   },

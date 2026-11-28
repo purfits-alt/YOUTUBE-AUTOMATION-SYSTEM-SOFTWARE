@@ -52,6 +52,8 @@ class Voice:
     commercial_use: Commercial
     listening_check: bool
     files: tuple[ModelFile, ...] = field(default_factory=tuple)
+    speaker: int | None = None  # a multi-speaker Piper model's speaker id
+    attribution: str | None = None  # credit line the licence asks for (CC BY)
 
 
 def _files(raw: dict[str, Any] | None) -> tuple[ModelFile, ...]:
@@ -80,6 +82,8 @@ def load() -> tuple[dict[str, Engine], dict[str, Voice]]:
             commercial_use=v["commercial_use"],
             listening_check=bool(v["listening_check"]),
             files=_files(v.get("files")),
+            speaker=v.get("speaker"),
+            attribution=v.get("attribution"),
         )
         for v in data["voices"]
     }

@@ -1047,9 +1047,10 @@ Both are done (see below). Decision: an existing channel takes a blueprint by **
 - **Flow:** visuals ready → Voice-over. TubeForge speaks every scene with the channel's voice. Then it is **your turn**: listen, record any scene yourself, pick takes, and press **Use this narration**. The project then moves to video editing (Phase 9).
 - **Voices** (`workers/tubeforge_media/tts/voices.json`, each with licence, source and commercial flag):
   - **Kokoro int8:** 12 English voices (US and UK, female and male: Heart, Bella, Nicole, Sarah, Michael, Adam, Fenrir, Emma, Isabella, George, Daniel, Lewis); ES Dora, Alex; FR Siwis. Apache-2.0.
-  - **Piper:** DE Thorsten (CC0), and UR Fasih and Aegis.
+  - **Piper:** ES Davefx (CC0), Ald (Unlicense), Sharvard male and female (CC BY 3.0); FR Siwis (CC BY 4.0); DE Thorsten and Kerstin (CC0); UR Fasih and Aegis. CC BY voices keep their credit line in every take's rights record.
+  - **24 voices in all:** EN 12, ES 6, FR 2, DE 2, UR 2.
   - **Urdu:** the model cards say MIT, but the recordings they were trained on state no licence. So they are **"commercial use not confirmed"**: never on a monetised channel, and elsewhere only after you listen and accept them.
-- **Engines:** `tubeforge-admin fetch-voices` (run by setup; optional) installs them in their **own environment** (`data\tools\tts`) and downloads ≈ 380 MB of voices, each checked by sha256. The worker runs them as **separate programs**: their GPL parts never mix with TubeForge's code.
+- **Engines:** `tubeforge-admin fetch-voices` (run by setup; optional) installs them in their **own environment** (`data\tools\tts`) and downloads ≈ 700 MB of voices for all 5 languages (`--only es,de` picks some), each checked by sha256. The worker runs them as **separate programs**: their GPL parts never mix with TubeForge's code.
 - **Your recordings:** the browser recorder uses the browser's noise suppression, echo cancellation and automatic gain, and sends WAV. The job `media.recording` checks the file, trims silence and levels peaks to −1 dBFS. You can also upload a WAV file.
 - **Rules:**
   - every take has a rights record (`MODEL_OUTPUT` with the voice licence, or `OWNER_CREATED`);
@@ -1079,7 +1080,7 @@ Both are done (see below). Decision: an existing channel takes a blueprint by **
 - **Asked the owner to confirm** that this is what they meant.
 
 **Owner request (2026-11-28): background music, and more voices.**
-- **More voices:** done in step C. 8 more free English Kokoro voices were added (Apache-2.0; each one was tested), for 18 in all. More languages and voices can be added to the registry whenever their licence is clear.
+- **More voices:** done in step C. 8 more free English Kokoro voices were added (Apache-2.0; each one was tested), then (owner request: "add all other language voices") 6 Piper voices for Spanish, French and German, for 24 in all. Voices whose licences are unclear or share-alike were left out (ADR-0033). Urdu has only the two Piper voices that exist.
 - **Background music:** planned for step D (music library), then mixed in Phase 9.
   - **Sources, each with a rights record (VIDEO_PRODUCTION_SPEC §7):** your own music; YouTube Audio Library tracks you download in YouTube Studio and import with their licence; CC0 tracks; and music beds TubeForge makes itself. No CapCut or Canva library music.
   - **Moods:** e.g. calm documentary, upbeat, suspense.
