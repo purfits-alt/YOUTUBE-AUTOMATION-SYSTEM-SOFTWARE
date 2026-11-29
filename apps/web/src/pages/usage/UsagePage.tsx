@@ -145,9 +145,11 @@ function ModelRow({
             <Badge tone="warn">{t("usagePage.mayTrain")}</Badge>
           )}
           {p.reverify_due && <Badge tone="warn">{t("usagePage.reverifyDue")}</Badge>}
+          {!p.available && <Badge tone="neutral">{t("usagePage.notConfigured")}</Badge>}
           <label className="ms-2 flex items-center gap-1 text-sm">
             <input
               type="checkbox"
+              disabled={!p.available}
               checked={p.enabled}
               onChange={(e) =>
                 void patch(
@@ -288,7 +290,9 @@ function PaidCard({ p, onChanged }: { p: ProviderOut; onChanged: () => Promise<v
         </Badge>
       </div>
       <p className="text-sm text-muted">{p.notes}</p>
-      {p.enabled ? (
+      {!p.available ? (
+        <Badge tone="neutral">{t("usagePage.notConfigured")}</Badge>
+      ) : p.enabled ? (
         <Button onClick={() => void disable()}>{t("usagePage.disablePaid")}</Button>
       ) : !step1 ? (
         <div className="space-y-2">
@@ -460,6 +464,7 @@ export function UsagePage() {
                 <div className="space-y-4">
                   <p className="text-sm text-muted">{t(`usagePage.familyHint.${fam}`)}</p>
                   {first?.needs_key &&
+                    first.available &&
                     (first.has_key ? (
                       <p className="text-sm" data-testid={`key-set-${fam}`}>
                         <Badge tone="ok">{t("usagePage.keySet")}</Badge>{" "}

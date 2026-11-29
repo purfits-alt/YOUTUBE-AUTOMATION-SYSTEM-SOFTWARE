@@ -1618,6 +1618,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/scenes/{scene_id}/stock": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Pick Stock
+         * @description Use one stock photo or video you picked for a scene. A job downloads that one file, records its
+         *     licence and credit, and draws the scene from it.
+         */
+        post: operations["pick_stock_api_v1_projects__project_id__scenes__scene_id__stock_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/scenes/{scene_id}/visual": {
         parameters: {
             query?: never;
@@ -2035,6 +2056,63 @@ export interface paths {
         get: operations["get_settings_route_api_v1_settings_get"];
         /** Put Settings */
         put: operations["put_settings_api_v1_settings_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock/preview": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stock Preview
+         * @description A search preview picture from the provider's own image host (never any other address).
+         */
+        get: operations["stock_preview_api_v1_stock_preview_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock/providers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Stock Providers */
+        get: operations["stock_providers_api_v1_stock_providers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/stock/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Stock Search
+         * @description Search one provider (your own free key). Results are cached for 24 hours.
+         */
+        get: operations["stock_search_api_v1_stock_search_get"];
+        put?: never;
         post?: never;
         delete?: never;
         options?: never;
@@ -2657,10 +2735,21 @@ export interface components {
              */
             created_at: string;
             /**
+             * Credit
+             * @description The credit line (photographer, provider), if any.
+             */
+            credit?: string | null;
+            /**
              * Download Url
              * @description Only for files with a rights record.
              */
             download_url: string | null;
+            /**
+             * Has Proof
+             * @description A receipt or licence file is kept with the rights.
+             * @default false
+             */
+            has_proof: boolean;
             /** Height */
             height: number | null;
             /**
@@ -2682,6 +2771,11 @@ export interface components {
             rights_basis: string | null;
             /** Size Bytes */
             size_bytes: number;
+            /**
+             * Source Url
+             * @description Where the file came from (a stock page).
+             */
+            source_url?: string | null;
             /** Width */
             width: number | null;
         };
@@ -4058,6 +4152,18 @@ export interface components {
             /** Next Cursor */
             next_cursor: string | null;
         };
+        /** PaidSlotOut */
+        PaidSlotOut: {
+            /** Code */
+            code: string;
+            /**
+             * Configured
+             * @description Always false: no paid stock adapter exists, nothing can be bought.
+             */
+            configured: boolean;
+            /** Label */
+            label: string;
+        };
         /** PartOptionOut */
         PartOptionOut: {
             /**
@@ -4363,6 +4469,12 @@ export interface components {
         };
         /** ProviderOut */
         ProviderOut: {
+            /**
+             * Available
+             * @description TubeForge can call this provider; false for slots without an adapter (never on).
+             * @default true
+             */
+            available: boolean;
             /** Capability */
             capability: string;
             /** Code */
@@ -5153,6 +5265,124 @@ export interface components {
              */
             status: "TODO" | "DONE" | "SKIPPED";
         };
+        /** StockItemOut */
+        StockItemOut: {
+            /** Author */
+            author: string;
+            /** Author Url */
+            author_url: string | null;
+            /** Credit */
+            credit: string;
+            /** Description */
+            description: string;
+            /** Duration S */
+            duration_s: number | null;
+            /** Height */
+            height: number;
+            /** Id */
+            id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "photo" | "video";
+            /** Page Url */
+            page_url: string;
+            /**
+             * Preview Url
+             * @description Served by TubeForge (the browser never contacts the provider).
+             */
+            preview_url: string;
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "pexels" | "pixabay";
+            /** Width */
+            width: number;
+        };
+        /** StockPickIn */
+        StockPickIn: {
+            /**
+             * Caption
+             * @default
+             */
+            caption: string;
+            /**
+             * Confirm
+             * @description You chose this one item and accept its licence.
+             */
+            confirm: boolean;
+            /** Item Id */
+            item_id: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "photo" | "video";
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "pexels" | "pixabay";
+            /**
+             * Template Id
+             * @enum {string}
+             */
+            template_id: "ken_burns_photo" | "owner_cam_frame" | "screen_recording_frame" | "map_highlight";
+        };
+        /** StockProviderOut */
+        StockProviderOut: {
+            /** Enabled */
+            enabled: boolean;
+            /** Has Key */
+            has_key: boolean;
+            /** Label */
+            label: string;
+            /**
+             * Name
+             * @enum {string}
+             */
+            name: "pexels" | "pixabay";
+            terms: components["schemas"]["TermsOut"];
+        };
+        /** StockProvidersOut */
+        StockProvidersOut: {
+            /** Free */
+            free: components["schemas"]["StockProviderOut"][];
+            /** Paid */
+            paid: components["schemas"]["PaidSlotOut"][];
+        };
+        /** StockSearchOut */
+        StockSearchOut: {
+            /**
+             * Cached
+             * @description Answered from the 24-hour cache (no request to the provider).
+             */
+            cached: boolean;
+            /** Credit Line */
+            credit_line: string;
+            /** Credit Url */
+            credit_url: string;
+            /** Items */
+            items: components["schemas"]["StockItemOut"][];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "photo" | "video";
+            /** Page */
+            page: number;
+            /**
+             * Provider
+             * @enum {string}
+             */
+            provider: "pexels" | "pixabay";
+            /** Query */
+            query: string;
+            /** Total */
+            total: number;
+        };
         /** StoryboardIn */
         StoryboardIn: {
             /** Based On Version */
@@ -5317,6 +5547,23 @@ export interface components {
             treatment: string;
             /** Use For */
             use_for: string;
+        };
+        /** TermsOut */
+        TermsOut: {
+            /** Api Terms Url */
+            api_terms_url: string;
+            /** Credit Line */
+            credit_line: string;
+            /** Credit Url */
+            credit_url: string;
+            /** Licence Name */
+            licence_name: string;
+            /** Licence Url */
+            licence_url: string;
+            /** Not Allowed */
+            not_allowed: string[];
+            /** Summary */
+            summary: string;
         };
         /** TestFetchOut */
         TestFetchOut: {
@@ -16453,6 +16700,123 @@ export interface operations {
             };
         };
     };
+    pick_stock_api_v1_projects__project_id__scenes__scene_id__stock_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+                scene_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["StockPickIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["tubeforge__api__v1__projects__QueuedOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR (field errors in errors[]) or a bad header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description STOCK_OFF / STOCK_KEY / NOT_EDITABLE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description SCENE_INVALID */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description RATE_LIMITED: the provider's free limit */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description STOCK_UNAVAILABLE / STOCK_BLOCKED */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_READY (master key or database missing) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     change_scene_visual_api_v1_projects__project_id__scenes__scene_id__visual_put: {
         parameters: {
             query?: never;
@@ -19214,6 +19578,312 @@ export interface operations {
             };
             /** @description IF_MATCH_REQUIRED */
             428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_READY (master key or database missing) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    stock_preview_api_v1_stock_preview_get: {
+        parameters: {
+            query: {
+                provider: "pexels" | "pixabay";
+                u: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "image/jpeg": unknown;
+                };
+            };
+            /** @description VALIDATION_ERROR (field errors in errors[]) or a bad header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description STOCK_OFF / STOCK_KEY / NOT_EDITABLE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description RATE_LIMITED: the provider's free limit */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description STOCK_UNAVAILABLE / STOCK_BLOCKED */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_READY (master key or database missing) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    stock_providers_api_v1_stock_providers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockProvidersOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR (field errors in errors[]) or a bad header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description State conflict (e.g. IDEMPOTENCY_IN_PROGRESS) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_READY (master key or database missing) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    stock_search_api_v1_stock_search_get: {
+        parameters: {
+            query: {
+                provider: "pexels" | "pixabay";
+                q: string;
+                kind?: "photo" | "video";
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["StockSearchOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR (field errors in errors[]) or a bad header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description STOCK_OFF / STOCK_KEY / NOT_EDITABLE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description RATE_LIMITED: the provider's free limit */
+            429: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description STOCK_UNAVAILABLE / STOCK_BLOCKED */
+            502: {
                 headers: {
                     [name: string]: unknown;
                 };

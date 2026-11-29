@@ -1043,6 +1043,70 @@ Both are done (see below). Decision: an existing channel takes a blueprint by **
   - *Owner part:* record voice samples and consent; optional free Pexels/Pixabay keys.
 - **Free-tier check:** introduces no paid dependency ✔. Kokoro is Apache-2.0, OpenVoice and Chatterbox are MIT, and Piper voices are checked per licence. Paid stock stays disabled, with budget 0.
 
+## Phase 8 report — 2026-11-29 (TESTING_AND_QA §7)
+
+1. **Modules implemented**
+   - **A — assets and channel art:** content-addressed file store with a rights record for every file (`usable()` is the one check); logo and banner drawn from the blueprint; the video watermark from your logo; Asset Library on the real API.
+   - **B — storyboard and pictures:** A12 storyboard and A13 visual plan; 16 procedural templates (12 drawn, 4 from your media); a keyframe per scene with rights; Storyboard Studio and Visual Studio; the Pipeline stations Storyboard and Visuals.
+   - **C — voice-over:** 24 licensed voices in all 5 languages (Kokoro, Piper) in their own environment; your recordings cleaned; takes per scene; **Use this narration**.
+   - **D1 — styles and your clone:** narration styles (Nature documentary and 4 more) for every voice; My voice (live samples, spoken consent code, same-speaker check, sealed storage, delete wipes all); clone narration with OpenVoice V2, locally.
+   - **D2 — music:** music library (your tracks, YouTube Audio Library imports with licence, CC0, TubeForge-made beds in 5 moods); one bed per video.
+   - **D3 — your photos and clips:** the rights form per scene (own, licensed, CC0, public domain), licence proof, monetised-channel refusals.
+   - **D4 — stock:** Pexels and Pixabay (off by default, your own keys, cached search, one picked item per import with licence and credit); paid stock slots that cannot be activated; the image spike kept off.
+   - Also in this phase: project pages from the menu open your last project or ask you to choose one (owner report 2026-11-29).
+2. **Files created/modified (main):**
+   - Backend: `apps/api/tubeforge/{assets,stock}/`, `api/v1/{assets,channel_art,storyboards,voice,voice_profiles,music,stock,providers,projects}.py`, `gateway/{registry,paid}.py`, `progress.py`, `admin.py`.
+   - Workers: `workers/tubeforge_agents/{storyboard,narration,voice_profiles,stock_media}.py`, prompts A12/A13; `workers/tubeforge_media/{channel_art,templates,scene_media,audio,music}.py`, `tts/*` (registry, engines, runners, install, clone); `tubeforge_workers/{maintenance,tasks}.py`.
+   - Web: `pages/content/{StoryboardPages,VoicePage,MyVoice,MusicSection,StockPicker,ProjectMissing}.tsx`, Branding Studio channel art, `AssetsPage`, `usage/UsagePage`, `lib/{wav,lastProject}.ts`, mocks, e2e.
+   - Docs: ADR-0033, ADR-0034, ADR-0035; BACKEND_SPECIFICATION, FRONTEND_SPECIFICATION, DATABASE_SCHEMA, FREE_TIER_PROVIDER_MATRIX, AGENT_PROMPTS, BUILD_TRACKER, this file.
+   - Windows: `tubeforge.ps1 setup` installs the voices and asks about the clone.
+3. **Database changes (all with downgrades):** 0017 channel art · 0018 storyboard scenes and visuals · 0019 voice styles and recording tokens · 0020 project music · 0021 stock and image provider rows (all off) and their free limits.
+4. **APIs implemented:** 33 routes for this phase (channel art 3, watermark 1, assets 3, storyboard and scenes 5, voice and narration 6, voice profiles 6, music 5, stock 4), plus project commands `retry-storyboard`, `retry-visuals`, `retry-voice`, `finish-narration`, and the provider `available` flag.
+5. **Agents created:** A12 Storyboard and A13 Visual Creative (through the Gateway, free providers then local). No agent can search, import or buy stock, record or clone a voice.
+6. **Tests executed (Linux, this session):**
+   - **Python: 695 passed** (+358 contract subtests) · ruff, ruff format, mypy --strict, pre-commit (gitleaks, traceability) green. The one failure in the full run was the API-contract snapshot, which changed while the run was going; it passes after the re-export.
+   - **Web unit (Vitest): 75 passed** (new: stock picker, licence proof in the Asset Library, menu project choice) · eslint, prettier, tsc green.
+   - **Playwright against the real API:** desktop, mobile and stateful pass (213), including every sidebar link, the "choose a project" card and Cost & Usage with the new provider rows. Only the visual screenshots differ locally; their baselines come from CI.
+   - Real bugs the tests found in this phase, all fixed: the `job_progress` entity check (scene, voice profile), a stale profile read during consent, the NUL-character project filter, the generated-client name clash, the menu's sample project id ("Invalid request"), and the stock client dropping preview sizes.
+7. **Free-tier services used:** none new are on by default. Optional, with your own free keys: Pexels and Pixabay. Local and free: Kokoro (Apache-2.0), Piper voices (per-voice licence), OpenVoice V2 and faster-whisper tiny (MIT), Pillow, Source Sans Pro (OFL). No paid service; paid stock cannot be activated; the stock budget is 0.
+8. **Resource consumption:** voices ≈ 700 MB on disk for all 5 languages (`--only` picks some); the clone ≈ 1.5 GB more (optional). TTS and the clone run as separate programs only while a job runs; a 10-minute narration on CPU takes a few minutes. Stock: one request per search (cached 24 h) and two per import. YouTube quota: 0 (nothing uploaded in this phase).
+9. **Known limitations:**
+   - Piper and the clone could not be run for real in the build sandbox (their download hosts are blocked here); Kokoro was. Please check them on your PC (demo steps 4 and 5).
+   - Pexels and Pixabay were tested against recorded answers, not live (their sites are blocked here). Recheck the terms on the live pages when the registry asks (every 90 days).
+   - There is no separate RAM guard test yet: heavy jobs run one at a time on the heavy queue. Measure RAM during the demo (Task Manager) and tell me the peak.
+   - Urdu voices stay "commercial use not confirmed" (open question: their training recordings' licence).
+   - Clips show a keyframe only; motion, music mixing, and the stock share warning (60 % of runtime) come with the Phase 9 timeline and render.
+   - The Asset Library has no "Stock" tab: stock is picked per scene in Visual Studio. The library now shows each file's credit and source, and **Add licence proof** for licensed files (the button Visual Studio already pointed to was missing; added in D4).
+10. **Remaining tasks:**
+    - Yours: the demo below, then reply "approved". Open question: Urdu voice licence (ask the voice authors, or record Urdu yourself on monetised channels).
+    - Next phase: 9 (editing and rendering: timeline, motion, music mix, captions, proxy and final render).
+11. **Demo script (on your PC):**
+    1. **Update:** `get-tubeforge.ps1`, then `tubeforge.ps1 setup` (answer **y** to the clone if you want it), then `tubeforge.ps1 start`. Open http://127.0.0.1:8765.
+    2. **Channel art:** Branding Studio of Open Node AI › **Draw logo and banner**, pick one of each, download, upload in YouTube Studio › Customization › Branding. Upload your SEMRS logo for the watermark.
+    3. **Storyboard and pictures:** open a project from **Projects** that has an approved script, look at Storyboard Studio, then Visual Studio. Change one scene's picture with a template.
+    4. **Voice:** Voiceover Studio › listen to a scene, choose **Nature documentary** for the channel, record one scene yourself, press **Use this narration**.
+    5. **Your clone:** Voiceover Studio › My voice › record the samples (3 minutes or more) and the consent sentence with the code; when it says READY, make 3 scenes in your cloned voice and 1 in a Kokoro voice.
+    6. **Music:** Background music › make a bed (Calm) or import a track with its licence, and choose it for the video.
+    7. **Your photo:** Visual Studio › Change the picture › Photo pan › Your file › choose a photo you took.
+    8. **Free stock (optional):** get a free key at pexels.com/api, add it in Cost & Usage › Providers › Pexels and switch it on. Then Visual Studio › Change the picture › Photo pan › **Free stock**, search, pick one photo, read the licence, tick, **Use it for this scene**. The scene shows the photo and its credit is in the rights record.
+    9. **A bought stock clip (optional):** buy it on the site with your own account, then Visual Studio › Your file › Licensed, enter the licence, upload the clip, and add the receipt in the Asset Library.
+    10. Tell me: how the clone sounds, the RAM peak, and anything that looked wrong. Then reply "approved".
+
+**Phase 8 step D4 done (2026-11-29): free stock photos and videos (off by default), paid stock slots, image spike (ADR-0035).**
+- **Terms checked first** (2026-11-29, the providers' own pages through search; the sandbox cannot open pexels.com or pixabay.com directly): Pexels API (200 requests per hour, 20,000 per month, credit Pexels and the photographer) and Pexels License; Pixabay API (100 requests per 60 s, **cache 24 h**, no mass downloads, download what you use) and Pixabay Content License. Both allow commercial use without required attribution; what is not allowed is shown before every import.
+- **Off by default:** `pexels:stock` and `pixabay:stock` (migration 0021). They work only after you add your own free key in **Cost & Usage › Providers** and switch one on. Their limits are enforced and counted there.
+- **Visual Studio › Change the picture** (photo templates) › **Free stock (Pexels / Pixabay)**:
+  - search (the visual plan's search ideas are one click away), photos or videos, 24 per page;
+  - previews come through TubeForge (your browser never contacts the provider), with the provider's credit line;
+  - pick **one** item: the licence, its "not allowed" list and the credit are shown; tick the box, then **Use it for this scene**.
+- **Import job** `media.stock_import`: reads the item again from the provider by its id (the download address never comes from the browser), downloads that one file (photo ≤ 20 MB, MP4 up to 1080p ≤ 150 MB), checks it like your own files, and stores it with rights (`STOCK_FREE_LICENCE`, licence name and link, "Photo by … on Pexels", source page and item id, who chose it). The scene is drawn from it; the picture inherits the rights.
+- **Network rule:** stock requests go only to the providers' own hosts (api/images/videos.pexels.com, pixabay.com, cdn.pixabay.com), https, public addresses, each redirect re-checked; the key is never sent across a redirect or stored in a cache key.
+- **Paid stock:** Shutterstock, Adobe Stock, Storyblocks, Pond5 and Getty are slots marked **Not configured**. They cannot be switched on or activated (no adapter), so nothing can be bought; buy on the provider's site and import with proof (step D3).
+- **Image spike:** Cloudflare Workers AI with FLUX.1 [schnell] (Apache-2.0 weights, free daily allowance) is recorded and **kept off with no adapter** (account and token needed, free-plan limits on heavy models unclear, AI pictures need the synthetic-content disclosure). Revisit for thumbnails only if you ask.
+- **Fixed while testing:** the stock client dropped the URL's own query (preview sizes) when it added none of its own.
+- **Tests:** Python unit 13 (Pexels and Pixabay parsing, key placement, the 1080p video choice, allowed hosts and private addresses, redirects without the key, error messages, size and type limits, paid slots) and integration 3 (off until key and switch; cached search, previews through the API, an outside address blocked, one photo becomes a scene with full rights; rows without an adapter can never be switched on or activated). Vitest: the stock picker (search, licence, confirm, import).
+- Free-tier check: introduces no paid dependency ✔ (both APIs free with your own key and off by default; paid slots cannot be activated; image spike off).
+
 **Phase 8 step D3 done (2026-11-28): your own photos and clips in scenes, and licensed imports with proof.**
 - **Visual Studio › Change the picture:** the 4 media templates (Photo pan, Your camera, Screen recording, Map) now open **Your photo or clip, with its rights**. You choose:
   - **my own;**

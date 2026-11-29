@@ -112,7 +112,7 @@ Tier: **L** local · **F** permanent free cloud tier · **P** paid / trial (disa
 | CC0 / public-domain libraries (source chosen per asset, rights recorded) | — | CC0 / PD | Yes | 🟡 per asset |
 | Gemini image models ("Nano Banana" family) | ⛔ P | — | — | ⛔ **not on free tier** |
 | Local Stable Diffusion / FLUX on H-LITE | L | Varies (some non-commercial) | Varies | ⛔ not feasible on 8 GB CPU |
-| Free-tier cloud image APIs (e.g. Cloudflare Workers AI, Hugging Face) | F? | Model-dependent | Model-dependent | ❌ evaluate in Phase 8 (hosts not allowlisted) |
+| Free-tier cloud image APIs: spike candidate **Cloudflare Workers AI, FLUX.1 [schnell]** (`cloudflare:flux-1-schnell`) | F | Weights Apache-2.0; Cloudflare terms | Free 10,000 neurons/day; above it needs the paid Workers plan | ⛔ kept off, no adapter (ADR-0035: account + token needed, free-plan model limits unclear, synthetic-media disclosure; revisit for thumbnails only if you ask) |
 | Generative video | P | — | — | ⛔ adapter only, disabled |
 | **FFmpeg** | L | LGPL/GPL (build-dependent) | Yes (personal use; not redistributed) | ✅ |
 
@@ -121,15 +121,15 @@ Tier: **L** local · **F** permanent free cloud tier · **P** paid / trial (disa
 | Provider | Tier | Access path | Licence summary (to verify from official terms in Phase 8) | Default | Status |
 |---|---|---|---|---|---|
 | **Any site, manual import** | — | Owner downloads or buys on the site, imports the file + licence proof | As purchased | Always available | ✅ design |
-| **Pexels API** | F | Owner's free API key | Free commercial use. No standalone resale. No scraping or bulk / ML collection. Attribution requested. | OFF | 🟡 secondary sources |
-| **Pixabay API** | F | Owner's free API key | Pixabay Content License. Reportedly 24 h response caching and no mass downloads. | OFF | 🟡 secondary sources |
+| **Pexels API** (`pexels:stock`) | F | Owner's free API key (`Authorization` header) | Pexels License: free commercial use, attribution not required (credit recorded anyway). No selling unaltered copies, no other stock/wallpaper sites, no bad-light/endorsement use of people, no trademark use; no scraping or ML collection. API: 200 requests/hour, 20,000/month; show "Photos provided by Pexels"; do not replicate Pexels | OFF (built, ADR-0035) | ✅ 2026-11-29 (official pages via search; recheck live) |
+| **Pixabay API** (`pixabay:stock`) | F | Owner's free API key (`key` parameter) | Pixabay Content License: free commercial use, no attribution needed. No standalone sale of unchanged content, no commercial use of recognisable brands, no misleading use, no bulk copying, no AI training. API: 100 requests/60 s; **cache 24 h**; no mass downloads; download files you use (no permanent hotlinking) | OFF (built, ADR-0035) | ✅ 2026-11-29 (official pages via search; recheck live) |
 | **Shutterstock** | P | API mostly enterprise / contact sales; else manual import | Per licence (standard / enhanced / editorial) | DISABLED, budget 0 | 🟡 |
 | **Adobe Stock** | P | Developer API (pricing undisclosed); else manual import | Per licence | DISABLED, budget 0 | 🟡 |
 | **Storyblocks** | P | API by custom contract; else manual import | Subscription licence | DISABLED, budget 0 | 🟡 |
 | **Pond5, Getty / iStock** | P | Enterprise API; else manual import | Per licence | DISABLED, budget 0 | ❌ |
 | **Envato Elements** | P | Manual import only (no general download API) | Subscription licence, register each project | Manual only | 🟡 |
 
-**Editorial-only licences are blocked for monetised channels.** Every paid purchase needs a separate owner confirmation with the price shown. The monthly stock budget cap defaults to 0.
+**Paid slots (Shutterstock, Adobe Stock, Storyblocks, Pond5, Getty) are registry rows with no adapter: they show "Not configured" and cannot be switched on or activated (ADR-0035).** **Editorial-only licences are blocked for monetised channels.** Every paid purchase needs a separate owner confirmation with the price shown. The monthly stock budget cap defaults to 0.
 
 ### 3.5 Infrastructure & notifications
 

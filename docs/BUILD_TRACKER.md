@@ -23,7 +23,7 @@ Each phase lists its steps and **your part** for that module.
 
 | | |
 |---|---|
-| **Current module** | **Phase 8 step C done** (voice-over: free licensed voices and your own recordings). Next: step D (your own voice clone with consent, narration styles, stock, uploads). Your part now: run setup again, listen to a narration and press Use this narration; listen to the Urdu voices. |
+| **Current module** | **Phase 8 done (2026-11-29), waiting for your approval.** Steps A–D are built: channel art, storyboards and pictures, voice-over, your own voice clone, music, your photos and clips, free stock (off by default). Read the Phase 8 report in PROJECT_PROGRESS and do the demo; reply "approved" to start Phase 9 (editing and rendering). |
 | Your channel | **Open Node AI**, handle **@OpenNodeAIHQ**, https://www.youtube.com/@OpenNodeAIHQ (created 2026-11-15; name, description and handle set from the setup kit) |
 | Created in TubeForge | yes, from the approved blueprint, as a test channel (private uploads only) |
 | Connected | ✅ 2026-11-15: Google sign-in done; private test upload visible (private) in YouTube Studio |
@@ -125,17 +125,17 @@ Each phase lists its steps and **your part** for that module.
 | Fix and owner decision (2026-11-27): empty `[[OWNER: …]]` parts can no longer be approved or spoken; your own value is optional, with 3 AI suggestions per part (never written as your experience); approved scripts can be reopened (ADR-0032) | ✅ |
 | Your part, now: run the Phase 7 demo (`PROJECT_PROGRESS.md`, Phase 7 report, item 11) and rate 10 scripts for "sounds human" (≥ 4/5), then reply "approved" | ✅ "APPROVED", 2026-11-27 |
 
-## Phase 8 — Storyboards, visuals, voice & stock 🟡 (started 2026-11-27)
+## Phase 8 — Storyboards, visuals, voice & stock 🟡 built, waiting for your approval (started 2026-11-27)
 | Step | Status |
 |---|---|
 | Storyboard, visual plan, 16 procedural templates, renderer | ✅ step B (2026-11-27): A12 storyboard, A13 visual plan checked in code, 12 drawn templates (4 need your media, step D), keyframes with rights, Storyboard and Visual Studio · your part: look through a storyboard and its pictures ⬜ |
 | Asset library, rights forms, manual licensed import | ✅ library (step A); rights form for your own/licensed/CC0/public-domain photos and clips per scene, licence proof (step D3, 2026-11-28) |
-| Pexels/Pixabay free adapters (off by default) | ⬜ |
-| Paid stock | ⛔ interface only, disabled (paid) |
+| Pexels/Pixabay free adapters (off by default) | ✅ step D4 (2026-11-29): terms checked (ADR-0035); off until you add your own free key; Visual Studio › Change the picture › Free stock: search (cached 24 h), pick one photo or video, licence shown, credit recorded · your part (optional): get a free key, add it in Cost & Usage › Providers, switch it on, use one photo in a scene ⬜ |
+| Paid stock | ⛔ interface only (step D4): 5 slots shown as "Not configured", cannot be switched on or activated; buy on the site and import with proof instead |
 | Voice: recorder, Kokoro and Piper TTS with licence registry | ✅ step C (2026-11-28): Voiceover Studio, 24 registry voices in all 5 languages, own TTS environment, recordings cleaned, Use this narration · your part: listen and confirm a narration; listen to the Urdu voices ⬜ · open question: Urdu voices' dataset licences |
 | Background music library (owner request 2026-11-28): your music, YouTube Audio Library imports with licence, CC0, TubeForge-made beds; moods; mixed under the narration in Phase 9 | ✅ step D2 (2026-11-28) library and choice per video · Phase 9 (mix) ⬜ · your part: make or import a track and choose it ⬜ |
 | Own-voice clone with live consent (owner's voice only) | ✅ step D1 (2026-11-28): My voice (live samples, consent code, same-speaker check, encrypted, delete), clone narration; narration styles incl. Nature documentary for all voices (ADR-0034) · your part: install the clone, record samples and consent, try a documentary-style narration ⬜ |
-| Image-provider spike (only free, commercial-OK; otherwise off) | ⬜ |
+| Image-provider spike (only free, commercial-OK; otherwise off) | ✅ step D4 (2026-11-29): Cloudflare Workers AI FLUX.1 [schnell] evaluated, kept **off** with no adapter (ADR-0035) |
 | **Channel art:** logo 800×800 and banner 2560×1440 from the blueprint, in Branding Studio and the setup kit; Download/Copy; you upload | ✅ step A (2026-11-27) · your part: draw, pick, upload in YouTube Studio ⬜ |
 | **Video watermark with your SEMRS brand:** 150×150 PNG from your SEMRS logo file (yours, with a rights record), shown next to the channel art; Download; you set it in YouTube Studio › Customization › Branding › Video watermark | ✅ step A (2026-11-27) · your part: upload your SEMRS logo file ⬜ |
 | Your part (when Phase 8 starts): record voice samples and consent; listen to Urdu voices; optional Pexels/Pixabay keys; **give your SEMRS logo file** (PNG/SVG) for the watermark | ⬜ |

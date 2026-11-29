@@ -50,6 +50,20 @@ def _paid_provider(db: Session, code: str) -> ProviderRegistry:
     return row
 
 
+def _with_adapter(row: ProviderRegistry) -> ProviderRegistry:
+    """Only a provider TubeForge can actually call may be activated. Paid stock and image slots have
+    no adapter (ADR-0020 path C, ADR-0035): they stay "not configured", so nothing can be bought."""
+    from tubeforge.gateway.registry import has_adapter
+
+    if not has_adapter(row):
+        raise PaidActivationError(
+            "NOT_CONFIGURED",
+            "TubeForge has no connection to this provider yet, so it cannot be switched on. Buy on the "
+            "provider's own site and import the file with its licence proof instead.",
+        )
+    return row
+
+
 def cost_estimate(row: ProviderRegistry) -> dict[str, Any]:
     """What step 1 shows the owner: price per million tokens and a typical video, from the registry."""
     lim = row.limits or {}
@@ -69,7 +83,7 @@ def cost_estimate(row: ProviderRegistry) -> dict[str, Any]:
 
 def step1(db: Session, code: str, *, actor: Actor, now: datetime | None = None) -> ProviderRegistry:
     now = now or datetime.now(UTC)
-    row = _paid_provider(db, code)
+    row = _with_adapter(_paid_provider(db, code))
     row.paid_activation_step = 1
     row.enabled = False
     record(
@@ -104,7 +118,7 @@ def step2(
     now: datetime | None = None,
 ) -> ProviderRegistry:
     now = now or datetime.now(UTC)
-    row = _paid_provider(db, code)
+    row = _with_adapter(_paid_provider(db, code))
     if row.paid_activation_step != 1:
         raise PaidActivationError("STEP1_REQUIRED", "Do step 1 first.")
     started = _step1_time(db, code)

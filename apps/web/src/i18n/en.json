@@ -866,12 +866,18 @@
     "family": {
       "gemini": "Google Gemini (free tier)",
       "groq": "Groq (free plan)",
-      "ollama": "On this PC (Ollama)"
+      "ollama": "On this PC (Ollama)",
+      "pexels": "Pexels (free stock photos and videos)",
+      "pixabay": "Pixabay (free stock photos and videos)",
+      "cloudflare": "Cloudflare Workers AI (image spike, not available)"
     },
     "familyHint": {
       "gemini": "Create the key in a Google Cloud project with NO billing linked. The free tier may use your prompts to improve Google's products.",
       "groq": "Free plan key from console.groq.com. Enter the limits shown in your Groq console.",
-      "ollama": "Runs on your computer: nothing leaves it, no key, no cost. Install with: ollama pull qwen2.5:1.5b"
+      "ollama": "Runs on your computer: nothing leaves it, no key, no cost. Install with: ollama pull qwen2.5:1.5b",
+      "pexels": "Off by default. Get a free API key at pexels.com/api, paste it here and switch Pexels on. Then use Visual Studio › Change the picture › Free stock. Free limits: 200 requests per hour, 20,000 per month; searches are cached for 24 hours.",
+      "pixabay": "Off by default. Get a free API key at pixabay.com/api/docs (signed in), paste it here and switch Pixabay on. Free limit: 100 requests per minute; answers are cached for 24 hours as Pixabay requires.",
+      "cloudflare": "Checked for AI pictures and kept off (ADR-0035): TubeForge has no connection to it, so it cannot be switched on and needs no key."
     },
     "apiKey": "{family} API key (write-only)",
     "saveKey": "Save key",
@@ -928,7 +934,8 @@
     "budgetSaved": "Budget saved.",
     "switchedOff": "Kill switch on: {reason}. TubeForge does not use this model until you clear it.",
     "clearSwitch": "Clear kill switch",
-    "switchCleared": "Kill switch cleared. Switch the model on if it is off."
+    "switchCleared": "Kill switch cleared. Switch the model on if it is off.",
+    "notConfigured": "Not configured: cannot be switched on"
   },
   "levels": {
     "LOW": "Low",
@@ -1586,7 +1593,11 @@
       "AI_IMAGE": "AI image",
       "RENDER": "Render",
       "EXTERNAL_EDIT": "External editor"
-    }
+    },
+    "addProof": "Add licence proof (PDF, PNG or JPEG)",
+    "proofSaved": "The proof is kept with the file's rights record.",
+    "proofKept": "Licence proof kept ✓",
+    "source": "Where it came from"
   },
   "storyboardPage": {
     "summary": "Storyboard summary",
@@ -1701,7 +1712,12 @@
       "PUBLIC_DOMAIN": "This file is in the public domain at the page above."
     },
     "pickMedia": "Choose the file (photo: PNG, JPEG, WebP; clip: MP4, WebM, MOV)",
-    "mediaQueued": "Your file is saved with its rights; the scene is being drawn from it."
+    "mediaQueued": "Your file is saved with its rights; the scene is being drawn from it.",
+    "mediaFrom": "Where the picture comes from",
+    "mediaFromOption": {
+      "file": "Your file",
+      "stock": "Free stock (Pexels / Pixabay)"
+    }
   },
   "voicePage": {
     "settings": "How this channel is narrated",
@@ -1835,5 +1851,27 @@
   "projectMissing": {
     "message": "Choose a project first: this page works on one video project.",
     "action": "Open my projects"
+  },
+  "stockPicker": {
+    "title": "Free stock photo or video",
+    "off": "Pexels and Pixabay are off. To use them, get a free API key on their website, add it in Cost & Usage › Providers and switch the provider on.",
+    "openProviders": "Open Cost & Usage",
+    "provider": "Stock provider",
+    "kind": "Photo or video",
+    "photo": "Photos",
+    "video": "Videos",
+    "search": "Search words",
+    "go": "Search",
+    "ideas": "Ideas from the visual plan:",
+    "results": "Search results",
+    "none": "Nothing found. Try other words.",
+    "cached": "from the 24-hour cache",
+    "prev": "Previous",
+    "next": "More",
+    "viewOn": "View on {site}",
+    "notAllowed": "Not allowed with this licence:",
+    "confirm": "I chose this one item and will use it as the {licence} allows. TubeForge downloads only this file and records the licence and credit.",
+    "use": "Use it for this scene",
+    "queued": "TubeForge is downloading the item with its licence; the scene is being drawn from it."
   }
 }

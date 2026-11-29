@@ -178,5 +178,8 @@ export type VoiceOut = Schemas["VoiceOut"];
 export type VoiceSettingsOut = Schemas["VoiceSettingsOut"];
 // Phase 8 step D
 export type VoiceProfileOut = Schemas["VoiceProfileOut"];
+export type StockProvidersOut = Schemas["StockProvidersOut"];
+export type StockSearchOut = Schemas["StockSearchOut"];
+export type StockItemOut = Schemas["StockItemOut"];
 export type RecordingSessionOut = Schemas["RecordingSessionOut"];
 export type StyleOut = Schemas["StyleOut"];

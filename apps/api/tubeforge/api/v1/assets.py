@@ -109,6 +109,9 @@ class AssetOut(BaseModel):
     rights_basis: str | None
     licence: str | None
     commercial_use_allowed: bool | None
+    credit: str | None = Field(default=None, description="The credit line (photographer, provider), if any.")
+    source_url: str | None = Field(default=None, description="Where the file came from (a stock page).")
+    has_proof: bool = Field(default=False, description="A receipt or licence file is kept with the rights.")
     download_url: str | None = Field(description="Only for files with a rights record.")
 
 
@@ -438,6 +441,9 @@ def asset_out(a: MediaAsset, r: AssetRights | None) -> AssetOut:
         rights_basis=r.rights_basis if r else None,
         licence=r.licence_name if r else None,
         commercial_use_allowed=r.commercial_use_allowed if r else None,
+        credit=r.attribution_text if r else None,
+        source_url=r.source_url if r else None,
+        has_proof=bool(r and r.proof_asset_id),
         download_url=f"/api/v1/assets/{a.id}/download" if r and not a.quarantined else None,
     )
 

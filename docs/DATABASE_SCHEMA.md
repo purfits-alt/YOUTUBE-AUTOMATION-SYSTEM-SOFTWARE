@@ -735,7 +735,7 @@ CREATE INDEX ON job_progress (status, updated_at DESC);
 
 ```sql
 CREATE TABLE provider_registry (                      -- seeded from FREE_TIER_PROVIDER_MATRIX
-  code text PRIMARY KEY,                              -- 'gemini:gemini-3.8-flash', 'groq:gpt-oss-120b', 'kokoro:82m', 'piper:de_DE-thorsten-medium', 'stock:pexels', 'stock:shutterstock'
+  code text PRIMARY KEY,                              -- 'gemini:gemini-3.8-flash', 'groq:gpt-oss-120b', 'kokoro:82m', 'piper:de_DE-thorsten-medium', 'pexels:stock', 'shutterstock:stock' (family:model — one key per family)
   capability text NOT NULL CHECK (capability IN ('LLM','TTS','VOICE_CLONE','STT','IMAGE','VIDEO_GEN','STOCK','NOTIFY','RESEARCH')),
   tier text NOT NULL CHECK (tier IN ('L','F','P')),
   enabled boolean NOT NULL DEFAULT false,
