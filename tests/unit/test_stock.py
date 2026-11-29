@@ -183,3 +183,8 @@ def test_paid_stock_has_slots_but_no_adapter() -> None:
     for p in stock.PROVIDERS.values():  # each provider's hosts are its own
         assert all(h.endswith(("pexels.com", "pixabay.com")) for h in p.hosts)
         assert p.terms.licence_url.startswith("https://") and p.terms.not_allowed
+
+
+def test_the_look_never_hides_the_search_words_in_the_cache_key() -> None:
+    look = stock.Look(orientation="landscape", quality=True)
+    assert set(look.key()).isdisjoint({"kind", "q", "page"})  # a collision once mixed up searches

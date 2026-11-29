@@ -480,6 +480,8 @@ export function trackMock(id = "mu-1", title = "Calm documentary bed"): TrackOut
 }
 
 interface ContentState {
+  stockReady: boolean;
+  stockFills: number;
   licensed: AssetOut[];
   tracks: TrackOut[];
   projectMusic: string | null;
@@ -627,6 +629,8 @@ function initial(): ContentState {
     narration: narrationMock(PROJECT),
     narrationRequests: [],
     sceneRequests: [],
+    stockReady: true,
+    stockFills: 0,
     licensed: [
       {
         id: "as-clip-1", channel_id: CHANNEL, project_id: "p-101", kind: "VIDEO_CLIP",
@@ -1188,7 +1192,11 @@ export const contentHandlers: HttpHandler[] = [
   // Phase 8 step D4: free stock (sample answers; previews are blank so the demo never contacts Pexels).
   http.get("/api/v1/stock/providers", () =>
     HttpResponse.json({
-      free: STOCK_TERMS.map((x, i) => ({ ...x, enabled: i === 0, has_key: i === 0 })),
+      free: STOCK_TERMS.map((x, i) => ({
+        ...x,
+        enabled: i === 0 && content.stockReady,
+        has_key: i === 0 && content.stockReady,
+      })),
       paid: [{ code: "shutterstock:stock", label: "Shutterstock", configured: false }],
     }),
   ),
@@ -1207,6 +1215,22 @@ export const contentHandlers: HttpHandler[] = [
       provider: "pexels", kind, query: q.get("q") ?? "", page: Number(q.get("page") ?? 1), total: 3,
       cached: false, items, credit_line: "Photos and videos provided by Pexels", credit_url: "https://www.pexels.com",
     }); // prettier-ignore
+  }),
+  http.post("/api/v1/stock/:provider/connect", async ({ params, request }) => {
+    const body = (await request.json()) as { secret: string };
+    const term = STOCK_TERMS.find((x) => x.name === params.provider) ?? STOCK_TERMS[0];
+    const working = body.secret.startsWith("good");
+    if (working) content.stockReady = true;
+    return HttpResponse.json({
+      provider: { ...term, enabled: true, has_key: true },
+      working,
+      message: working ? `${term?.label ?? ""} works: a test search found 8000 photos.` : "The provider refused the API key. Check the key in Providers.",
+    }); // prettier-ignore
+  }),
+  http.post("/api/v1/projects/:id/stock-fill", () => {
+    if (!content.stockReady) return problem(409, "STOCK_OFF", "Connect Pexels or Pixabay first.");
+    content.stockFills += 1;
+    return HttpResponse.json({ job_id: 93, transition_id: null, status: "QUEUED" }, { status: 202 });
   }),
   http.post("/api/v1/projects/:id/scenes/:sceneId/stock", async ({ params, request }) => {
     const body = (await request.json()) as Record<string, unknown>;

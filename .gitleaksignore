@@ -3,3 +3,6 @@
 # a credential; the sentence was reworded in e3af6b4 and this file's comment no longer quotes it.
 85c0dd928fe690063434272eca42916e64b08c9f:docs/DEPLOYMENT_GUIDE.md:generic-api-key:31
 0914b864fc500a04c8a98c3b4c4c10031ae72dfd:.gitleaksignore:generic-api-key:2
+# A fake wrong key in the stock connect test (a refused key must be reported in plain words); the value
+# is now built in code so later commits do not contain it.
+4a949bbfeb5b44c6b05c27406d79dd535d3c8a1c:tests/integration/test_stock_first.py:generic-api-key:183

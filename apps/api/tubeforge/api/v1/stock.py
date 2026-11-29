@@ -16,6 +16,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request, Response
 from pydantic import BaseModel, Field
+from sqlalchemy.orm import Session
 
 from tubeforge import stock
 from tubeforge.api.deps import Db, Principal, require
@@ -237,5 +238,79 @@ def pick_stock(
         request, db, p, "scene.stock_picked", project, scene=scene.position, provider=body.provider,
         kind=body.kind, item_id=body.item_id,
     )  # fmt: skip
+    db.commit()
+    return QueuedOut(job_id=job)
+
+
+# ------------------------------------------------------------------ connect a provider in one step
+Manage = Annotated[Principal, Depends(require("providers.manage"))]
+
+
+class ConnectIn(BaseModel):
+    secret: str = Field(min_length=8, max_length=400, pattern=r"^[\x21-\x7e]+$", description="Write-only.")
+
+
+class ConnectOut(BaseModel):
+    provider: StockProviderOut
+    working: bool = Field(description="A test search with the key worked.")
+    message: str
+
+
+@router.post("/stock/{provider}/connect", response_model=ConnectOut, responses=STOCK_ERRORS)
+def connect_stock(provider: ProviderName, body: ConnectIn, request: Request, db: Db, p: Manage) -> ConnectOut:
+    """Save your free key, switch the provider on and test it with one search (owner request
+    2026-11-29: the free sites "did not open" — this shows plainly whether the key works)."""
+    from tubeforge.audit import record, security_event
+
+    prov = stock.provider_for(provider)
+    box = request.app.state.secret_box
+    registry.set_family_key(db, box, registry.family(prov.code), body.secret)
+    row = db.get_one(ProviderRegistry, prov.code)
+    row.enabled = True
+    record(
+        db, actor=p.actor, action="provider.key_set", entity_type="provider", entity_id=prov.code,
+        details={"via": "stock connect", "enabled": True},
+    )  # fmt: skip
+    security_event(db, "PROVIDER_KEY_SET", "INFO", user_id=p.user.id, details={"family": prov.name})
+    db.commit()
+    try:
+        with stock.StockHttp(prov.hosts) as http:
+            found, _ = stock.search(db, http, prov, body.secret, "photo", "nature", 1)
+        working, message = True, f"{prov.label} works: a test search found {found['total']} photos."
+    except stock.StockError as exc:
+        working, message = False, exc.message
+    except FetchBlockedError as exc:
+        working, message = False, f"{prov.label} could not be reached from this PC: {exc}"
+    db.commit()
+    return ConnectOut(provider=_provider_out(db, prov), working=working, message=message)
+
+
+def _provider_out(db: Session, p: stock.Provider) -> StockProviderOut:
+    row = db.get(ProviderRegistry, p.code)
+    return StockProviderOut(
+        name=p.name, label=p.label, enabled=bool(row and row.enabled), has_key=registry.has_key(db, p.code),
+        terms=_terms(p),
+    )  # fmt: skip
+
+
+@router.post(
+    "/projects/{project_id}/stock-fill",
+    response_model=QueuedOut,
+    status_code=202,
+    responses=STOCK_ERRORS,
+)
+def stock_fill(project_id: uuid.UUID, request: Request, db: Db, p: Import) -> Any:
+    """Stock first for this project (ADR-0036): every scene that shows a drawn picture gets a free stock
+    video, else a high-quality photo. Charts with research numbers and your own media stay."""
+    from tubeforge_agents.stock_media import ready_providers
+
+    if not ready_providers(db, request.app.state.secret_box):
+        raise ProblemError(
+            409, "STOCK_OFF", "Stock provider",
+            "Connect Pexels or Pixabay first (your free key), then try again.",
+        )  # fmt: skip
+    project, _board = _editable(db, project_id)
+    job = defer_in_transaction(db, "media.stock_fill", queue="heavy", args={"project_id": str(project.id)})
+    _audit(request, db, p, "scene.stock_fill", project)
     db.commit()
     return QueuedOut(job_id=job)

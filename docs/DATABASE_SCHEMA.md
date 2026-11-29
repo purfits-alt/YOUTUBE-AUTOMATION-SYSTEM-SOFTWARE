@@ -361,7 +361,7 @@ CREATE TABLE scenes (
   duration_s numeric(6,2) NOT NULL, style text NULL,
   is_hook boolean NOT NULL DEFAULT false,              -- scene 1: the hook (Phase 8 B)
   pattern_interrupt boolean NOT NULL DEFAULT false,    -- a re-hook: the visual changes here
-  treatment text NULL CHECK (treatment IN ('TEMPLATE','CHART','KINETIC_TEXT','OWNER_MEDIA','STOCK_SUGGESTION')),  -- A13 visual plan
+  treatment text NULL CHECK (treatment IN ('TEMPLATE','CHART','KINETIC_TEXT','OWNER_MEDIA','STOCK_SUGGESTION','STOCK_MEDIA')),  -- A13 visual plan; STOCK_MEDIA: stock first (ADR-0036)
   template_id text NULL, template_params jsonb NULL,
   visual_asset_id uuid NULL REFERENCES media_assets,   -- the scene's picture (rendered keyframe or the owner's media)
   UNIQUE (storyboard_id, position)

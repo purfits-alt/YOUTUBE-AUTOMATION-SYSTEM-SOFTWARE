@@ -377,7 +377,8 @@ class VisualInput(BaseModel):
 
 
 class VisualCreativeAgent(AgentTask):
-    """A13 v1.0: one registry template + parameters per scene. Code validates every parameter, checks
+    """A13 v1.1: one registry template + parameters per scene, and stock search phrases for every scene
+    (videos first, ADR-0036). Code validates every parameter, checks
     chart numbers against the cited claims, and rebalances variety (``tubeforge_agents.storyboard``)."""
 
     code: ClassVar[str] = "A13_VISUAL_CREATIVE"

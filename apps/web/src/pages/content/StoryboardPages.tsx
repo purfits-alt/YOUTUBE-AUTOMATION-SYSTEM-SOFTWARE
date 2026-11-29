@@ -18,7 +18,7 @@ import { inputCls, problemText } from "../channels/common";
 import { LoadingSkeleton, PageTitle } from "../PageView";
 import { getPage } from "../registry";
 import { ProjectProblem, useRememberProject } from "./ProjectMissing";
-import { StockPicker } from "./StockPicker";
+import { StockFirst, StockPicker } from "./StockPicker";
 
 const STYLES = [
   "kinetic_text",
@@ -745,6 +745,13 @@ export function VisualsPage() {
             </Link>
           </Summary>
           {data.job && <JobProgress job={data.job} />}
+          {ready > 0 && (
+            <StockFirst
+              projectId={id}
+              editable={data.editable}
+              onQueued={() => void qc.invalidateQueries({ queryKey: ["storyboard", id] })}
+            />
+          )}
           {ready === 0 ? (
             <Waiting data={data} page="visuals" onRetry={() => void retry("retry-visuals")} />
           ) : (

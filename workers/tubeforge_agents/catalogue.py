@@ -68,7 +68,7 @@ AGENTS: list[AgentInfo] = [
     _llm("A10_FACT_CHECKING", "Fact-Checking", REASONING),
     _llm("A11_SCRIPTWRITING", "Scriptwriting", REASONING, prompt="v1.1"),
     _llm("A12_STORYBOARD", "Storyboard", REASONING, prompt="v1.1"),
-    _llm("A13_VISUAL_CREATIVE", "Visual Creative", LIGHT, kind="HYBRID"),
+    _llm("A13_VISUAL_CREATIVE", "Visual Creative", LIGHT, kind="HYBRID", prompt="v1.1"),
     AgentInfo("A14_AI_IMAGE", "AI Image Generation", "ADAPTER"),
     AgentInfo("A15_VOICEOVER", "Voiceover", "HYBRID"),
     AgentInfo("A16_VIDEO_PRODUCTION", "Video Production", "DETERMINISTIC"),
