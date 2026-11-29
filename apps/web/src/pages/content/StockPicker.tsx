@@ -1,6 +1,5 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
-import { Link } from "react-router";
 import { useToast } from "../../components/Toasts";
 import { Button } from "../../components/ui";
 import { t } from "../../i18n";
@@ -84,14 +83,8 @@ export function StockPicker({
   if (providers.isPending) return <p className="text-sm text-muted">{t("states.loading")}</p>;
   if (!provider) {
     return (
-      <div
-        className="space-y-1 rounded-lg border border-dashed border-line p-3 text-sm"
-        data-testid="stock-off"
-      >
-        <p>{t("stockPicker.off")}</p>
-        <Link to="/usage" className="text-accent underline">
-          {t("stockPicker.openProviders")}
-        </Link>
+      <div data-testid="stock-off">
+        <StockConnect />
       </div>
     );
   }
@@ -280,5 +273,126 @@ export function StockPicker({
         </div>
       )}
     </fieldset>
+  );
+}
+
+const KEY_PAGES: Record<Provider["name"], string> = {
+  pexels: "https://www.pexels.com/api/",
+  pixabay: "https://pixabay.com/api/docs/",
+};
+
+/** Connect Pexels or Pixabay in one step: save your free key, switch it on, test it (ADR-0036). */
+export function StockConnect({ onConnected }: { onConnected?: () => void }) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const [name, setName] = useState<Provider["name"]>("pexels");
+  const [secret, setSecret] = useState("");
+  const [result, setResult] = useState<{ working: boolean; message: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const send = async () => {
+    setBusy(true);
+    try {
+      const out = await call(() =>
+        api.POST("/api/v1/stock/{provider}/connect", {
+          params: { path: { provider: name } },
+          body: { secret: secret.trim() },
+        }),
+      );
+      setResult({ working: out.working, message: out.message });
+      setSecret("");
+      await qc.invalidateQueries({ queryKey: ["stock-providers"] });
+      if (out.working) onConnected?.();
+    } catch (e) {
+      toast(problemText(e), "danger");
+    } finally {
+      setBusy(false);
+    }
+  };
+  return (
+    <div
+      className="space-y-2 rounded-lg border border-dashed border-line p-3 text-sm"
+      data-testid="stock-connect"
+    >
+      <p>{t("stockPicker.off")}</p>
+      <div className="flex flex-wrap items-end gap-2">
+        <label className="block">
+          <span>{t("stockPicker.provider")}</span>
+          <select
+            className={`${inputCls} mt-1`}
+            value={name}
+            onChange={(e) => setName(e.target.value as Provider["name"])}
+          >
+            <option value="pexels">Pexels</option>
+            <option value="pixabay">Pixabay</option>
+          </select>
+        </label>
+        <a href={KEY_PAGES[name]} target="_blank" rel="noopener noreferrer" className="text-accent underline">
+          {t("stockPicker.getKey")}
+        </a>
+      </div>
+      <label className="block">
+        <span>{t("stockPicker.key")}</span>
+        <input
+          className={`${inputCls} mt-1`}
+          type="password"
+          autoComplete="off"
+          value={secret}
+          maxLength={400}
+          onChange={(e) => setSecret(e.target.value)}
+        />
+      </label>
+      <Button variant="primary" disabled={busy || secret.trim().length < 8} onClick={() => void send()}>
+        {t("stockPicker.connect")}
+      </Button>
+      {result && (
+        <p role="status" className={result.working ? "text-ok-text" : "text-danger-text"}>
+          {result.message}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Top of Visual Studio: stock first (videos, then high-quality photos) for every drawn scene. */
+export function StockFirst({
+  projectId,
+  editable,
+  onQueued,
+}: {
+  projectId: string;
+  editable: boolean;
+  onQueued: () => void;
+}) {
+  const toast = useToast();
+  const providers = useQuery({
+    queryKey: ["stock-providers"],
+    queryFn: () => call(() => api.GET("/api/v1/stock/providers")),
+  });
+  if (!providers.data) return null;
+  const ready = providers.data.free.filter((p) => p.enabled && p.has_key);
+  if (ready.length === 0) return editable ? <StockConnect /> : null;
+  const fill = async () => {
+    try {
+      await call(() =>
+        api.POST("/api/v1/projects/{project_id}/stock-fill", {
+          params: { path: { project_id: projectId } },
+        }),
+      );
+      toast(t("stockPicker.fillQueued"));
+      onQueued();
+    } catch (e) {
+      toast(problemText(e), "danger");
+    }
+  };
+  return (
+    <div
+      className="flex flex-wrap items-center gap-2 rounded-lg border border-line p-3 text-sm"
+      data-testid="stock-first"
+    >
+      <span className="flex-1">
+        {t("stockPicker.firstOn", { providers: ready.map((p) => p.label).join(", ") })}
+      </span>
+      {editable && <Button onClick={() => void fill()}>{t("stockPicker.fill")}</Button>}
+    </div>
   );
 }

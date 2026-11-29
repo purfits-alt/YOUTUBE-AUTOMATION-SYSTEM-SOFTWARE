@@ -406,7 +406,8 @@ def content_visuals(project_id: str) -> str:
     data_dir = get_settings().resolved_data_dir
     with _tracked("content.visuals", project_id=project_id), _research() as (db, gateway, _fetcher):
         try:
-            result = run_visuals(db, gateway, data_dir, uuid.UUID(project_id))
+            box = SecretBox(default_store(get_settings().env))
+            result = run_visuals(db, gateway, data_dir, uuid.UUID(project_id), box=box)
         except PipelineError as exc:
             db.rollback()
             return _content_failed(db, "visuals", project_id, f"/projects/{project_id}/visuals", exc)
@@ -560,6 +561,25 @@ def stock_import(
             return "failed"
         db.commit()
     return f"scene drawn from {provider} {kind} {item_id}"
+
+
+def stock_fill(project_id: str) -> str:
+    """media.stock_fill: stock first for a project's scenes (videos, then photos; ADR-0036)."""
+    from tubeforge_agents.stock_media import fill_scenes
+    from tubeforge_agents.storyboard import OWNER_EDIT_STATES, latest_storyboard, scenes_of
+
+    from tubeforge.db.models import VideoProject
+
+    data_dir = get_settings().resolved_data_dir
+    with _tracked("media.stock_fill", project_id=project_id), _deps() as (db, box, *_):
+        project = db.get_one(VideoProject, uuid.UUID(project_id))
+        board = latest_storyboard(db, project.id)
+        if project.state not in OWNER_EDIT_STATES or board is None:
+            progress.finish("FAILED", f"Scenes cannot be changed while the project is {project.state}.")
+            return "refused"
+        result = fill_scenes(db, box, data_dir, project, scenes_of(db, board.id))
+        db.commit()
+    return f"{result.videos} stock videos, {result.photos} stock photos, {result.kept} drawn"
 
 
 def scene_visual(scene_id: str, template_id: str, params: dict[str, Any]) -> str:

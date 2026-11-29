@@ -151,7 +151,7 @@ def test_search_is_cached_previews_come_through_the_api_and_one_item_becomes_a_s
     db.commit()
     asked = [str(r.url) for r in pexels.requests[-2:]]
     assert asked[0] == "https://api.pexels.com/v1/photos/2014422" and asked[1].endswith("w=1880")
-    assert scene.treatment == "OWNER_MEDIA" and scene.template_params["caption"] == "Dawn"
+    assert scene.treatment == "STOCK_MEDIA" and scene.template_params["caption"] == "Dawn"
     media = db.get_one(MediaAsset, uuid.UUID(scene.template_params["media_asset_id"]))
     rights = db.get_one(AssetRights, media.id)
     assert media.origin == "STOCK_FREE_API" and media.kind == "IMAGE"

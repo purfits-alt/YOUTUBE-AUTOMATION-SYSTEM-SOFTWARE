@@ -1043,6 +1043,22 @@ Both are done (see below). Decision: an existing channel takes a blueprint by **
   - *Owner part:* record voice samples and consent; optional free Pexels/Pixabay keys.
 - **Free-tier check:** introduces no paid dependency ✔. Kokoro is Apache-2.0, OpenVoice and Chatterbox are MIT, and Piper voices are checked per licence. Paid stock stays disabled, with budget 0.
 
+**✅ Phase 8 approved by the owner (2026-11-29)** with a change, built before Phase 9: *"the free source image/video sites not opened; add the video first then images in scenes; your images for the running script are very low class; add video first, then luxury image style from free sites (common user licences)"*.
+
+**Change done (2026-11-29): stock first in scenes (ADR-0036).**
+- **Connect and test in one step:** Visual Studio shows a box (Pexels or Pixabay, a link to the free key page, your key, **Connect and test**). TubeForge saves the key sealed, switches the provider on and runs one test search, then tells you plainly whether it works (wrong key, limit reached, or the site cannot be reached from your PC). Before, the sites were off until set up in Cost & Usage, which is most likely why they "did not open".
+- **Videos first, then high-quality photos.** With a provider connected, the visuals job gives every scene a free stock **video** (largest MP4 up to 1080p), else a **photo**, else it keeps the drawn picture with the reason.
+  - Quality filters: Pexels large photos and Full HD videos; Pixabay Editor's Choice, most popular, at least 1920 px; landscape for long videos, portrait for Shorts.
+  - Each item is used once per video.
+  - Charts with research numbers stay drawn, and your own media are never replaced.
+  - **Fill scenes with stock now** does the same for projects you already have.
+- **Search words:** A13 prompt v1.1 writes 1–3 real-footage phrases for every scene. Without them, TubeForge uses the main words of the scene's visual idea.
+- **Rights are unchanged:** every file is read again by its id, comes only from the provider's hosts, is checked, and gets its licence record and credit ("Video by … on Pexels"). Without ffmpeg yet, a stock video's keyframe is the provider's thumbnail.
+- **Migration 0022:** scene treatment `STOCK_MEDIA`; A13 prompt v1.0 → v1.1.
+- **Bug found by the tests and fixed:** two different stock searches could share one cache entry (a name clash in the cache key), so later scenes got the first search's results.
+- **Tests:** 4 new integration tests (videos first, then photos; charts stay drawn; each item once; orientation and quality filters sent; connect with a wrong key, then a good one, and the key never returned; fill needs a connected provider) and 1 unit test; Vitest: connect → test → fill.
+- Free-tier check: introduces no paid dependency ✔.
+
 ## Phase 8 report — 2026-11-29 (TESTING_AND_QA §7)
 
 1. **Modules implemented**

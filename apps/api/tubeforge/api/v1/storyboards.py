@@ -52,7 +52,7 @@ WRITE: dict[int | str, dict[str, Any]] = {
     412: problem_doc("VERSION_CONFLICT: changed elsewhere"),
     422: problem_doc("SCENE_INVALID / VALIDATION_ERROR / IDEMPOTENCY_MISMATCH"),
 }
-JOBS = ("content.storyboard", "content.visuals", "media.scene_visual")
+JOBS = ("content.storyboard", "content.visuals", "media.scene_visual", "media.stock_fill")
 Style = Literal["kinetic_text", "motion_graphics", "chart", "photo", "owner_footage", "screen_recording"]
 assert set(STYLES) == set(Style.__args__)  # type: ignore[attr-defined]
 

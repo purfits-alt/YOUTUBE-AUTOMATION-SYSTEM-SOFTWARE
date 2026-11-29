@@ -323,7 +323,10 @@ Validators (code, after the LLM): hook word count within the 10–15 s window at
 
 **Output (v1.1):** `{"scenes":[{"first":"s0","last":"s2","visual_instruction":str≤1000,"on_screen_text":str≤120|null,"style":enum(available_styles),"pattern_interrupt":bool}]}`
 
-## A13 — Visual Creative (v1.0, built in Phase 8 step B)
+## A13 — Visual Creative (v1.1; v1.0 built in Phase 8 step B)
+
+**v1.1 (2026-11-29, ADR-0036):** every scene gets 1–3 English stock search phrases describing real footage (concrete subject and setting, no brands or famous people). With Pexels or Pixabay connected, code uses them to give each scene a stock video first, then a high-quality photo, before keeping the drawn template.
+
 
 **Role:** Map each scene to a concrete visual treatment and template parameters.
 

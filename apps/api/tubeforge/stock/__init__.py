@@ -22,7 +22,7 @@ from __future__ import annotations
 
 import json
 from collections.abc import Callable, Iterable, Mapping
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from datetime import timedelta
 from typing import Any, Literal, Protocol
 
@@ -42,6 +42,7 @@ from tubeforge.research.net import (
 from tubeforge.secrets import SecretBox
 
 Kind = Literal["photo", "video"]
+Orientation = Literal["landscape", "portrait"]
 CACHE_TTL = timedelta(hours=24)
 TIMEOUT_S = 20.0
 DOWNLOAD_TIMEOUT_S = 180.0
@@ -218,8 +219,29 @@ def _json(http: StockHttp, url: str, **kw: Any) -> Any:
 
 
 # ------------------------------------------------------------------------------------- adapters
+@dataclass(frozen=True)
+class Look:
+    """What results to prefer (owner request 2026-11-29: "luxury" pictures, videos first).
+
+    ``quality`` asks the provider for its best results: Pexels large photos and Full HD videos;
+    Pixabay Editor's Choice, most popular first, at least 1920 px (1280 px for videos).
+    ``orientation`` follows the video format (landscape for long videos, portrait for Shorts)."""
+
+    orientation: Orientation | None = None
+    quality: bool = False
+    relaxed: bool = False  # Pixabay: drop Editor's Choice when it found nothing
+
+    def key(self) -> dict[str, Any]:
+        return {"orientation": self.orientation, "quality": self.quality, "relaxed": self.relaxed}
+
+
+ANY = Look()
+
+
 class Adapter(Protocol):
-    def search(self, http: StockHttp, key: str, kind: Kind, query: str, page: int) -> dict[str, Any]: ...
+    def search(
+        self, http: StockHttp, key: str, kind: Kind, query: str, page: int, look: Look = ANY
+    ) -> dict[str, Any]: ...
 
     def item(self, http: StockHttp, key: str, kind: Kind, item_id: str) -> StockItem: ...
 
@@ -272,12 +294,16 @@ class Pexels:
             download_width=_int(best.get("width")) if best else None,
         )  # fmt: skip
 
-    def search(self, http: StockHttp, key: str, kind: Kind, query: str, page: int) -> dict[str, Any]:
+    def search(
+        self, http: StockHttp, key: str, kind: Kind, query: str, page: int, look: Look = ANY
+    ) -> dict[str, Any]:
         path = "/v1/search" if kind == "photo" else "/videos/search"
-        data = _json(
-            http, self.API + path, headers={"Authorization": key},
-            params={"query": query, "per_page": PER_PAGE, "page": page},
-        )  # fmt: skip
+        params: dict[str, str | int] = {"query": query, "per_page": PER_PAGE, "page": page}
+        if look.orientation:
+            params["orientation"] = look.orientation
+        if look.quality:  # Pexels sizes: photos large = 24 MP+, videos medium = Full HD
+            params["size"] = "large" if kind == "photo" else "medium"
+        data = _json(http, self.API + path, headers={"Authorization": key}, params=params)
         rows = data.get("photos" if kind == "photo" else "videos") or []
         items = [self._photo(r) if kind == "photo" else self._video(r) for r in rows if isinstance(r, dict)]
         return {"total": _int(data.get("total_results")), "items": [i.public() for i in items]}
@@ -332,8 +358,19 @@ class Pixabay:
         self._total = _int(data.get("totalHits")) if isinstance(data, dict) else 0
         return [h for h in hits or [] if isinstance(h, dict)]
 
-    def search(self, http: StockHttp, key: str, kind: Kind, query: str, page: int) -> dict[str, Any]:
-        hits = self._get(http, key, kind, {"q": query[:100], "per_page": PER_PAGE, "page": page})
+    def search(
+        self, http: StockHttp, key: str, kind: Kind, query: str, page: int, look: Look = ANY
+    ) -> dict[str, Any]:
+        params: dict[str, str | int] = {"q": query[:100], "per_page": PER_PAGE, "page": page}
+        if look.orientation:
+            params["orientation"] = "horizontal" if look.orientation == "landscape" else "vertical"
+        if look.quality:
+            side = "min_width" if look.orientation != "portrait" else "min_height"
+            params[side] = 1920 if kind == "photo" else 1280
+            params["order"] = "popular"
+            if not look.relaxed:
+                params["editors_choice"] = "true"
+        hits = self._get(http, key, kind, params)
         items = [self._photo(h) if kind == "photo" else self._video(h) for h in hits]
         return {"total": self._total, "items": [i.public() for i in items]}
 
@@ -438,17 +475,29 @@ def provider_for(name: str) -> Provider:
 
 # ---------------------------------------------------------------------------- what callers use
 def search(
-    db: Session, http: StockHttp, provider: Provider, key: str, kind: Kind, query: str, page: int
+    db: Session,
+    http: StockHttp,
+    provider: Provider,
+    key: str,
+    kind: Kind,
+    query: str,
+    page: int,
+    look: Look = ANY,
 ) -> tuple[dict[str, Any], bool]:
-    """Search results (cached 24 h); returns (result, from_cache). The key is never in the cache key."""
+    """Search results (cached 24 h); returns (result, from_cache). The key is never in the cache key.
+    A quality search on Pixabay that finds nothing in Editor's Choice asks once more without it."""
     query = " ".join(query.split())[:100]
-    ck = cache.cache_key(provider.code, "stock-search-v1", {"kind": kind, "q": query.lower(), "page": page})
+    ck = cache.cache_key(
+        provider.code, "stock-search-v2", {"kind": kind, "q": query.lower(), "page": page, **look.key()}
+    )
     hit = cache.get(db, ck)
     if hit is not None:
         return hit, True
     result = metered(
-        db, provider, lambda: provider.make().search(http, key, kind, query, page), task="stock.search"
+        db, provider, lambda: provider.make().search(http, key, kind, query, page, look), task="stock.search"
     )
+    if not result["items"] and provider.name == "pixabay" and look.quality and not look.relaxed:
+        return search(db, http, provider, key, kind, query, page, replace(look, relaxed=True))
     for item in result["items"]:
         item["preview_url"] = item["preview_url"] if _allowed(item["preview_url"], provider) else ""
     cache.put(db, ck, provider.code, result, ttl=CACHE_TTL)

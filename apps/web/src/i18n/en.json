@@ -1668,7 +1668,8 @@
       "CHART": "chart",
       "KINETIC_TEXT": "moving text",
       "OWNER_MEDIA": "your media",
-      "STOCK_SUGGESTION": "stock idea"
+      "STOCK_SUGGESTION": "stock idea",
+      "STOCK_MEDIA": "free stock"
     },
     "field": {
       "text": "Text",
@@ -1854,8 +1855,7 @@
   },
   "stockPicker": {
     "title": "Free stock photo or video",
-    "off": "Pexels and Pixabay are off. To use them, get a free API key on their website, add it in Cost & Usage › Providers and switch the provider on.",
-    "openProviders": "Open Cost & Usage",
+    "off": "Videos first: connect a free stock site. Get a free API key on Pexels or Pixabay (sign in there, it takes a minute), paste it here, and TubeForge tests it at once. Then every scene gets a real stock video first, else a high-quality photo.",
     "provider": "Stock provider",
     "kind": "Photo or video",
     "photo": "Photos",
@@ -1872,6 +1872,12 @@
     "notAllowed": "Not allowed with this licence:",
     "confirm": "I chose this one item and will use it as the {licence} allows. TubeForge downloads only this file and records the licence and credit.",
     "use": "Use it for this scene",
-    "queued": "TubeForge is downloading the item with its licence; the scene is being drawn from it."
+    "queued": "TubeForge is downloading the item with its licence; the scene is being drawn from it.",
+    "getKey": "Get your free key (opens the site)",
+    "key": "Your free API key",
+    "connect": "Connect and test",
+    "firstOn": "Stock first is on ({providers}): scenes get free stock videos first, then high-quality photos; charts with research numbers stay drawn.",
+    "fill": "Fill scenes with stock now",
+    "fillQueued": "TubeForge is finding stock videos and photos for the scenes."
   }
 }

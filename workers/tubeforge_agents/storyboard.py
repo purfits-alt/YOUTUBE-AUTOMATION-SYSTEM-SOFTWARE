@@ -55,6 +55,7 @@ from tubeforge.orchestrator.machines import MACHINES
 from tubeforge.queue import defer_in_transaction
 from tubeforge.research import forbidden
 from tubeforge.research.wiki_articles import LANGUAGES
+from tubeforge.secrets import SecretBox
 from tubeforge_agents.base import run_agent
 from tubeforge_agents.content_agents import A12, A13, STYLES
 from tubeforge_agents.discovery import PipelineError, _outcome_error, channel_blueprint
@@ -387,13 +388,14 @@ def choose(
         tpl.FALLBACK if scene.is_hook else ("quote_card" if len(scene.narration) > 160 else "lower_third")
     )
 
+    terms = [_clip(str(t), 60) for t in (proposal or {}).get("stock_search_terms", []) if str(t).strip()][:3]
+
     def plain(why: str) -> Choice:
-        return Choice(fallback, text_params(fallback, scene), why)
+        return Choice(fallback, text_params(fallback, scene), why, stock_search_terms=terms)
 
     if not proposal:
         return plain("no template proposed")
     template_id = str(proposal.get("template_id", ""))
-    terms = [_clip(str(t), 60) for t in proposal.get("stock_search_terms", []) if str(t).strip()][:3]
     template = tpl.REGISTRY.get(template_id)
     if template is None:
         return plain(f"{template_id!r} is not in the template registry")
@@ -557,7 +559,11 @@ def run_visuals(
     project_id: uuid.UUID,
     *,
     now: datetime | None = None,
+    box: SecretBox | None = None,
 ) -> VisualsResult:
+    """A13 picks a template per scene (checked in code) and each keyframe is drawn. Then, when Pexels
+    or Pixabay is switched on with the owner's key, stock first (ADR-0036): a free stock video for each
+    scene, else a high-quality photo; the drawn picture stays where nothing fits."""
     project = db.get_one(VideoProject, project_id)
     if project.state != "ASSET_GENERATION":
         raise PipelineError("FAILED", f"The project is {project.state}, not ASSET_GENERATION.")
@@ -610,9 +616,14 @@ def run_visuals(
     rebalance(choices, scenes, recent)
     brand = channel_brand(db, channel)
     for i, (scene, choice) in enumerate(zip(scenes, choices, strict=True)):
-        progress.report(30 + 65 * i // len(scenes), f"Drawing scene {i + 1} of {len(scenes)}")
+        progress.report(15 + 25 * i // len(scenes), f"Drawing scene {i + 1} of {len(scenes)}")
         draw_scene(db, data_dir, project, scene, choice, brand)
     db.flush()
+    filled = None
+    if box is not None:
+        from tubeforge_agents.stock_media import fill_scenes
+
+        filled = fill_scenes(db, box, data_dir, project, scenes)
     missing = sum(1 for s in scenes if s.visual_asset_id is None)
     engine.transition(
         db, MACHINES["video_project"], project.id, "assets_ready", actor=ORCH,
@@ -627,8 +638,13 @@ def run_visuals(
         severity="INFO",
         title="Storyboard and scene visuals ready",
         body=(
-            f"“{project.working_title}”: {len(scenes)} scenes, each with a picture. "
-            "Open the Visual Studio to change any of them."
+            f"“{project.working_title}”: {len(scenes)} scenes, each with a picture"
+            + (
+                f" ({filled.videos} stock videos, {filled.photos} stock photos). "
+                if filled and (filled.videos or filled.photos)
+                else ". "
+            )
+            + "Open the Visual Studio to change any of them."
         ),
         dedup_key=f"visuals-ready:{board.id}",
         channel_id=project.channel_id,
@@ -698,9 +714,15 @@ def attach_media(
     media_asset_id: uuid.UUID,
     template_id: str,
     caption: str = "",
+    *,
+    treatment: str = "OWNER_MEDIA",
+    thumbnail: bytes | None = None,
+    why: str = "your own media",
 ) -> Scene:
-    """Use the owner's own (or licensed) photo/clip for a scene (job ``media.scene_media``): the
-    keyframe is drawn from it and inherits its rights (licence, commercial flag, credit)."""
+    """Use the owner's own (or licensed) photo/clip for a scene (job ``media.scene_media``), or a free
+    stock item (``treatment="STOCK_MEDIA"``): the keyframe is drawn from it and inherits its rights
+    (licence, commercial flag, credit). A clip's keyframe is a frame from 1 s in (ffmpeg); without
+    ffmpeg a stock video uses the provider's own thumbnail picture."""
     from tubeforge_media import scene_media
 
     from tubeforge.assets import read_blob, usable
@@ -721,6 +743,8 @@ def attach_media(
             picture = scene_media.video_frame(
                 data, "." + (media.mime_type.split("/")[-1].replace("quicktime", "mov"))
             )
+            if picture is None and thumbnail is not None:
+                picture = scene_media.decode_image(thumbnail)
         else:
             picture = scene_media.decode_image(data)
         channel = db.get_one(Channel, project.channel_id)
@@ -743,9 +767,12 @@ def attach_media(
     )  # fmt: skip
     if rights.editorial_only:
         db.get_one(AssetRights, key.id).editorial_only = True
-    scene.treatment = "OWNER_MEDIA"
+    terms = (scene.template_params or {}).get("_stock_search_terms", [])
+    scene.treatment = treatment
     scene.template_id = template_id
-    scene.template_params = {"media_asset_id": str(media.id), "caption": caption, "_why": "your own media"}
+    scene.template_params = {
+        "media_asset_id": str(media.id), "caption": caption, "_why": why, "_stock_search_terms": terms,
+    }  # fmt: skip
     scene.visual_asset_id = key.id
     db.flush()
     return scene

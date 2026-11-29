@@ -455,6 +455,27 @@ describe("Free stock in Visual Studio (Phase 8 step D4)", () => {
   });
 });
 
+describe("Stock first in Visual Studio (owner request 2026-11-29)", () => {
+  it("connects a free stock site with a test, then fills the scenes with stock", async () => {
+    content.stockReady = false;
+    content.stockFills = 0;
+    renderAt("/projects/p-101/visuals");
+    const box = await screen.findByTestId("stock-connect");
+    const connect = within(box).getByRole("button", { name: "Connect and test" });
+    expect(connect).toBeDisabled();
+    fireEvent.change(within(box).getByLabelText("Your free API key"), { target: { value: "wrong-key-1" } });
+    fireEvent.click(connect);
+    expect(await within(box).findByRole("status")).toHaveTextContent("refused the API key");
+    fireEvent.change(within(box).getByLabelText("Your free API key"), { target: { value: "good-key-123" } });
+    fireEvent.click(within(box).getByRole("button", { name: "Connect and test" }));
+    const on = await screen.findByTestId("stock-first");
+    expect(on).toHaveTextContent("Stock first is on (Pexels)");
+    fireEvent.click(within(on).getByRole("button", { name: "Fill scenes with stock now" }));
+    expect(await screen.findByText(/finding stock videos and photos/)).toBeInTheDocument();
+    expect(content.stockFills).toBe(1);
+  });
+});
+
 describe("Voiceover Studio (Phase 8 step C)", () => {
   it("shows each scene's takes, records a take from a WAV file and uses the narration", async () => {
     renderAt("/projects/p-101/voice");

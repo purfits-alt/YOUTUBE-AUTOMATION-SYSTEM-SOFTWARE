@@ -497,7 +497,7 @@ CREATE TABLE scenes (
   style text NULL,
   is_hook boolean NOT NULL DEFAULT false,
   pattern_interrupt boolean NOT NULL DEFAULT false,
-  treatment text NULL CHECK (treatment IN ('TEMPLATE','CHART','KINETIC_TEXT','OWNER_MEDIA','STOCK_SUGGESTION')),
+  treatment text NULL CHECK (treatment IN ('TEMPLATE','CHART','KINETIC_TEXT','OWNER_MEDIA','STOCK_SUGGESTION','STOCK_MEDIA')),
   template_id text NULL,
   template_params jsonb NULL,
   visual_asset_id uuid NULL,

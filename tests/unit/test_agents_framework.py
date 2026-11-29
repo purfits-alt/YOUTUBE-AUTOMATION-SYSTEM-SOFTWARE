@@ -50,7 +50,7 @@ def test_catalogue_has_the_32_agents_and_matches_the_seed_migration() -> None:
         after11 = swaps.get(json.dumps(chain), chain)
         return swaps14.get(json.dumps(after11), after11)
 
-    prompts16 = _migration("0016").PROMPTS
+    prompts16 = {**_migration("0016").PROMPTS, **_migration("0022").PROMPTS}  # prompt upgrades
 
     def prompt_now(code: str, prompt: str) -> str:
         old, new = prompts16.get(code, (prompt, prompt))
