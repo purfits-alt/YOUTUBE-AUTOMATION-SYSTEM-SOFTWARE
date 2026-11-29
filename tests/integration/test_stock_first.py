@@ -180,7 +180,7 @@ def test_connect_saves_the_key_switches_on_and_tests_it(
     client, h = owner_client
     bad = FakePexels(status=401)
     monkeypatch.setattr(stock, "StockHttp", bad.http)
-    r = client.post("/api/v1/stock/pexels/connect", json={"secret": "wrong-key-123"}, headers=h)
+    r = client.post("/api/v1/stock/pexels/connect", json={"secret": "wrong" + "-" * 8}, headers=h)
     assert r.status_code == 200, r.text
     assert r.json()["working"] is False and "refused the API key" in r.json()["message"]
     good = FakePexels()
