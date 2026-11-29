@@ -480,6 +480,7 @@ export function trackMock(id = "mu-1", title = "Calm documentary bed"): TrackOut
 }
 
 interface ContentState {
+  licensed: AssetOut[];
   tracks: TrackOut[];
   projectMusic: string | null;
   profiles: VoiceProfileOut[];
@@ -626,6 +627,15 @@ function initial(): ContentState {
     narration: narrationMock(PROJECT),
     narrationRequests: [],
     sceneRequests: [],
+    licensed: [
+      {
+        id: "as-clip-1", channel_id: CHANNEL, project_id: "p-101", kind: "VIDEO_CLIP",
+        origin: "STOCK_MANUAL_IMPORT", mime_type: "video/mp4", size_bytes: 18_400_000, width: 1920, height: 1080,
+        created_at: NOW, rights_basis: "STOCK_PAID_LICENCE", licence: "Storyblocks subscription licence",
+        commercial_use_allowed: true, credit: null, source_url: "https://www.storyblocks.com",
+        has_proof: false, download_url: null,
+      },
+    ], // prettier-ignore
     art: {
       channel_id: CHANNEL,
       channel_name: "Calm Science",
@@ -784,6 +794,29 @@ const problem = (status: number, code: string, detail: string) =>
     { status, headers: { "Content-Type": "application/problem+json" } },
   );
 
+const STOCK_TERMS = [
+  {
+    name: "pexels" as const, label: "Pexels",
+    terms: {
+      licence_name: "Pexels License", licence_url: "https://www.pexels.com/license/",
+      api_terms_url: "https://www.pexels.com/api/documentation/",
+      summary: "Free to use, also commercially. Attribution is not required but appreciated.",
+      not_allowed: ["Selling unaltered copies (for example as a poster or print)", "Putting it on other stock or wallpaper sites"],
+      credit_line: "Photos and videos provided by Pexels", credit_url: "https://www.pexels.com",
+    },
+  },
+  {
+    name: "pixabay" as const, label: "Pixabay",
+    terms: {
+      licence_name: "Pixabay Content License", licence_url: "https://pixabay.com/service/license-summary/",
+      api_terms_url: "https://pixabay.com/api/docs/",
+      summary: "Free to use, also commercially. Attribution is not required.",
+      not_allowed: ["Selling or sharing it unchanged, on its own (standalone)", "Bulk copying; training AI models with it"],
+      credit_line: "Images and videos from Pixabay", credit_url: "https://pixabay.com",
+    },
+  },
+]; // prettier-ignore
+
 export const contentHandlers: HttpHandler[] = [
   http.get("/api/v1/channels/:id/ideas", ({ request }) => {
     const state = new URL(request.url).searchParams.get("state");
@@ -932,9 +965,18 @@ export const contentHandlers: HttpHandler[] = [
       rights_basis: "SYSTEM_GENERATED",
       licence: a.licence,
       commercial_use_allowed: true,
+      credit: null,
+      source_url: null,
+      has_proof: false,
       download_url: a.download_url,
     }));
-    return HttpResponse.json({ items, next_cursor: null });
+    return HttpResponse.json({ items: [...items, ...content.licensed], next_cursor: null });
+  }),
+  http.post("/api/v1/assets/:id/licence-proof", ({ params }) => {
+    const asset = content.licensed.find((a) => a.id === params.id);
+    if (!asset) return problem(404, "NOT_FOUND", "No such file with a rights record.");
+    asset.has_proof = true;
+    return HttpResponse.json(asset);
   }),
   http.get("/api/v1/pipeline", ({ request }) =>
     HttpResponse.json(pipelineOut(new URL(request.url).searchParams.get("channel_id"))),
@@ -1142,6 +1184,40 @@ export const contentHandlers: HttpHandler[] = [
       params: Object.fromEntries(q.entries()),
     });
     return HttpResponse.json({ job_id: 91, transition_id: null, status: "QUEUED" }, { status: 202 });
+  }),
+  // Phase 8 step D4: free stock (sample answers; previews are blank so the demo never contacts Pexels).
+  http.get("/api/v1/stock/providers", () =>
+    HttpResponse.json({
+      free: STOCK_TERMS.map((x, i) => ({ ...x, enabled: i === 0, has_key: i === 0 })),
+      paid: [{ code: "shutterstock:stock", label: "Shutterstock", configured: false }],
+    }),
+  ),
+  http.get("/api/v1/stock/search", ({ request }) => {
+    const q = new URL(request.url).searchParams;
+    const kind = (q.get("kind") ?? "photo") as "photo" | "video";
+    const items = ["Desert dunes at dawn", "Rocks in golden light", "Night sky over the valley"].map(
+      (d, i) => ({
+        provider: "pexels" as const, kind, id: String(1000 + i), page_url: `https://www.pexels.com/photo/${1000 + i}/`,
+        author: ["Joey Farina", "Ana Ruiz", "Sam Lee"][i] ?? "", author_url: null, preview_url: "",
+        width: 1920, height: 1080, description: d, duration_s: kind === "video" ? 12 : null,
+        credit: `${kind === "video" ? "Video" : "Photo"} by ${["Joey Farina", "Ana Ruiz", "Sam Lee"][i]} on Pexels`,
+      }),
+    ); // prettier-ignore
+    return HttpResponse.json({
+      provider: "pexels", kind, query: q.get("q") ?? "", page: Number(q.get("page") ?? 1), total: 3,
+      cached: false, items, credit_line: "Photos and videos provided by Pexels", credit_url: "https://www.pexels.com",
+    }); // prettier-ignore
+  }),
+  http.post("/api/v1/projects/:id/scenes/:sceneId/stock", async ({ params, request }) => {
+    const body = (await request.json()) as Record<string, unknown>;
+    if (body.confirm !== true)
+      return problem(422, "SCENE_INVALID", "Tick the box to confirm you chose this item.");
+    content.sceneRequests.push({
+      scene: String(params.sceneId),
+      template_id: String(body.template_id),
+      params: body,
+    });
+    return HttpResponse.json({ job_id: 92, transition_id: null, status: "QUEUED" }, { status: 202 });
   }),
   http.put("/api/v1/projects/:id/scenes/:sceneId/visual", async ({ params, request }) => {
     const body = (await request.json()) as { template_id: string; params: Record<string, unknown> };

@@ -135,6 +135,7 @@ export function testProvider(overrides: Partial<ProviderOut> = {}): ProviderOut 
     limits: [{ metric: "REQUESTS", period: "DAY", limit_value: 200 }],
     has_key: false,
     needs_key: true,
+    available: true,
     verified_at: "2026-11-09",
     verified_url: "https://ai.google.dev/gemini-api/docs/pricing",
     reverify_due: false,

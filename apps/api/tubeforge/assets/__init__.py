@@ -47,6 +47,7 @@ class Rights:
     attribution_text: str | None = None
     source_provider: str | None = None
     source_url: str | None = None
+    source_asset_id: str | None = None
     lineage: dict[str, Any] = field(default_factory=dict)
 
 
@@ -121,6 +122,7 @@ def add_asset(
             attribution_text=rights.attribution_text,
             source_provider=rights.source_provider,
             source_url=rights.source_url,
+            source_asset_id=rights.source_asset_id,
             lineage=rights.lineage,
         )
     )

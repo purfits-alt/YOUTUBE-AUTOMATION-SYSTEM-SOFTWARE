@@ -268,8 +268,19 @@ describe("Channel art (Phase 8 step A)", () => {
 
   it("Asset Library is empty until files are made", async () => {
     content.art = { ...content.art, logos: [], banners: [] };
+    content.licensed = [];
     renderAt("/assets");
     expect(await screen.findByText(/The library is empty/)).toBeInTheDocument();
+  });
+
+  it("Asset Library keeps the licence proof of a bought clip", async () => {
+    renderAt("/assets");
+    const clip = await screen.findByTestId("asset-as-clip-1");
+    expect(clip).toHaveTextContent("Storyblocks subscription licence");
+    const file = new File(["%PDF-1.7 receipt"], "receipt.pdf", { type: "application/pdf" });
+    fireEvent.change(within(clip).getByLabelText(/Add licence proof/), { target: { files: [file] } });
+    expect(await screen.findByText("The proof is kept with the file's rights record.")).toBeInTheDocument();
+    expect(await within(clip).findByText("Licence proof kept ✓")).toBeInTheDocument();
   });
 });
 
@@ -406,6 +417,41 @@ describe("Storyboard and Visual Studio (Phase 8 step B)", () => {
     expect(content.sceneRequests).toEqual([
       { scene: "sc-2", template_id: "kinetic_title", params: { text: "Repair time" } },
     ]);
+  });
+});
+
+describe("Free stock in Visual Studio (Phase 8 step D4)", () => {
+  it("searches the switched-on provider, shows the licence and imports one picked photo", async () => {
+    content.sceneRequests = [];
+    renderAt("/projects/p-101/visuals");
+    const third = await screen.findByTestId("visual-3");
+    fireEvent.click(within(third).getByRole("button", { name: "Change the picture" }));
+    const form = within(third).getByRole("form", { name: "Change the picture of scene 3" });
+    fireEvent.change(within(form).getByLabelText("Template"), { target: { value: "ken_burns_photo" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Free stock (Pexels / Pixabay)" }));
+    const picker = await within(form).findByTestId("stock-picker");
+    // Only Pexels is on (with a key) in the sample data, so there is no provider choice.
+    expect(within(picker).queryByLabelText("Stock provider")).not.toBeInTheDocument();
+    fireEvent.change(within(picker).getByLabelText("Search words"), { target: { value: "desert rocks" } });
+    fireEvent.click(within(picker).getByRole("button", { name: "Search" }));
+    const results = await within(picker).findByRole("list", { name: "Search results" });
+    expect(within(picker).getByText("Photos and videos provided by Pexels")).toBeInTheDocument();
+    fireEvent.click(within(results).getByRole("button", { name: /Photo by Ana Ruiz on Pexels/ }));
+    const licence = within(picker).getByTestId("stock-licence");
+    expect(licence).toHaveTextContent("Pexels License");
+    expect(licence).toHaveTextContent("Selling unaltered copies");
+    const use = within(licence).getByRole("button", { name: "Use it for this scene" });
+    expect(use).toBeDisabled();
+    fireEvent.click(within(licence).getByRole("checkbox"));
+    fireEvent.click(use);
+    expect(await screen.findByText(/downloading the item with its licence/)).toBeInTheDocument();
+    expect(content.sceneRequests).toContainEqual(
+      expect.objectContaining({
+        scene: "sc-3",
+        template_id: "ken_burns_photo",
+        params: expect.objectContaining({ provider: "pexels", item_id: "1001", confirm: true }) as unknown,
+      }) as unknown,
+    );
   });
 });
 

@@ -14,6 +14,19 @@ from tubeforge.db.models import Channel, ProviderCredential, ProviderRegistry
 from tubeforge.secrets import SecretBox, aad
 
 KEYLESS_FAMILIES = frozenset({"ollama"})  # local runtime: no key
+LLM_ADAPTERS = frozenset({"gemini", "groq", "ollama"})
+
+
+def has_adapter(provider: ProviderRegistry) -> bool:
+    """TubeForge can actually call this provider. Rows without an adapter (paid stock slots, the image
+    spike) can never be switched on (ADR-0020, ADR-0035)."""
+    from tubeforge.stock import PAID_ADAPTERS, PROVIDERS
+
+    if provider.capability == "LLM":
+        return family(provider.code) in LLM_ADAPTERS
+    if provider.capability == "STOCK":
+        return provider.code in {p.code for p in PROVIDERS.values()} | PAID_ADAPTERS
+    return False
 
 
 def family(code: str) -> str:

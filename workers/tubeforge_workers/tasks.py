@@ -76,6 +76,7 @@ def make_blueprint() -> procrastinate.Blueprint:
     bp.task(name="voice.verify", queue=QUEUE_HEAVY)(maintenance.voice_verify)
     bp.task(name="media.music_bed", queue=QUEUE_HEAVY)(maintenance.music_bed)
     bp.task(name="media.scene_media", queue=QUEUE_HEAVY)(maintenance.scene_media)
+    bp.task(name="media.stock_import", queue=QUEUE_HEAVY)(maintenance.stock_import)
     bp.task(name="media.channel_art", queue=QUEUE_HEAVY)(maintenance.channel_art)
     bp.task(name="media.watermark", queue=QUEUE_HEAVY)(maintenance.watermark)
     return bp

@@ -41,6 +41,7 @@ TRACKED: dict[str, str] = {
     "media.recording": "Your recording",
     "voice.verify": "Checking your voice consent",
     "media.scene_media": "Scene from your file",
+    "media.stock_import": "Scene from a stock photo or video",
     "content.ideas": "New ideas",
     "research.discover": "Niche discovery",
     "research.blueprint": "Channel blueprint",

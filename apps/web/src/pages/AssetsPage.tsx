@@ -1,10 +1,12 @@
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import { ProblemDisplay } from "../components/ProblemDisplay";
 import { StateCard } from "../components/StateCard";
+import { useToast } from "../components/Toasts";
 import { Badge, Card } from "../components/ui";
 import { t } from "../i18n";
 import { api, call } from "../lib/api/client";
+import { problemText } from "./channels/common";
 import { useSelectedChannel } from "../lib/channel";
 import { asProblem, LoadingSkeleton, PageTitle } from "./PageView";
 import { getPage } from "./registry";
@@ -17,8 +19,47 @@ function size(bytes: number): string {
 
 /** Page 25 — Asset Library (Phase 8 step A): every file with its rights record; only files with
  * rights can be downloaded or used in a video. */
+/** Licences you bought or were given need their proof (receipt, licence PDF or screenshot). */
+const NEEDS_PROOF = new Set(["STOCK_PAID_LICENCE"]);
+
+function ProofUpload({ assetId, onDone }: { assetId: string; onDone: () => void }) {
+  const toast = useToast();
+  const send = async (file: File) => {
+    try {
+      await call(() =>
+        api.POST("/api/v1/assets/{asset_id}/licence-proof", {
+          params: { path: { asset_id: assetId } },
+          headers: { "Content-Type": file.type || "application/pdf" },
+          body: file as unknown as string,
+          bodySerializer: (b: unknown) => b as BodyInit,
+        }),
+      );
+      toast(t("assetsPage.proofSaved"));
+      onDone();
+    } catch (e) {
+      toast(problemText(e), "danger");
+    }
+  };
+  return (
+    <label className="text-accent underline">
+      {t("assetsPage.addProof")}
+      <input
+        type="file"
+        accept="application/pdf,image/png,image/jpeg"
+        className="sr-only"
+        onChange={(e) => {
+          const file = e.target.files?.[0];
+          if (file) void send(file);
+          e.target.value = "";
+        }}
+      />
+    </label>
+  );
+}
+
 export function AssetsPage() {
   const navigate = useNavigate();
+  const qc = useQueryClient();
   const { channelId } = useSelectedChannel();
   const assets = useQuery({
     queryKey: ["assets", channelId ?? "all"],
@@ -74,6 +115,17 @@ export function AssetsPage() {
                     {new Date(a.created_at).toLocaleString()}
                   </span>
                   <span className="block text-xs">{a.licence ?? t("assetsPage.noRights")}</span>
+                  {a.credit && <span className="block text-xs text-muted">{a.credit}</span>}
+                  {a.source_url && (
+                    <a
+                      className="block text-xs text-accent underline"
+                      href={a.source_url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                    >
+                      {t("assetsPage.source")}
+                    </a>
+                  )}
                 </span>
                 {a.rights_basis ? (
                   <Badge tone={a.commercial_use_allowed ? "ok" : "warn"}>
@@ -82,6 +134,16 @@ export function AssetsPage() {
                 ) : (
                   <Badge tone="danger">{t("assetsPage.noRights")}</Badge>
                 )}
+                {a.rights_basis &&
+                  NEEDS_PROOF.has(a.rights_basis) &&
+                  (a.has_proof ? (
+                    <Badge tone="ok">{t("assetsPage.proofKept")}</Badge>
+                  ) : (
+                    <ProofUpload
+                      assetId={a.id}
+                      onDone={() => void qc.invalidateQueries({ queryKey: ["assets"] })}
+                    />
+                  ))}
                 {a.download_url && (
                   <a className="text-accent underline" href={a.download_url} download>
                     {t("channelArt.download")}

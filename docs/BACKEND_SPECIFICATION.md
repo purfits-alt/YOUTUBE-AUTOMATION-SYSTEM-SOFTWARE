@@ -313,13 +313,12 @@ Legend: **Perm** = permission code (OAUTH_SECURITY §3) · 🔁 = `Idempotency-K
 | DELETE | `/assets/{id}` | soft delete (refused if used in an approved timeline) | `asset.edit` |
 | POST | `/projects/{id}/visuals/generate` 🔁⚙ | `{scene_ids[], style}` → procedural visuals (ADR-0010) | `content.edit` |
 | POST | `/projects/{id}/scenes/{scene_id}/assign-asset` | `{asset_id, in_s, out_s, effect}` | `content.edit` |
-| GET | `/stock/providers` | registry rows for STOCK (enabled, tier, configured) | `asset.view` |
-| GET | `/stock/search?provider=pexels&q=&type=video\|image&orientation=` | StockSearchResult[] (previews only; no download) | `stock.search` (provider enabled) |
-| POST | `/stock/import` 🔁⚙ | `{provider, provider_asset_id, channel_id?, project_id?}` → free-licence download + auto rights record | `stock.import` |
-| POST | `/stock/manual-import` (multipart) 🔁 | file + licence proof file + `{provider_name, asset_ref, licence_type, cost?, currency?}` → asset + rights | `asset.edit` |
-| POST | `/stock/purchases/quote` 🔁 | `{provider, provider_asset_id, licence_type}` → StockQuote `{price, currency, licence_terms_summary, budget_remaining}` | `stock.purchase` (Tier P enabled) |
-| POST | `/stock/purchases/{id}/confirm` 🔁🔐 | `{quote_sha256}` → LICENSED → DOWNLOADED (⚙). **Owner only**, budget-checked | `stock.purchase` |
-| GET | `/stock/purchases` | list with state, cost | `stock.purchase` |
+| GET | `/stock/providers` | `{free: [{name, label, enabled, has_key, terms}], paid: [{code, label, configured:false}]}`. Pexels/Pixabay are off until you add your own free key and switch one on (ADR-0035) | `stock.search` |
+| GET | `/stock/search?provider=pexels\|pixabay&q=&kind=photo\|video&page=1..20` | StockSearchOut: up to 24 items with credit, page link and a preview link served by TubeForge, **no download URL**; cached 24 h, counted against the free limits; 409 STOCK_OFF / STOCK_KEY, 429 RATE_LIMITED | `stock.search` |
+| GET | `/stock/preview?provider&u=` | a search preview picture fetched from the provider's own image host only (≤ 2 MB, image types); the browser never contacts the provider | `stock.search` |
+| POST | `/projects/{id}/scenes/{scene_id}/stock` ⚙ | `{provider, kind, item_id (digits), template_id, caption, confirm}` → 202, job `media.stock_import` re-reads the item from the API by id, downloads that one file, stores it (`STOCK_FREE_API`, rights `STOCK_FREE_LICENCE` with licence, credit, source page and id) and draws the scene from it | `stock.import` |
+| — | Manual licensed import | built as `POST /projects/{id}/scenes/{scene_id}/media` + `POST /assets/{id}/licence-proof` (step D3, below) | `content.edit` / `asset.edit` |
+| — | `/stock/purchases/*` (paid, ADR-0020 path C) | **not built**: no paid stock adapter exists (`PAID_ADAPTERS` empty), so paid slots cannot be enabled or activated (409 NOT_CONFIGURED) and nothing can be bought; the stock budget stays 0 | `stock.purchase` |
 
 ### 4.9 Voice
 

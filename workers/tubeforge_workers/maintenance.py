@@ -537,6 +537,31 @@ def scene_media(scene_id: str, media_asset_id: str, template_id: str, caption: s
     return "scene drawn from your file"
 
 
+def stock_import(
+    scene_id: str, provider: str, kind: str, item_id: str, template_id: str, caption: str, user_id: str
+) -> str:
+    """media.stock_import: the ONE stock photo or video the owner picked, for one scene (ADR-0035)."""
+    from tubeforge_agents.stock_media import import_for_scene
+    from tubeforge_agents.storyboard import SceneEditError
+
+    from tubeforge import stock
+    from tubeforge.research.net import FetchBlockedError
+
+    data_dir = get_settings().resolved_data_dir
+    with _tracked("media.stock_import", scene_id=scene_id), _deps() as (db, box, *_):
+        try:
+            import_for_scene(
+                db, box, data_dir, uuid.UUID(scene_id), provider, kind, item_id, template_id, caption,
+                user_id=user_id,
+            )  # fmt: skip
+        except (stock.StockError, FetchBlockedError, SceneEditError) as exc:
+            db.rollback()
+            progress.finish("FAILED", getattr(exc, "message", None) or str(exc))
+            return "failed"
+        db.commit()
+    return f"scene drawn from {provider} {kind} {item_id}"
+
+
 def scene_visual(scene_id: str, template_id: str, params: dict[str, Any]) -> str:
     """media.scene_visual: redraw one scene with the template and text the owner chose."""
     from tubeforge_agents.storyboard import SceneEditError, redraw_scene

@@ -1,0 +1,284 @@
+import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
+import { Link } from "react-router";
+import { useToast } from "../../components/Toasts";
+import { Button } from "../../components/ui";
+import { t } from "../../i18n";
+import { api, call, type StockItemOut, type StockProvidersOut } from "../../lib/api/client";
+import { inputCls, problemText } from "../channels/common";
+
+type Provider = StockProvidersOut["free"][number];
+type Kind = "photo" | "video";
+type MediaTemplate = "ken_burns_photo" | "owner_cam_frame" | "screen_recording_frame" | "map_highlight";
+
+/** Free stock (Pexels / Pixabay) for one scene (Phase 8 step D4, ADR-0035): you search with your own
+ * free key, pick ONE item, accept its licence, and TubeForge downloads only that file. */
+export function StockPicker({
+  projectId,
+  sceneId,
+  templateId,
+  suggestions,
+  onDone,
+}: {
+  projectId: string;
+  sceneId: string;
+  templateId: string;
+  suggestions: string[];
+  onDone: () => void;
+}) {
+  const toast = useToast();
+  const providers = useQuery({
+    queryKey: ["stock-providers"],
+    queryFn: () => call(() => api.GET("/api/v1/stock/providers")),
+  });
+  const ready = (providers.data?.free ?? []).filter((p) => p.enabled && p.has_key);
+  const [name, setName] = useState<Provider["name"] | null>(null);
+  const provider = ready.find((p) => p.name === name) ?? ready[0];
+  const [kind, setKind] = useState<Kind>("photo");
+  const [text, setText] = useState(suggestions[0] ?? "");
+  const [asked, setAsked] = useState<{ q: string; page: number } | null>(null);
+  const [picked, setPicked] = useState<StockItemOut | null>(null);
+  const [caption, setCaption] = useState("");
+  const [confirm, setConfirm] = useState(false);
+  const results = useQuery({
+    queryKey: ["stock-search", provider?.name, kind, asked?.q, asked?.page],
+    enabled: Boolean(provider && asked),
+    queryFn: () =>
+      call(() =>
+        api.GET("/api/v1/stock/search", {
+          params: {
+            query: {
+              provider: provider?.name ?? "pexels",
+              kind,
+              q: asked?.q ?? "",
+              page: asked?.page ?? 1,
+            },
+          },
+        }),
+      ),
+    staleTime: 60 * 60 * 1000,
+  });
+  const send = async () => {
+    if (!picked || !provider) return;
+    try {
+      await call(() =>
+        api.POST("/api/v1/projects/{project_id}/scenes/{scene_id}/stock", {
+          params: { path: { project_id: projectId, scene_id: sceneId } },
+          body: {
+            provider: provider.name,
+            kind,
+            item_id: picked.id,
+            template_id: templateId as MediaTemplate,
+            caption,
+            confirm,
+          },
+        }),
+      );
+      toast(t("stockPicker.queued"));
+      onDone();
+    } catch (e) {
+      toast(problemText(e), "danger");
+    }
+  };
+
+  if (providers.isPending) return <p className="text-sm text-muted">{t("states.loading")}</p>;
+  if (!provider) {
+    return (
+      <div
+        className="space-y-1 rounded-lg border border-dashed border-line p-3 text-sm"
+        data-testid="stock-off"
+      >
+        <p>{t("stockPicker.off")}</p>
+        <Link to="/usage" className="text-accent underline">
+          {t("stockPicker.openProviders")}
+        </Link>
+      </div>
+    );
+  }
+  const terms = provider.terms;
+  return (
+    <fieldset className="space-y-2" data-testid="stock-picker">
+      <legend className="font-medium">{t("stockPicker.title")}</legend>
+      <div className="flex flex-wrap gap-2">
+        {ready.length > 1 && (
+          <label className="block">
+            <span className="sr-only">{t("stockPicker.provider")}</span>
+            <select
+              className={inputCls}
+              value={provider.name}
+              aria-label={t("stockPicker.provider")}
+              onChange={(e) => {
+                setName(e.target.value as Provider["name"]);
+                setPicked(null);
+              }}
+            >
+              {ready.map((p) => (
+                <option key={p.name} value={p.name}>
+                  {p.label}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        <select
+          className={inputCls}
+          value={kind}
+          aria-label={t("stockPicker.kind")}
+          onChange={(e) => {
+            setKind(e.target.value as Kind);
+            setPicked(null);
+          }}
+        >
+          <option value="photo">{t("stockPicker.photo")}</option>
+          <option value="video">{t("stockPicker.video")}</option>
+        </select>
+      </div>
+      <div className="flex gap-2">
+        <input
+          className={inputCls}
+          value={text}
+          maxLength={100}
+          aria-label={t("stockPicker.search")}
+          placeholder={t("stockPicker.search")}
+          onChange={(e) => setText(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") {
+              e.preventDefault();
+              if (text.trim().length >= 2) setAsked({ q: text.trim(), page: 1 });
+            }
+          }}
+        />
+        <Button disabled={text.trim().length < 2} onClick={() => setAsked({ q: text.trim(), page: 1 })}>
+          {t("stockPicker.go")}
+        </Button>
+      </div>
+      {suggestions.length > 0 && (
+        <p className="text-xs text-muted">
+          {t("stockPicker.ideas")}{" "}
+          {suggestions.map((s) => (
+            <button
+              key={s}
+              type="button"
+              className="mr-2 text-accent underline"
+              onClick={() => {
+                setText(s);
+                setAsked({ q: s, page: 1 });
+              }}
+            >
+              {s}
+            </button>
+          ))}
+        </p>
+      )}
+      {results.isFetching && <p className="text-sm text-muted">{t("states.loading")}</p>}
+      {results.isError && <p className="text-sm text-danger-text">{problemText(results.error)}</p>}
+      {results.data && (
+        <>
+          {results.data.items.length === 0 ? (
+            <p className="text-sm text-muted">{t("stockPicker.none")}</p>
+          ) : (
+            <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3" aria-label={t("stockPicker.results")}>
+              {results.data.items.map((item) => (
+                <li key={item.id}>
+                  <button
+                    type="button"
+                    aria-pressed={picked?.id === item.id}
+                    className={`block w-full overflow-hidden rounded-lg border text-left ${
+                      picked?.id === item.id ? "border-accent ring-2 ring-accent" : "border-line"
+                    }`}
+                    onClick={() => {
+                      setPicked(item);
+                      setConfirm(false);
+                    }}
+                  >
+                    {item.preview_url ? (
+                      <img
+                        src={item.preview_url}
+                        alt={item.description || item.credit}
+                        className="aspect-video w-full object-cover"
+                        loading="lazy"
+                      />
+                    ) : (
+                      <span className="flex aspect-video items-center justify-center text-xs text-muted">
+                        {item.credit}
+                      </span>
+                    )}
+                    <span className="block truncate px-1 text-xs">
+                      {item.duration_s ? `${Math.round(item.duration_s)} s · ` : ""}
+                      {item.credit}
+                    </span>
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+          <p className="text-xs text-muted">
+            <a href={results.data.credit_url} target="_blank" rel="noopener noreferrer" className="underline">
+              {results.data.credit_line}
+            </a>
+            {results.data.cached && ` · ${t("stockPicker.cached")}`}
+          </p>
+          {results.data.items.length > 0 && (
+            <div className="flex gap-2">
+              <Button
+                disabled={results.data.page <= 1}
+                onClick={() => setAsked({ q: results.data.query, page: results.data.page - 1 })}
+              >
+                {t("stockPicker.prev")}
+              </Button>
+              <Button
+                disabled={results.data.page * 24 >= results.data.total || results.data.page >= 20}
+                onClick={() => setAsked({ q: results.data.query, page: results.data.page + 1 })}
+              >
+                {t("stockPicker.next")}
+              </Button>
+            </div>
+          )}
+        </>
+      )}
+      {picked && (
+        <div className="space-y-2 rounded-lg border border-line p-3 text-sm" data-testid="stock-licence">
+          <p>
+            <span className="font-medium">{picked.credit}</span> ·{" "}
+            <a
+              href={picked.page_url}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="text-accent underline"
+            >
+              {t("stockPicker.viewOn", { site: provider.label })}
+            </a>
+          </p>
+          <p>
+            <a href={terms.licence_url} target="_blank" rel="noopener noreferrer" className="underline">
+              {terms.licence_name}
+            </a>
+            : {terms.summary}
+          </p>
+          <p className="font-medium">{t("stockPicker.notAllowed")}</p>
+          <ul className="list-disc ps-5 text-muted">
+            {terms.not_allowed.map((x) => (
+              <li key={x}>{x}</li>
+            ))}
+          </ul>
+          <label className="block">
+            <span>{t("visualsPage.caption")}</span>
+            <input
+              className={`${inputCls} mt-1`}
+              value={caption}
+              maxLength={80}
+              onChange={(e) => setCaption(e.target.value)}
+            />
+          </label>
+          <label className="flex items-start gap-2">
+            <input type="checkbox" checked={confirm} onChange={(e) => setConfirm(e.target.checked)} />
+            <span>{t("stockPicker.confirm", { licence: terms.licence_name })}</span>
+          </label>
+          <Button variant="primary" disabled={!confirm} onClick={() => void send()}>
+            {t("stockPicker.use")}
+          </Button>
+        </div>
+      )}
+    </fieldset>
+  );
+}

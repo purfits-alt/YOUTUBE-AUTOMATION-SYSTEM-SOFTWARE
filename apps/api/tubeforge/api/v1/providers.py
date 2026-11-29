@@ -79,6 +79,10 @@ class ProviderOut(BaseModel):
     limits: list[LimitIO]
     has_key: bool
     needs_key: bool
+    available: bool = Field(
+        default=True,
+        description="TubeForge can call this provider; false for slots without an adapter (never on).",
+    )
     verified_at: date
     verified_url: str
     reverify_due: bool
@@ -181,6 +185,7 @@ def _out(db: Session, row: ProviderRegistry) -> ProviderOut:
         limits=[LimitIO(metric=x.metric, period=x.period, limit_value=x.limit_value) for x in lims],
         has_key=registry.has_key(db, row.code),
         needs_key=fam not in registry.KEYLESS_FAMILIES,
+        available=registry.has_adapter(row),
         verified_at=row.verified_at,
         verified_url=row.verified_url,
         reverify_due=row.verified_at + REVERIFY_AFTER <= datetime.now(UTC).date(),
@@ -225,6 +230,13 @@ def patch_provider(code: str, body: ProviderPatch, request: Request, db: Db, p: 
                 "USE_PAID_ACTIVATION",
                 "Paid provider",
                 "Paid providers are enabled with the two-step activation.",
+            )
+        if body.enabled and not registry.has_adapter(row):
+            raise ProblemError(
+                409,
+                "NOT_CONFIGURED",
+                "Not available yet",
+                "TubeForge has no connection to this provider yet, so it cannot be switched on.",
             )
         row.enabled = body.enabled
         if body.enabled and row.data_use_training is not False and row.tier != "L":

@@ -18,6 +18,7 @@ import { inputCls, problemText } from "../channels/common";
 import { LoadingSkeleton, PageTitle } from "../PageView";
 import { getPage } from "../registry";
 import { ProjectProblem, useRememberProject } from "./ProjectMissing";
+import { StockPicker } from "./StockPicker";
 
 const STYLES = [
   "kinetic_text",
@@ -376,6 +377,7 @@ function SceneVisual({
   const [open, setOpen] = useState(false);
   const [templateId, setTemplateId] = useState(scene.template_id ?? "kinetic_title");
   const [values, setValues] = useState<Record<string, string>>({});
+  const [mediaFrom, setMediaFrom] = useState<"file" | "stock">("file");
   const template = templates.find((x) => x.id === templateId);
   const fields = Object.entries((template?.fields ?? {}) as Record<string, FieldSchema>);
   const start = (id: string) => {
@@ -482,10 +484,36 @@ function SceneVisual({
               </label>
               {template && <p className="text-xs text-muted">{template.use_for}</p>}
               {template?.needs_media && (
+                <div className="flex gap-2" role="group" aria-label={t("visualsPage.mediaFrom")}>
+                  {(["file", "stock"] as const).map((x) => (
+                    <Button
+                      key={x}
+                      aria-pressed={mediaFrom === x}
+                      variant={mediaFrom === x ? "primary" : "secondary"}
+                      onClick={() => setMediaFrom(x)}
+                    >
+                      {t(`visualsPage.mediaFromOption.${x}`)}
+                    </Button>
+                  ))}
+                </div>
+              )}
+              {template?.needs_media && mediaFrom === "file" && (
                 <MediaUpload
                   projectId={projectId}
                   sceneId={scene.id}
                   templateId={templateId}
+                  onDone={() => {
+                    setOpen(false);
+                    onQueued();
+                  }}
+                />
+              )}
+              {template?.needs_media && mediaFrom === "stock" && (
+                <StockPicker
+                  projectId={projectId}
+                  sceneId={scene.id}
+                  templateId={templateId}
+                  suggestions={scene.stock_search_terms}
                   onDone={() => {
                     setOpen(false);
                     onQueued();
