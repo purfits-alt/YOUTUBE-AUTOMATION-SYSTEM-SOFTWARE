@@ -2,7 +2,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import { JobProgress } from "../../components/JobProgress";
-import { ProblemDisplay } from "../../components/ProblemDisplay";
 import { StateCard } from "../../components/StateCard";
 import { useToast } from "../../components/Toasts";
 import { Badge, Button, Card } from "../../components/ui";
@@ -16,8 +15,9 @@ import {
   type TemplateOut,
 } from "../../lib/api/client";
 import { inputCls, problemText } from "../channels/common";
-import { asProblem, LoadingSkeleton, PageTitle } from "../PageView";
+import { LoadingSkeleton, PageTitle } from "../PageView";
 import { getPage } from "../registry";
+import { ProjectProblem, useRememberProject } from "./ProjectMissing";
 
 const STYLES = [
   "kinetic_text",
@@ -163,6 +163,7 @@ export function StoryboardPage() {
   const qc = useQueryClient();
   const { query, retry } = useStoryboard(id);
   const data = query.data;
+  useRememberProject(id, Boolean(data));
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [saving, setSaving] = useState(false);
   const loadedVersion = useRef<number | null>(null);
@@ -219,9 +220,7 @@ export function StoryboardPage() {
     <div className="space-y-4" data-testid="page-storyboard">
       <PageTitle page={getPage("storyboard")} />
       {query.isPending && <LoadingSkeleton />}
-      {query.isError && (
-        <ProblemDisplay problem={asProblem(query.error)} onRetry={() => void query.refetch()} />
-      )}
+      {query.isError && <ProjectProblem id={id} error={query.error} onRetry={() => void query.refetch()} />}
       {data && (
         <>
           <Summary data={data}>
@@ -695,14 +694,13 @@ export function VisualsPage() {
   const qc = useQueryClient();
   const { query, retry } = useStoryboard(id);
   const data = query.data;
+  useRememberProject(id, Boolean(data));
   const ready = data ? data.scenes.filter((s) => s.visual_url).length : 0;
   return (
     <div className="space-y-4" data-testid="page-visuals">
       <PageTitle page={getPage("visuals")} />
       {query.isPending && <LoadingSkeleton />}
-      {query.isError && (
-        <ProblemDisplay problem={asProblem(query.error)} onRetry={() => void query.refetch()} />
-      )}
+      {query.isError && <ProjectProblem id={id} error={query.error} onRetry={() => void query.refetch()} />}
       {data && (
         <>
           <Summary data={data}>

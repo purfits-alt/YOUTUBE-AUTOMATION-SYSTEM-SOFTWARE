@@ -1,4 +1,5 @@
 // Generated from the page table in docs/FRONTEND_SPECIFICATION.md (§1–§33). Text lives in i18n/en.json.
+import { lastProject } from "../lib/lastProject";
 import type { GroupKey, PageDef, PageId } from "./types";
 
 export const PAGES: readonly PageDef[] = [
@@ -413,7 +414,9 @@ export function pageHref(page: PageDef, channelId?: string): string {
 export function navHref(page: PageDef, channelId?: string): string {
   if (page.id === "branding") return "/strategies";
   if (page.id === "niche") return "/research/niches";
-  if (page.id === "script") return "/projects";
+  // Project pages on the real API open the last project you worked on; without one the page itself
+  // opens and asks you to choose a project (a sample id would only give "Invalid request").
+  if (page.projectScoped && page.real) return page.path.replace(":id", lastProject() ?? "choose");
   return pageHref(page, channelId);
 }
 

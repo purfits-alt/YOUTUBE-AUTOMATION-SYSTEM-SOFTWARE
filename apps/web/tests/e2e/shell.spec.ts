@@ -71,3 +71,18 @@ test("Pipeline: the production line opens on the real API without errors", async
   await expect(page.getByTestId("route-error")).toHaveCount(0);
   expect(problems).toEqual([]);
 });
+
+test("project pages from the menu ask for a project instead of 'Invalid request'", async ({ page }) => {
+  await page.goto("/");
+  for (const name of ["Storyboard Studio", "Voiceover Studio"]) {
+    await page
+      .getByRole("navigation")
+      .getByRole("link", { name: new RegExp(name) })
+      .first()
+      .click();
+    await expect(page.getByTestId("project-missing")).toBeVisible();
+    await expect(page.getByText("Invalid request")).toHaveCount(0);
+  }
+  await page.getByRole("button", { name: "Open my projects" }).click();
+  await expect(page).toHaveURL(/\/projects$/);
+});
