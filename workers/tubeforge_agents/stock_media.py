@@ -110,14 +110,15 @@ def store_item(
     *,
     chosen_by: str,
     created_by: tuple[str, str],
+    key: str = "",
 ) -> tuple[MediaAsset, bytes | None]:
     """Download one item and store it with its rights. Returns the asset and, for a video, the
     provider's thumbnail picture (used as the keyframe when ffmpeg is not installed yet)."""
     from tubeforge_media import scene_media
 
-    mime, data = stock.download(http, item)
+    mime, data = stock.download(http, item, key)
     sniffed = scene_media.sniff(data)
-    allowed = scene_media.IMAGE_TYPES if item.kind == "photo" else {"video/mp4"}
+    allowed = scene_media.IMAGE_TYPES if item.kind == "photo" else {"video/mp4", "video/webm"}
     if sniffed not in allowed:
         raise SceneEditError(f"{provider.label} sent a file that is not a usable {item.kind}.")
     thumbnail: bytes | None = None
@@ -133,8 +134,9 @@ def store_item(
         db, data_dir, data, mime_type=sniffed, kind="IMAGE" if item.kind == "photo" else "VIDEO_CLIP",
         origin="STOCK_FREE_API",
         rights=Rights(
-            basis="STOCK_FREE_LICENCE", licence_name=terms.licence_name, licence_url=terms.licence_url,
-            commercial_use_allowed=True, attribution_required=False, attribution_text=item.credit(),
+            basis="STOCK_FREE_LICENCE", licence_name=item.licence or terms.licence_name,
+            licence_url=item.licence_url or terms.licence_url, commercial_use_allowed=True,
+            attribution_required=item.credit_required, attribution_text=item.credit(),
             source_provider=provider.label, source_url=item.page_url or None, source_asset_id=item.id,
             lineage={"use": "scene media", "scene_id": str(scene.id), "provider": provider.code,
                      "author": item.author, "author_url": item.author_url, "chosen_by": chosen_by,
@@ -176,7 +178,7 @@ def import_for_scene(
         progress.report(30, f"Downloading the {kind} from {provider.label}")
         asset, thumbnail = store_item(
             db, data_dir, project, scene, provider, client, item,
-            chosen_by=user_id, created_by=("USER", user_id),
+            chosen_by=user_id, created_by=("USER", user_id), key=key,
         )  # fmt: skip
     finally:
         if http is None:
@@ -298,6 +300,8 @@ def _fill_one(
     kinds: tuple[stock.Kind, ...] = ("video", "photo")
     for kind in kinds:
         for provider, key in providers:
+            if kind not in provider.kinds:
+                continue
             http = client(provider)
             for term in terms:
                 try:
@@ -312,7 +316,7 @@ def _fill_one(
                         asset, thumbnail = store_item(
                             db, data_dir, project, scene, provider, http, item,
                             chosen_by="TubeForge (stock first, owner setting 2026-11-29)",
-                            created_by=("SYSTEM", "tubeforge_agents.stock_media"),
+                            created_by=("SYSTEM", "tubeforge_agents.stock_media"), key=key,
                         )  # fmt: skip
                         attach_media(
                             db, data_dir, scene.id, asset.id, STOCK_TEMPLATE,

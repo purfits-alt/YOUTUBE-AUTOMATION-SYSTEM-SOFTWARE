@@ -208,3 +208,29 @@ def test_fill_with_stock_needs_a_connected_provider(
         r[0] for r in env.sql("SELECT args FROM procrastinate_jobs WHERE task_name LIKE '%media.stock_fill'")
     ]  # type: ignore[misc]
     assert args == {"project_id": str(project.id)}
+
+
+def test_a_source_without_a_key_is_switched_on_and_tested_in_one_step(
+    owner_client: tuple[TestClient, dict[str, str]], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    client, h = owner_client
+    seen: list[httpx.Request] = []
+
+    def commons(req: httpx.Request) -> httpx.Response:
+        seen.append(req)
+        return httpx.Response(
+            200, content=json.dumps({"query": {"pages": []}}), headers={"content-type": "application/json"}
+        )
+
+    monkeypatch.setattr(
+        stock,
+        "StockHttp",
+        lambda hosts, **_: _Real(hosts, transport=httpx.MockTransport(commons), resolver=lambda h, p: PUBLIC),
+    )
+    r = client.post("/api/v1/stock/wikimedia/connect", json={}, headers=h)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["working"] and body["provider"]["enabled"] and not body["provider"]["needs_key"]
+    assert seen[0].url.host == "commons.wikimedia.org"
+    needs = client.post("/api/v1/stock/unsplash/connect", json={}, headers=h)
+    assert needs.status_code == 422 and needs.json()["code"] == "STOCK_KEY"

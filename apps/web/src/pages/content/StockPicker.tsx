@@ -276,26 +276,29 @@ export function StockPicker({
   );
 }
 
-const KEY_PAGES: Record<Provider["name"], string> = {
-  pexels: "https://www.pexels.com/api/",
-  pixabay: "https://pixabay.com/api/docs/",
-};
-
-/** Connect Pexels or Pixabay in one step: save your free key, switch it on, test it (ADR-0036). */
+/** Connect a free stock site in one step: save your free key (if it needs one), switch it on and test
+ * it (ADR-0036, ADR-0037). Lists only the sites not connected yet. */
 export function StockConnect({ onConnected }: { onConnected?: () => void }) {
   const qc = useQueryClient();
   const toast = useToast();
-  const [name, setName] = useState<Provider["name"]>("pexels");
+  const providers = useQuery({
+    queryKey: ["stock-providers"],
+    queryFn: () => call(() => api.GET("/api/v1/stock/providers")),
+  });
+  const open = (providers.data?.free ?? []).filter((p) => !(p.enabled && (p.has_key || !p.needs_key)));
+  const [name, setName] = useState<Provider["name"] | null>(null);
+  const chosen = open.find((p) => p.name === name) ?? open[0];
   const [secret, setSecret] = useState("");
   const [result, setResult] = useState<{ working: boolean; message: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  if (!chosen) return null;
   const send = async () => {
     setBusy(true);
     try {
       const out = await call(() =>
         api.POST("/api/v1/stock/{provider}/connect", {
-          params: { path: { provider: name } },
-          body: { secret: secret.trim() },
+          params: { path: { provider: chosen.name } },
+          body: chosen.needs_key ? { secret: secret.trim() } : {},
         }),
       );
       setResult({ working: out.working, message: out.message });
@@ -314,36 +317,56 @@ export function StockConnect({ onConnected }: { onConnected?: () => void }) {
       data-testid="stock-connect"
     >
       <p>{t("stockPicker.off")}</p>
-      <div className="flex flex-wrap items-end gap-2">
-        <label className="block">
-          <span>{t("stockPicker.provider")}</span>
-          <select
-            className={`${inputCls} mt-1`}
-            value={name}
-            onChange={(e) => setName(e.target.value as Provider["name"])}
-          >
-            <option value="pexels">Pexels</option>
-            <option value="pixabay">Pixabay</option>
-          </select>
-        </label>
-        <a href={KEY_PAGES[name]} target="_blank" rel="noopener noreferrer" className="text-accent underline">
-          {t("stockPicker.getKey")}
-        </a>
-      </div>
       <label className="block">
-        <span>{t("stockPicker.key")}</span>
-        <input
+        <span>{t("stockPicker.provider")}</span>
+        <select
           className={`${inputCls} mt-1`}
-          type="password"
-          autoComplete="off"
-          value={secret}
-          maxLength={400}
-          onChange={(e) => setSecret(e.target.value)}
-        />
+          value={chosen.name}
+          onChange={(e) => {
+            setName(e.target.value as Provider["name"]);
+            setResult(null);
+          }}
+        >
+          {open.map((p) => (
+            <option key={p.name} value={p.name}>
+              {p.label} · {t(p.kinds.includes("video") ? "stockPicker.hasVideos" : "stockPicker.photosOnly")}{" "}
+              · {t(p.needs_key ? "stockPicker.freeKey" : "stockPicker.noKey")}
+            </option>
+          ))}
+        </select>
       </label>
-      <Button variant="primary" disabled={busy || secret.trim().length < 8} onClick={() => void send()}>
-        {t("stockPicker.connect")}
-      </Button>
+      <p className="text-xs text-muted">{chosen.terms.summary}</p>
+      {chosen.name === "pexels" && <p className="text-xs text-warn-text">{t("stockPicker.pexelsPaused")}</p>}
+      {chosen.needs_key ? (
+        <>
+          <a
+            href={chosen.key_url}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="text-accent underline"
+          >
+            {t("stockPicker.getKey")}
+          </a>
+          <label className="block">
+            <span>{t("stockPicker.key")}</span>
+            <input
+              className={`${inputCls} mt-1`}
+              type="password"
+              autoComplete="off"
+              value={secret}
+              maxLength={400}
+              onChange={(e) => setSecret(e.target.value)}
+            />
+          </label>
+          <Button variant="primary" disabled={busy || secret.trim().length < 8} onClick={() => void send()}>
+            {t("stockPicker.connect")}
+          </Button>
+        </>
+      ) : (
+        <Button variant="primary" disabled={busy} onClick={() => void send()}>
+          {t("stockPicker.switchOn")}
+        </Button>
+      )}
       {result && (
         <p role="status" className={result.working ? "text-ok-text" : "text-danger-text"}>
           {result.message}
@@ -393,6 +416,14 @@ export function StockFirst({
         {t("stockPicker.firstOn", { providers: ready.map((p) => p.label).join(", ") })}
       </span>
       {editable && <Button onClick={() => void fill()}>{t("stockPicker.fill")}</Button>}
+      {editable && (
+        <details className="w-full">
+          <summary className="cursor-pointer text-accent underline">{t("stockPicker.more")}</summary>
+          <div className="mt-2">
+            <StockConnect />
+          </div>
+        </details>
+      )}
     </div>
   );
 }

@@ -1045,6 +1045,22 @@ Both are done (see below). Decision: an existing channel takes a blueprint by **
 
 **✅ Phase 8 approved by the owner (2026-11-29)** with a change, built before Phase 9: *"the free source image/video sites not opened; add the video first then images in scenes; your images for the running script are very low class; add video first, then luxury image style from free sites (common user licences)"*.
 
+**Owner (2026-11-29):** "Pexels: new API key issuance is currently paused. Pixabay done. Add all other free sites like this, i.e. Unsplash etc. and more."
+
+**Done (2026-11-29): more free stock sites (ADR-0037).** Terms checked on each site's own pages (via search).
+- **Unsplash:** high-quality photos with your free key (unsplash.com/developers). TubeForge credits the photographer and Unsplash (with their links) and tells Unsplash when a photo is used, as its rules ask. Limit 50 requests per hour.
+- **Wikimedia Commons:** photos and videos, **no key**. Only public domain, CC0 and CC BY files are used; CC BY credit lines are recorded.
+- **NASA Image and Video Library:** space and science photos and videos, **no key**. Items marked as someone else's are skipped; no NASA logos or implied endorsement.
+- **Openverse:** millions of openly licensed photos, **no key**. Same licence filter as Commons.
+- **Licences:** NonCommercial, NoDerivatives, ShareAlike or unknown licences are never used. Each file keeps its own licence, link and credit.
+- **Not built:** Coverr (free videos). Its pages disagree on credit and limits, and its API documentation could not be read. I can add it later if you want.
+- **Connect box:** Visual Studio lists the sites not connected yet: "free key" or "no key needed" (one click: **Switch on and test**). It also notes that Pexels has paused new keys, while existing Pexels keys still work.
+- **Stock first uses every connected site:**
+  - videos: Pexels, Pixabay, Commons, NASA;
+  - photos: also Unsplash and Openverse.
+- **Tests:** 6 unit tests (Unsplash key, UTM links, download call; Commons licence filter and credit; NASA third-party skip and file choice; Openverse licence filter; registry) and 1 integration test (no-key site switched on and tested; Unsplash needs its key).
+- Free-tier check: introduces no paid dependency ✔.
+
 **Change done (2026-11-29): stock first in scenes (ADR-0036).**
 - **Connect and test in one step:** Visual Studio shows a box (Pexels or Pixabay, a link to the free key page, your key, **Connect and test**). TubeForge saves the key sealed, switches the provider on and runs one test search, then tells you plainly whether it works (wrong key, limit reached, or the site cannot be reached from your PC). Before, the sites were off until set up in Cost & Usage, which is most likely why they "did not open".
 - **Videos first, then high-quality photos.** With a provider connected, the visuals job gives every scene a free stock **video** (largest MP4 up to 1080p), else a **photo**, else it keeps the drawn picture with the reason.

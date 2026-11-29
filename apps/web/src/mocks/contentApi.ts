@@ -1193,6 +1193,9 @@ export const contentHandlers: HttpHandler[] = [
   http.get("/api/v1/stock/providers", () =>
     HttpResponse.json({
       free: STOCK_TERMS.map((x, i) => ({
+        needs_key: true,
+        key_url: x.name === "pexels" ? "https://www.pexels.com/api/" : "https://pixabay.com/api/docs/",
+        kinds: ["photo", "video"],
         ...x,
         enabled: i === 0 && content.stockReady,
         has_key: i === 0 && content.stockReady,
@@ -1222,7 +1225,7 @@ export const contentHandlers: HttpHandler[] = [
     const working = body.secret.startsWith("good");
     if (working) content.stockReady = true;
     return HttpResponse.json({
-      provider: { ...term, enabled: true, has_key: true },
+      provider: { ...term, enabled: true, has_key: true, needs_key: true, key_url: "", kinds: ["photo", "video"] },
       working,
       message: working ? `${term?.label ?? ""} works: a test search found 8000 photos.` : "The provider refused the API key. Check the key in Providers.",
     }); // prettier-ignore
