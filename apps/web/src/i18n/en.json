@@ -1831,5 +1831,9 @@
     "pickFile": "Choose the file (WAV, MP3 or OGG)",
     "added": "Track added with its licence.",
     "notAllowed": "Not allowed: CapCut or Canva library music, or any track without a licence you can show."
+  },
+  "projectMissing": {
+    "message": "Choose a project first: this page works on one video project.",
+    "action": "Open my projects"
   }
 }

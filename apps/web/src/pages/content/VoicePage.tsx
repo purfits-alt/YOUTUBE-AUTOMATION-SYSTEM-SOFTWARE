@@ -2,7 +2,6 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
 import { JobProgress } from "../../components/JobProgress";
-import { ProblemDisplay } from "../../components/ProblemDisplay";
 import { StateCard } from "../../components/StateCard";
 import { useToast } from "../../components/Toasts";
 import { Badge, Button, Card } from "../../components/ui";
@@ -17,8 +16,9 @@ import {
 } from "../../lib/api/client";
 import { encodeWav, MIC_CONSTRAINTS, mono } from "../../lib/wav";
 import { inputCls, problemText } from "../channels/common";
-import { asProblem, LoadingSkeleton, PageTitle } from "../PageView";
+import { LoadingSkeleton, PageTitle } from "../PageView";
 import { getPage } from "../registry";
+import { ProjectProblem, useRememberProject } from "./ProjectMissing";
 import { MusicSection } from "./MusicSection";
 import { MyVoice, useVoiceProfiles } from "./MyVoice";
 
@@ -382,13 +382,12 @@ export function VoicePage() {
     }
   };
   const data = query.data;
+  useRememberProject(id, Boolean(data));
   return (
     <div className="space-y-4" data-testid="page-voice">
       <PageTitle page={getPage("voice")} />
       {query.isPending && <LoadingSkeleton />}
-      {query.isError && (
-        <ProblemDisplay problem={asProblem(query.error)} onRetry={() => void query.refetch()} />
-      )}
+      {query.isError && <ProjectProblem id={id} error={query.error} onRetry={() => void query.refetch()} />}
       {data && (
         <>
           <section
