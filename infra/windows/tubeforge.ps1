@@ -8,7 +8,8 @@
     setup   - create the folder layout, config, Python environment, database and web build
     start   - start the API and both workers, then open the dashboard
     stop    - stop the API and workers
-    status  - show running processes and readiness
+    status  - show running processes, readiness and the installed version
+    update  - stop, download the newest version, run setup, start again (one step; needs git)
     reset-password - set a new owner password (if you forgot it); signs out all sessions
 
   Install root (owner decision C3): D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE
@@ -21,12 +22,15 @@
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('doctor', 'setup', 'start', 'stop', 'status', 'reset-password')]
+    [ValidateSet('doctor', 'setup', 'start', 'stop', 'status', 'update', 'reset-password')]
     [string]$Command = 'status',
 
     [string]$InstallRoot = '',
 
     [int]$Port = 8765,
+
+    # update: the branch to follow (the owner's PC follows main).
+    [string]$Branch = 'main',
 
     # CI / unattended mode: never prompt; read the PostgreSQL superuser password from
     # the TUBEFORGE_PG_SUPERUSER_PASSWORD environment variable.
@@ -461,7 +465,66 @@ function Invoke-Stop {
     }
 }
 
+function Get-AppVersion {
+    # The installed version: the commit and its date (git installs only).
+    if (-not (Get-Command git -ErrorAction SilentlyContinue)) { return 'unknown (git not installed)' }
+    if (-not (Test-Path -LiteralPath (Join-Path $AppDir '.git'))) { return 'unknown (not installed with git)' }
+    $line = & git -C $AppDir log -1 '--format=%h from %cd' '--date=format:%Y-%m-%d %H:%M'
+    if ($LASTEXITCODE -ne 0 -or -not $line) { return 'unknown' }
+    return [string]$line
+}
+
+function Invoke-Update {
+    # One step for the owner (2026-11-30: "not updated yet, new sites not showing"): stop TubeForge,
+    # download the newest version, run setup and start again, and say plainly what changed.
+    if (-not (Get-Command git -ErrorAction SilentlyContinue)) {
+        throw 'git is not installed. Install Git for Windows (https://git-scm.com), then run update again.'
+    }
+    if (-not (Test-Path -LiteralPath (Join-Path $AppDir '.git'))) {
+        throw "$AppDir was not installed with git, so it cannot update itself. Rename that folder and run get-tubeforge.ps1 again."
+    }
+    Write-Check 'Installed version' 'INFO' (Get-AppVersion)
+    $wasRunning = @($Processes | Where-Object { Get-RunningProcess $_.Name }).Count -gt 0
+    if ($wasRunning) {
+        Write-Check 'TubeForge' 'INFO' 'running - stopping it for the update'
+        Invoke-Stop
+        Start-Sleep -Seconds 2
+    }
+    $before = [string](& git -C $AppDir rev-parse HEAD)
+    & git -C $AppDir fetch origin $Branch
+    if ($LASTEXITCODE -ne 0) { throw 'Could not download the update (git fetch failed). Check the internet connection and try again.' }
+    # Files changed inside the app folder (by hand or by a tool) would stop git from updating.
+    # Put them aside safely instead of failing; they can be brought back with "git stash pop".
+    $changed = @(& git -C $AppDir status --porcelain --untracked-files=no)
+    if ($changed.Count -gt 0) {
+        $label = "tubeforge-update $(Get-Date -Format 'yyyy-MM-dd HH:mm')"
+        & git -C $AppDir stash push -m $label
+        if ($LASTEXITCODE -ne 0) { throw 'Changed files in the app folder could not be put aside (git stash failed).' }
+        Write-Check 'Changed files' 'WARN' "$($changed.Count) changed file(s) in the app folder put aside safely (git stash '$label')"
+    }
+    & git -C $AppDir checkout $Branch
+    if ($LASTEXITCODE -ne 0) { throw "git could not switch to $Branch." }
+    & git -C $AppDir merge --ff-only "origin/$Branch"
+    if ($LASTEXITCODE -ne 0) { throw 'The app folder has its own changes, so it cannot be updated automatically. Rename the folder and run get-tubeforge.ps1 again.' }
+    $after = [string](& git -C $AppDir rev-parse HEAD)
+    if ($before.Trim() -eq $after.Trim()) {
+        Write-Check 'Update' 'OK' "already the newest version ($(Get-AppVersion))"
+    } else {
+        Write-Check 'Update' 'OK' "updated to $(Get-AppVersion)"
+    }
+    # Run setup and start with the NEW script, so changes to this script apply at once.
+    $newScript = Join-Path $AppDir 'infra\windows\tubeforge.ps1'
+    $pass = @('-InstallRoot', $InstallRoot, '-Port', $Port)
+    if ($NonInteractive) { $pass += '-NonInteractive' }
+    if ($NoBrowser) { $pass += '-NoBrowser' }
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $newScript setup @pass
+    if ($LASTEXITCODE -ne 0) { throw 'setup failed - see the messages above.' }
+    & powershell -NoProfile -ExecutionPolicy Bypass -File $newScript start @pass
+    Write-Host 'Update finished. In the browser press Ctrl + F5 once to load the new pages.' -ForegroundColor Green
+}
+
 function Invoke-Status {
+    Write-Check 'Version' 'INFO' (Get-AppVersion)
     $allUp = $true
     $totalMb = 0
     foreach ($p in $Processes) {
@@ -491,4 +554,5 @@ switch ($Command) {
     'start'  { Invoke-Start; exit 0 }
     'stop'   { Invoke-Stop; exit 0 }
     'status' { exit (Invoke-Status) }
+    'update' { Invoke-Update; exit 0 }
 }
