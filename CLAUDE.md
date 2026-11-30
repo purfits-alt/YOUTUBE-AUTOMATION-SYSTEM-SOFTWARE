@@ -40,7 +40,7 @@ Owner install root: `D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE` (the path has spaces
 | Security | `uv run pre-commit run --all-files` (gitleaks, ruff, traceability) · `uv run pip-audit --skip-editable` · `pnpm -C apps/web audit --audit-level high` · licences: `tools/check_licenses.py` |
 | Local Postgres for dev (Linux) | `docker compose -f infra/compose/docker-compose.dev.yml up -d` |
 | Privacy/terms site | `site/` → GitHub Pages via `.github/workflows/pages.yml` (owner: Settings › Pages › Source: GitHub Actions) |
-| Windows (owner PC) | `tubeforge.ps1 doctor` · `setup` · `start` · `stop` · `status` (in `infra/windows/`) |
+| Windows (owner PC) | `tubeforge.ps1 doctor` · `setup` · `start` · `stop` · `status` (shows the installed version) · `update` (stop → git update → setup → start, one step) (in `infra/windows/`); first install: `get-tubeforge.ps1` |
 
 ## Coding standards
 - **Python 3.12:** ruff (lint + format), mypy `--strict`, pytest (+ hypothesis). Pydantic v2 for all I/O. SQLAlchemy 2.0 typed ORM. Alembic migrations with downgrades. Async for I/O; heavy work only in workers.

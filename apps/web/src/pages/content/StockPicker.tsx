@@ -417,12 +417,10 @@ export function StockFirst({
       </span>
       {editable && <Button onClick={() => void fill()}>{t("stockPicker.fill")}</Button>}
       {editable && (
-        <details className="w-full">
-          <summary className="cursor-pointer text-accent underline">{t("stockPicker.more")}</summary>
-          <div className="mt-2">
-            <StockConnect />
-          </div>
-        </details>
+        <div className="w-full">
+          <p className="mb-1 font-medium">{t("stockPicker.more")}</p>
+          <StockConnect />
+        </div>
       )}
     </div>
   );

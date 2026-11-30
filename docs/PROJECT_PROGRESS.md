@@ -1045,6 +1045,17 @@ Both are done (see below). Decision: an existing channel takes a blueprint by **
 
 **✅ Phase 8 approved by the owner (2026-11-29)** with a change, built before Phase 9: *"the free source image/video sites not opened; add the video first then images in scenes; your images for the running script are very low class; add video first, then luxury image style from free sites (common user licences)"*.
 
+**Owner (2026-11-30):** "not updated yet, new sites not showing" → "fix the update".
+- **Cause:**
+  - TubeForge kept running the old version while the files were updated (`start` only says "already running").
+  - The new stock sites sat behind a small "Connect another free site" link.
+- **Fix:**
+  - New **`tubeforge.ps1 update`** does it all in one step: it stops TubeForge, downloads the newest version, runs setup and starts again (the setup and start come from the new script). It then says plainly "updated to <version>" or "already the newest version".
+  - Files changed inside the app folder, which used to block git, are put aside safely (git stash) instead of failing.
+  - `get-tubeforge.ps1` now stops TubeForge first, checks every git step, and shows the version.
+  - `status` shows the installed version.
+  - Visual Studio always lists the sites not connected yet, under the stock-first bar.
+
 **Owner (2026-11-29):** "Pexels: new API key issuance is currently paused. Pixabay done. Add all other free sites like this, i.e. Unsplash etc. and more."
 
 **Done (2026-11-29): more free stock sites (ADR-0037).** Terms checked on each site's own pages (via search).
