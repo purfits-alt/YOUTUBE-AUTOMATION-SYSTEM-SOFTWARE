@@ -869,7 +869,11 @@
       "ollama": "On this PC (Ollama)",
       "pexels": "Pexels (free stock photos and videos)",
       "pixabay": "Pixabay (free stock photos and videos)",
-      "cloudflare": "Cloudflare Workers AI (image spike, not available)"
+      "cloudflare": "Cloudflare Workers AI (image spike, not available)",
+      "unsplash": "Unsplash (free stock photos)",
+      "wikimedia": "Wikimedia Commons (free photos and videos)",
+      "nasa": "NASA Image and Video Library",
+      "openverse": "Openverse (openly licensed photos)"
     },
     "familyHint": {
       "gemini": "Create the key in a Google Cloud project with NO billing linked. The free tier may use your prompts to improve Google's products.",
@@ -877,7 +881,11 @@
       "ollama": "Runs on your computer: nothing leaves it, no key, no cost. Install with: ollama pull qwen2.5:1.5b",
       "pexels": "Off by default. Get a free API key at pexels.com/api, paste it here and switch Pexels on. Then use Visual Studio › Change the picture › Free stock. Free limits: 200 requests per hour, 20,000 per month; searches are cached for 24 hours.",
       "pixabay": "Off by default. Get a free API key at pixabay.com/api/docs (signed in), paste it here and switch Pixabay on. Free limit: 100 requests per minute; answers are cached for 24 hours as Pixabay requires.",
-      "cloudflare": "Checked for AI pictures and kept off (ADR-0035): TubeForge has no connection to it, so it cannot be switched on and needs no key."
+      "cloudflare": "Checked for AI pictures and kept off (ADR-0035): TubeForge has no connection to it, so it cannot be switched on and needs no key.",
+      "unsplash": "Off by default. Get a free key at unsplash.com/developers, or connect it in Visual Studio. Photos only; 50 requests per hour.",
+      "wikimedia": "No key needed. Switch it on here or in Visual Studio. Only public domain, CC0 and CC BY files are used; their credit is recorded.",
+      "nasa": "No key needed. NASA's own photos and videos; items marked as someone else's are skipped. Never use the NASA logo or imply NASA endorses you.",
+      "openverse": "No key needed. Openly licensed photos; only CC0, public domain and CC BY are used (credit recorded)."
     },
     "apiKey": "{family} API key (write-only)",
     "saveKey": "Save key",
@@ -1855,7 +1863,7 @@
   },
   "stockPicker": {
     "title": "Free stock photo or video",
-    "off": "Videos first: connect a free stock site. Get a free API key on Pexels or Pixabay (sign in there, it takes a minute), paste it here, and TubeForge tests it at once. Then every scene gets a real stock video first, else a high-quality photo.",
+    "off": "Videos first: connect free stock sites. Some need a free key from their website (sign in there, it takes a minute); Wikimedia Commons, NASA and Openverse need none. TubeForge tests each one at once. Then every scene gets a real stock video first, else a high-quality photo.",
     "provider": "Stock provider",
     "kind": "Photo or video",
     "photo": "Photos",
@@ -1878,6 +1886,13 @@
     "connect": "Connect and test",
     "firstOn": "Stock first is on ({providers}): scenes get free stock videos first, then high-quality photos; charts with research numbers stay drawn.",
     "fill": "Fill scenes with stock now",
-    "fillQueued": "TubeForge is finding stock videos and photos for the scenes."
+    "fillQueued": "TubeForge is finding stock videos and photos for the scenes.",
+    "hasVideos": "videos and photos",
+    "photosOnly": "photos only",
+    "freeKey": "free key",
+    "noKey": "no key needed",
+    "switchOn": "Switch on and test",
+    "pexelsPaused": "Pexels has paused new API keys. If you already have one, it still works; otherwise use Pixabay, Unsplash or the sites without a key.",
+    "more": "Connect another free site"
   }
 }

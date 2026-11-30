@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 from tubeforge.db.models import Channel, ProviderCredential, ProviderRegistry
 from tubeforge.secrets import SecretBox, aad
 
-KEYLESS_FAMILIES = frozenset({"ollama"})  # local runtime: no key
+KEYLESS_FAMILIES = frozenset({"ollama", "wikimedia", "nasa", "openverse"})  # no key needed
 LLM_ADAPTERS = frozenset({"gemini", "groq", "ollama"})
 
 

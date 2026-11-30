@@ -21,6 +21,7 @@ Paid stock (Shutterstock, Adobe Stock, Storyblocks, Pond5, Getty) exists only as
 from __future__ import annotations
 
 import json
+import re
 from collections.abc import Callable, Iterable, Mapping
 from dataclasses import asdict, dataclass, field, replace
 from datetime import timedelta
@@ -53,7 +54,8 @@ MAX_VIDEO_BYTES = 150 * 1024 * 1024
 MAX_REDIRECTS = 3
 PER_PAGE = 24
 IMAGE_TYPES = ("image/jpeg", "image/png", "image/webp")
-VIDEO_TYPES = ("video/mp4",)
+VIDEO_TYPES = ("video/mp4", "video/webm")  # WebM: Wikimedia Commons
+ITEM_ID = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,99}")  # numbers, NASA ids, Openverse UUIDs
 MAX_VIDEO_WIDTH = 1920  # a 1080p file is enough for a 1080p render, and smaller to download
 
 
@@ -93,8 +95,16 @@ class StockItem:
     duration_s: float | None = None
     download_url: str | None = None  # read again from the API at import time
     download_width: int | None = None
+    #: The item's own licence when it differs per item (Openverse, Wikimedia: CC0, CC BY 4.0 …).
+    licence: str = ""
+    licence_url: str = ""
+    credit_required: bool = False
+    credit_text: str = ""
+    track_url: str | None = None  # Unsplash: called when the photo is used (download_location)
 
     def credit(self) -> str:
+        if self.credit_text:
+            return self.credit_text
         what = "Video" if self.kind == "video" else "Photo"
         site = PROVIDERS[self.provider].label
         return f"{what} by {self.author} on {site}" if self.author else f"{what} from {site}"
@@ -104,6 +114,7 @@ class StockItem:
         out = asdict(self)
         out.pop("download_url")
         out.pop("download_width")
+        out.pop("track_url")
         return out
 
 
@@ -125,7 +136,7 @@ class StockHttp:
             timeout=httpx.Timeout(TIMEOUT_S),
             follow_redirects=False,
             trust_env=False,
-            headers={"User-Agent": user_agent(contact="")},
+            headers={"User-Agent": user_agent()},  # with contact details, as Wikimedia asks
         )
 
     def close(self) -> None:
@@ -235,7 +246,7 @@ class Look:
         return {"orientation": self.orientation, "quality": self.quality, "relaxed": self.relaxed}
 
 
-ANY = Look()
+ANY: Look = Look()
 
 
 class Adapter(Protocol):
@@ -387,6 +398,15 @@ def _user_page(h: Mapping[str, Any]) -> str | None:
 
 
 # ------------------------------------------------------------------------------- the registry
+from tubeforge.stock.sources import (  # noqa: E402 - the adapters use the helpers above
+    OPENVERSE_FILE_HOSTS,
+    Nasa,
+    Openverse,
+    Unsplash,
+    WikimediaCommons,
+)
+
+
 @dataclass(frozen=True)
 class Provider:
     name: str  # 'pexels'
@@ -395,6 +415,9 @@ class Provider:
     hosts: tuple[str, ...]  # every host requests may go to
     terms: Terms
     make: Callable[[], Adapter] = field(repr=False)
+    kinds: tuple[Kind, ...] = ("photo", "video")
+    needs_key: bool = True
+    key_url: str = ""  # where the owner gets the free key
 
 
 PROVIDERS: dict[str, Provider] = {
@@ -418,6 +441,7 @@ PROVIDERS: dict[str, Provider] = {
             credit_url="https://www.pexels.com",
         ),
         make=Pexels,
+        key_url="https://www.pexels.com/api/",
     ),
     "pixabay": Provider(
         name="pixabay",
@@ -439,6 +463,96 @@ PROVIDERS: dict[str, Provider] = {
             credit_url="https://pixabay.com",
         ),
         make=Pixabay,
+        key_url="https://pixabay.com/api/docs/",
+    ),
+    "unsplash": Provider(
+        name="unsplash",
+        code="unsplash:stock",
+        label="Unsplash",
+        hosts=("api.unsplash.com", "images.unsplash.com"),
+        terms=Terms(
+            licence_name="Unsplash License",
+            licence_url="https://unsplash.com/license",
+            api_terms_url="https://help.unsplash.com/en/articles/2511245-unsplash-api-guidelines",
+            summary="Free to use, also commercially. Credit is not required by the licence; TubeForge "
+            "records 'Photo by … on Unsplash' and tells Unsplash when a photo is used, as its API asks.",
+            not_allowed=(
+                "Selling photos without significant change (prints, merchandise)",
+                "Building a similar or competing photo service",
+                "Implying endorsement by people or brands in the photo",
+            ),
+            credit_line="Photos from Unsplash",
+            credit_url="https://unsplash.com/?utm_source=tubeforge&utm_medium=referral",
+        ),
+        make=Unsplash,
+        kinds=("photo",),
+        key_url="https://unsplash.com/developers",
+    ),
+    "wikimedia": Provider(
+        name="wikimedia",
+        code="wikimedia:stock",
+        label="Wikimedia Commons",
+        hosts=("commons.wikimedia.org", "upload.wikimedia.org"),
+        terms=Terms(
+            licence_name="Per file: public domain, CC0 or CC BY (others are not used)",
+            licence_url="https://commons.wikimedia.org/wiki/Commons:Reusing_content_outside_Wikimedia",
+            api_terms_url="https://foundation.wikimedia.org/wiki/Policy:User-Agent_policy",
+            summary="Free files with their own licence. TubeForge uses only public domain, CC0 and CC BY; "
+            "CC BY needs the credit line, which is recorded with the file (put it in the description).",
+            not_allowed=(
+                "Files under NonCommercial, NoDerivatives or ShareAlike licences (skipped)",
+                "Dropping the credit of a CC BY file",
+                "Using logos, trademarks or recognisable people to imply endorsement",
+            ),
+            credit_line="Files from Wikimedia Commons, each with its own licence",
+            credit_url="https://commons.wikimedia.org",
+        ),
+        make=WikimediaCommons,
+        needs_key=False,
+    ),
+    "nasa": Provider(
+        name="nasa",
+        code="nasa:stock",
+        label="NASA Image and Video Library",
+        hosts=("images-api.nasa.gov", "images-assets.nasa.gov"),
+        terms=Terms(
+            licence_name="NASA media (generally not copyrighted in the US)",
+            licence_url="https://www.nasa.gov/nasa-brand-center/images-and-media/",
+            api_terms_url="https://images.nasa.gov/docs/images.nasa.gov_api_docs.pdf",
+            summary="NASA's own photos and videos, generally free to use. Items marked as someone else's are "
+            "skipped. Credit 'NASA' is recorded.",
+            not_allowed=(
+                "Using the NASA logo or insignia, or implying NASA endorses you or a product",
+                "Using identifiable people (astronauts, staff) to promote something",
+            ),
+            credit_line="Images and videos courtesy of NASA",
+            credit_url="https://images.nasa.gov",
+        ),
+        make=Nasa,
+        needs_key=False,
+    ),
+    "openverse": Provider(
+        name="openverse",
+        code="openverse:stock",
+        label="Openverse",
+        hosts=("api.openverse.org", *OPENVERSE_FILE_HOSTS),
+        terms=Terms(
+            licence_name="Per image: CC0, Public Domain Mark or CC BY (others are not used)",
+            licence_url="https://creativecommons.org/licenses/",
+            api_terms_url="https://docs.openverse.org/terms_of_service.html",
+            summary="Openly licensed photos from many collections. TubeForge keeps only CC0, public "
+            "domain and CC BY (credit recorded). Check the source page: collections sometimes mislabel "
+            "licences.",
+            not_allowed=(
+                "Images under NonCommercial, NoDerivatives or ShareAlike licences (skipped)",
+                "Dropping the credit of a CC BY image",
+            ),
+            credit_line="Openly licensed images found with Openverse",
+            credit_url="https://openverse.org",
+        ),
+        make=Openverse,
+        kinds=("photo",),
+        needs_key=False,
     ),
 }
 
@@ -520,15 +634,17 @@ def preview(http: StockHttp, provider: Provider, url: str) -> tuple[str, bytes]:
 
 def item(db: Session, http: StockHttp, provider: Provider, key: str, kind: Kind, item_id: str) -> StockItem:
     """The item as the provider describes it now (its download URL is never taken from the browser)."""
-    if not item_id.isdigit() or len(item_id) > 20:
+    if not ITEM_ID.fullmatch(item_id) or ".." in item_id:
         raise StockError("Not a valid item id.", status=422, code="STOCK_QUERY")
     return metered(db, provider, lambda: provider.make().item(http, key, kind, item_id), task="stock.import")
 
 
-def download(http: StockHttp, item: StockItem) -> tuple[str, bytes]:
-    """The one file the owner chose (image ≤ 20 MB, MP4 ≤ 150 MB)."""
+def download(http: StockHttp, item: StockItem, key: str = "") -> tuple[str, bytes]:
+    """The one file chosen (image ≤ 20 MB, MP4/WebM ≤ 150 MB). Unsplash is told the photo is used."""
     if not item.download_url:
         raise StockError("The provider has no downloadable file of a usable size for this item.")
+    if item.provider == "unsplash" and item.track_url:
+        Unsplash().track(http, key, item)
     if item.kind == "photo":
         return http.get(item.download_url, accept=IMAGE_TYPES, max_bytes=MAX_IMAGE_BYTES)[:2]
     media, body, _ = http.get(
@@ -546,9 +662,12 @@ def ready_key(db: Session, box: SecretBox, provider: Provider) -> str:
     row = db.get(ProviderRegistry, provider.code)
     if row is None or not row.enabled:
         raise StockError(
-            f"{provider.label} is off. Switch it on in Cost & Usage › Providers (with your free key).",
+            f"{provider.label} is off. Switch it on in Visual Studio"
+            + (" with your free key." if provider.needs_key else " (no key needed)."),
             status=409, code="STOCK_OFF",
         )  # fmt: skip
+    if not provider.needs_key:
+        return ""
     key = registry.api_key(db, box, provider.code)
     if not key:
         raise StockError(
