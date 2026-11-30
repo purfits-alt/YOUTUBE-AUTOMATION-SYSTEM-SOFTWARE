@@ -76,10 +76,13 @@ def test_stock_is_off_until_the_owner_adds_a_key_and_switches_it_on(
 ) -> None:
     client, h = owner_client
     listed = client.get("/api/v1/stock/providers").json()
-    assert [(p["name"], p["enabled"], p["has_key"]) for p in listed["free"]] == [
-        ("pexels", False, False),
-        ("pixabay", False, False),
+    got = [(p["name"], p["enabled"], p["has_key"], p["needs_key"]) for p in listed["free"]]
+    assert got[:3] == [
+        ("pexels", False, False, True),
+        ("pixabay", False, False, True),
+        ("unsplash", False, False, True),
     ]
+    assert [x[0] for x in got[3:]] == ["wikimedia", "nasa", "openverse"] and not any(x[1] for x in got)
     assert listed["paid"] and not any(s["configured"] for s in listed["paid"])
     search = {"provider": "pexels", "q": "desert rocks"}
     off = client.get("/api/v1/stock/search", params=search)

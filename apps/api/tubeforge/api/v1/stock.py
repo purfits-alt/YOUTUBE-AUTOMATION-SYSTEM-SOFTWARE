@@ -31,7 +31,7 @@ from tubeforge.research.net import FetchBlockedError
 router = APIRouter(tags=["stock"])
 Search = Annotated[Principal, Depends(require("stock.search"))]
 Import = Annotated[Principal, Depends(require("stock.import"))]
-ProviderName = Literal["pexels", "pixabay"]
+ProviderName = Literal["pexels", "pixabay", "unsplash", "wikimedia", "nasa", "openverse"]
 STOCK_ERRORS: dict[int | str, dict[str, Any]] = {
     409: problem_doc("STOCK_OFF / STOCK_KEY / NOT_EDITABLE"),
     429: problem_doc("RATE_LIMITED: the provider's free limit"),
@@ -54,6 +54,9 @@ class StockProviderOut(BaseModel):
     label: str
     enabled: bool
     has_key: bool
+    needs_key: bool = Field(description="False: free without a key (switch it on and use it).")
+    key_url: str = Field(description="Where you get the free key ('' when none is needed).")
+    kinds: list[Literal["photo", "video"]] = Field(description="What it has: photos, videos or both.")
     terms: TermsOut
 
 
@@ -98,7 +101,7 @@ class StockSearchOut(BaseModel):
 class StockPickIn(BaseModel):
     provider: ProviderName
     kind: Literal["photo", "video"]
-    item_id: str = Field(pattern=r"^[0-9]{1,20}$")
+    item_id: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
     template_id: MediaTemplate
     caption: str = Field(default="", max_length=80)
     confirm: bool = Field(description="You chose this one item and accept its licence.")
@@ -121,18 +124,7 @@ def _terms(p: stock.Provider) -> TermsOut:
 
 @router.get("/stock/providers", response_model=StockProvidersOut)
 def stock_providers(db: Db, _: Search) -> StockProvidersOut:
-    free = []
-    for p in stock.PROVIDERS.values():
-        row = db.get(ProviderRegistry, p.code)
-        free.append(
-            StockProviderOut(
-                name=p.name,
-                label=p.label,
-                enabled=bool(row and row.enabled),
-                has_key=registry.has_key(db, p.code),
-                terms=_terms(p),
-            )
-        )
+    free = [_provider_out(db, p) for p in stock.PROVIDERS.values()]
     paid = [PaidSlotOut(code=c, label=label, configured=False) for c, label in stock.PAID_SLOTS.items()]
     return StockProvidersOut(free=free, paid=paid)
 
@@ -220,6 +212,8 @@ def pick_stock(
             422, "SCENE_INVALID", "Confirm the licence", "Tick the box to confirm you chose this item."
         )
     provider = stock.provider_for(body.provider)
+    if body.kind not in provider.kinds:
+        raise ProblemError(422, "STOCK_QUERY", "Stock provider", f"{provider.label} has no {body.kind}s.")
     try:
         stock.ready_key(db, request.app.state.secret_box, provider)
     except stock.StockError as exc:
@@ -247,7 +241,10 @@ Manage = Annotated[Principal, Depends(require("providers.manage"))]
 
 
 class ConnectIn(BaseModel):
-    secret: str = Field(min_length=8, max_length=400, pattern=r"^[\x21-\x7e]+$", description="Write-only.")
+    secret: str | None = Field(
+        default=None, min_length=8, max_length=400, pattern=r"^[\x21-\x7e]+$",
+        description="Write-only. Not needed for Wikimedia Commons, NASA and Openverse.",
+    )  # fmt: skip
 
 
 class ConnectOut(BaseModel):
@@ -264,19 +261,24 @@ def connect_stock(provider: ProviderName, body: ConnectIn, request: Request, db:
 
     prov = stock.provider_for(provider)
     box = request.app.state.secret_box
-    registry.set_family_key(db, box, registry.family(prov.code), body.secret)
+    if prov.needs_key:
+        if not body.secret:
+            raise ProblemError(422, "STOCK_KEY", "Key needed", f"Paste your free {prov.label} API key.")
+        registry.set_family_key(db, box, registry.family(prov.code), body.secret)
     row = db.get_one(ProviderRegistry, prov.code)
     row.enabled = True
     record(
-        db, actor=p.actor, action="provider.key_set", entity_type="provider", entity_id=prov.code,
-        details={"via": "stock connect", "enabled": True},
+        db, actor=p.actor, action="provider.key_set" if prov.needs_key else "provider.updated",
+        entity_type="provider", entity_id=prov.code, details={"via": "stock connect", "enabled": True},
     )  # fmt: skip
-    security_event(db, "PROVIDER_KEY_SET", "INFO", user_id=p.user.id, details={"family": prov.name})
+    if prov.needs_key:
+        security_event(db, "PROVIDER_KEY_SET", "INFO", user_id=p.user.id, details={"family": prov.name})
     db.commit()
     try:
         with stock.StockHttp(prov.hosts) as http:
-            found, _ = stock.search(db, http, prov, body.secret, "photo", "nature", 1)
-        working, message = True, f"{prov.label} works: a test search found {found['total']} photos."
+            kind: stock.Kind = "photo" if "photo" in prov.kinds else "video"
+            found, _ = stock.search(db, http, prov, body.secret or "", kind, "nature", 1)
+        working, message = True, f"{prov.label} works: a test search found {found['total']} {kind}s."
     except stock.StockError as exc:
         working, message = False, exc.message
     except FetchBlockedError as exc:
@@ -289,7 +291,7 @@ def _provider_out(db: Session, p: stock.Provider) -> StockProviderOut:
     row = db.get(ProviderRegistry, p.code)
     return StockProviderOut(
         name=p.name, label=p.label, enabled=bool(row and row.enabled), has_key=registry.has_key(db, p.code),
-        terms=_terms(p),
+        needs_key=p.needs_key, key_url=p.key_url, kinds=list(p.kinds), terms=_terms(p),
     )  # fmt: skip
 
 

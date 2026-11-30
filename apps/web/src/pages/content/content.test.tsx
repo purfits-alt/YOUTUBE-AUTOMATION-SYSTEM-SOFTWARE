@@ -461,6 +461,10 @@ describe("Stock first in Visual Studio (owner request 2026-11-29)", () => {
     content.stockFills = 0;
     renderAt("/projects/p-101/visuals");
     const box = await screen.findByTestId("stock-connect");
+    expect(within(box).getByLabelText("Stock provider")).toHaveTextContent(
+      "Pexels · videos and photos · free key",
+    );
+    expect(box).toHaveTextContent("Pexels has paused new API keys");
     const connect = within(box).getByRole("button", { name: "Connect and test" });
     expect(connect).toBeDisabled();
     fireEvent.change(within(box).getByLabelText("Your free API key"), { target: { value: "wrong-key-1" } });

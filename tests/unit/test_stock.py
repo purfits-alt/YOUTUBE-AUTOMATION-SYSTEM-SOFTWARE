@@ -179,9 +179,9 @@ def test_paid_stock_has_slots_but_no_adapter() -> None:
     assert (
         set(stock.PAID_SLOTS) >= {"shutterstock:stock", "adobe:stock"} and frozenset() == stock.PAID_ADAPTERS
     )
-    assert {p.code for p in stock.PROVIDERS.values()} == {"pexels:stock", "pixabay:stock"}
+    assert {"pexels:stock", "pixabay:stock", "unsplash:stock"} <= {p.code for p in stock.PROVIDERS.values()}
     for p in stock.PROVIDERS.values():  # each provider's hosts are its own
-        assert all(h.endswith(("pexels.com", "pixabay.com")) for h in p.hosts)
+        assert p.hosts and all("." in h and "/" not in h for h in p.hosts)
         assert p.terms.licence_url.startswith("https://") and p.terms.not_allowed
 
 

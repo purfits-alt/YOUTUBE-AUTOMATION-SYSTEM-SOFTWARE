@@ -3388,9 +3388,9 @@ export interface components {
         ConnectIn: {
             /**
              * Secret
-             * @description Write-only.
+             * @description Write-only. Not needed for Wikimedia Commons, NASA and Openverse.
              */
-            secret: string;
+            secret?: string | null;
         };
         /** ConnectOut */
         ConnectOut: {
@@ -5358,7 +5358,7 @@ export interface components {
              * Provider
              * @enum {string}
              */
-            provider: "pexels" | "pixabay";
+            provider: "pexels" | "pixabay" | "unsplash" | "wikimedia" | "nasa" | "openverse";
             /** Width */
             width: number;
         };
@@ -5385,7 +5385,7 @@ export interface components {
              * Provider
              * @enum {string}
              */
-            provider: "pexels" | "pixabay";
+            provider: "pexels" | "pixabay" | "unsplash" | "wikimedia" | "nasa" | "openverse";
             /**
              * Template Id
              * @enum {string}
@@ -5398,13 +5398,28 @@ export interface components {
             enabled: boolean;
             /** Has Key */
             has_key: boolean;
+            /**
+             * Key Url
+             * @description Where you get the free key ('' when none is needed).
+             */
+            key_url: string;
+            /**
+             * Kinds
+             * @description What it has: photos, videos or both.
+             */
+            kinds: ("photo" | "video")[];
             /** Label */
             label: string;
             /**
              * Name
              * @enum {string}
              */
-            name: "pexels" | "pixabay";
+            name: "pexels" | "pixabay" | "unsplash" | "wikimedia" | "nasa" | "openverse";
+            /**
+             * Needs Key
+             * @description False: free without a key (switch it on and use it).
+             */
+            needs_key: boolean;
             terms: components["schemas"]["TermsOut"];
         };
         /** StockProvidersOut */
@@ -5438,7 +5453,7 @@ export interface components {
              * Provider
              * @enum {string}
              */
-            provider: "pexels" | "pixabay";
+            provider: "pexels" | "pixabay" | "unsplash" | "wikimedia" | "nasa" | "openverse";
             /** Query */
             query: string;
             /** Total */
@@ -19773,7 +19788,7 @@ export interface operations {
     stock_preview_api_v1_stock_preview_get: {
         parameters: {
             query: {
-                provider: "pexels" | "pixabay";
+                provider: "pexels" | "pixabay" | "unsplash" | "wikimedia" | "nasa" | "openverse";
                 u: string;
             };
             header?: never;
@@ -19965,7 +19980,7 @@ export interface operations {
     stock_search_api_v1_stock_search_get: {
         parameters: {
             query: {
-                provider: "pexels" | "pixabay";
+                provider: "pexels" | "pixabay" | "unsplash" | "wikimedia" | "nasa" | "openverse";
                 q: string;
                 kind?: "photo" | "video";
                 page?: number;
@@ -20081,7 +20096,7 @@ export interface operations {
             query?: never;
             header?: never;
             path: {
-                provider: "pexels" | "pixabay";
+                provider: "pexels" | "pixabay" | "unsplash" | "wikimedia" | "nasa" | "openverse";
             };
             cookie?: never;
         };
