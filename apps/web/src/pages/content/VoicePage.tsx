@@ -18,7 +18,7 @@ import { encodeWav, MIC_CONSTRAINTS, mono } from "../../lib/wav";
 import { inputCls, problemText } from "../channels/common";
 import { LoadingSkeleton, PageTitle } from "../PageView";
 import { getPage } from "../registry";
-import { ProjectProblem, useRememberProject } from "./ProjectMissing";
+import { OtherChannelNote, ProjectProblem, ProjectSwitcher, useRememberProject } from "./ProjectMissing";
 import { MusicSection } from "./MusicSection";
 import { MyVoice, useVoiceProfiles } from "./MyVoice";
 
@@ -382,12 +382,16 @@ export function VoicePage() {
     }
   };
   const data = query.data;
-  useRememberProject(id, Boolean(data));
+  const projectChannel = useRememberProject(id, Boolean(data));
   return (
     <div className="space-y-4" data-testid="page-voice">
       <PageTitle page={getPage("voice")} />
+      <ProjectSwitcher id={id} page="voice" />
+      <OtherChannelNote projectChannel={projectChannel} />
       {query.isPending && <LoadingSkeleton />}
-      {query.isError && <ProjectProblem id={id} error={query.error} onRetry={() => void query.refetch()} />}
+      {query.isError && (
+        <ProjectProblem page="voice" id={id} error={query.error} onRetry={() => void query.refetch()} />
+      )}
       {data && (
         <>
           <section

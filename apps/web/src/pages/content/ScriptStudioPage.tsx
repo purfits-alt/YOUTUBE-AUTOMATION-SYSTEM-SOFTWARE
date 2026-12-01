@@ -21,7 +21,7 @@ import { inputCls, problemText } from "../channels/common";
 import { asProblem, LoadingSkeleton, PageTitle } from "../PageView";
 import { getPage } from "../registry";
 import { useChannelName, VERDICT_TONE } from "./common";
-import { ProjectProblem, useRememberProject } from "./ProjectMissing";
+import { OtherChannelNote, ProjectProblem, ProjectSwitcher, useRememberProject } from "./ProjectMissing";
 
 const STEPS = [
   "IDEA",
@@ -825,7 +825,7 @@ export function ScriptStudioPage() {
       call(() => api.GET("/api/v1/projects/{project_id}/claims", { params: { path: { project_id: id } } })),
   });
   const channelName = useChannelName(project.data?.channel_id);
-  useRememberProject(id, Boolean(project.data));
+  const projectChannel = useRememberProject(id, Boolean(project.data));
   const refresh = () => {
     for (const key of ["project", "versions", "version", "briefs", "claims"])
       void qc.invalidateQueries({ queryKey: [key, id] });
@@ -868,8 +868,10 @@ export function ScriptStudioPage() {
   return (
     <div className="space-y-4" data-testid="page-script">
       <PageTitle page={page} />
+      <ProjectSwitcher id={id} page="script" />
+      <OtherChannelNote projectChannel={projectChannel} />
       {project.isError && (
-        <ProjectProblem id={id} error={project.error} onRetry={() => void project.refetch()} />
+        <ProjectProblem page="script" id={id} error={project.error} onRetry={() => void project.refetch()} />
       )}
       {p && (
         <ProjectPanel project={p} channelName={channelName} onCommand={(c, note) => void command(c, note)} />

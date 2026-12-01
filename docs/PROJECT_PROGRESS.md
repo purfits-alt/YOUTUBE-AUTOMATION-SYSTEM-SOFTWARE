@@ -1045,6 +1045,20 @@ Both are done (see below). Decision: an existing channel takes a blueprint by **
 
 **✅ Phase 8 approved by the owner (2026-11-29)** with a change, built before Phase 9: *"the free source image/video sites not opened; add the video first then images in scenes; your images for the running script are very low class; add video first, then luxury image style from free sites (common user licences)"*.
 
+**Owner (2026-12-01):**
+- (1) "TubeForge does not designate the project: when I run a 2nd script on Open Node AI it does not run (need multiple video projects in one channel at a time)";
+- (2) "I changed the channel picker from Open Node AI to Purfits Wellness Hub, but idea generation on Purfits Wellness Hub did not act; it still opened the Open Node AI project at the visuals stage".
+
+- **Causes:**
+  - The menu's project pages opened the last project viewed on *any* channel. So after a second project was started, Script Studio from the menu still opened the first one.
+  - Channel pages (`/channels/<id>/ideas`) kept the channel from their address when the top-bar channel changed.
+  - Nothing in the backend limits a channel to one project. Script and research jobs run 4 at a time; picture and voice jobs run one at a time on the PC, to protect its memory.
+- **Fix (web):**
+  - The last project is remembered **per channel**, and the menu opens the chosen channel's last project, or asks you to choose.
+  - Changing the channel in the top bar moves the open page: a channel page opens the same page for the new channel, and a project page opens that channel's last project.
+  - Script Studio, Storyboard, Visual Studio and Voiceover get a **Video project** picker that lists the chosen channel's projects with their stage, to switch between several videos of one channel. A note appears when the open project belongs to another channel.
+- **Tests:** Vitest 79 (per-channel memory, page follows the channel, the picker on project pages). Playwright against the real API passes. The Calendar route needs an idea scheduled in the current month, which the stateful test creates.
+
 **Owner (2026-11-30):** "not updated yet, new sites not showing" → "fix the update".
 - **Cause:**
   - TubeForge kept running the old version while the files were updated (`start` only says "already running").

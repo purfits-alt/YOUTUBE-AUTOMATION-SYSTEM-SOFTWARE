@@ -1894,5 +1894,26 @@
     "switchOn": "Switch on and test",
     "pexelsPaused": "Pexels has paused new API keys. If you already have one, it still works; otherwise use Pixabay, Unsplash or the sites without a key.",
     "more": "Connect another free site"
+  },
+  "projectSwitcher": {
+    "label": "Video project",
+    "choose": "Choose a project…",
+    "count": "{n} projects on this channel",
+    "otherChannel": "This project belongs to another channel than the one chosen in the top bar. Pick a project of this channel above, or open the project list.",
+    "state": {
+      "IDEA": "idea",
+      "RESEARCHING": "research",
+      "RESEARCH_REVIEW": "research to approve",
+      "SCRIPTING": "script writing",
+      "SCRIPT_REVIEW": "script to approve",
+      "STORYBOARDING": "storyboard",
+      "ASSET_GENERATION": "pictures",
+      "VOICEOVER": "voice-over",
+      "ASSEMBLY": "editing",
+      "PAUSED": "paused",
+      "FAILED": "stopped",
+      "CANCELLED": "cancelled",
+      "DONE": "done"
+    }
   }
 }

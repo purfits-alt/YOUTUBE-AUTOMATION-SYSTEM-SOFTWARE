@@ -3,6 +3,7 @@ import { MemoryRouter } from "react-router";
 import { afterEach, describe, expect, it } from "vitest";
 import { ProblemError } from "../../lib/api/client";
 import { lastProject, rememberProject } from "../../lib/lastProject";
+import { pathForChannel } from "../../components/TopBar";
 import { getPage, navHref } from "../registry";
 import { ProjectProblem } from "./ProjectMissing";
 
@@ -52,5 +53,24 @@ describe("project pages from the menu (owner report 2026-11-29)", () => {
     );
     expect(screen.queryByTestId("project-missing")).not.toBeInTheDocument();
     expect(screen.getByText("Invalid request")).toBeInTheDocument();
+  });
+
+  it("remembers the last project per channel and never opens another channel's (owner report 2026-12-01)", () => {
+    const OTHER = "01a21dee-c82b-7c2d-b9cc-1384dc71bf99";
+    rememberProject(REAL, "ch-open-node");
+    rememberProject(OTHER, "ch-wellness");
+    expect(navHref(getPage("visuals"), "ch-open-node")).toBe(`/projects/${REAL}/visuals`);
+    expect(navHref(getPage("visuals"), "ch-wellness")).toBe(`/projects/${OTHER}/visuals`);
+    expect(navHref(getPage("script"), "ch-new")).toBe("/projects/choose/script"); // nothing yet: choose
+  });
+
+  it("moves the open page to the newly chosen channel", () => {
+    rememberProject(REAL, "ch-open-node");
+    expect(pathForChannel("/channels/ch-wellness/ideas", "ch-open-node")).toBe(
+      "/channels/ch-open-node/ideas",
+    );
+    expect(pathForChannel(`/projects/${REAL}/visuals`, "ch-wellness")).toBe("/projects/choose/visuals");
+    expect(pathForChannel("/projects/choose/script", "ch-open-node")).toBe(`/projects/${REAL}/script`);
+    expect(pathForChannel("/pipeline", "ch-open-node")).toBeNull(); // pages for all channels stay
   });
 });

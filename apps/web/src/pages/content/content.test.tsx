@@ -455,6 +455,15 @@ describe("Free stock in Visual Studio (Phase 8 step D4)", () => {
   });
 });
 
+describe("Several projects per channel (owner request 2026-12-01)", () => {
+  it("shows a project picker with the chosen channel's projects on project pages", async () => {
+    renderAt("/projects/p-101/visuals");
+    const picker = await screen.findByTestId("project-switcher");
+    expect(within(picker).getByRole("combobox")).toBeInTheDocument();
+    expect(picker).toHaveTextContent(/projects? on this channel/);
+  });
+});
+
 describe("Stock first in Visual Studio (owner request 2026-11-29)", () => {
   it("connects a free stock site with a test, then fills the scenes with stock", async () => {
     content.stockReady = false;
