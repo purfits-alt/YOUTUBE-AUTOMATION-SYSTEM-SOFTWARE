@@ -416,7 +416,8 @@ export function navHref(page: PageDef, channelId?: string): string {
   if (page.id === "niche") return "/research/niches";
   // Project pages on the real API open the last project you worked on; without one the page itself
   // opens and asks you to choose a project (a sample id would only give "Invalid request").
-  if (page.projectScoped && page.real) return page.path.replace(":id", lastProject() ?? "choose");
+  // Per channel: the chosen channel's last project, never another channel's (owner report 2026-12-01).
+  if (page.projectScoped && page.real) return page.path.replace(":id", lastProject(channelId) ?? "choose");
   return pageHref(page, channelId);
 }
 

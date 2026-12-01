@@ -17,7 +17,7 @@ import {
 import { inputCls, problemText } from "../channels/common";
 import { LoadingSkeleton, PageTitle } from "../PageView";
 import { getPage } from "../registry";
-import { ProjectProblem, useRememberProject } from "./ProjectMissing";
+import { OtherChannelNote, ProjectProblem, ProjectSwitcher, useRememberProject } from "./ProjectMissing";
 import { StockFirst, StockPicker } from "./StockPicker";
 
 const STYLES = [
@@ -164,7 +164,7 @@ export function StoryboardPage() {
   const qc = useQueryClient();
   const { query, retry } = useStoryboard(id);
   const data = query.data;
-  useRememberProject(id, Boolean(data));
+  const projectChannel = useRememberProject(id, Boolean(data));
   const [drafts, setDrafts] = useState<Record<string, Draft>>({});
   const [saving, setSaving] = useState(false);
   const loadedVersion = useRef<number | null>(null);
@@ -220,8 +220,12 @@ export function StoryboardPage() {
   return (
     <div className="space-y-4" data-testid="page-storyboard">
       <PageTitle page={getPage("storyboard")} />
+      <ProjectSwitcher id={id} page="storyboard" />
+      <OtherChannelNote projectChannel={projectChannel} />
       {query.isPending && <LoadingSkeleton />}
-      {query.isError && <ProjectProblem id={id} error={query.error} onRetry={() => void query.refetch()} />}
+      {query.isError && (
+        <ProjectProblem page="storyboard" id={id} error={query.error} onRetry={() => void query.refetch()} />
+      )}
       {data && (
         <>
           <Summary data={data}>
@@ -722,13 +726,17 @@ export function VisualsPage() {
   const qc = useQueryClient();
   const { query, retry } = useStoryboard(id);
   const data = query.data;
-  useRememberProject(id, Boolean(data));
+  const projectChannel = useRememberProject(id, Boolean(data));
   const ready = data ? data.scenes.filter((s) => s.visual_url).length : 0;
   return (
     <div className="space-y-4" data-testid="page-visuals">
       <PageTitle page={getPage("visuals")} />
+      <ProjectSwitcher id={id} page="visuals" />
+      <OtherChannelNote projectChannel={projectChannel} />
       {query.isPending && <LoadingSkeleton />}
-      {query.isError && <ProjectProblem id={id} error={query.error} onRetry={() => void query.refetch()} />}
+      {query.isError && (
+        <ProjectProblem page="visuals" id={id} error={query.error} onRetry={() => void query.refetch()} />
+      )}
       {data && (
         <>
           <Summary data={data}>

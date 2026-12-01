@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { Link } from "react-router";
+import { Link, useLocation, useNavigate } from "react-router";
 import { t } from "../i18n";
 import { applyTheme, readTheme, type ThemeChoice } from "../lib/theme";
 import { useSelectedChannel } from "../lib/channel";
+import { lastProject } from "../lib/lastProject";
 import { useChannels, useNotificationSummary, useQuota, useShell } from "../lib/useBackend";
 import { EmergencyStop } from "./EmergencyStop";
 import { GlobalSearch } from "./GlobalSearch";
@@ -33,8 +34,20 @@ function ThemeSelect() {
   );
 }
 
+/** Where the open page goes when the channel changes (owner report 2026-12-01): a channel page opens
+ * the same page for the new channel; a project page opens that channel's last project (or asks). */
+export function pathForChannel(pathname: string, channelId: string): string | null {
+  const ch = /^\/channels\/[^/]+(\/.*)?$/.exec(pathname);
+  if (ch) return `/channels/${channelId}${ch[1] ?? ""}`;
+  const pr = /^\/projects\/[^/]+\/([a-z]+)$/.exec(pathname);
+  if (pr) return `/projects/${lastProject(channelId) ?? "choose"}/${pr[1] ?? ""}`;
+  return null;
+}
+
 function ChannelSwitcher() {
   const { channelId, setChannelId } = useSelectedChannel();
+  const location = useLocation();
+  const navigate = useNavigate();
   const channels = useChannels().data?.items ?? [];
   const current = channels.find((c) => c.id === channelId);
   if (channels.length === 0)
@@ -50,7 +63,11 @@ function ChannelSwitcher() {
         <select
           data-testid="channel-switcher"
           value={current?.id ?? ""}
-          onChange={(e) => setChannelId(e.target.value)}
+          onChange={(e) => {
+            setChannelId(e.target.value);
+            const next = pathForChannel(location.pathname, e.target.value);
+            if (next) void navigate(next);
+          }}
           className="min-h-9 max-w-40 rounded-md border border-line bg-surface px-2 text-sm"
         >
           {channels.map((c) => (
