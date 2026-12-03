@@ -60,8 +60,8 @@
   },
   "pnpm": {
     "overrides": {
-      "minimatch@>=7.0.0 <11.0.1": "11.0.1",
-      "cross-spawn@>=7.0.0 <7.1.0": "7.1.2"
+      "cross-spawn@>=7.0.0 <7.1.0": "7.1.2",
+      "minimatch@>=7.0.0 <11.0.8": "11.0.10"
     },
     "ignoredBuiltDependencies": [
       "msw"

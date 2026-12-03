@@ -133,7 +133,11 @@ function Waiting({
               ["IDEA", "RESEARCHING", "RESEARCH_REVIEW", "SCRIPTING", "SCRIPT_REVIEW"].includes(
                 data.project_state,
               )
-            ? t("storyboardPage.afterScript")
+            ? t("storyboardPage.afterScriptStage", {
+                stage: hasKey(`projectSwitcher.state.${data.project_state}`)
+                  ? t(`projectSwitcher.state.${data.project_state}`)
+                  : data.project_state,
+              })
             : t(`pages.${page}.empty`)
       }
       actionLabel={canRetry ? t(`storyboardPage.retry.${page}`) : undefined}
@@ -753,13 +757,12 @@ export function VisualsPage() {
             </Link>
           </Summary>
           {data.job && <JobProgress job={data.job} />}
-          {ready > 0 && (
-            <StockFirst
-              projectId={id}
-              editable={data.editable}
-              onQueued={() => void qc.invalidateQueries({ queryKey: ["storyboard", id] })}
-            />
-          )}
+          <StockFirst
+            projectId={id}
+            editable={data.editable}
+            hasPictures={ready > 0}
+            onQueued={() => void qc.invalidateQueries({ queryKey: ["storyboard", id] })}
+          />
           {ready === 0 ? (
             <Waiting data={data} page="visuals" onRetry={() => void retry("retry-visuals")} />
           ) : (
