@@ -1650,7 +1650,8 @@
       "retry-visuals": "The visuals are being made again."
     },
     "toVisuals": "Open the Visual Studio",
-    "toScript": "Open the script"
+    "toScript": "Open the script",
+    "afterScriptStage": "This project is at the “{stage}” stage. The storyboard and the pictures are made after you approve the script; then you can change any picture here and use free stock sites. Open Script Studio to continue."
   },
   "visualsPage": {
     "hint": "Every picture is drawn by TubeForge from your brand colours and has a rights record, so it can go into the video. Numbers on charts come only from your approved research.",
@@ -1893,7 +1894,8 @@
     "noKey": "no key needed",
     "switchOn": "Switch on and test",
     "pexelsPaused": "Pexels has paused new API keys. If you already have one, it still works; otherwise use Pixabay, Unsplash or the sites without a key.",
-    "more": "Connect another free site"
+    "more": "Connect another free site",
+    "afterPictures": "Scenes are filled with stock as soon as this project's pictures are made (after the script is approved)."
   },
   "projectSwitcher": {
     "label": "Video project",

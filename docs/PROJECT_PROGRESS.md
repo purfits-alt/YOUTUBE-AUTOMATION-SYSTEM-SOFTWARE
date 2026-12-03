@@ -1045,6 +1045,12 @@ Both are done (see below). Decision: an existing channel takes a blueprint by **
 
 **✅ Phase 8 approved by the owner (2026-11-29)** with a change, built before Phase 9: *"the free source image/video sites not opened; add the video first then images in scenes; your images for the running script are very low class; add video first, then luxury image style from free sites (common user licences)"*.
 
+**Owner (2026-12-03):** "In the Purfits channel's page: no visualization, no image replacement box, no free sites shown."
+- **Cause:** that project had not reached the pictures stage. Pictures, and with them "Change the picture" and the stock box, exist only after the script is approved and the storyboard is made. Visual Studio only said "The storyboard is made after you approve the script".
+- **Fix:**
+  - Visual Studio now names the project's stage and says what comes next.
+  - The free-stock box (connect sites, stock first) shows on every project. Filling waits until the pictures exist.
+
 **Owner (2026-12-01):**
 - (1) "TubeForge does not designate the project: when I run a 2nd script on Open Node AI it does not run (need multiple video projects in one channel at a time)";
 - (2) "I changed the channel picker from Open Node AI to Purfits Wellness Hub, but idea generation on Purfits Wellness Hub did not act; it still opened the Open Node AI project at the visuals stage".

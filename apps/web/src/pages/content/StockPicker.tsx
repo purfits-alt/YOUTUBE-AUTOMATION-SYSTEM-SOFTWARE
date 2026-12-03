@@ -381,10 +381,13 @@ export function StockFirst({
   projectId,
   editable,
   onQueued,
+  hasPictures = true,
 }: {
   projectId: string;
   editable: boolean;
   onQueued: () => void;
+  /** False before the storyboard's pictures exist: connecting works, filling waits for them. */
+  hasPictures?: boolean;
 }) {
   const toast = useToast();
   const providers = useQuery({
@@ -393,7 +396,7 @@ export function StockFirst({
   });
   if (!providers.data) return null;
   const ready = providers.data.free.filter((p) => p.enabled && p.has_key);
-  if (ready.length === 0) return editable ? <StockConnect /> : null;
+  if (ready.length === 0) return <StockConnect />;
   const fill = async () => {
     try {
       await call(() =>
@@ -414,14 +417,15 @@ export function StockFirst({
     >
       <span className="flex-1">
         {t("stockPicker.firstOn", { providers: ready.map((p) => p.label).join(", ") })}
+        {!hasPictures && <span className="block text-xs text-muted">{t("stockPicker.afterPictures")}</span>}
       </span>
-      {editable && <Button onClick={() => void fill()}>{t("stockPicker.fill")}</Button>}
-      {editable && (
+      {editable && hasPictures && <Button onClick={() => void fill()}>{t("stockPicker.fill")}</Button>}
+      {
         <div className="w-full">
           <p className="mb-1 font-medium">{t("stockPicker.more")}</p>
           <StockConnect />
         </div>
-      )}
+      }
     </div>
   );
 }
