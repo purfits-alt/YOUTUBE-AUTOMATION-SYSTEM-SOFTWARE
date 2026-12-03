@@ -3,9 +3,9 @@ import type { ButtonHTMLAttributes, ReactNode } from "react";
 type Variant = "primary" | "secondary" | "danger" | "ghost";
 
 const VARIANTS: Record<Variant, string> = {
-  primary: "bg-accent text-accent-fg shadow-glow hover:brightness-110",
-  secondary: "border border-line bg-surface text-fg hover:bg-surface-2",
-  danger: "bg-danger text-white hover:opacity-90 dark:text-black",
+  primary: "tf-btn-3d bg-accent text-accent-fg hover:brightness-110",
+  secondary: "tf-btn-3d border border-line bg-surface text-fg hover:bg-surface-2",
+  danger: "tf-btn-3d bg-danger text-white hover:opacity-90 dark:text-black",
   ghost: "text-fg hover:bg-surface-2",
 };
 

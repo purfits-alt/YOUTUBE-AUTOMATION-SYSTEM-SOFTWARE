@@ -732,6 +732,10 @@ export function VisualsPage() {
   const data = query.data;
   const projectChannel = useRememberProject(id, Boolean(data));
   const ready = data ? data.scenes.filter((s) => s.visual_url).length : 0;
+  // The scenes exist as soon as the storyboard does; every scene can get a picture from then on, also
+  // when the pictures job has not drawn (or failed to draw) any yet (owner report 2026-12-03).
+  const hasStoryboard = Boolean(data && data.version !== null && data.scenes.length > 0);
+  const working = Boolean(data?.job && ["QUEUED", "RUNNING"].includes(data.job.status));
   return (
     <div className="space-y-4" data-testid="page-visuals">
       <PageTitle page={getPage("visuals")} />
@@ -749,7 +753,7 @@ export function VisualsPage() {
                 {t("visualsPage.ready", { n: ready, total: data.scenes.length })}
               </Badge>
             )}
-            {data.project_state === "ASSET_GENERATION" && ready > 0 && (
+            {data.project_state === "ASSET_GENERATION" && hasStoryboard && !working && (
               <Button onClick={() => void retry("retry-visuals")}>{t("storyboardPage.retry.visuals")}</Button>
             )}
             <Link className="text-accent underline" to={`/projects/${id}/storyboard`}>
@@ -760,13 +764,21 @@ export function VisualsPage() {
           <StockFirst
             projectId={id}
             editable={data.editable}
-            hasPictures={ready > 0}
+            hasPictures={hasStoryboard}
             onQueued={() => void qc.invalidateQueries({ queryKey: ["storyboard", id] })}
           />
-          {ready === 0 ? (
+          {!hasStoryboard ? (
             <Waiting data={data} page="visuals" onRetry={() => void retry("retry-visuals")} />
           ) : (
             <>
+              {ready === 0 && (
+                <p
+                  className="rounded-lg bg-info-soft px-3 py-2 text-sm text-info-text"
+                  data-testid="no-pictures-yet"
+                >
+                  {working ? t("storyboardPage.working.visuals") : t("visualsPage.noPicturesYet")}
+                </p>
+              )}
               <p className="text-sm text-muted">{t("visualsPage.hint")}</p>
               <ol className="space-y-3" data-testid="state-success">
                 {data.scenes.map((s) => (

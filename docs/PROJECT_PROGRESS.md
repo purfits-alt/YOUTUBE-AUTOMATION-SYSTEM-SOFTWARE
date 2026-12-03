@@ -1045,6 +1045,15 @@ Both are done (see below). Decision: an existing channel takes a blueprint by **
 
 **✅ Phase 8 approved by the owner (2026-11-29)** with a change, built before Phase 9: *"the free source image/video sites not opened; add the video first then images in scenes; your images for the running script are very low class; add video first, then luxury image style from free sites (common user licences)"*.
 
+**Owner (2026-12-03, later):** "Fill scenes with stock and Change the picture are still not built on Purfits Wellness Hub, but on Open Node AI they work. Do the same for Purfits Wellness Hub, SEMRS and future channels. Make all buttons 3D."
+- **Cause:** nothing depends on the channel. Visual Studio listed the scenes, with Change the picture and Fill with stock, only once at least one picture existed. A project whose storyboard existed but whose pictures had not been drawn yet (or had failed) showed only a message.
+- **Fix (all channels, now and future):**
+  - As soon as the storyboard exists, every scene is listed with **Change the picture**, and **Fill scenes with stock now** works. A note explains that no picture exists yet.
+  - "Make the visuals again" is offered whenever the project is at the pictures stage and no job is running.
+  - The pictures job now **keeps** a picture you or stock already put in a scene, instead of drawing over it.
+- **3D buttons:** every button has a light top edge, a darker bottom edge and a soft shadow; it lifts on hover and presses down on click. Flat when disabled; no motion with reduced-motion settings. Reference screenshots were refreshed by CI (`[update-snapshots]`).
+- **Tests:** Vitest 80 (scenes before any picture). Python: the pictures job keeps the owner's picture. Accessibility checks pass with the new buttons.
+
 **Owner (2026-12-03):** "In the Purfits channel's page: no visualization, no image replacement box, no free sites shown."
 - **Cause:** that project had not reached the pictures stage. Pictures, and with them "Change the picture" and the stock box, exist only after the script is approved and the storyboard is made. Visual Studio only said "The storyboard is made after you approve the script".
 - **Fix:**

@@ -455,6 +455,22 @@ describe("Free stock in Visual Studio (Phase 8 step D4)", () => {
   });
 });
 
+describe("Scenes before any picture exists (owner report 2026-12-03)", () => {
+  it("lists the scenes with Change the picture and Fill with stock when no picture is drawn yet", async () => {
+    content.storyboard = {
+      ...content.storyboard,
+      project_state: "ASSET_GENERATION",
+      job: null,
+      scenes: content.storyboard.scenes.map((s) => ({ ...s, visual_url: null })),
+    };
+    renderAt("/projects/p-101/visuals");
+    expect(await screen.findByTestId("no-pictures-yet")).toHaveTextContent("No scene has a picture yet");
+    const first = screen.getByTestId("visual-1");
+    expect(within(first).getByRole("button", { name: "Change the picture" })).toBeInTheDocument();
+    expect(await screen.findByRole("button", { name: "Fill scenes with stock now" })).toBeInTheDocument();
+  });
+});
+
 describe("Several projects per channel (owner request 2026-12-01)", () => {
   it("shows a project picker with the chosen channel's projects on project pages", async () => {
     renderAt("/projects/p-101/visuals");
