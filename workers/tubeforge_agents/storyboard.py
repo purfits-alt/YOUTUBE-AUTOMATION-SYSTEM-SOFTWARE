@@ -617,6 +617,8 @@ def run_visuals(
     brand = channel_brand(db, channel)
     for i, (scene, choice) in enumerate(zip(scenes, choices, strict=True)):
         progress.report(15 + 25 * i // len(scenes), f"Drawing scene {i + 1} of {len(scenes)}")
+        if scene.treatment in ("OWNER_MEDIA", "STOCK_MEDIA") and scene.visual_asset_id is not None:
+            continue  # the owner's own or stock picture, chosen before this job ran, stays
         draw_scene(db, data_dir, project, scene, choice, brand)
     db.flush()
     filled = None

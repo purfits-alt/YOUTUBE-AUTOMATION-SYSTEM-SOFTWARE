@@ -1727,7 +1727,8 @@
     "mediaFromOption": {
       "file": "Your file",
       "stock": "Free stock (Pexels / Pixabay)"
-    }
+    },
+    "noPicturesYet": "No scene has a picture yet. Press “Fill scenes with stock now” to get stock videos and photos for every scene, “Make the visuals again” to draw them, or use “Change the picture” on any scene."
   },
   "voicePage": {
     "settings": "How this channel is narrated",
@@ -1895,7 +1896,7 @@
     "switchOn": "Switch on and test",
     "pexelsPaused": "Pexels has paused new API keys. If you already have one, it still works; otherwise use Pixabay, Unsplash or the sites without a key.",
     "more": "Connect another free site",
-    "afterPictures": "Scenes are filled with stock as soon as this project's pictures are made (after the script is approved)."
+    "afterPictures": "Scenes can be filled with stock as soon as this project has its storyboard (after the script is approved)."
   },
   "projectSwitcher": {
     "label": "Video project",

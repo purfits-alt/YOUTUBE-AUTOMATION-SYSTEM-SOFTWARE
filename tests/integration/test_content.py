@@ -726,3 +726,38 @@ def test_locked_script_to_scenes_with_rights_cleared_visuals(
     assert db.get_one(AssetRights, redrawn.visual_asset_id).rights_basis == "SYSTEM_GENERATED"
     with pytest.raises(sb.SceneEditError, match="needs your own photo"):
         sb.redraw_scene(db, tmp_path, redrawn.id, "owner_cam_frame", {})
+
+
+def test_visuals_keep_a_picture_the_owner_chose_before_they_ran(
+    db: Session, env: Env, gw: Gateway, model: ScriptedModel, tmp_path: Path
+) -> None:
+    """Owner report 2026-12-03: scenes can get a picture as soon as the storyboard exists; the pictures
+    job that runs afterwards keeps the owner's (or stock) picture instead of drawing over it."""
+    from tests.unit.test_scene_media import photo
+    from tubeforge.assets import Rights, add_asset
+
+    project = storyboard_project(db, env)
+    model.replies["A12_STORYBOARD"] = lambda _r, _ids: {"scenes": [
+        {"first": "s0", "last": "s3", "visual_instruction": "Bold title", "style": "kinetic_text"},
+        {"first": "s4", "last": "s9", "visual_instruction": "Calm close", "style": "kinetic_text"},
+    ]}  # fmt: skip
+    board = sb.run_storyboard(db, gw, project.id, now=NOW).storyboard
+    first, *others = sb.scenes_of(db, board.id)
+    own = add_asset(
+        db, tmp_path, photo(), mime_type="image/jpeg", kind="IMAGE", origin="OWNER_UPLOAD",
+        rights=Rights(basis="OWNER_CREATED", licence_name="Your own photo", commercial_use_allowed=True),
+        created_by=("USER", "owner"), channel_id=project.channel_id, project_id=project.id,
+    )  # fmt: skip
+    sb.attach_media(db, tmp_path, first.id, own.id, "ken_burns_photo", "Dawn")
+    db.commit()
+    kept = first.visual_asset_id
+    model.replies["A13_VISUAL_CREATIVE"] = lambda _r, _ids: {"scenes": [
+        {"scene_id": f"scene{i}", "template_id": "kinetic_title", "params": {"text": f"Scene {i}"}}
+        for i in range(1, len(others) + 2)
+    ]}  # fmt: skip
+    sb.run_visuals(db, gw, tmp_path, project.id, now=NOW)
+    db.refresh(first)
+    assert first.treatment == "OWNER_MEDIA" and first.visual_asset_id == kept  # not drawn over
+    for scene in others:
+        db.refresh(scene)
+        assert scene.visual_asset_id is not None and scene.treatment != "OWNER_MEDIA"  # drawn
