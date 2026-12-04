@@ -6,7 +6,7 @@
 |---|---|
 | **ID / name / version** | `A10` / Fact-Checking / 1.0.0 · Group: Create · Kind: **LLM** |
 | **Code in TubeForge** | `A10_FACT_CHECKING` |
-| **Status** | Planned for Phase 7 — not built yet |
+| **Status** | Built (Phase 7) |
 | **Auditor** | No |
 
 ## Actions

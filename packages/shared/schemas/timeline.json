@@ -1,0 +1,566 @@
+{
+  "$defs": {
+    "AudioClip": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 40,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "scene_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scene Id"
+        },
+        "asset_id": {
+          "format": "uuid",
+          "title": "Asset Id",
+          "type": "string"
+        },
+        "in_s": {
+          "default": 0.0,
+          "minimum": 0,
+          "title": "In S",
+          "type": "number"
+        },
+        "out_s": {
+          "exclusiveMinimum": 0,
+          "title": "Out S",
+          "type": "number"
+        },
+        "start_s": {
+          "default": 0.0,
+          "minimum": 0,
+          "title": "Start S",
+          "type": "number"
+        },
+        "duration_s": {
+          "exclusiveMinimum": 0,
+          "title": "Duration S",
+          "type": "number"
+        },
+        "gain_db": {
+          "default": 0.0,
+          "maximum": 6,
+          "minimum": -40,
+          "title": "Gain Db",
+          "type": "number"
+        },
+        "fill": {
+          "default": "none",
+          "enum": [
+            "loop",
+            "none"
+          ],
+          "title": "Fill",
+          "type": "string"
+        },
+        "duck_under": {
+          "anyOf": [
+            {
+              "const": "narration",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Duck Under"
+        },
+        "duck_db": {
+          "default": -10.0,
+          "maximum": 0,
+          "minimum": -30,
+          "title": "Duck Db",
+          "type": "number"
+        },
+        "fade_in_s": {
+          "default": 0.0,
+          "maximum": 10,
+          "minimum": 0,
+          "title": "Fade In S",
+          "type": "number"
+        },
+        "fade_out_s": {
+          "default": 0.0,
+          "maximum": 10,
+          "minimum": 0,
+          "title": "Fade Out S",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "asset_id",
+        "out_s",
+        "duration_s"
+      ],
+      "title": "AudioClip",
+      "type": "object"
+    },
+    "AudioTrack": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "enum": [
+            "narration",
+            "music"
+          ],
+          "title": "Id",
+          "type": "string"
+        },
+        "type": {
+          "const": "audio",
+          "default": "audio",
+          "title": "Type",
+          "type": "string"
+        },
+        "clips": {
+          "items": {
+            "$ref": "#/$defs/AudioClip"
+          },
+          "maxItems": 2000,
+          "title": "Clips",
+          "type": "array"
+        }
+      },
+      "required": [
+        "id"
+      ],
+      "title": "AudioTrack",
+      "type": "object"
+    },
+    "Canvas": {
+      "additionalProperties": false,
+      "properties": {
+        "width": {
+          "maximum": 3840,
+          "minimum": 144,
+          "title": "Width",
+          "type": "integer"
+        },
+        "height": {
+          "maximum": 3840,
+          "minimum": 144,
+          "title": "Height",
+          "type": "integer"
+        },
+        "fps": {
+          "default": 30,
+          "maximum": 60,
+          "minimum": 24,
+          "title": "Fps",
+          "type": "integer"
+        },
+        "background": {
+          "default": "#000000",
+          "pattern": "^#[0-9A-Fa-f]{6}$",
+          "title": "Background",
+          "type": "string"
+        }
+      },
+      "required": [
+        "width",
+        "height"
+      ],
+      "title": "Canvas",
+      "type": "object"
+    },
+    "CaptionsTrack": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "const": "captions",
+          "default": "captions",
+          "title": "Id",
+          "type": "string"
+        },
+        "type": {
+          "const": "captions",
+          "default": "captions",
+          "title": "Type",
+          "type": "string"
+        },
+        "caption_track_id": {
+          "anyOf": [
+            {
+              "format": "uuid",
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Caption Track Id"
+        },
+        "burn_in": {
+          "default": false,
+          "title": "Burn In",
+          "type": "boolean"
+        }
+      },
+      "title": "CaptionsTrack",
+      "type": "object"
+    },
+    "Effect": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "const": "ken_burns",
+          "default": "ken_burns",
+          "title": "Type",
+          "type": "string"
+        },
+        "motion": {
+          "default": "none",
+          "enum": [
+            "none",
+            "zoom_in",
+            "zoom_out",
+            "pan_left",
+            "pan_right"
+          ],
+          "title": "Motion",
+          "type": "string"
+        },
+        "gentle": {
+          "default": false,
+          "title": "Gentle",
+          "type": "boolean"
+        },
+        "from": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "title": "From",
+          "type": "object"
+        },
+        "to": {
+          "additionalProperties": {
+            "type": "number"
+          },
+          "title": "To",
+          "type": "object"
+        }
+      },
+      "title": "Effect",
+      "type": "object"
+    },
+    "GraphicClip": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 40,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "scene_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scene Id"
+        },
+        "template_id": {
+          "maxLength": 60,
+          "minLength": 1,
+          "title": "Template Id",
+          "type": "string"
+        },
+        "params": {
+          "additionalProperties": true,
+          "title": "Params",
+          "type": "object"
+        },
+        "start_s": {
+          "default": 0.0,
+          "minimum": 0,
+          "title": "Start S",
+          "type": "number"
+        },
+        "duration_s": {
+          "exclusiveMinimum": 0,
+          "maximum": 60,
+          "title": "Duration S",
+          "type": "number"
+        }
+      },
+      "required": [
+        "id",
+        "template_id",
+        "duration_s"
+      ],
+      "title": "GraphicClip",
+      "type": "object"
+    },
+    "GraphicsTrack": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "const": "overlay",
+          "default": "overlay",
+          "title": "Id",
+          "type": "string"
+        },
+        "type": {
+          "const": "graphics",
+          "default": "graphics",
+          "title": "Type",
+          "type": "string"
+        },
+        "clips": {
+          "items": {
+            "$ref": "#/$defs/GraphicClip"
+          },
+          "maxItems": 2000,
+          "title": "Clips",
+          "type": "array"
+        }
+      },
+      "title": "GraphicsTrack",
+      "type": "object"
+    },
+    "Meta": {
+      "additionalProperties": false,
+      "properties": {
+        "made_by": {
+          "default": "",
+          "title": "Made By",
+          "type": "string"
+        },
+        "note": {
+          "default": "",
+          "maxLength": 500,
+          "title": "Note",
+          "type": "string"
+        },
+        "ops": {
+          "items": {
+            "additionalProperties": true,
+            "type": "object"
+          },
+          "maxItems": 50,
+          "title": "Ops",
+          "type": "array"
+        }
+      },
+      "title": "Meta",
+      "type": "object"
+    },
+    "TransitionIn": {
+      "additionalProperties": false,
+      "properties": {
+        "type": {
+          "default": "cut",
+          "enum": [
+            "cut",
+            "fade",
+            "dissolve",
+            "wipeleft",
+            "slideleft"
+          ],
+          "title": "Type",
+          "type": "string"
+        },
+        "duration_s": {
+          "default": 0.0,
+          "maximum": 1.0,
+          "minimum": 0,
+          "title": "Duration S",
+          "type": "number"
+        }
+      },
+      "title": "TransitionIn",
+      "type": "object"
+    },
+    "VideoClip": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "maxLength": 40,
+          "minLength": 1,
+          "title": "Id",
+          "type": "string"
+        },
+        "scene_id": {
+          "anyOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "title": "Scene Id"
+        },
+        "asset_id": {
+          "format": "uuid",
+          "title": "Asset Id",
+          "type": "string"
+        },
+        "still": {
+          "default": false,
+          "title": "Still",
+          "type": "boolean"
+        },
+        "in_s": {
+          "default": 0.0,
+          "minimum": 0,
+          "title": "In S",
+          "type": "number"
+        },
+        "out_s": {
+          "exclusiveMinimum": 0,
+          "title": "Out S",
+          "type": "number"
+        },
+        "start_s": {
+          "default": 0.0,
+          "minimum": 0,
+          "title": "Start S",
+          "type": "number"
+        },
+        "duration_s": {
+          "exclusiveMinimum": 0,
+          "maximum": 600,
+          "title": "Duration S",
+          "type": "number"
+        },
+        "fill": {
+          "default": "none",
+          "enum": [
+            "loop",
+            "none"
+          ],
+          "title": "Fill",
+          "type": "string"
+        },
+        "effects": {
+          "items": {
+            "$ref": "#/$defs/Effect"
+          },
+          "maxItems": 3,
+          "title": "Effects",
+          "type": "array"
+        },
+        "transition_in": {
+          "$ref": "#/$defs/TransitionIn"
+        }
+      },
+      "required": [
+        "id",
+        "asset_id",
+        "out_s",
+        "duration_s"
+      ],
+      "title": "VideoClip",
+      "type": "object"
+    },
+    "VideoTrack": {
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "const": "video",
+          "default": "video",
+          "title": "Id",
+          "type": "string"
+        },
+        "type": {
+          "const": "video",
+          "default": "video",
+          "title": "Type",
+          "type": "string"
+        },
+        "clips": {
+          "items": {
+            "$ref": "#/$defs/VideoClip"
+          },
+          "maxItems": 2000,
+          "title": "Clips",
+          "type": "array"
+        }
+      },
+      "title": "VideoTrack",
+      "type": "object"
+    }
+  },
+  "additionalProperties": false,
+  "properties": {
+    "schema_version": {
+      "const": "1",
+      "default": "1",
+      "title": "Schema Version",
+      "type": "string"
+    },
+    "canvas": {
+      "$ref": "#/$defs/Canvas"
+    },
+    "format": {
+      "enum": [
+        "LONG",
+        "SHORT"
+      ],
+      "title": "Format",
+      "type": "string"
+    },
+    "duration_s": {
+      "default": 0.0,
+      "minimum": 0,
+      "title": "Duration S",
+      "type": "number"
+    },
+    "tracks": {
+      "maxItems": 5,
+      "minItems": 5,
+      "prefixItems": [
+        {
+          "$ref": "#/$defs/VideoTrack"
+        },
+        {
+          "$ref": "#/$defs/GraphicsTrack"
+        },
+        {
+          "$ref": "#/$defs/AudioTrack"
+        },
+        {
+          "$ref": "#/$defs/AudioTrack"
+        },
+        {
+          "$ref": "#/$defs/CaptionsTrack"
+        }
+      ],
+      "title": "Tracks",
+      "type": "array"
+    },
+    "meta": {
+      "$ref": "#/$defs/Meta"
+    }
+  },
+  "required": [
+    "canvas",
+    "format",
+    "tracks"
+  ],
+  "title": "TubeForge timeline v1",
+  "type": "object",
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "https://tubeforge.local/schemas/timeline.json"
+}

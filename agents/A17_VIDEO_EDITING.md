@@ -6,7 +6,7 @@
 |---|---|
 | **ID / name / version** | `A17` / Video Editing / 1.0.0 · Group: Create · Kind: **HYBRID** |
 | **Code in TubeForge** | `A17_VIDEO_EDITING` |
-| **Status** | Planned for Phase 9 — not built yet |
+| **Status** | Built (Phase 9) |
 | **Auditor** | No |
 
 ## Actions

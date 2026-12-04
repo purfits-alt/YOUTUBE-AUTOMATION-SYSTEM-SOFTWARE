@@ -43,6 +43,8 @@ TRACKED: dict[str, str] = {
     "media.scene_media": "Scene from your file",
     "media.stock_import": "Scene from a stock photo or video",
     "media.stock_fill": "Stock videos and photos for the scenes",
+    "content.assemble": "Rough cut (timeline)",
+    "content.edit": "Your edit instruction",
     "content.ideas": "New ideas",
     "research.discover": "Niche discovery",
     "research.blueprint": "Channel blueprint",

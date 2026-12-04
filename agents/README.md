@@ -14,16 +14,16 @@ The facts come from `docs/AI_AGENT_ARCHITECTURE.md` §4. The prompts the agents 
 | [A05 — Keyword Research](A05_KEYWORD_RESEARCH.md) | Suggest search phrases for a channel/idea using non-YouTube evidence (Wikipedia, feeds, Trends alpha) and language knowledge. | Built (Phase 6) |
 | [A06 — Channel Strategy](A06_CHANNEL_STRATEGY.md) | Turn a shortlisted niche into a channel blueprint (positioning, audience, pillars, formats, growth strategy, risks). | Built (Phase 6) |
 | [A07 — Channel Branding](A07_CHANNEL_BRANDING.md) | Name ideas, description, brand identity, logo/banner briefs, palette, fonts (licensed list only). | Built (Phase 6) |
-| [A08 — Idea Generation](A08_IDEA_GENERATION.md) | Generate original, varied video ideas aligned to pillars; flag similarity to channel catalogue. | Phase 7 |
-| [A09 — Research](A09_RESEARCH.md) | Produce a cited research brief for an approved idea. | Phase 7 |
-| [A10 — Fact-Checking](A10_FACT_CHECKING.md) | Classify each claim in brief/script as supported/unsupported/contradicted/opinion with sources. | Phase 7 |
-| [A11 — Scriptwriting](A11_SCRIPTWRITING.md) | Write a human-sounding, engaging script in the channel language: deliver the title/thumbnail promise in the intro, a 10–15 s opening hook, mid-video re-hooks, honest curiosity and suspense where they fit, storytelling, and explicit slots for the owner's own insight — every open loop paid off. | Phase 7 |
-| [A12 — Storyboard](A12_STORYBOARD.md) | Split the locked script into scenes with narration, visual instructions, on-screen text and durations. | Phase 8 |
-| [A13 — Visual Creative](A13_VISUAL_CREATIVE.md) | Choose visual treatment per scene (template, chart, kinetic text, owner media, stock suggestion) and produce render specs. | Phase 8 |
-| [A14 — AI Image Generation](A14_AI_IMAGE.md) | Generate images via an enabled image provider (disabled by default — ADR-0010) or render procedural images locally. | Phase 8 |
-| [A15 — Voiceover](A15_VOICEOVER.md) | Produce narration per scene: owner recordings (cleanup), owner clone (OpenVoice/Chatterbox), or licensed TTS (Kokoro/Piper). | Phase 8 |
-| [A16 — Video Production](A16_VIDEO_PRODUCTION.md) | Auto-assemble timeline JSON from storyboard, visuals, narration, music; produce proxy. | Phase 9 |
-| [A17 — Video Editing](A17_VIDEO_EDITING.md) | Apply owner edit instructions to the timeline (e.g., 'tighten intro', 'swap scene 4 visual'); final render. | Phase 9 |
+| [A08 — Idea Generation](A08_IDEA_GENERATION.md) | Generate original, varied video ideas aligned to pillars; flag similarity to channel catalogue. | Built (Phase 7) |
+| [A09 — Research](A09_RESEARCH.md) | Produce a cited research brief for an approved idea. | Built (Phase 7) |
+| [A10 — Fact-Checking](A10_FACT_CHECKING.md) | Classify each claim in brief/script as supported/unsupported/contradicted/opinion with sources. | Built (Phase 7) |
+| [A11 — Scriptwriting](A11_SCRIPTWRITING.md) | Write a human-sounding, engaging script in the channel language: deliver the title/thumbnail promise in the intro, a 10–15 s opening hook, mid-video re-hooks, honest curiosity and suspense where they fit, storytelling, and explicit slots for the owner's own insight — every open loop paid off. | Built (Phase 7) |
+| [A12 — Storyboard](A12_STORYBOARD.md) | Split the locked script into scenes with narration, visual instructions, on-screen text and durations. | Built (Phase 8) |
+| [A13 — Visual Creative](A13_VISUAL_CREATIVE.md) | Choose visual treatment per scene (template, chart, kinetic text, owner media, stock suggestion) and produce render specs. | Built (Phase 8) |
+| [A14 — AI Image Generation](A14_AI_IMAGE.md) | Generate images via an enabled image provider (disabled by default — ADR-0010) or render procedural images locally. | Off: no free, commercial-OK image provider yet (ADR-0035) |
+| [A15 — Voiceover](A15_VOICEOVER.md) | Produce narration per scene: owner recordings (cleanup), owner clone (OpenVoice/Chatterbox), or licensed TTS (Kokoro/Piper). | Built (Phase 8) |
+| [A16 — Video Production](A16_VIDEO_PRODUCTION.md) | Auto-assemble timeline JSON from storyboard, visuals, narration, music; produce proxy. | Built (Phase 9) |
+| [A17 — Video Editing](A17_VIDEO_EDITING.md) | Apply owner edit instructions to the timeline (e.g., 'tighten intro', 'swap scene 4 visual'); final render. | Built (Phase 9) |
 | [A18 — Thumbnail Design](A18_THUMBNAIL_DESIGN.md) | Create ≥3 thumbnail concepts and render them (procedural composition, owner photo, frame grab from own render). | Phase 10 |
 | [A19 — YouTube SEO](A19_YOUTUBE_SEO.md) | Produce titles, description, tags, hashtags, chapters, playlists and the AI-disclosure assessment. | Phase 10 |
 | [A20 — Caption & Subtitle](A20_CAPTIONS.md) | Create caption tracks by aligning script to narration (faster-whisper), fallback transcription. | Phase 10 |

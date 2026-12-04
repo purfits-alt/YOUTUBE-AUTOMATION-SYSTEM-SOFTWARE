@@ -6,7 +6,7 @@
 |---|---|
 | **ID / name / version** | `A15` / Voiceover / 1.0.0 · Group: Create · Kind: **HYBRID** |
 | **Code in TubeForge** | `A15_VOICEOVER` |
-| **Status** | Planned for Phase 8 — not built yet |
+| **Status** | Built (Phase 8) |
 | **Auditor** | No |
 
 ## Actions

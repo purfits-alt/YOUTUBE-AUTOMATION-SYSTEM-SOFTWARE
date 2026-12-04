@@ -411,6 +411,60 @@ class VisualCreativeAgent(AgentTask):
         )
 
 
+# ------------------------------------------------------------------------------------------ A17
+class TimelineSceneIn(BaseModel):
+    clip_id: str = Field(max_length=40)
+    position: int
+    start_s: float
+    duration_s: float
+    kind: Literal["picture", "video"]
+    transition: str = Field(max_length=20)
+    motion: str = Field(max_length=20)
+    narration_s: float
+    narration_clip_id: str | None = Field(default=None, max_length=40)
+    overlay_text: str = Field(default="", max_length=120)
+    narration: str = Field(default="", max_length=200)
+
+
+class EditInput(BaseModel):
+    instruction: str = Field(min_length=1, max_length=1000)
+    format: Format
+    scenes: list[TimelineSceneIn] = Field(min_length=1, max_length=2000)
+    has_music: bool = False
+
+
+class VideoEditingAgent(AgentTask):
+    """A17 v1.0: the owner's edit instruction → the fixed timeline operations. It never writes the
+    timeline itself: code parses, checks and applies the operations (``tubeforge.content.timeline``)."""
+
+    code: ClassVar[str] = "A17_VIDEO_EDITING"
+    task_type: ClassVar[str] = "classify"
+    temperature: ClassVar[float] = 0.1
+    max_output_tokens: ClassVar[int] = 2000
+    input_model: ClassVar[type[BaseModel]] = EditInput
+
+    def context(self, data: BaseModel, channel: Channel | None) -> dict[str, Any]:
+        assert isinstance(data, EditInput)
+        return {
+            "channel_name": channel.name if channel else "",
+            "language": channel.content_language if channel else "en",
+            "format": "long-form" if data.format == "LONG" else "Short",
+        }
+
+    def user_message(self, data: BaseModel) -> str:
+        assert isinstance(data, EditInput)
+        return render_user(
+            "Scenes on the timeline: {{ scenes | untrusted('timeline_scenes') }}\n"
+            "The video has music: {{ music }}\n"
+            "The owner's instruction: {{ instruction | untrusted('owner_instruction') }}",
+            {
+                "scenes": json.dumps([s.model_dump() for s in data.scenes], ensure_ascii=False),
+                "music": "yes" if data.has_music else "no",
+                "instruction": data.instruction,
+            },
+        )
+
+
 A08 = IdeaGenerationAgent()
 A09 = ResearchAgent()
 A10 = FactCheckingAgent()
@@ -418,4 +472,5 @@ A11 = ScriptwritingAgent()
 A11_PARTS = OwnerPartAgent()
 A12 = StoryboardAgent()
 A13 = VisualCreativeAgent()
+A17 = VideoEditingAgent()
 CONTENT_AGENTS: dict[str, AgentTask] = {a.code: a for a in (A08, A09, A10, A11, A12, A13)}

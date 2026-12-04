@@ -6,7 +6,7 @@
 |---|---|
 | **ID / name / version** | `A11` / Scriptwriting / 1.0.0 · Group: Create · Kind: **LLM** |
 | **Code in TubeForge** | `A11_SCRIPTWRITING` |
-| **Status** | Planned for Phase 7 — not built yet |
+| **Status** | Built (Phase 7) |
 | **Auditor** | No |
 
 ## Actions

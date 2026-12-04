@@ -69,7 +69,7 @@ DEFAULT_DURATION_S = {"LONG": 480, "SHORT": 45}
 EDITABLE_STATES = {"IDEA", "RESEARCHING", "RESEARCH_REVIEW", "SCRIPTING", "SCRIPT_REVIEW"}
 SCRIPT_EDIT_STATES = {"SCRIPTING", "SCRIPT_REVIEW"}
 Command = Literal[
-    "start", "retry-research", "retry-script", "retry-storyboard", "retry-visuals", "retry-voice", "finish-narration", "reopen-script", "approve-research", "request-research-changes", "approve-script", "request-script-changes",
+    "start", "retry-research", "retry-script", "retry-storyboard", "retry-visuals", "retry-voice", "retry-assembly", "finish-narration", "reopen-script", "approve-research", "request-research-changes", "approve-script", "request-script-changes",
     "approve-cut", "request-cut-changes", "retry", "pause", "resume", "cancel", "choose-fix-path",
 ]  # fmt: skip
 LATER = {"approve-cut", "request-cut-changes", "choose-fix-path"}
@@ -83,6 +83,7 @@ COMMANDS_BY_STATE: dict[str, list[str]] = {
     "STORYBOARDING": ["retry-storyboard", "reopen-script", "pause", "cancel"],
     "ASSET_GENERATION": ["retry-visuals", "pause", "cancel"],
     "VOICEOVER": ["finish-narration", "retry-voice", "pause", "cancel"],
+    "ASSEMBLY": ["retry-assembly", "pause", "cancel"],
     "PAUSED": ["resume", "cancel"],
     "FAILED": ["retry", "cancel"],
 }
@@ -93,6 +94,7 @@ JOB_FOR_STATE = {
     "STORYBOARDING": ("content.storyboard", "agents"),
     "ASSET_GENERATION": ("content.visuals", "heavy"),
     "VOICEOVER": ("content.narration", "heavy"),
+    "ASSEMBLY": ("content.assemble", "heavy"),
 }
 #: Run a station's job again without a state change: command → the state it is allowed in.
 RETRY = {
@@ -101,6 +103,7 @@ RETRY = {
     "retry-storyboard": "STORYBOARDING",
     "retry-visuals": "ASSET_GENERATION",
     "retry-voice": "VOICEOVER",
+    "retry-assembly": "ASSEMBLY",
 }
 RETRY_NOT_NOW = {
     "retry-research": "Research can be run again while the project is researching.",

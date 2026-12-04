@@ -6,7 +6,7 @@
 |---|---|
 | **ID / name / version** | `A14` / AI Image Generation / 1.0.0 · Group: Create · Kind: **ADAPTER** |
 | **Code in TubeForge** | `A14_AI_IMAGE` |
-| **Status** | Planned for Phase 8 — not built yet |
+| **Status** | Off: no free, commercial-OK image provider yet (ADR-0035) |
 | **Auditor** | No |
 
 ## Actions
