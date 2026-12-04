@@ -198,9 +198,7 @@ def storyboard_out(db: Session, project_id: uuid.UUID) -> StoryboardOut:
     )
 
 
-def _editable(
-    db: Session, project_id: uuid.UUID, *, pictures: bool = False
-) -> tuple[Any, Storyboard]:
+def _editable(db: Session, project_id: uuid.UUID, *, pictures: bool = False) -> tuple[Any, Storyboard]:
     """The project and its latest storyboard, if they may be changed now. ``pictures``: a scene's
     picture (allowed also while the video is put together); otherwise the storyboard itself."""
     project = _project(db, project_id, lock=True)
