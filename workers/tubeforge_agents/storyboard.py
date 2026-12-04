@@ -661,6 +661,10 @@ def run_visuals(
 # ------------------------------------------------------------------------------ owner's changes
 #: The owner may change the storyboard and the pictures until video assembly starts (Phase 9).
 OWNER_EDIT_STATES = {"STORYBOARDING", "ASSET_GENERATION", "VOICEOVER"}
+#: Scene pictures stay changeable while the video is being put together, too (owner report
+#: 2026-12-04: after "Use this narration" the pictures were locked). The storyboard text does not:
+#: the narration is recorded for it.
+PICTURE_EDIT_STATES = OWNER_EDIT_STATES | {"ASSEMBLY"}
 
 
 class SceneEditError(ValueError):
@@ -691,8 +695,8 @@ def redraw_scene(
     scene = db.get_one(Scene, scene_id)
     board = db.get_one(Storyboard, scene.storyboard_id)
     project = db.get_one(VideoProject, board.project_id)
-    if project.state not in OWNER_EDIT_STATES:
-        raise SceneEditError(f"Scenes cannot be changed while the project is {project.state}.")
+    if project.state not in PICTURE_EDIT_STATES:
+        raise SceneEditError(f"Scene pictures cannot be changed while the project is {project.state}.")
     checked = owner_scene_check(template_id, params)
     progress.report(30, f"Drawing scene {scene.position}")
     channel = db.get_one(Channel, project.channel_id)
@@ -733,8 +737,8 @@ def attach_media(
     scene = db.get_one(Scene, scene_id)
     board = db.get_one(Storyboard, scene.storyboard_id)
     project = db.get_one(VideoProject, board.project_id)
-    if project.state not in OWNER_EDIT_STATES:
-        raise SceneEditError(f"Scenes cannot be changed while the project is {project.state}.")
+    if project.state not in PICTURE_EDIT_STATES:
+        raise SceneEditError(f"Scene pictures cannot be changed while the project is {project.state}.")
     media = db.get_one(MediaAsset, media_asset_id)
     rights = usable(db, media)
     if rights is None:

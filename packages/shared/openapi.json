@@ -7847,6 +7847,12 @@
               }
             ]
           },
+          "pictures_editable": {
+            "default": false,
+            "description": "Scene pictures can be changed (also while the video is put together).",
+            "title": "Pictures Editable",
+            "type": "boolean"
+          },
           "project_id": {
             "format": "uuid",
             "title": "Project Id",

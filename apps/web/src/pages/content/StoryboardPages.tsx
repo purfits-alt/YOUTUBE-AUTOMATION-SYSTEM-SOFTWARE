@@ -763,7 +763,7 @@ export function VisualsPage() {
           {data.job && <JobProgress job={data.job} />}
           <StockFirst
             projectId={id}
-            editable={data.editable}
+            editable={data.pictures_editable}
             hasPictures={hasStoryboard}
             onQueued={() => void qc.invalidateQueries({ queryKey: ["storyboard", id] })}
           />
@@ -771,6 +771,18 @@ export function VisualsPage() {
             <Waiting data={data} page="visuals" onRetry={() => void retry("retry-visuals")} />
           ) : (
             <>
+              {!data.pictures_editable && (
+                <p
+                  className="rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn-text"
+                  data-testid="pictures-locked"
+                >
+                  {t("visualsPage.picturesLocked", {
+                    stage: hasKey(`projectSwitcher.state.${data.project_state}`)
+                      ? t(`projectSwitcher.state.${data.project_state}`)
+                      : data.project_state,
+                  })}
+                </p>
+              )}
               {ready === 0 && (
                 <p
                   className="rounded-lg bg-info-soft px-3 py-2 text-sm text-info-text"
@@ -787,7 +799,7 @@ export function VisualsPage() {
                       projectId={id}
                       scene={s}
                       templates={data.templates}
-                      editable={data.editable}
+                      editable={data.pictures_editable}
                       onQueued={() => void qc.invalidateQueries({ queryKey: ["storyboard", id] })}
                     />
                   </li>

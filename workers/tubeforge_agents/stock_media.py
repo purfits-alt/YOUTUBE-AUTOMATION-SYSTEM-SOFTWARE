@@ -32,7 +32,7 @@ from tubeforge.assets import Rights, add_asset
 from tubeforge.db.models import MediaAsset, Scene, Storyboard, VideoProject
 from tubeforge.research.net import FetchBlockedError
 from tubeforge.secrets import SecretBox
-from tubeforge_agents.storyboard import OWNER_EDIT_STATES, SceneEditError, attach_media
+from tubeforge_agents.storyboard import PICTURE_EDIT_STATES, SceneEditError, attach_media
 
 TERMS_CHECKED = "2026-11-29"
 STOCK_TEMPLATE = "ken_burns_photo"  # full picture; the renderer adds the motion (Phase 9)
@@ -94,7 +94,7 @@ STOP = set(
 
 def _check_project(db: Session, scene: Scene) -> VideoProject:
     project = db.get_one(VideoProject, db.get_one(Storyboard, scene.storyboard_id).project_id)
-    if project.state not in OWNER_EDIT_STATES:
+    if project.state not in PICTURE_EDIT_STATES:
         raise SceneEditError(f"Scenes cannot be changed while the project is {project.state}.")
     return project
 

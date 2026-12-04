@@ -1045,6 +1045,14 @@ Both are done (see below). Decision: an existing channel takes a blueprint by **
 
 **✅ Phase 8 approved by the owner (2026-11-29)** with a change, built before Phase 9: *"the free source image/video sites not opened; add the video first then images in scenes; your images for the running script are very low class; add video first, then luxury image style from free sites (common user licences)"*.
 
+**Owner (2026-12-04):** "Fill scenes with stock now and Change the picture are still not shown on Purfits Wellness Hub, even though the project 'How late meals impact deep sleep and recovery' has its pictures."
+- **Cause:** that project's narration had been finished ("Use this narration"), so it moved to the next stage (ASSEMBLY, Phase 9). Scene pictures were locked from then on; Open Node AI's project was still at the voice-over stage.
+- **Fix:**
+  - Scene **pictures** stay changeable while the video is being put together (`PICTURE_EDIT_STATES` = storyboard, pictures, voice-over and assembly). This covers Change the picture, your own file, stock picks and Fill with stock.
+  - The storyboard **text** stays locked once the narration is finished, because the narration was recorded for it.
+  - The API returns `pictures_editable`. When pictures are locked, Visual Studio says why.
+- **Tests:** API test (pictures change in ASSEMBLY, storyboard text refused) and Vitest (buttons during assembly; the "locked" note).
+
 **Owner (2026-12-03, later):** "Fill scenes with stock and Change the picture are still not built on Purfits Wellness Hub, but on Open Node AI they work. Do the same for Purfits Wellness Hub, SEMRS and future channels. Make all buttons 3D."
 - **Cause:** nothing depends on the channel. Visual Studio listed the scenes, with Change the picture and Fill with stock, only once at least one picture existed. A project whose storyboard existed but whose pictures had not been drawn yet (or had failed) showed only a message.
 - **Fix (all channels, now and future):**

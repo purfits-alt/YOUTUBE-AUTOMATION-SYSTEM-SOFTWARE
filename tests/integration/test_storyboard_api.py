@@ -153,3 +153,28 @@ def test_no_storyboard_yet_and_not_editable_later(
     db.commit()
     fresh = client.get(f"/api/v1/projects/{empty.id}/storyboard", headers=h).json()
     assert fresh["version"] is None and fresh["scenes"] == [] and not fresh["editable"]
+
+
+def test_pictures_stay_changeable_after_the_narration_but_the_storyboard_text_does_not(
+    api: tuple[TestClient, dict[str, str]], db: Session, env: Env
+) -> None:
+    """Owner report 2026-12-04: after "Use this narration" the pictures were locked."""
+    client, h = api
+    project, scenes = project_with_storyboard(db, state="ASSEMBLY")
+    got = client.get(f"/api/v1/projects/{project.id}/storyboard", headers=h).json()
+    assert got["editable"] is False and got["pictures_editable"] is True
+    scene_url = f"/api/v1/projects/{project.id}/scenes/{scenes[1].id}/visual"
+    ok = client.put(
+        scene_url, json={"template_id": "kinetic_title", "params": {"text": "Repair"}}, headers=idem(h)
+    )
+    assert ok.status_code == 202, ok.text
+    edits = [
+        {"id": s["id"], "visual_instruction": "New idea", "on_screen_text": None, "style": s["style"]}
+        for s in got["scenes"]
+    ]
+    text = client.put(
+        f"/api/v1/projects/{project.id}/storyboard",
+        json={"based_on_version": 1, "scenes": edits},
+        headers=idem(h),
+    )
+    assert text.status_code == 409 and "storyboard cannot be changed" in text.json()["detail"]

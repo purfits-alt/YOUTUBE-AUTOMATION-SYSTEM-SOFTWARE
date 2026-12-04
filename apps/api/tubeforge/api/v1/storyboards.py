@@ -26,6 +26,7 @@ from sqlalchemy.orm import Session
 from tubeforge_agents.content_agents import STYLES
 from tubeforge_agents.storyboard import (
     OWNER_EDIT_STATES,
+    PICTURE_EDIT_STATES,
     SceneEditError,
     clean_params,
     latest_storyboard,
@@ -98,6 +99,9 @@ class StoryboardOut(BaseModel):
     created_at: datetime | None
     total_duration_s: float
     editable: bool
+    pictures_editable: bool = Field(
+        default=False, description="Scene pictures can be changed (also while the video is put together)."
+    )
     scenes: list[SceneOut]
     templates: list[TemplateOut]
     job: JobProgressOut | None
@@ -187,20 +191,25 @@ def storyboard_out(db: Session, project_id: uuid.UUID) -> StoryboardOut:
         created_at=board.created_at if board else None,
         total_duration_s=round(float(sum((s.duration_s for s in scenes), Decimal(0))), 1),
         editable=board is not None and project.state in OWNER_EDIT_STATES,
+        pictures_editable=board is not None and project.state in PICTURE_EDIT_STATES,
         scenes=[_scene_out(s) for s in scenes],
         templates=_templates(),
         job=_job(db, project.id),
     )
 
 
-def _editable(db: Session, project_id: uuid.UUID) -> tuple[Any, Storyboard]:
+def _editable(db: Session, project_id: uuid.UUID, *, pictures: bool = False) -> tuple[Any, Storyboard]:
+    """The project and its latest storyboard, if they may be changed now. ``pictures``: a scene's
+    picture (allowed also while the video is put together); otherwise the storyboard itself."""
     project = _project(db, project_id, lock=True)
-    if project.state not in OWNER_EDIT_STATES:
+    states = PICTURE_EDIT_STATES if pictures else OWNER_EDIT_STATES
+    if project.state not in states:
+        what = "Scene pictures" if pictures else "The storyboard"
         raise ProblemError(
             409,
             "NOT_EDITABLE",
             "Not editable",
-            f"The storyboard cannot be changed while the project is {project.state}.",
+            f"{what} cannot be changed while the project is {project.state}.",
         )
     board = latest_storyboard(db, project.id)
     if board is None:
@@ -292,7 +301,7 @@ def change_scene_visual(
     idem = Idempotency(db, request, p.user.id, {"scene": str(scene_id), **body.model_dump(mode="json")})
     if (replayed := idem.replay()) is not None:
         return replayed
-    project, board = _editable(db, project_id)
+    project, board = _editable(db, project_id, pictures=True)
     scene = db.get(Scene, scene_id)
     if scene is None or scene.storyboard_id != board.id:
         raise not_found("No such scene in the latest storyboard.")
@@ -382,7 +391,7 @@ async def add_scene_media(
         )
     if mime in scene_media.IMAGE_TYPES and len(data) > scene_media.MAX_IMAGE_BYTES:
         raise ProblemError(413, "TOO_LARGE", "Too large", "Photos up to 20 MB.")
-    project, board = _editable(db, project_id)
+    project, board = _editable(db, project_id, pictures=True)
     scene = db.get(Scene, scene_id)
     if scene is None or scene.storyboard_id != board.id:
         raise not_found("No such scene in the latest storyboard.")

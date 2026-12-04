@@ -5478,6 +5478,12 @@ export interface components {
             format: string;
             job: components["schemas"]["JobProgressOut"] | null;
             /**
+             * Pictures Editable
+             * @description Scene pictures can be changed (also while the video is put together).
+             * @default false
+             */
+            pictures_editable: boolean;
+            /**
              * Project Id
              * Format: uuid
              */
