@@ -607,7 +607,8 @@
     "passwordChanged": "Password changed. Other sessions were signed out.",
     "sessions": "Signed-in sessions",
     "lastSeen": "Last active {when}",
-    "thisSession": "This session"
+    "thisSession": "This session",
+    "myVoiceUse": "When your voice is Ready, open a video in Voiceover Studio and choose “My cloned voice” in Voice settings to narrate it in your voice."
   },
   "trending": {
     "tabs": "Trending views",

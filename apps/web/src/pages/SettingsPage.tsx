@@ -10,6 +10,7 @@ import { t } from "../i18n";
 import { api, call, ProblemError, type SettingsOut } from "../lib/api/client";
 import { useMe } from "../lib/useBackend";
 import { asProblem, LoadingSkeleton, PageTitle } from "./PageView";
+import { MyVoice } from "./content/MyVoice";
 import { getPage } from "./registry";
 
 const inputCls = "mt-1 w-full rounded-lg border border-line bg-bg px-3 py-2";
@@ -335,6 +336,11 @@ export function SettingsPage() {
           <TwoFactor />
           <ChangePassword />
           <Sessions />
+          {/* Owner request 2026-12-04: My voice also here, without opening a video project. */}
+          <div id="my-voice" className="space-y-2 xl:col-span-2" data-testid="settings-my-voice">
+            <MyVoice />
+            <p className="text-sm text-muted">{t("settingsPage.myVoiceUse")}</p>
+          </div>
         </div>
       )}
     </div>

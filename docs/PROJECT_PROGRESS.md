@@ -1045,6 +1045,10 @@ Both are done (see below). Decision: an existing channel takes a blueprint by **
 
 **✅ Phase 8 approved by the owner (2026-11-29)** with a change, built before Phase 9: *"the free source image/video sites not opened; add the video first then images in scenes; your images for the running script are very low class; add video first, then luxury image style from free sites (common user licences)"*.
 
+**Owner (2026-12-04, later):** "How do I clone my voice? I can't see this section on the dashboard." → "Add My voice in the Settings page."
+- **My voice** (record samples, consent with a code, status, turn off and delete) is now also on **Settings**, so it no longer needs a video project open. It is the same section as in Voiceover Studio, plus a note: once your voice is Ready, choose "My cloned voice" in a video's Voice settings.
+- **Tests:** Vitest (My voice on Settings); Settings page routes and accessibility pass.
+
 **Owner (2026-12-04):** "Fill scenes with stock now and Change the picture are still not shown on Purfits Wellness Hub, even though the project 'How late meals impact deep sleep and recovery' has its pictures."
 - **Cause:** that project's narration had been finished ("Use this narration"), so it moved to the next stage (ASSEMBLY, Phase 9). Scene pictures were locked from then on; Open Node AI's project was still at the voice-over stage.
 - **Fix:**
