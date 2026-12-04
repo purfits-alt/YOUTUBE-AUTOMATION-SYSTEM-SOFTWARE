@@ -455,6 +455,10 @@ GOOD: dict[str, Fix] = {
     "has_video_id": _pay(youtube_video_id="vid1"),
     "all_segments_done": _set(segments_total=2, segments_done=2),
     "render_attempts_left": _set(attempt=1),
+    "proxy_checked": lambda c: (
+        _set(kind="PROXY")(c),
+        c.payload.update(qc={"streams_ok": True, "resolution_ok": True, "duration_delta_s": 0.04}),
+    ),
     "is_test_upload": lambda c: None,
     "subject_hash_matches": lambda c: c.payload.update(subject_sha256=c.entity.subject_sha256),
     "auto_rule_recorded_if_auto": lambda c: None,
@@ -530,6 +534,10 @@ BAD: dict[str, Fix] = {
     "has_video_id": _pay(youtube_video_id=None),
     "all_segments_done": _set(segments_total=3, segments_done=1),
     "render_attempts_left": _set(attempt=2),
+    "proxy_checked": lambda c: (  # a final never skips the full quality check
+        _set(kind="FINAL")(c),
+        c.payload.update(qc={"streams_ok": True, "resolution_ok": True, "duration_delta_s": 0.0}),
+    ),
     "is_test_upload": _set(is_test=False),
     "subject_hash_matches": _pay(subject_sha256=SHA_B),
     # Reaching this guard needs FULLY mode + a rule, which the mode gate demands too: the gate refuses first.

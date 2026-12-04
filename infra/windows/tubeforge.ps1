@@ -90,8 +90,10 @@ function Find-Psql {
 }
 
 function Find-Ffmpeg {
-    $local = Join-Path $Paths.Tools 'ffmpeg.exe'
-    if (Test-Path -LiteralPath $local) { return $local }
+    # Installed by setup (tubeforge-admin fetch-ffmpeg, ADR-0038), or one the owner put in tools\.
+    foreach ($local in @((Join-Path $Paths.Data 'tools\ffmpeg\ffmpeg.exe'), (Join-Path $Paths.Tools 'ffmpeg.exe'))) {
+        if (Test-Path -LiteralPath $local) { return $local }
+    }
     $cmd = Get-Command ffmpeg -ErrorAction SilentlyContinue
     if ($cmd) { return $cmd.Source }
     return $null
@@ -102,6 +104,8 @@ function Set-TubeForgeEnvironment {
     $env:TUBEFORGE_CONFIG = $ConfigFile
     $env:TUBEFORGE_PORT = "$Port"
     $env:PYTHONUTF8 = '1'
+    $ffmpeg = Find-Ffmpeg
+    if ($ffmpeg) { $env:TUBEFORGE_FFMPEG = $ffmpeg }  # the render worker uses this copy
 }
 
 # ---------------------------------------------------------------- doctor
@@ -144,7 +148,7 @@ function Invoke-Doctor {
     else { Write-Check 'PostgreSQL service' 'WARN' 'no Windows service found' }
 
     $ffmpeg = Find-Ffmpeg
-    if ($ffmpeg) { Write-Check 'FFmpeg' 'OK' $ffmpeg } else { Write-Check 'FFmpeg' 'WARN' 'not found (needed from Phase 9)' }
+    if ($ffmpeg) { Write-Check 'FFmpeg' 'OK' $ffmpeg } else { Write-Check 'FFmpeg' 'WARN' 'not found - run setup (it installs FFmpeg for video rendering)' }
 
     $pnpm = Get-Command pnpm -ErrorAction SilentlyContinue
     if ($pnpm) { Write-Check 'pnpm (web build)' 'OK' (& pnpm --version) } else { Write-Check 'pnpm (web build)' 'WARN' 'not found - dashboard shows a placeholder until built' }
@@ -290,6 +294,11 @@ function Invoke-Setup {
         & (Join-Path $VenvScripts 'tubeforge-admin.exe') fetch-models
         if ($LASTEXITCODE -eq 0) { Write-Check 'Similarity model' 'OK' 'data\models\potion-multilingual-128M' }
         else { Write-Check 'Similarity model' 'WARN' 'not downloaded; run setup again later (TubeForge still works)' }
+
+        # FFmpeg for video rendering (ADR-0038): a pinned build, ~92 MB once, checked by sha256.
+        & (Join-Path $VenvScripts 'tubeforge-admin.exe') fetch-ffmpeg
+        if ($LASTEXITCODE -eq 0) { Write-Check 'FFmpeg' 'OK' 'data\tools\ffmpeg' }
+        else { Write-Check 'FFmpeg' 'WARN' 'not installed; videos cannot be rendered until setup runs again' }
 
         # Free TTS voices (ADR-0033): Kokoro (EN/ES/FR) and Piper (DE, UR) in their own environment,
         # ~700 MB for all 5 languages, checked by sha256. Optional: without them you record the narration yourself.

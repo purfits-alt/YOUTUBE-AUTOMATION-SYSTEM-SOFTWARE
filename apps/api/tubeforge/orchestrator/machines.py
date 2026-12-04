@@ -286,6 +286,8 @@ RENDER = Machine(
         E("CONCATENATING", "QC_CHECK", "concatenated", [SYSTEM]),
         E("QC_CHECK", "SUCCEEDED", "qc_pass", [SYSTEM], ["qc_passed"]),
         E("QC_CHECK", "QC_FAILED", "qc_fail", [SYSTEM]),
+        # Phase 9 step B: a proxy (the owner's review copy) only needs the technical check.
+        E("QC_CHECK", "SUCCEEDED", "proxy_ok", [SYSTEM], ["proxy_checked"]),
         E("RUNNING", "RETRYING", "error", [SYSTEM]),
         E("RETRYING", "QUEUED", "backoff_elapsed", [SYSTEM], ["render_attempts_left"]),
         E("RETRYING", "FAILED", "give_up", [SYSTEM]),

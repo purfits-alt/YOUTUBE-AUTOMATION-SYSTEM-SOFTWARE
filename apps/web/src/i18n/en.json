@@ -1328,7 +1328,14 @@
       "cancel": "Cancel project",
       "retry-research": "Research again",
       "retry-script": "Write again",
-      "reopen-script": "Reopen the script"
+      "reopen-script": "Reopen the script",
+      "retry-storyboard": "Make the storyboard again",
+      "retry-visuals": "Make the visuals again",
+      "retry-voice": "Make the voice-over again",
+      "finish-narration": "Use this narration",
+      "retry-assembly": "Assemble again",
+      "approve-cut": "Approve the cut",
+      "request-cut-changes": "Ask for changes to the cut"
     },
     "done": {
       "start": "Research started.",
@@ -1342,7 +1349,14 @@
       "cancel": "Project cancelled.",
       "retry-research": "Research is running again. The brief appears here in a minute or two.",
       "retry-script": "The script is being written again. The new draft appears here in a minute or two.",
-      "reopen-script": "The script is back in review. Change it, then approve it again."
+      "reopen-script": "The script is back in review. Change it, then approve it again.",
+      "retry-storyboard": "The storyboard is being made again.",
+      "retry-visuals": "The visuals are being made again.",
+      "retry-voice": "The voice-over is being made again; your own recordings stay.",
+      "finish-narration": "Narration saved: the video moves on to editing.",
+      "retry-assembly": "The rough cut is being assembled again.",
+      "approve-cut": "Cut approved: the final video is being rendered.",
+      "request-cut-changes": "The cut is back in editing."
     },
     "overrideTitle": "Accept this claim anyway",
     "overrideReason": "Why is it fine? (at least 20 characters)",

@@ -1,0 +1,550 @@
+"""Timeline JSON v1 → an MP4, with FFmpeg (VIDEO_PRODUCTION_SPEC §4, Phase 9 step B).
+
+How a render runs:
+
+1. **Pictures** are prepared once with Pillow: cropped to the canvas shape (twice the size when the
+   picture moves, so a slow zoom stays sharp).
+2. **One segment per scene.** Segment *k* covers the time from scene *k*'s start to scene *k+1*'s
+   start, so it holds scene *k*'s transition in (the end of the previous scene blended into this
+   one with ``xfade``), the scene itself, and its on-screen text. Every segment is encoded with the
+   same settings, so they join without re-encoding. A segment that is finished is kept with a
+   marker of exactly what it contains: after a crash or a restart, the render resumes at the first
+   missing scene (at most one scene's work is lost).
+3. **The sound** is mixed in one pass over the whole video: each narration clip at its place, the
+   music bed looped under it, faded in and out, and ducked exactly while someone speaks.
+4. **Loudness** (final only): two-pass ``loudnorm`` to the channel target (−14 LUFS, −1 dBTP).
+5. **Mux**: the segments are joined (``-c copy``) with the sound into one MP4 (``+faststart``).
+
+Segment boundaries sit on the frame grid (``round(t × fps)``), so the picture and the sound never
+drift apart however many scenes there are.
+"""
+
+from __future__ import annotations
+
+import hashlib
+import json
+import math
+import uuid
+from collections.abc import Callable, Mapping, Sequence
+from dataclasses import dataclass, field
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageOps
+
+from tubeforge.content import timeline as tlm
+from tubeforge_media.channel_art import Brand, fit
+from tubeforge_media.render import loudness
+from tubeforge_media.render.profiles import Preset
+from tubeforge_media.render.tools import Ffmpeg, RenderError, Runner, script_args
+
+#: Timeline transitions → FFmpeg ``xfade`` transitions.
+XFADE = {"fade": "fadeblack", "dissolve": "fade", "wipeleft": "wipeleft", "slideleft": "slideleft"}
+DUCK_RAMP_S = 0.3
+OVERLAY_FADE_S = 0.25
+COMPILER_VERSION = "1"  # bump when the generated commands change, so old segments are not reused
+
+
+@dataclass(frozen=True)
+class Source:
+    """An input file for the render (already checked for rights by the caller)."""
+
+    path: Path
+    duration_s: float | None = None
+
+
+@dataclass
+class Result:
+    path: Path
+    duration_s: float
+    segments: int
+    reused_segments: int
+    loudness: dict[str, float] = field(default_factory=dict)
+
+
+Progress = Callable[[int, int], None]  # (segments done, total); may raise to stop the render
+
+
+# --------------------------------------------------------------------------------------- helpers
+def _frames(t: float, fps: int) -> int:
+    return round(t * fps)
+
+
+def _num(x: float) -> str:
+    return f"{x:.6f}".rstrip("0").rstrip(".") or "0"
+
+
+def _key(obj: object) -> str:
+    return hashlib.sha256(json.dumps(obj, sort_keys=True, default=str).encode()).hexdigest()
+
+
+def prepare_picture(src: Path, out: Path, size: tuple[int, int], background: str) -> Path:
+    """Crop a picture to the canvas shape (cover) at ``size``; written once per size."""
+    if out.exists():
+        return out
+    with Image.open(src) as opened:
+        im: Image.Image = ImageOps.exif_transpose(opened)
+        if im.mode in ("RGBA", "LA", "P"):
+            rgba = im.convert("RGBA")
+            flat = Image.new("RGB", rgba.size, background)
+            flat.paste(rgba, mask=rgba.getchannel("A"))
+            im = flat
+        fitted = ImageOps.fit(im.convert("RGB"), size, Image.Resampling.LANCZOS)
+    out.parent.mkdir(parents=True, exist_ok=True)
+    tmp = out.with_suffix(".tmp.png")
+    fitted.save(tmp, format="PNG", compress_level=1)
+    tmp.replace(out)
+    return out
+
+
+def draw_overlay(clip: tlm.GraphicClip, brand: Brand, size: tuple[int, int], out: Path) -> Path:
+    """On-screen text as a transparent full-frame PNG (a lower-third band in the brand colours)."""
+    w, h = size
+    params = clip.params or {}
+    title = str(params.get("text") or params.get("title") or "").strip()[:80]
+    subtitle = str(params.get("subtitle") or "").strip()[:80]
+    img = Image.new("RGBA", size, (0, 0, 0, 0))
+    if title:
+        d = ImageDraw.Draw(img)
+        m = int(min(w, h) * 0.05)
+        band_h = int(h * (0.16 if w >= h else 0.11)) + (int(h * 0.05) if subtitle else 0)
+        top = h - m - band_h
+        dark = Image.new("RGBA", size, (0, 0, 0, 0))
+        r, g, b = (int(brand.dark[i : i + 2], 16) for i in (1, 3, 5))
+        ImageDraw.Draw(dark).rectangle((0, top, w, h - m), fill=(r, g, b, 215))
+        img = Image.alpha_composite(img, dark)
+        d = ImageDraw.Draw(img)
+        bar = max(4, w // 160)
+        d.rectangle((m, top + m // 3, m + bar, h - m - m // 3), fill=brand.accent)
+        text_x = m + bar + m // 2
+        max_w = w - text_x - m
+        title_h = int(band_h * (0.5 if subtitle else 0.62))
+        f = fit(title, "bold", max_w, title_h, max(18, int(h * 0.075)))
+        d.text(
+            (text_x, top + band_h * (0.36 if subtitle else 0.5)), title, font=f, fill=brand.light, anchor="lm"
+        )
+        if subtitle:
+            fs = fit(subtitle, "regular", max_w, int(band_h * 0.3), max(14, int(h * 0.045)))
+            d.text((text_x, top + band_h * 0.76), subtitle, font=fs, fill=brand.light, anchor="lm")
+    out.parent.mkdir(parents=True, exist_ok=True)
+    img.save(out, format="PNG")
+    return out
+
+
+# --------------------------------------------------------------------------------------- video
+@dataclass(frozen=True)
+class Window:
+    """A part of one scene clip that a segment shows: from ``offset_s`` into the clip, ``frames`` long."""
+
+    clip: tlm.VideoClip
+    offset_s: float
+    frames: int
+
+
+class _Graph:
+    def __init__(self, preset: Preset) -> None:
+        self.p = preset
+        self.inputs: list[list[str]] = []
+        self.chains: list[str] = []
+
+    def add_input(self, args: list[str]) -> int:
+        self.inputs.append(args)
+        return len(self.inputs) - 1
+
+    def tail(self, frames: int) -> str:
+        fps = self.p.fps
+        return (
+            f"fps={fps},setsar=1,format=yuv420p,"
+            f"tpad=stop_mode=clone:stop_duration={_num(frames / fps + 1)},"
+            f"trim=end_frame={frames},setpts=PTS-STARTPTS"
+        )
+
+    def window(self, win: Window, picture: Path | None, source: Source, label: str) -> None:
+        p, clip, fps = self.p, win.clip, self.p.fps
+        seconds = win.frames / fps
+        if clip.still:
+            assert picture is not None
+            i = self.add_input(
+                ["-loop", "1", "-framerate", str(fps), "-t", _num(seconds + 1), "-i", str(picture)]
+            )
+            effect = clip.effects[0] if clip.effects else None
+            if effect is None or effect.motion == "none":
+                self.chains.append(f"[{i}:v]scale={p.width}:{p.height},{self.tail(win.frames)}[{label}]")
+                return
+            a, b = effect.from_, effect.to
+            z0, z1 = a.get("zoom", 1.0), b.get("zoom", 1.0)
+            x0, x1, y0, y1 = a.get("x", 0.5), b.get("x", 0.5), a.get("y", 0.5), b.get("y", 0.5)
+            total = max(1, _frames(clip.duration_s, fps) - 1)
+            prog = f"min(1,(on+{_frames(win.offset_s, fps)})/{total})"
+            zoom = f"{_num(z0)}+({_num(z1 - z0)})*{prog}"
+            xs = f"(iw-iw/zoom)*({_num(x0)}+({_num(x1 - x0)})*{prog})"
+            ys = f"(ih-ih/zoom)*({_num(y0)}+({_num(y1 - y0)})*{prog})"
+            self.chains.append(
+                f"[{i}:v]zoompan=z='{zoom}':x='{xs}':y='{ys}':d=1:s={p.width}x{p.height}:fps={fps},"
+                f"{self.tail(win.frames)}[{label}]"
+            )
+            return
+        # a moving clip: cover the canvas; loop it when it is shorter than its scene
+        span = max(0.04, clip.out_s - clip.in_s)
+        if clip.fill == "loop":
+            start = clip.in_s + math.fmod(win.offset_s, span)
+            args = ["-stream_loop", "-1", "-ss", _num(start), "-i", str(source.path)]
+        else:
+            args = ["-ss", _num(clip.in_s + win.offset_s), "-t", _num(seconds + 0.5), "-i", str(source.path)]
+        i = self.add_input(args)
+        self.chains.append(
+            f"[{i}:v]scale={p.width}:{p.height}:force_original_aspect_ratio=increase,"
+            f"crop={p.width}:{p.height},{self.tail(win.frames)}[{label}]"
+        )
+
+
+@dataclass(frozen=True)
+class SegmentPlan:
+    index: int
+    start_frame: int
+    frames: int
+    windows: tuple[Window, ...]  # one, or two blended by the transition
+    transition: str | None
+    blend_frames: int
+    overlays: tuple[tuple[tlm.GraphicClip, float, float], ...]  # clip, from s, to s (segment time)
+
+    def key(self, preset: Preset, sources: Mapping[uuid.UUID, Source]) -> str:
+        return _key(
+            {
+                "v": COMPILER_VERSION,
+                "preset": preset.key(),
+                "start": self.start_frame,
+                "frames": self.frames,
+                "transition": self.transition,
+                "blend": self.blend_frames,
+                "windows": [
+                    [
+                        w.clip.model_dump(mode="json", by_alias=True),
+                        w.offset_s,
+                        w.frames,
+                        str(sources[w.clip.asset_id].path),
+                    ]
+                    for w in self.windows
+                ],
+                "overlays": [[g.model_dump(mode="json"), a, b] for g, a, b in self.overlays],
+            }
+        )
+
+
+def plan_segments(tl: tlm.Timeline, fps: int) -> list[SegmentPlan]:
+    """Split the video lane into one segment per scene, on the frame grid."""
+    clips = sorted(tl.video.clips, key=lambda c: c.start_s)
+    end_frame = _frames(tl.duration_s, fps)
+    starts = [_frames(c.start_s, fps) for c in clips] + [end_frame]
+    plans: list[SegmentPlan] = []
+    for k, clip in enumerate(clips):
+        first, last = starts[k], starts[k + 1]
+        frames = last - first
+        if frames <= 0:
+            continue
+        trans = clip.transition_in
+        blend = 0
+        windows: tuple[Window, ...] = (Window(clip, 0.0, frames),)
+        kind = XFADE.get(trans.type) if k > 0 else None
+        if kind and trans.duration_s > 0:
+            blend = min(_frames(trans.duration_s, fps), frames - 1)
+            if blend > 0:
+                prev = clips[k - 1]
+                prev_offset = (first - _frames(prev.start_s, fps)) / fps
+                windows = (Window(prev, prev_offset, blend), Window(clip, 0.0, frames))
+        if blend <= 0:
+            kind = None
+        seg_start, seg_end = first / fps, last / fps
+        overlays = tuple(
+            (
+                g,
+                round(max(g.start_s, seg_start) - seg_start, 3),
+                round(min(g.start_s + g.duration_s, seg_end) - seg_start, 3),
+            )
+            for g in tl.overlay.clips
+            if g.start_s < seg_end - 1 / fps and g.start_s + g.duration_s > seg_start + 1 / fps
+        )
+        plans.append(SegmentPlan(k, first, frames, windows, kind, blend, overlays))
+    return plans
+
+
+def segment_argv(
+    tools: Ffmpeg,
+    plan: SegmentPlan,
+    preset: Preset,
+    sources: Mapping[uuid.UUID, Source],
+    pictures: Mapping[tuple[uuid.UUID, bool], Path],
+    overlay_png: Mapping[str, Path],
+    work: Path,
+    out: Path,
+) -> list[str]:
+    g = _Graph(preset)
+    labels = []
+    for n, win in enumerate(plan.windows):
+        moving = bool(win.clip.effects and win.clip.effects[0].motion != "none")
+        pic = pictures.get((win.clip.asset_id, moving)) if win.clip.still else None
+        label = f"w{n}"
+        g.window(win, pic, sources[win.clip.asset_id], label)
+        labels.append(label)
+    current = labels[-1]
+    if plan.transition and len(labels) == 2:
+        dur = plan.blend_frames / preset.fps
+        g.chains.append(f"[w0][w1]xfade=transition={plan.transition}:duration={_num(dur)}:offset=0[x]")
+        current = "x"
+    seconds = plan.frames / preset.fps
+    for n, (clip, a, b) in enumerate(plan.overlays):
+        i = g.add_input(
+            [
+                "-loop",
+                "1",
+                "-framerate",
+                str(preset.fps),
+                "-t",
+                _num(seconds + 1),
+                "-i",
+                str(overlay_png[clip.id]),
+            ]
+        )
+        fade = min(OVERLAY_FADE_S, max(0.0, (b - a) / 3))
+        g.chains.append(
+            f"[{i}:v]format=rgba,fade=t=in:st={_num(a)}:d={_num(fade)}:alpha=1,"
+            f"fade=t=out:st={_num(max(a, b - fade))}:d={_num(fade)}:alpha=1[o{n}]"
+        )
+        g.chains.append(f"[{current}][o{n}]overlay=0:0:eof_action=repeat:format=auto,format=yuv420p[v{n}]")
+        current = f"v{n}"
+    graph = work / f"seg_{plan.index:05d}.graph"
+    graph.write_text(";\n".join(g.chains), encoding="utf-8")
+    argv = [tools.ffmpeg, "-hide_banner", "-nostdin", "-y", "-loglevel", "error"]
+    for inp in g.inputs:
+        argv += inp
+    argv += script_args(tools, graph)
+    argv += [
+        "-map",
+        f"[{current}]",
+        "-frames:v",
+        str(plan.frames),
+        "-an",
+        "-c:v",
+        "libx264",
+        "-preset",
+        preset.x264_preset,
+        "-crf",
+        str(preset.crf),
+        "-pix_fmt",
+        "yuv420p",
+        "-r",
+        str(preset.fps),
+        "-g",
+        str(preset.fps * 2),
+        "-bf",
+        "2",
+        "-video_track_timescale",
+        str(preset.fps * 1000),
+        "-threads",
+        "0",
+        str(out),
+    ]
+    return argv
+
+
+# --------------------------------------------------------------------------------------- audio
+def _intervals(tl: tlm.Timeline) -> list[tuple[float, float]]:
+    spans = sorted((c.start_s, c.start_s + c.duration_s) for c in tl.narration.clips)
+    merged: list[tuple[float, float]] = []
+    for s, e in spans:
+        if merged and s - merged[-1][1] < 2 * DUCK_RAMP_S:
+            merged[-1] = (merged[-1][0], max(merged[-1][1], e))
+        else:
+            merged.append((s, e))
+    return merged
+
+
+def duck_expression(gain_db: float, duck_db: float, spans: Sequence[tuple[float, float]]) -> str:
+    """volume expression: the bed's gain, lowered by ``duck_db`` (with 0.3 s ramps) under narration."""
+    base = 10 ** (gain_db / 20)
+    if not spans or duck_db == 0:
+        return _num(base)
+    r = DUCK_RAMP_S
+    parts = [
+        f"min(1,max(0,(t-{_num(s - r)})/{_num(r)}))*min(1,max(0,({_num(e + r)}-t)/{_num(r)}))"
+        for s, e in spans
+    ]
+    return f"{_num(base)}*pow(10,{_num(duck_db / 20)}*min(1,{'+'.join(parts)}))"
+
+
+def audio_argv(
+    tools: Ffmpeg,
+    tl: tlm.Timeline,
+    sources: Mapping[uuid.UUID, Source],
+    work: Path,
+    out: Path,
+    codec: list[str],
+) -> list[str]:
+    total = tl.duration_s
+    inputs: list[list[str]] = []
+    chains: list[str] = []
+    labels: list[str] = []
+    fmt = "aformat=sample_fmts=fltp:sample_rates=48000:channel_layouts=stereo"
+    for n, c in enumerate(tl.narration.clips):
+        inputs.append(["-i", str(sources[c.asset_id].path)])
+        delay = round(c.start_s * 1000)
+        chains.append(
+            f"[{len(inputs) - 1}:a]{fmt},atrim=start={_num(c.in_s)}:end={_num(c.out_s)},asetpts=PTS-STARTPTS,"
+            f"volume={_num(c.gain_db)}dB,adelay={delay}:all=1[n{n}]"
+        )
+        labels.append(f"n{n}")
+    spans = _intervals(tl)
+    for n, m in enumerate(tl.music.clips):
+        loop = ["-stream_loop", "-1"] if m.fill == "loop" else []
+        inputs.append([*loop, "-ss", _num(m.in_s), "-i", str(sources[m.asset_id].path)])
+        expr = duck_expression(m.gain_db, m.duck_db if m.duck_under else 0.0, spans)
+        fades = ""
+        if m.fade_in_s > 0:
+            fades += f",afade=t=in:st=0:d={_num(m.fade_in_s)}"
+        if m.fade_out_s > 0:
+            fades += f",afade=t=out:st={_num(max(0.0, m.duration_s - m.fade_out_s))}:d={_num(m.fade_out_s)}"
+        chains.append(
+            f"[{len(inputs) - 1}:a]{fmt},atrim=duration={_num(m.duration_s)},asetpts=PTS-STARTPTS,"
+            f"volume='{expr}':eval=frame{fades},adelay={round(m.start_s * 1000)}:all=1[m{n}]"
+        )
+        labels.append(f"m{n}")
+    if not labels:
+        inputs.append(["-f", "lavfi", "-i", "anullsrc=r=48000:cl=stereo"])
+        chains.append(f"[{len(inputs) - 1}:a]{fmt}[s0]")
+        labels.append("s0")
+    mix = "".join(f"[{x}]" for x in labels)
+    chains.append(
+        f"{mix}amix=inputs={len(labels)}:normalize=0:dropout_transition=0,{fmt},"
+        f"apad=whole_dur={_num(total)},atrim=duration={_num(total)}[mix]"
+    )
+    graph = work / "audio.graph"
+    graph.write_text(";\n".join(chains), encoding="utf-8")
+    argv = [tools.ffmpeg, "-hide_banner", "-nostdin", "-y", "-loglevel", "error"]
+    for inp in inputs:
+        argv += inp
+    return [*argv, *script_args(tools, graph), "-map", "[mix]", *codec, str(out)]
+
+
+# --------------------------------------------------------------------------------------- render
+def _concat_line(path: Path) -> str:
+    return "file '" + path.as_posix().replace("'", "'\\''") + "'"
+
+
+def render(
+    tl: tlm.Timeline,
+    sources: Mapping[uuid.UUID, Source],
+    brand: Brand,
+    preset: Preset,
+    tools: Ffmpeg,
+    work: Path,
+    out: Path,
+    *,
+    run: Runner,
+    progress: Progress | None = None,
+) -> Result:
+    """Render the timeline to ``out`` (MP4). ``work`` keeps finished segments for a resume."""
+    if not tl.video.clips or tl.duration_s <= 0:
+        raise RenderError("The cut has no scenes to render.")
+    missing = [str(a) for a in _asset_ids(tl) if a not in sources]
+    if missing:
+        raise RenderError(f"{len(missing)} file(s) of the cut are not available.")
+    work.mkdir(parents=True, exist_ok=True)
+    size = (preset.width, preset.height)
+    pictures: dict[tuple[uuid.UUID, bool], Path] = {}
+    for c in tl.video.clips:
+        if c.still:
+            moving = bool(c.effects and c.effects[0].motion != "none")
+            scale = 2 if moving else 1
+            key = (c.asset_id, moving)
+            if key not in pictures:
+                pictures[key] = prepare_picture(
+                    sources[c.asset_id].path,
+                    work / "pictures" / f"{c.asset_id}_{size[0] * scale}x{size[1] * scale}.png",
+                    (size[0] * scale, size[1] * scale),
+                    tl.canvas.background,
+                )
+    overlay_png = {
+        g.id: draw_overlay(
+            g, brand, size, work / "overlays" / f"{_key(g.model_dump(mode='json'))[:16]}_{size[0]}.png"
+        )
+        for g in tl.overlay.clips
+    }
+    plans = plan_segments(tl, preset.fps)
+    reused = 0
+    seg_files: list[Path] = []
+    for done, plan in enumerate(plans, start=1):
+        seg = work / f"seg_{plan.index:05d}.mp4"
+        marker = seg.with_suffix(".done")
+        seg_key = plan.key(preset, sources)
+        if seg.exists() and marker.exists() and marker.read_text(encoding="utf-8") == seg_key:
+            reused += 1
+        else:
+            marker.unlink(missing_ok=True)
+            run(segment_argv(tools, plan, preset, sources, pictures, overlay_png, work, seg))
+            marker.write_text(seg_key, encoding="utf-8")
+        seg_files.append(seg)
+        if progress is not None:
+            progress(done, len(plans))
+    # sound
+    stats: dict[str, float] = {}
+    if preset.normalise:
+        mix = work / "mix.wav"
+        run(audio_argv(tools, tl, sources, work, mix, ["-c:a", "pcm_f32le"]))
+        sound = work / "sound.m4a"
+        stats = loudness.normalise(tools, mix, sound, preset, run=run)
+    else:
+        sound = work / "sound.m4a"
+        run(
+            audio_argv(
+                tools,
+                tl,
+                sources,
+                work,
+                sound,
+                ["-c:a", "aac", "-b:a", f"{preset.audio_kbps}k", "-ar", "48000"],
+            )
+        )
+    # join
+    listing = work / "segments.txt"
+    listing.write_text("\n".join(_concat_line(s) for s in seg_files) + "\n", encoding="utf-8")
+    total_s = sum(p.frames for p in plans) / preset.fps
+    tmp = out.with_suffix(".part.mp4")
+    run(
+        [
+            tools.ffmpeg,
+            "-hide_banner",
+            "-nostdin",
+            "-y",
+            "-loglevel",
+            "error",
+            "-f",
+            "concat",
+            "-safe",
+            "0",
+            "-i",
+            str(listing),
+            "-i",
+            str(sound),
+            "-map",
+            "0:v:0",
+            "-map",
+            "1:a:0",
+            "-c",
+            "copy",
+            "-t",
+            _num(total_s),
+            "-movflags",
+            "+faststart",
+            str(tmp),
+        ]
+    )
+    tmp.replace(out)
+    return Result(out, total_s, len(plans), reused, stats)
+
+
+def _asset_ids(tl: tlm.Timeline) -> set[uuid.UUID]:
+    return {c.asset_id for c in tl.video.clips} | {a.asset_id for a in [*tl.narration.clips, *tl.music.clips]}
+
+
+def asset_ids(tl: tlm.Timeline) -> set[uuid.UUID]:
+    """Every file the render reads (each must have a rights record)."""
+    return _asset_ids(tl)

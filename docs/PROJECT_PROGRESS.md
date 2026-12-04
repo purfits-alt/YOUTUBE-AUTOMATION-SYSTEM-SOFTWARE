@@ -1376,7 +1376,7 @@ Both are done (see below). Decision: an existing channel takes a blueprint by **
   - Timeline API.
 - **B — FFmpeg rendering.**
   - The compiler: Ken Burns, overlays, transitions, ducking.
-  - ≈ 60-s segments and concat, with resume after a crash.
+  - Segments and concat, with resume after a crash (built: one segment per scene, ADR-0038).
   - 2-pass loudnorm to −14 LUFS.
   - Proxy and final renders for long-form and Shorts.
   - A RAM guard and the night window.
@@ -1417,6 +1417,32 @@ Both are done (see below). Decision: an existing channel takes a blueprint by **
   - 7 unit tests, including a property test that any pause edits keep the timeline valid and deterministic, and a check that the shared schema file is current.
   - 5 integration tests: assemble with stock clip, music and rights; refusal without rights or with a non-commercial file on a monetised channel; a missing narration; the API with versions, a stale edit, a narration-cutting edit, invalid operations and the locked state; A17 with checked edits and a refused impossible edit.
 - Free-tier check: introduces no paid dependency ✔ (A17 uses the free gateway chain).
+
+**Step B — built 2026-12-04.** (Owner: "go ahead with step B".)
+- **Renderer** (`workers/tubeforge_media/render/`, ADR-0038):
+  - One FFmpeg command per scene, on the frame grid. Each holds the scene's transition in (`xfade`), its picture or clip, and its on-screen text. A finished scene is kept with a marker of what it contains, so a crash, a retry or Emergency Stop resumes at the first missing scene, and an edit re-renders only the scenes it changed.
+  - Pictures: cropped once with Pillow (2× when moving); Ken Burns with `zoompan`. Clips: cover the canvas, loop when short.
+  - On-screen text: a lower-third band in the channel colours, faded in and out. Layout fix from step A: the text now ends 0.2 s before the next scene comes in.
+  - Sound in one pass: narration at its place, music looped with fades and ducked by 10 dB exactly while someone speaks. Finals: two-pass `loudnorm` to −14 LUFS / −1 dBTP. Proxies are not normalised.
+  - Joined with `-c copy` and `+faststart`. FFmpeg runs from argument lists only; filter graphs are files (path with spaces, long videos).
+- **Render jobs** (`tubeforge_agents/rendering.py`, job `render.run` on the heavy queue):
+  - Same cut + kind + preset never renders twice; a newer cut cancels an unfinished render of an older one.
+  - **RAM guard:** too little free memory → `WAITING_RESOURCES`, try again in 5 min (Windows: `GlobalMemoryStatusEx`; Linux: `/proc/meminfo`).
+  - **Night window:** a long-form final waits for Settings' night window (default 01:00–07:00, your time zone) unless you press **Start now**. Shorts and previews never wait.
+  - **Emergency Stop:** nothing starts; a running render stops after the current scene (kept for a retry).
+  - **Rights:** every input is checked again just before rendering; the video's rights record lists the inputs and credits and is commercial-OK only if all inputs are.
+  - Fails → retried after 1 and 5 min → then you get a notification (a failed final moves the project to FAILED; Retry resumes).
+- **Workflow:**
+  - After every assembly and edit a **preview** (proxy, half size) is rendered. When it is ready the project moves to the **rough-cut review** and an approval of exactly that cut is requested.
+  - **Approve the cut** (project command `approve-cut`) records the approval and starts the **final** render; **Ask for changes to the cut** (`request-cut-changes`) goes back to editing.
+  - A final waits in the quality check until A23 (step C) checks it.
+  - New render edge `QC_CHECK → SUCCEEDED` (`proxy_ok`) for previews only (technical check: streams, size, length); docs updated.
+- **API:** `GET/POST /projects/{id}/renders`, `GET /renders` (`?active=true`), `POST /renders/{id}/commands/{cancel|retry|start-now}`. The file plays from `GET /assets/{id}/download`.
+- **FFmpeg on your PC:** `tubeforge-admin fetch-ffmpeg` downloads FFmpeg 7.1.1 (~92 MB, checked by size and sha256) into `data\tools\ffmpeg`; `tubeforge.ps1 setup` (and so `update`) runs it, and `doctor` shows it. CI installs FFmpeg the same way on Windows and with apt on Linux.
+- **Tests:**
+  - 10 unit tests with real FFmpeg: presets, frame-grid segments, the ducking curve, the night window, the loudness log, the installer (keeps only the programs, no paths outside the folder); a proxy render that crashes at scene 2 and resumes, re-rendering nothing when unchanged and only the changed scene after an edit; a final within ±1 LU of −14 LUFS; the same Short rendered twice gives the same length, streams and frames; missing files and empty cuts refused.
+  - 6 integration tests: preview → review → approve the cut → final (night-window wait, Start now, loudness, 1280×720 master); an edit during review needs a new preview and expires the old approval; RAM guard and Emergency Stop; a file without rights is never rendered (2 retries, then FAILED and a notification); cancel between scenes and a newer cut replacing a queued preview; Emergency Stop mid-render and a retry that resumes.
+- Free-tier check: introduces no paid dependency ✔ (FFmpeg is free; the build is downloaded on your PC, not shipped).
 
 ## Resource consumption
 

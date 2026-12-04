@@ -169,18 +169,27 @@ stateDiagram-v2
     SEGMENT_DONE --> CONCATENATING : all segments done
     CONCATENATING --> QC_CHECK
     QC_CHECK --> SUCCEEDED : QC pass
+    QC_CHECK --> SUCCEEDED : proxy_ok (PROXY only - technical check)
     QC_CHECK --> QC_FAILED : QC fail
     RUNNING --> RETRYING : transient error / OOM
-    RETRYING --> QUEUED : backoff elapsed (lower-memory preset on OOM)
-    RETRYING --> FAILED : attempts exhausted (max 2)
-    RUNNING --> CANCELLED : Emergency Stop / OWNER (process killed, work dir cleaned)
+    RETRYING --> QUEUED : backoff elapsed (1 min, then 5 min)
+    RETRYING --> FAILED : attempts exhausted (max 2 retries)
+    RUNNING --> CANCELLED : Emergency Stop / OWNER / a newer cut (stops between scenes)
     SUCCEEDED --> [*]
     QC_FAILED --> [*]
     FAILED --> [*]
     CANCELLED --> [*]
 ```
 
-Resume after a crash restarts from the last `SEGMENT_DONE` checkpoint. Proxy renders use the same machine with `kind = PROXY` (single segment, no night window).
+Resume after a crash restarts from the last `SEGMENT_DONE` checkpoint. Proxy renders use the same machine with `kind = PROXY` (no night window).
+
+**As built (Phase 9 step B):**
+- One segment per scene. A finished segment is kept in the work folder with a marker of exactly what it contains (the scene, its transition and on-screen text, the preset). After a crash, a retry or a cancel, the next run reuses every matching segment. `segments_done` counts them; the `segment_done` and `concatenate` events are recorded once, when the last segment is finished (no workflow row per scene).
+- `QUEUED → WAITING_RESOURCES` happens when free RAM is below the preset's need (proxy 1 GB, final 1.8–2.5 GB); the job tries again 5 minutes later. It also happens for a long-form **final** outside the night window (Settings, default 01:00–07:00 in the owner's time zone); the job is scheduled for the next window start. **Start now** runs it at once. Shorts and proxies never wait for the night.
+- Emergency Stop: nothing starts while it is on. A running render stops after the current scene and becomes `CANCELLED`, keeping its finished scenes.
+- `QC_CHECK → SUCCEEDED` (`proxy_ok`, guard `proxy_checked`) is for proxies only: the file has one video and one audio stream, the right size, and a length within 0.1 s. A final waits in `QC_CHECK` for A23 (step C, guard `qc_passed`).
+- Proxy `SUCCEEDED` for the project's latest cut while the project is in `ASSEMBLY` → project `cut_ready` (ORCH) and an approval request `ROUGH_CUT` for that cut's SHA-256. The owner's **Approve the cut** records the approval and takes `approve_cut`; entering `RENDERING` queues the final render. An edit during the review sends the project back to `ASSEMBLY` and queues a new proxy; a newer cut cancels a proxy of an older cut that has not finished.
+- A render that fails after its retries notifies the owner. A final that fails moves the project to `FAILED` (Retry on the project resumes rendering).
 
 ## 5. Upload Job
 

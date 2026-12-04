@@ -45,6 +45,7 @@ TRACKED: dict[str, str] = {
     "media.stock_fill": "Stock videos and photos for the scenes",
     "content.assemble": "Rough cut (timeline)",
     "content.edit": "Your edit instruction",
+    "render.run": "Video render",
     "content.ideas": "New ideas",
     "research.discover": "Niche discovery",
     "research.blueprint": "Channel blueprint",

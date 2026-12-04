@@ -169,6 +169,20 @@ def fetch_voices(only: str = "", clone: bool = False) -> int:
     return 0
 
 
+def fetch_ffmpeg() -> int:
+    """One-time install of FFmpeg for rendering (ADR-0038). Safe to re-run."""
+    from tubeforge_media.render.install import fetch_ffmpeg as fetch
+
+    try:
+        where = fetch(get_settings().resolved_data_dir)
+    except Exception as exc:
+        print(f"Could not install FFmpeg: {exc}")
+        print("Videos cannot be rendered until FFmpeg is installed; run setup again later.")
+        return 1
+    print(f"FFmpeg ready: {where}")
+    return 0
+
+
 def similarity_check() -> int:
     """Print how the installed similarity method scores fixed example pairs."""
     from tubeforge.content import similarity
@@ -195,6 +209,7 @@ def main(argv: list[str] | None = None) -> None:
     reset.add_argument("--email", required=True)
     sub.add_parser("fetch-models")
     sub.add_parser("similarity-check")
+    sub.add_parser("fetch-ffmpeg")
     voices = sub.add_parser("fetch-voices")
     voices.add_argument("--only", default="", help="voice ids or languages, comma-separated (default: all)")
     voices.add_argument("--clone", action="store_true", help="also install your own-voice clone (~1.5 GB)")
@@ -203,6 +218,8 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(fetch_models())
     if args.cmd == "fetch-voices":
         sys.exit(fetch_voices(args.only, args.clone))
+    if args.cmd == "fetch-ffmpeg":
+        sys.exit(fetch_ffmpeg())
     if args.cmd == "similarity-check":
         sys.exit(similarity_check())
     if args.cmd == "init-keys":

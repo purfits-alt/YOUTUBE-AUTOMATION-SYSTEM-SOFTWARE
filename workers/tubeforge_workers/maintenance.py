@@ -420,6 +420,21 @@ def content_assemble(project_id: str) -> str:
     return f"timeline v{result.version.version} ({result.scenes} scenes, {result.duration_s:.1f} s)"
 
 
+def render_run(render_id: str, project_id: str = "") -> str:
+    """render.run: one render (proxy or final) with FFmpeg — resumable, RAM guard, night window."""
+    from tubeforge_agents.rendering import run_render
+
+    data_dir = get_settings().resolved_data_dir
+    with _tracked("render.run", project_id=project_id), _deps() as (db, *_):
+        outcome = run_render(db, data_dir, uuid.UUID(render_id))
+        if outcome.state in ("WAITING_RESOURCES", "STOPPED", "RETRYING"):
+            progress.finish("WAITING", outcome.message)
+        elif outcome.state == "FAILED":
+            progress.finish("FAILED", outcome.message)
+    log.info("render.run", render_id=render_id, state=outcome.state)
+    return f"{outcome.state}: {outcome.message}"
+
+
 def content_edit(project_id: str, base_version: int, instruction: str, user_id: str) -> str:
     """content.edit: A17 turns the owner's instruction into checked edit operations (a new version)."""
     from tubeforge_agents.assembly import run_instruction

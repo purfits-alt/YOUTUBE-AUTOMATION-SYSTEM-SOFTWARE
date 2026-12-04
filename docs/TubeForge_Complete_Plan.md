@@ -2439,6 +2439,7 @@ stateDiagram-v2
     SEGMENT_DONE --> CONCATENATING : all segments done
     CONCATENATING --> QC_CHECK
     QC_CHECK --> SUCCEEDED : QC pass
+    QC_CHECK --> SUCCEEDED : proxy_ok (PROXY only - technical check)
     QC_CHECK --> QC_FAILED : QC fail
     RUNNING --> RETRYING : transient error / OOM
     RETRYING --> QUEUED : backoff elapsed (lower-memory preset on OOM)

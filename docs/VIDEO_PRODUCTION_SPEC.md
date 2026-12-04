@@ -108,9 +108,20 @@ Validation: every `asset_id` exists **and has a rights record allowed for the ch
 | Voiceover | A15 | Owner recording → noise reduction (RNNoise/ffmpeg `afftdn`) + loudness. Clone: Kokoro/Piper → OpenVoice converter, or Chatterbox zero-shot. TTS: licensed voice. | narration_segments |
 | Assembly | A16 | Timeline JSON + proxy render | timeline_versions, PROXY render |
 | Rough-cut review | Owner | Approve, request changes, or **Edit with… (optional external editor)** | approval |
-| Final render | A17 | Segmented render (≈ 60 s segments, long-form), concat, loudnorm 2-pass, QC | FINAL render |
+| Final render | A16 (renderer) | Segmented render (one segment per scene), concat, loudnorm 2-pass, QC | FINAL render |
 | Captions | A20 | Script-aligned SRT/VTT; Shorts burn-in | caption_tracks |
 | Packaging | A18, A19 | Thumbnails, SEO, disclosure | thumbnails, seo_packages |
+
+**Built in Phase 9 step B** (`workers/tubeforge_media/render/`, jobs in `tubeforge_agents/rendering.py`, ADR-0038):
+- **One FFmpeg command per scene.** Segment *k* runs from scene *k*'s start to scene *k+1*'s start on the frame grid (`round(t × fps)`), so picture and sound never drift. It holds scene *k*'s transition in (`xfade` from the end of scene *k−1*: `fade` → fade through black, `dissolve` → crossfade, `wipeleft`, `slideleft`), the scene itself and its on-screen text. A finished segment is kept with a marker of exactly what it contains: after a crash, a retry or Emergency Stop the next run resumes at the first missing scene, and an edit re-renders only the scenes it changed.
+- **Pictures** are cropped to the canvas shape once with Pillow (twice the size when they move, so a slow zoom stays sharp). Ken Burns is `zoompan` with the timeline's start and end framing. **Video clips** are scaled to cover the canvas and looped (`-stream_loop`) when shorter than their scene.
+- **On-screen text** is a transparent full-frame PNG in the channel's colours (a lower-third band), faded in and out (0.25 s). Layout rule added: the text ends 0.2 s before the next scene starts to come in.
+- **Sound** is mixed in one pass: each narration clip at its place (`adelay`), the music looped, faded in (1 s) and out (2 s), and ducked by `duck_db` exactly while someone speaks (0.3 s ramps; a `volume` expression, not a compressor). A **final** is normalised in two passes (`loudnorm`, measured then applied linearly) to the profile's target (−14 LUFS, −1 dBTP, LRA 11) and encoded AAC 48 kHz; a proxy is not normalised.
+- **Mux:** segments joined with the concat demuxer (`-c copy`) plus the sound, `+faststart`. FFmpeg always runs from an argument list (never a shell) and reads filter graphs from files, so the install path with spaces and long videos are safe.
+- **Proxy:** half the size (LONG_1080 → 960×540), CRF 28 `ultrafast`. It is queued after every assembly and edit; when it is ready the project goes to the rough-cut review. A final is rendered after the owner approves exactly that cut.
+- **Rights:** each input is checked again right before rendering (rights record, not deleted or quarantined, commercial-OK on a monetised channel). The video gets a `SYSTEM_GENERATED` rights record that is commercial-OK only if every input is, with the timeline SHA-256, the input ids and any credits in its lineage.
+- **Waiting:** free RAM below the preset's need (proxy 1 GB, final 1.8–2.5 GB) → wait 5 min; a long-form final outside the night window → wait for it (or **Start now**). See WORKFLOW_STATE_MACHINE §4.
+- **Check after a render** (until A23 in step C): one video and one audio stream, the right size, length within 0.1 s; for a final also the measured loudness.
 
 ## 5. Visual styles available on H-LITE (procedural template registry v1)
 `kinetic_title`, `lower_third`, `bullet_reveal`, `quote_card`, `bar_chart`, `line_chart`, `pie_chart`, `number_counter`, `map_highlight` (public-domain base maps only), `timeline_steps`, `split_compare`, `ken_burns_photo`, `screen_recording_frame`, `owner_cam_frame`, `progress_bar`, `subscribe_reminder_soft` (no fake buttons).
