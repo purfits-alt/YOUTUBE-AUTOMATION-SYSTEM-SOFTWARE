@@ -471,6 +471,16 @@ describe("Scenes before any picture exists (owner report 2026-12-03)", () => {
   });
 });
 
+describe("My voice in Settings (owner request 2026-12-04)", () => {
+  it("shows My voice on the Settings page, without opening a video project", async () => {
+    renderAt("/settings");
+    const section = await screen.findByTestId("settings-my-voice");
+    expect(await within(section).findByTestId("my-voice")).toHaveTextContent("Record about 3 minutes");
+    expect(section).toHaveTextContent("My voice (your own voice only)");
+    expect(section).toHaveTextContent("Voiceover Studio");
+  });
+});
+
 describe("Pictures after the narration (owner report 2026-12-04)", () => {
   it("keeps Change the picture and Fill with stock while the video is put together", async () => {
     content.storyboard = {
