@@ -218,7 +218,7 @@ def pick_stock(
         stock.ready_key(db, request.app.state.secret_box, provider)
     except stock.StockError as exc:
         raise _problem(exc) from exc
-    project, board = _editable(db, project_id)
+    project, board = _editable(db, project_id, pictures=True)
     scene = db.get(Scene, scene_id)
     if scene is None or scene.storyboard_id != board.id:
         raise not_found("No such scene in the latest storyboard.")
@@ -311,7 +311,7 @@ def stock_fill(project_id: uuid.UUID, request: Request, db: Db, p: Import) -> An
             409, "STOCK_OFF", "Stock provider",
             "Connect Pexels or Pixabay first (your free key), then try again.",
         )  # fmt: skip
-    project, _board = _editable(db, project_id)
+    project, _board = _editable(db, project_id, pictures=True)
     job = defer_in_transaction(db, "media.stock_fill", queue="heavy", args={"project_id": str(project.id)})
     _audit(request, db, p, "scene.stock_fill", project)
     db.commit()

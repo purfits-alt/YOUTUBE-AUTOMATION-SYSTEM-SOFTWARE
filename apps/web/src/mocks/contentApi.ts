@@ -342,6 +342,7 @@ export function storyboardMock(projectId: string): StoryboardOut {
     created_at: NOW,
     total_duration_s: Math.round(scenes.reduce((a, s) => a + s.duration_s, 0) * 10) / 10,
     editable: true,
+    pictures_editable: true,
     scenes,
     templates: TEMPLATES,
     job: null,

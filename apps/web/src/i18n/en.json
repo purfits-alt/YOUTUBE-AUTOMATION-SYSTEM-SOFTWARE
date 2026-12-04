@@ -1728,7 +1728,8 @@
       "file": "Your file",
       "stock": "Free stock (Pexels / Pixabay)"
     },
-    "noPicturesYet": "No scene has a picture yet. Press “Fill scenes with stock now” to get stock videos and photos for every scene, “Make the visuals again” to draw them, or use “Change the picture” on any scene."
+    "noPicturesYet": "No scene has a picture yet. Press “Fill scenes with stock now” to get stock videos and photos for every scene, “Make the visuals again” to draw them, or use “Change the picture” on any scene.",
+    "picturesLocked": "The pictures of this project are locked at the “{stage}” stage, so Change the picture and Fill with stock are not shown."
   },
   "voicePage": {
     "settings": "How this channel is narrated",

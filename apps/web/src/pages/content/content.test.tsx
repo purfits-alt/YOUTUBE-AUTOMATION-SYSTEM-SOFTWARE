@@ -471,6 +471,35 @@ describe("Scenes before any picture exists (owner report 2026-12-03)", () => {
   });
 });
 
+describe("Pictures after the narration (owner report 2026-12-04)", () => {
+  it("keeps Change the picture and Fill with stock while the video is put together", async () => {
+    content.storyboard = {
+      ...content.storyboard,
+      project_state: "ASSEMBLY",
+      editable: false,
+      pictures_editable: true,
+    };
+    renderAt("/projects/p-101/visuals");
+    const first = await screen.findByTestId("visual-1");
+    expect(within(first).getByRole("button", { name: "Change the picture" })).toBeInTheDocument();
+    expect(screen.queryByTestId("pictures-locked")).not.toBeInTheDocument();
+  });
+
+  it("says why the pictures are locked when they are", async () => {
+    content.storyboard = {
+      ...content.storyboard,
+      project_state: "PUBLISHED",
+      editable: false,
+      pictures_editable: false,
+    };
+    renderAt("/projects/p-101/visuals");
+    expect(await screen.findByTestId("pictures-locked")).toHaveTextContent("locked");
+    expect(
+      within(screen.getByTestId("visual-1")).queryByRole("button", { name: "Change the picture" }),
+    ).toBeNull();
+  });
+});
+
 describe("Several projects per channel (owner request 2026-12-01)", () => {
   it("shows a project picker with the chosen channel's projects on project pages", async () => {
     renderAt("/projects/p-101/visuals");

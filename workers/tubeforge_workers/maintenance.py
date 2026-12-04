@@ -566,7 +566,7 @@ def stock_import(
 def stock_fill(project_id: str) -> str:
     """media.stock_fill: stock first for a project's scenes (videos, then photos; ADR-0036)."""
     from tubeforge_agents.stock_media import fill_scenes
-    from tubeforge_agents.storyboard import OWNER_EDIT_STATES, latest_storyboard, scenes_of
+    from tubeforge_agents.storyboard import PICTURE_EDIT_STATES, latest_storyboard, scenes_of
 
     from tubeforge.db.models import VideoProject
 
@@ -574,7 +574,7 @@ def stock_fill(project_id: str) -> str:
     with _tracked("media.stock_fill", project_id=project_id), _deps() as (db, box, *_):
         project = db.get_one(VideoProject, uuid.UUID(project_id))
         board = latest_storyboard(db, project.id)
-        if project.state not in OWNER_EDIT_STATES or board is None:
+        if project.state not in PICTURE_EDIT_STATES or board is None:
             progress.finish("FAILED", f"Scenes cannot be changed while the project is {project.state}.")
             return "refused"
         result = fill_scenes(db, box, data_dir, project, scenes_of(db, board.id))
