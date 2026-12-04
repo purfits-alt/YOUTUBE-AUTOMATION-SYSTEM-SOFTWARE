@@ -135,7 +135,8 @@ def test_narration_takes_recording_upload_and_use_this_narration(
         "redo": True,
     }
     done = client.post(f"{base}/commands/finish-narration", headers=idem(h))
-    assert done.status_code == 200, done.text
+    assert done.status_code == 202, done.text  # the rough cut is assembled next (Phase 9, content.assemble)
     assert done.json()["project"]["state"] == "ASSEMBLY"
+    assert jobs(env, "content.assemble") == [{"project_id": str(project.id)}]
     late = client.post(f"/api/v1/narration/{first[1]['id']}/select", headers=idem(h))
     assert late.status_code == 409

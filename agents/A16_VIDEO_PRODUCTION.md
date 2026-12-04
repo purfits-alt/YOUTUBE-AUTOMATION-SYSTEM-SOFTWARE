@@ -6,7 +6,7 @@
 |---|---|
 | **ID / name / version** | `A16` / Video Production / 1.0.0 · Group: Create · Kind: **DETERMINISTIC** |
 | **Code in TubeForge** | `A16_VIDEO_PRODUCTION` |
-| **Status** | Planned for Phase 9 — not built yet |
+| **Status** | Built (Phase 9) |
 | **Auditor** | No |
 
 ## Actions

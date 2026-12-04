@@ -6,7 +6,7 @@
 |---|---|
 | **ID / name / version** | `A09` / Research / 1.0.0 · Group: Create · Kind: **LLM** |
 | **Code in TubeForge** | `A09_RESEARCH` |
-| **Status** | Planned for Phase 7 — not built yet |
+| **Status** | Built (Phase 7) |
 | **Auditor** | No |
 
 ## Actions

@@ -23,7 +23,7 @@ Each phase lists its steps and **your part** for that module.
 
 | | |
 |---|---|
-| **Current module** | **Phase 8 approved (2026-11-29).** Your change before Phase 9 is built: **stock first** (videos, then high-quality photos, then drawn pictures) and connect-and-test for Pexels/Pixabay in Visual Studio (ADR-0036). Your part now: update, connect Pexels or Pixabay with your free key in Visual Studio, press **Fill scenes with stock now**. Next: Phase 9 (editing and rendering). |
+| **Current module** | **Phase 9 — Editing & rendering (started 2026-12-04).** Step A built: the rough cut is assembled automatically (timeline JSON) from your scenes, narration and music, and can be edited with fixed edits or a plain-language instruction. Next: step B, FFmpeg rendering (proxy and final). Your part: none yet. |
 | Your channel | **Open Node AI**, handle **@OpenNodeAIHQ**, https://www.youtube.com/@OpenNodeAIHQ (created 2026-11-15; name, description and handle set from the setup kit) |
 | Created in TubeForge | yes, from the approved blueprint, as a test channel (private uploads only) |
 | Connected | ✅ 2026-11-15: Google sign-in done; private test upload visible (private) in YouTube Studio |
@@ -142,10 +142,10 @@ Each phase lists its steps and **your part** for that module.
 | **Video watermark with your SEMRS brand:** 150×150 PNG from your SEMRS logo file (yours, with a rights record), shown next to the channel art; Download; you set it in YouTube Studio › Customization › Branding › Video watermark | ✅ step A (2026-11-27) · your part: upload your SEMRS logo file ⬜ |
 | Your part (when Phase 8 starts): record voice samples and consent; listen to Urdu voices; optional Pexels/Pixabay keys; **give your SEMRS logo file** (PNG/SVG) for the watermark | ⬜ |
 
-## Phase 9 — Editing & rendering ⬜
+## Phase 9 — Editing & rendering 🟡
 | Step | Status |
 |---|---|
-| Timeline schema, auto-assemble, edit instructions | ⬜ |
+| Timeline schema, auto-assemble, edit instructions | ✅ step A (2026-12-04): timeline v1 + checks, A16 auto-assemble, A17 instructions → checked edits, API |
 | FFmpeg rendering (segments, loudness, RAM guard) | ⬜ |
 | Quality checks (black, frozen, silence, loudness) | ⬜ |
 | Video Studio, Render Manager | ⬜ |

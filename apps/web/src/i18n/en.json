@@ -1819,6 +1819,7 @@
     "disable": "Turn off",
     "enable": "Turn on",
     "delete": "Delete my voice",
+    "startOver": "Delete and start over",
     "confirmDelete": "Delete your voice samples, consent recording, voice profile and every narration made with your cloned voice?",
     "done": {
       "samples-done": "Now record your consent.",

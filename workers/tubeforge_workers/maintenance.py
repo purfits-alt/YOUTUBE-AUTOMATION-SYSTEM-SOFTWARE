@@ -300,6 +300,8 @@ def _content_failed(db: Session, kind: str, subject_id: str, link: str, exc: Any
         "visuals": "The scene visuals could not be made",
         "narration": "The narration could not be made",
         "preview": "The voice sample could not be made",
+        "assembly": "The rough cut could not be assembled",
+        "edit": "Your edit could not be made",
     }
     notify_owners(
         db,
@@ -314,6 +316,8 @@ def _content_failed(db: Session, kind: str, subject_id: str, link: str, exc: Any
                 "storyboard": " — Open the Storyboard Studio and press Make the storyboard again.",
                 "visuals": " — Open the Visual Studio and press Make the visuals again.",
                 "narration": " — Open the Voiceover Studio: record it yourself or press Make it again.",
+                "assembly": " — Open the Video Studio, fix the scene, and press Assemble again.",
+                "edit": " — Open the Video Studio and try a clearer instruction, or edit the scene yourself.",
             }.get(kind, "")
         )[:300],
         dedup_key=f"content:{kind}:{subject_id}:{exc.status}",
@@ -396,6 +400,42 @@ def content_storyboard(project_id: str) -> str:
             return _content_failed(db, "storyboard", project_id, f"/projects/{project_id}/storyboard", exc)
     log.info("content.storyboard", project_id=project_id, scenes=len(result.scenes), cut_by=result.cut_by)
     return f"storyboard v{result.storyboard.version} ({len(result.scenes)} scenes)"
+
+
+def content_assemble(project_id: str) -> str:
+    """content.assemble: A16 builds the rough cut (timeline JSON v1) from scenes, narration and music."""
+    from tubeforge_agents.assembly import run_assembly
+    from tubeforge_agents.discovery import PipelineError
+
+    with _tracked("content.assemble", project_id=project_id), _deps() as (db, *_):
+        try:
+            result = run_assembly(db, uuid.UUID(project_id))
+        except PipelineError as exc:
+            db.rollback()
+            return _content_failed(db, "assembly", project_id, f"/projects/{project_id}/studio", exc)
+        db.commit()
+    log.info(
+        "content.assemble", project_id=project_id, version=result.version.version, created=result.created
+    )
+    return f"timeline v{result.version.version} ({result.scenes} scenes, {result.duration_s:.1f} s)"
+
+
+def content_edit(project_id: str, base_version: int, instruction: str, user_id: str) -> str:
+    """content.edit: A17 turns the owner's instruction into checked edit operations (a new version)."""
+    from tubeforge_agents.assembly import run_instruction
+    from tubeforge_agents.discovery import PipelineError
+
+    with _tracked("content.edit", project_id=project_id), _research() as (db, gateway, _fetcher):
+        try:
+            row = run_instruction(
+                db, gateway, uuid.UUID(project_id), base_version, instruction, user_id=user_id
+            )
+        except PipelineError as exc:
+            db.rollback()
+            return _content_failed(db, "edit", project_id, f"/projects/{project_id}/studio", exc)
+        db.commit()
+    log.info("content.edit", project_id=project_id, version=row.version)
+    return f"timeline v{row.version}"
 
 
 def content_visuals(project_id: str) -> str:

@@ -1,10 +1,10 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter } from "react-router";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { App, makeQueryClient } from "../../app/App";
 import { routes } from "../../app/routes";
 import { encodeWav } from "../../lib/wav";
-import { content } from "../../mocks/contentApi";
+import { content, voiceProfileMock } from "../../mocks/contentApi";
 import { resetTestApi, testChannel } from "../../mocks/testApi";
 
 function renderAt(path: string) {
@@ -619,6 +619,21 @@ describe("Narration styles and My voice (Phase 8 step D)", () => {
     expect(profile).toHaveTextContent("Use a browser and PC with a microphone"); // jsdom has no microphone
     expect(within(profile).queryByLabelText(/upload/i)).toBeNull();
     expect(within(profile).getByRole("button", { name: "I have recorded enough" })).toBeDisabled();
+  });
+
+  it("a half-finished recording can be deleted to start over", async () => {
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
+    content.profiles = [{ ...voiceProfileMock(), samples: 2, sample_seconds: 70 }];
+    renderAt("/settings");
+    const profile = await screen.findByTestId("profile-vp-1");
+    fireEvent.click(within(profile).getByRole("button", { name: "Delete and start over" }));
+    await waitFor(() =>
+      expect(content.narrationRequests).toContainEqual({ kind: "profile-command", body: "delete" }),
+    );
+    expect(
+      await within(screen.getByTestId("my-voice")).findByRole("button", { name: "Create my voice profile" }),
+    ).toBeInTheDocument();
+    confirm.mockRestore();
   });
 });
 

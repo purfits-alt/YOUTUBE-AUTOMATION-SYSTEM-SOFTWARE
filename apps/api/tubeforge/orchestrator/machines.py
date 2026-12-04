@@ -401,7 +401,14 @@ VOICE = Machine(
         E("VERIFYING", "REJECTED", "verification_failed", [SYSTEM]),
         E("READY", "DISABLED", "disable", [OWNER], es_exempt=True),
         E("DISABLED", "READY", "enable", [OWNER]),
-        E(["READY", "DISABLED"], "DELETED", "delete", [OWNER], es_exempt=True),
+        # Start over (owner request 2026-12-04): a half-finished recording can be deleted too.
+        E(
+            ["RECORDING_SAMPLES", "CONSENT_PENDING", "READY", "DISABLED"],
+            "DELETED",
+            "delete",
+            [OWNER],
+            es_exempt=True,
+        ),
     ),
 )
 

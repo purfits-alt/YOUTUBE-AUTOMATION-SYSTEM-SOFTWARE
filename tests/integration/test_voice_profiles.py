@@ -183,6 +183,25 @@ def test_own_voice_profile_live_consent_and_clone_narration(
     assert client.get("/api/v1/voice-profiles", headers=h).json() == []
 
 
+def test_a_half_finished_recording_can_be_deleted_to_start_over(
+    api: tuple[TestClient, dict[str, str]], db: Session, stand_ins: list[tuple[str, float]]
+) -> None:
+    """Owner request 2026-12-04: reset a voice that was not fully recorded."""
+    client, h = api
+    pid = client.post("/api/v1/voice-profiles", json={"label": "Mine"}, headers=h).json()["id"]
+    _, saved = record(client, h, pid, "SAMPLE")
+    assert saved.status_code == 200  # type: ignore[attr-defined]
+    sample = db.get_one(MediaAsset, db.get_one(VoiceProfile, uuid.UUID(pid)).sample_asset_ids[0])
+    data_dir = client.app.state.settings.resolved_data_dir  # type: ignore[attr-defined]
+    assert blob_path(data_dir, sample.sha256, sample.mime_type).exists()
+    gone = client.post(f"/api/v1/voice-profiles/{pid}/commands/delete", headers=h)
+    assert gone.status_code == 200 and gone.json()["state"] == "DELETED"
+    assert not blob_path(data_dir, sample.sha256, sample.mime_type).exists()
+    assert client.get("/api/v1/voice-profiles", headers=h).json() == []
+    again = client.post("/api/v1/voice-profiles", json={"label": "Mine"}, headers=h)
+    assert again.status_code == 201 and again.json()["state"] == "RECORDING_SAMPLES"
+
+
 def test_wrong_code_or_another_speaker_is_rejected(db: Session, env: Env, tmp_path: object) -> None:
     from tubeforge.secrets import MemoryStore, SecretBox
 

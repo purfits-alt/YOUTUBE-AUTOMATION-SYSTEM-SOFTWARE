@@ -2534,6 +2534,8 @@ stateDiagram-v2
     DISABLED --> READY : OWNER
     READY --> DELETED : OWNER (profile + derived caches purged)
     DISABLED --> DELETED : OWNER
+    RECORDING_SAMPLES --> DELETED : OWNER starts over (samples purged)
+    CONSENT_PENDING --> DELETED : OWNER starts over (samples purged)
     REJECTED --> [*]
     DELETED --> [*]
 ```

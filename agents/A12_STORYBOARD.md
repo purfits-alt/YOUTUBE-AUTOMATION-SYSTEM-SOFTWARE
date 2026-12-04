@@ -6,7 +6,7 @@
 |---|---|
 | **ID / name / version** | `A12` / Storyboard / 1.0.0 · Group: Create · Kind: **LLM** |
 | **Code in TubeForge** | `A12_STORYBOARD` |
-| **Status** | Planned for Phase 8 — not built yet |
+| **Status** | Built (Phase 8) |
 | **Auditor** | No |
 
 ## Actions

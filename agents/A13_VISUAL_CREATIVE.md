@@ -6,7 +6,7 @@
 |---|---|
 | **ID / name / version** | `A13` / Visual Creative / 1.0.0 · Group: Create · Kind: **HYBRID** |
 | **Code in TubeForge** | `A13_VISUAL_CREATIVE` |
-| **Status** | Planned for Phase 8 — not built yet |
+| **Status** | Built (Phase 8) |
 | **Auditor** | No |
 
 ## Actions

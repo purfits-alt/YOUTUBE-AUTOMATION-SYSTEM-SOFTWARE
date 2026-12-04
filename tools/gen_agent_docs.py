@@ -22,7 +22,11 @@ sys.path.insert(0, str(ROOT / "workers"))
 
 from tubeforge_agents.catalogue import AGENTS  # noqa: E402
 
-BUILT_UP_TO_PHASE = 6
+BUILT_UP_TO_PHASE = 8
+#: Agents already built in the phase that is in progress (Phase 9 step A).
+BUILT_EARLY = {"A16", "A17"}
+#: Agents of a built phase that stay off, with the reason.
+KEPT_OFF = {"A14": "Off: no free, commercial-OK image provider yet (ADR-0035)"}
 
 # code -> (phase, process steps, handoff)
 JOBS: dict[str, tuple[int, list[str], str]] = {
@@ -373,8 +377,9 @@ def _bullets(text: str) -> str:
 def render(code: str, title: str, rows: dict[str, str]) -> str:
     phase, steps, handoff = JOBS[code]
     info = next(a for a in AGENTS if a.code.startswith(code + "_"))
-    built = phase <= BUILT_UP_TO_PHASE
+    built = phase <= BUILT_UP_TO_PHASE or code in BUILT_EARLY
     status = f"Built (Phase {phase})" if built else f"Planned for Phase {phase} — not built yet"
+    status = KEPT_OFF.get(code, status)
     chain = " → ".join(info.chain) if info.chain else "No AI model (deterministic code)"
     disallowed = rows["Disallowed actions"].replace("Common list + ", COMMON_DISALLOWED + "; ")
     disallowed = disallowed.replace("Common list", COMMON_DISALLOWED)
@@ -455,7 +460,8 @@ def render_index(tables: dict[str, tuple[str, dict[str, str]]]) -> str:
     ]
     for code, (title, rows) in tables.items():
         phase = JOBS[code][0]
-        status = f"Built (Phase {phase})" if phase <= BUILT_UP_TO_PHASE else f"Phase {phase}"
+        built = phase <= BUILT_UP_TO_PHASE or code in BUILT_EARLY
+        status = KEPT_OFF.get(code, f"Built (Phase {phase})" if built else f"Phase {phase}")
         name = title.split("—", 1)[1].strip()
         file = next(a.code for a in AGENTS if a.code.startswith(code + "_"))
         lines.append(f"| [{code} — {name}]({file}.md) | {rows['Purpose']} | {status} |")

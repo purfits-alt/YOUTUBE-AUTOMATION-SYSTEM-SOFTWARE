@@ -1045,6 +1045,11 @@ Both are done (see below). Decision: an existing channel takes a blueprint by **
 
 **✅ Phase 8 approved by the owner (2026-11-29)** with a change, built before Phase 9: *"the free source image/video sites not opened; add the video first then images in scenes; your images for the running script are very low class; add video first, then luxury image style from free sites (common user licences)"*.
 
+**Owner (2026-12-04, evening):** "Reset my voice, it's not fully recorded, I will record it later … and go with Phase 9."
+- **Delete and start over:** a voice that is still recording samples, or still waiting for consent, can now be deleted. Its samples are wiped the same way as a full delete. Then "Create my voice profile" starts again. Before, delete was only possible once the voice was Ready or turned off.
+- State machine: `RECORDING_SAMPLES`/`CONSENT_PENDING` → `DELETED` (owner only), in WORKFLOW_STATE_MACHINE §8 and in the code.
+- **Tests:** an integration test (sample stored → delete → file gone → a new profile can be created) and a Vitest test (the "Delete and start over" button). The orchestrator's every-transition test covers the new edges.
+
 **Owner (2026-12-04, later):** "How do I clone my voice? I can't see this section on the dashboard." → "Add My voice in the Settings page."
 - **My voice** (record samples, consent with a code, status, turn off and delete) is now also on **Settings**, so it no longer needs a video project open. It is the same section as in Voiceover Studio, plus a note: once your voice is Ready, choose "My cloned voice" in a video's Voice settings.
 - **Tests:** Vitest (My voice on Settings); Settings page routes and accessibility pass.
@@ -1358,6 +1363,60 @@ Both are done (see below). Decision: an existing channel takes a blueprint by **
 - **Owner part (now):**
   1. Open the Branding Studio of each channel's blueprint, press **Draw logo and banner**, pick one of each, download them, and upload them in YouTube Studio › Customization › Branding.
   2. Upload your **SEMRS logo** for the watermark.
+
+## Phase 9 — Editing & rendering (started 2026-12-04)
+
+**Owner:** "go with Phase 9" (2026-12-04).
+
+**Plan.** Five steps, each committed and reported. The owner's part (benchmarks on the PC) is raised only when its step comes.
+- **A — Timeline, auto-assemble, edit instructions.**
+  - Timeline JSON v1: a model, a JSON Schema in `packages/shared/schemas/timeline.json` and checks (rights, ranges, lanes, Short ≤ 180 s).
+  - A16 builds the rough cut from scenes, narration and music.
+  - A17 turns plain-language edits into fixed operations, which code checks.
+  - Timeline API.
+- **B — FFmpeg rendering.**
+  - The compiler: Ken Burns, overlays, transitions, ducking.
+  - ≈ 60-s segments and concat, with resume after a crash.
+  - 2-pass loudnorm to −14 LUFS.
+  - Proxy and final renders for long-form and Shorts.
+  - A RAM guard and the night window.
+  - Render jobs on their state machine; `cut_ready` after the proxy.
+- **C — Quality checks (A23):** ffprobe streams, duration, resolution, fps; ebur128 loudness; blackdetect, freezedetect and silencedetect, with defect fixtures; the `qc_passed` guard.
+- **D — Video Studio and Render Manager pages:**
+  - the timeline with a proxy player, the edit tools and the instruction box;
+  - Approve the cut;
+  - the render list with retry and cancel.
+- **E — External editors (ADR-0021):** registry, hand-off folder, return watcher, declaration form, watermark warning; a re-import needs a new approval and re-runs QC.
+- **F — Benchmarks on your PC:** update VIDEO_PRODUCTION_SPEC §11 with measured times. *Your part:* run one proxy and one final render when asked.
+
+**Step A — built 2026-12-04.**
+- **Timeline v1** (`tubeforge/content/timeline.py`):
+  - Five lanes: video, overlay, narration, music, captions.
+  - **Start times are always computed, never typed.** Scenes sit back to back; a transition overlaps the previous scene; narration starts 0.3 s after the transition; a scene never ends before its narration.
+  - The content hash covers everything except "who made it and why", so an approval is tied to exactly what will be rendered.
+- **Checks:**
+  - Every file must exist and have a rights record; on a monetised channel it must also be commercial-OK (`RIGHTS_MISSING`, `RIGHTS_NOT_COMMERCIAL`).
+  - Source ranges must lie inside the file.
+  - No overlaps, no gaps, and no scene that cuts its narration.
+  - A Short is vertical and at most 180 s.
+- **A16 auto-assemble** (`tubeforge_agents/assembly.py`, job `content.assemble`, queued automatically on entering ASSEMBLY, and again with the project command `retry-assembly`):
+  - **Pictures:**
+    - stock and own video clips play, looping when shorter than their scene, with the caption as a lower third;
+    - photos get a varied Ken Burns move;
+    - text and chart pictures only drift slowly (zoom to 1.04) so their text stays sharp;
+    - screen recordings stay still.
+  - **Transitions:** a cut into scene 1, a quick wipe into pattern interrupts, a dissolve elsewhere; Shorts cut.
+  - **Music:** the chosen bed runs under the whole video, ducked 10 dB under the narration, with fades.
+  - The same inputs always give the same cut; no new version is saved when nothing changed.
+- **Edits:** 10 fixed operations: pause after narration, scene length, start later in a clip, remove, move, transition, motion, gain, music level and ducking, on-screen text. They are checked and laid out again, and each edit saves a new version.
+  - If the cut changed meanwhile, the edit is refused (412) instead of overwriting it.
+  - An edit during the rough-cut review sends the project back to assembly, so a new approval is needed.
+- **A17** (prompt v1.0, job `content.edit`): the instruction enters the prompt as untrusted data. The model only proposes operations; code checks and applies them. An impossible operation is refused and nothing is saved.
+- **API:** `GET /projects/{id}/timeline`, `…/timeline/versions`, `…/timeline/versions/{n}`, `POST …/timeline/edits`, `POST …/timeline/instruction`.
+- **Tests:**
+  - 7 unit tests, including a property test that any pause edits keep the timeline valid and deterministic, and a check that the shared schema file is current.
+  - 5 integration tests: assemble with stock clip, music and rights; refusal without rights or with a non-commercial file on a monetised channel; a missing narration; the API with versions, a stale edit, a narration-cutting edit, invalid operations and the locked state; A17 with checked edits and a refused impossible edit.
+- Free-tier check: introduces no paid dependency ✔ (A17 uses the free gateway chain).
 
 ## Resource consumption
 
