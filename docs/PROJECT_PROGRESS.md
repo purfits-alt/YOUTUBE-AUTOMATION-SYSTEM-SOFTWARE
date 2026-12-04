@@ -1045,6 +1045,11 @@ Both are done (see below). Decision: an existing channel takes a blueprint by **
 
 **✅ Phase 8 approved by the owner (2026-11-29)** with a change, built before Phase 9: *"the free source image/video sites not opened; add the video first then images in scenes; your images for the running script are very low class; add video first, then luxury image style from free sites (common user licences)"*.
 
+**Owner (2026-12-04, evening):** "Reset my voice, it's not fully recorded, I will record it later … and go with Phase 9."
+- **Delete and start over:** a voice that is still recording samples, or still waiting for consent, can now be deleted. Its samples are wiped the same way as a full delete. Then "Create my voice profile" starts again. Before, delete was only possible once the voice was Ready or turned off.
+- State machine: `RECORDING_SAMPLES`/`CONSENT_PENDING` → `DELETED` (owner only), in WORKFLOW_STATE_MACHINE §8 and in the code.
+- **Tests:** an integration test (sample stored → delete → file gone → a new profile can be created) and a Vitest test (the "Delete and start over" button). The orchestrator's every-transition test covers the new edges.
+
 **Owner (2026-12-04, later):** "How do I clone my voice? I can't see this section on the dashboard." → "Add My voice in the Settings page."
 - **My voice** (record samples, consent with a code, status, turn off and delete) is now also on **Settings**, so it no longer needs a video project open. It is the same section as in Voiceover Studio, plus a note: once your voice is Ready, choose "My cloned voice" in a video's Voice settings.
 - **Tests:** Vitest (My voice on Settings); Settings page routes and accessibility pass.

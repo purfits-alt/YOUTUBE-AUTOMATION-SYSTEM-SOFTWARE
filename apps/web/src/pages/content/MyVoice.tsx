@@ -230,6 +230,11 @@ export function MyVoice() {
               {["READY", "DISABLED"].includes(p.state) && (
                 <Button onClick={() => void command(p.id, "delete")}>{t("myVoice.delete")}</Button>
               )}
+              {["RECORDING_SAMPLES", "CONSENT_PENDING"].includes(p.state) && (
+                <Button data-testid="voice-start-over" onClick={() => void command(p.id, "delete")}>
+                  {t("myVoice.startOver")}
+                </Button>
+              )}
               {p.state === "REJECTED" && (
                 <Button onClick={() => void create()}>{t("myVoice.tryAgain")}</Button>
               )}
