@@ -23,7 +23,7 @@ Each phase lists its steps and **your part** for that module.
 
 | | |
 |---|---|
-| **Current module** | **Phase 9 — Editing & rendering (started 2026-12-04).** Step A built: the rough cut is assembled automatically (timeline JSON) from your scenes, narration and music, and can be edited with fixed edits or a plain-language instruction. Next: step B, FFmpeg rendering (proxy and final). Your part: none yet. |
+| **Current module** | **Phase 9 — Editing & rendering (started 2026-12-04).** Steps A and B built: the rough cut is assembled automatically and can be edited; TubeForge now renders a preview of every cut, and after you approve the cut it renders the final video (at night for long videos, or Start now). Next: step C, the automatic quality check. Your part: run `tubeforge.ps1 update` once so setup installs FFmpeg. |
 | Your channel | **Open Node AI**, handle **@OpenNodeAIHQ**, https://www.youtube.com/@OpenNodeAIHQ (created 2026-11-15; name, description and handle set from the setup kit) |
 | Created in TubeForge | yes, from the approved blueprint, as a test channel (private uploads only) |
 | Connected | ✅ 2026-11-15: Google sign-in done; private test upload visible (private) in YouTube Studio |
@@ -135,7 +135,7 @@ Each phase lists its steps and **your part** for that module.
 | **More free stock sites (owner request 2026-11-29, Pexels keys paused):** Unsplash (free key), Wikimedia Commons, NASA, Openverse (no key); only commercial-OK licences | ✅ (2026-11-29, ADR-0037) · your part: switch on the no-key sites and add an Unsplash key in Visual Studio ⬜ |
 | Paid stock | ⛔ interface only (step D4): 5 slots shown as "Not configured", cannot be switched on or activated; buy on the site and import with proof instead |
 | Voice: recorder, Kokoro and Piper TTS with licence registry | ✅ step C (2026-11-28): Voiceover Studio, 24 registry voices in all 5 languages, own TTS environment, recordings cleaned, Use this narration · your part: listen and confirm a narration; listen to the Urdu voices ⬜ · open question: Urdu voices' dataset licences |
-| Background music library (owner request 2026-11-28): your music, YouTube Audio Library imports with licence, CC0, TubeForge-made beds; moods; mixed under the narration in Phase 9 | ✅ step D2 (2026-11-28) library and choice per video · Phase 9 (mix) ⬜ · your part: make or import a track and choose it ⬜ |
+| Background music library (owner request 2026-11-28): your music, YouTube Audio Library imports with licence, CC0, TubeForge-made beds; moods; mixed under the narration in Phase 9 | ✅ step D2 (2026-11-28) library and choice per video · Phase 9 (mix) ✅ step B · your part: make or import a track and choose it ⬜ |
 | Own-voice clone with live consent (owner's voice only) | ✅ step D1 (2026-11-28): My voice (live samples, consent code, same-speaker check, encrypted, delete), clone narration; narration styles incl. Nature documentary for all voices (ADR-0034) · your part: install the clone, record samples and consent, try a documentary-style narration ⬜ |
 | Image-provider spike (only free, commercial-OK; otherwise off) | ✅ step D4 (2026-11-29): Cloudflare Workers AI FLUX.1 [schnell] evaluated, kept **off** with no adapter (ADR-0035) |
 | **Channel art:** logo 800×800 and banner 2560×1440 from the blueprint, in Branding Studio and the setup kit; Download/Copy; you upload | ✅ step A (2026-11-27) · your part: draw, pick, upload in YouTube Studio ⬜ |
@@ -146,7 +146,7 @@ Each phase lists its steps and **your part** for that module.
 | Step | Status |
 |---|---|
 | Timeline schema, auto-assemble, edit instructions | ✅ step A (2026-12-04): timeline v1 + checks, A16 auto-assemble, A17 instructions → checked edits, API |
-| FFmpeg rendering (segments, loudness, RAM guard) | ⬜ |
+| FFmpeg rendering (segments, loudness, RAM guard) | ✅ step B (2026-12-04): scene segments with resume, transitions, Ken Burns, on-screen text, exact music ducking, 2-pass loudness, proxy → review → Approve the cut → final, RAM guard, night window, Start now, FFmpeg installed by setup |
 | Quality checks (black, frozen, silence, loudness) | ⬜ |
 | Video Studio, Render Manager | ⬜ |
 | External editors (hand-off and return, declaration) | ⬜ |

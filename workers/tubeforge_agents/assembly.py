@@ -200,6 +200,9 @@ def run_assembly(db: Session, project_id: uuid.UUID) -> AssemblyResult:
     progress.report(70, "Checking every file and its rights")
     _refuse(tlm.check(db, tl, db.get_one(Channel, project.channel_id)))
     row, created = tlm.save(db, project, tl, by=A16)
+    from tubeforge_agents.rendering import request_proxy  # the preview for the owner's review
+
+    request_proxy(db, project)
     return AssemblyResult(row, created, len(tl.video.clips), tl.duration_s)
 
 
@@ -233,7 +236,11 @@ def edit(
             "meta": tlm.Meta(made_by=by[1], note=note[:500], ops=[o.model_dump(mode="json") for o in ops])
         }
     )
-    return tlm.save(db, project, tl, by=by)
+    saved = tlm.save(db, project, tl, by=by)
+    from tubeforge_agents.rendering import request_proxy  # a preview of the edited cut
+
+    request_proxy(db, project)
+    return saved
 
 
 def scene_texts(db: Session, project: VideoProject) -> dict[str, str]:

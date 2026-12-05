@@ -1,0 +1,430 @@
+"""Render jobs (Phase 9 step B): the proxy for the owner's review and the final video.
+
+- :func:`request_render` queues a render of one timeline version (job ``render.run``, heavy queue).
+  The same version, kind and preset never render twice (``render_jobs.idempotency_key``); a newer
+  version stops an older render of the same kind that has not finished.
+- :func:`run_render` does the work: Emergency Stop → nothing starts; the **RAM guard** waits when
+  free memory is below what the preset needs; a long-form **final** waits for the night render
+  window (Settings, default 01:00–07:00) unless the owner pressed *Start now*. Then FFmpeg renders
+  scene by scene (resumable), mixes and normalises the sound, joins the file and checks it.
+- **Rights:** every input file is checked again right before the render; a file without a rights
+  record (or not commercial-OK on a monetised channel) stops it (CLAUDE.md).
+- **Proxy:** when the proxy of the latest cut is ready, the project moves to the rough-cut review
+  (``cut_ready``) and an approval of exactly that cut (its SHA-256) is requested.
+- **Final:** the file is kept as ``RENDER_FINAL``; the job waits in ``QC_CHECK`` for the
+  quality check (A23, step C).
+- A failure is retried twice (after 1 and 5 minutes), then the owner is told.
+"""
+
+from __future__ import annotations
+
+import contextlib
+import shutil
+import uuid
+from collections.abc import Callable
+from dataclasses import dataclass
+from datetime import UTC, datetime, timedelta
+from pathlib import Path
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+from tubeforge_media.render import compiler, tools
+from tubeforge_media.render.profiles import Kind, preset_for
+
+from tubeforge import progress
+from tubeforge.assets import Rights, add_asset, blob_path, usable
+from tubeforge.audit import Actor
+from tubeforge.content import timeline as tlm
+from tubeforge.db.ids import uuid7
+from tubeforge.db.models import Channel, MediaAsset, RenderJob, SystemSettings, TimelineVersion, VideoProject
+from tubeforge.notifications import notify_owners
+from tubeforge.orchestrator import approvals, engine
+from tubeforge.orchestrator.engine import TransitionRejected
+from tubeforge.orchestrator.machines import MACHINES
+from tubeforge.queue import defer_in_transaction, run_waiting_now
+from tubeforge_agents.storyboard import channel_brand
+
+RENDER = MACHINES["render_job"]
+PROJECT = MACHINES["video_project"]
+RENDERER = Actor("SYSTEM", "renderer")
+ORCH = Actor("ORCH", "orchestrator")
+ACTIVE = {"QUEUED", "WAITING_RESOURCES", "RUNNING", "SEGMENT_DONE", "CONCATENATING", "RETRYING"}
+REDO = {"FAILED", "CANCELLED", "QC_FAILED"}
+BACKOFF_S = (60, 300)
+RAM_WAIT_S = 300
+JOB = "render.run"
+
+
+class CancelledError(Exception):
+    """The owner (or a newer cut) cancelled the render while it ran."""
+
+
+@dataclass(frozen=True)
+class Outcome:
+    state: str
+    message: str
+
+
+# ------------------------------------------------------------------------------------- queueing
+def _defer(db: Session, job: RenderJob, at: datetime | None = None) -> int | None:
+    """Queue ``render.run`` for this render (at ``at``, or now). A render waiting in the queue already
+    is not queued twice; asked for now, the waiting one runs now (e.g. *Start now* at night)."""
+    lock = f"render:{job.id}"
+    queued = defer_in_transaction(
+        db, JOB, queue="heavy", args={"render_id": str(job.id), "project_id": str(job.project_id)},
+        queueing_lock=lock, lock=lock, schedule_at=at,
+    )  # fmt: skip
+    if queued is None and at is None:
+        return run_waiting_now(db, lock)
+    return queued
+
+
+def _cancel(db: Session, job: RenderJob, reason: str, actor: Actor = RENDERER) -> None:
+    try:
+        engine.transition(db, RENDER, job.id, "cancel", actor=actor, reason=reason)
+    except TransitionRejected:
+        return
+    job.finished_at = datetime.now(UTC)
+
+
+def request_render(
+    db: Session,
+    project: VideoProject,
+    kind: Kind,
+    *,
+    version: TimelineVersion | None = None,
+    start_now: bool = False,
+) -> tuple[RenderJob, int | None]:
+    """Queue a render of ``version`` (default: the latest cut). Returns (job, queued job id or None)."""
+    version = version or tlm.latest(db, project.id)
+    if version is None:
+        raise tlm.EditError("There is no cut to render yet.")
+    tl = tlm.parse(version.timeline)
+    preset = preset_for(kind, project.render_profile, project.format, tl.canvas.fps)
+    key = f"{project.id}:{version.content_sha256}:{kind}:{preset.key()[:16]}"
+    same = db.scalars(
+        select(RenderJob)
+        .where(RenderJob.idempotency_key.startswith(key))
+        .order_by(RenderJob.created_at.desc(), RenderJob.id.desc())
+    ).all()
+    if same and same[0].state not in REDO:
+        return same[0], None
+    for old in db.scalars(
+        select(RenderJob).where(
+            RenderJob.project_id == project.id, RenderJob.kind == kind, RenderJob.state.in_(ACTIVE)
+        )
+    ):
+        _cancel(db, old, "a newer cut replaced it")
+    job = RenderJob(
+        id=uuid7(),
+        project_id=project.id,
+        channel_id=project.channel_id,
+        timeline_version_id=version.id,
+        kind=kind,
+        state="QUEUED",
+        preset={**preset.dump(), "start_now": start_now},
+        segments_total=max(1, len(tl.video.clips)),
+        segments_done=0,
+        attempt=0,
+        idempotency_key=key if not same else f"{key}:{uuid7().hex[-8:]}",
+    )
+    db.add(job)
+    db.flush()
+    return job, _defer(db, job)
+
+
+def request_proxy(db: Session, project: VideoProject) -> int | None:
+    """After an assembly or an edit: a proxy of the latest cut for the owner's review."""
+    if tlm.latest(db, project.id) is None:
+        return None
+    return request_render(db, project, "PROXY")[1]
+
+
+def start_now(db: Session, job: RenderJob) -> int | None:
+    """The owner does not want to wait for the night window."""
+    job.preset = {**job.preset, "start_now": True}
+    if job.state in ("QUEUED", "WAITING_RESOURCES"):
+        return _defer(db, job)
+    return None
+
+
+def retry(db: Session, job: RenderJob) -> tuple[RenderJob, int | None]:
+    """Render the same version again (after a failure or a cancel), or nudge a waiting one."""
+    if job.state in ("QUEUED", "WAITING_RESOURCES", "RETRYING"):
+        return job, _defer(db, job)
+    project = db.get_one(VideoProject, job.project_id)
+    version = db.get_one(TimelineVersion, job.timeline_version_id)
+    kind: Kind = "FINAL" if job.kind == "FINAL" else "PROXY"
+    return request_render(db, project, kind, version=version, start_now=bool(job.preset.get("start_now")))
+
+
+# ----------------------------------------------------------------------------------- the worker
+def _settings(db: Session) -> SystemSettings | None:
+    return db.get(SystemSettings, 1)
+
+
+def _waiting(db: Session, job: RenderJob, reason: str, until: datetime) -> Outcome:
+    if job.state == "QUEUED":
+        engine.transition(db, RENDER, job.id, "wait_resources", actor=RENDERER, reason=reason)
+    job.error_detail = reason
+    _defer(db, job, until)
+    db.commit()
+    return Outcome("WAITING_RESOURCES", reason)
+
+
+def _must_wait(
+    db: Session, job: RenderJob, project: VideoProject, now: datetime
+) -> tuple[str, datetime] | None:
+    need = int(job.preset.get("ram_mb", 1500))
+    free = tools.available_mb()
+    if free is not None and free < need:
+        return (
+            f"Waiting for free memory: {free} MB free, {need} MB needed. Close other programs.",
+            now + timedelta(seconds=RAM_WAIT_S),
+        )
+    s = _settings(db)
+    night = job.kind == "FINAL" and project.format == "LONG" and not job.preset.get("start_now")
+    if (
+        night
+        and s is not None
+        and not tools.in_window(now, s.night_render_start, s.night_render_end, s.owner_timezone)
+    ):
+        at = tools.next_window_start(now, s.night_render_start, s.owner_timezone)
+        return (
+            f"Waiting for the night render window ({s.night_render_start:%H:%M}–"
+            f"{s.night_render_end:%H:%M}). Press Start now to render at once.",
+            at,
+        )
+    return None
+
+
+def _sources(
+    db: Session, data_dir: Path, tl: tlm.Timeline, channel: Channel
+) -> dict[uuid.UUID, compiler.Source]:
+    problems = tlm.check(db, tl, channel)
+    if problems:
+        p = problems[0]
+        raise tools.RenderError(f"{p.code}: {p.message}")
+    out: dict[uuid.UUID, compiler.Source] = {}
+    for asset_id in compiler.asset_ids(tl):
+        asset = db.get(MediaAsset, asset_id)
+        if asset is None or usable(db, asset) is None:  # no rights record → never into a render
+            raise tools.RenderError(f"RIGHTS_MISSING: file {asset_id} has no rights record.")
+        path = blob_path(data_dir, asset.sha256, asset.mime_type)
+        if not path.exists():
+            raise tools.RenderError(f"ASSET_MISSING: the file of {asset.kind.lower()} {asset_id} is missing.")
+        out[asset_id] = compiler.Source(path, float(asset.duration_s) if asset.duration_s else None)
+    return out
+
+
+def _rights(db: Session, tl: tlm.Timeline, version: TimelineVersion) -> Rights:
+    """The video is TubeForge's work; it is commercial-OK only if every input is."""
+    commercial, credits = True, []
+    for asset_id in sorted(compiler.asset_ids(tl), key=str):
+        asset = db.get_one(MediaAsset, asset_id)
+        r = usable(db, asset)
+        assert r is not None
+        commercial = commercial and r.commercial_use_allowed
+        if r.attribution_required and r.attribution_text:
+            credits.append(r.attribution_text)
+    return Rights(
+        basis="SYSTEM_GENERATED",
+        licence_name="Rendered by TubeForge from the files of this cut (see lineage)",
+        commercial_use_allowed=commercial,
+        attribution_required=bool(credits),
+        attribution_text="; ".join(dict.fromkeys(credits))[:2000] or None,
+        lineage={
+            "timeline_version_id": str(version.id),
+            "timeline_sha256": version.content_sha256,
+            "inputs": sorted(str(a) for a in compiler.asset_ids(tl)),
+        },
+    )
+
+
+def basic_check(t: tools.Ffmpeg, path: Path, expected_s: float, width: int, height: int) -> dict[str, Any]:
+    """Technical check of a rendered file (duration, streams, size); the full QC is A23 (step C)."""
+    info = tools.probe(t, path)
+    video = [s for s in info.get("streams", []) if s.get("codec_type") == "video"]
+    audio = [s for s in info.get("streams", []) if s.get("codec_type") == "audio"]
+    duration = float(info.get("format", {}).get("duration", 0) or 0)
+    return {
+        "duration_s": round(duration, 3),
+        "duration_delta_s": round(duration - expected_s, 3),
+        "streams_ok": len(video) == 1 and len(audio) == 1,
+        "resolution_ok": bool(video) and (video[0].get("width"), video[0].get("height")) == (width, height),
+    }
+
+
+def _proxy_ready(db: Session, job: RenderJob, version: TimelineVersion) -> None:
+    """The proxy of the latest cut is ready: the project goes to the rough-cut review."""
+    project = db.get_one(VideoProject, job.project_id, with_for_update=True, populate_existing=True)
+    latest = tlm.latest(db, project.id)
+    if project.state != "ASSEMBLY" or latest is None or latest.id != version.id:
+        return
+    engine.transition(
+        db,
+        PROJECT,
+        project.id,
+        "cut_ready",
+        actor=ORCH,
+        payload={"timeline_version_id": str(version.id), "proxy_ready": True},
+        idempotency_key=f"cut_ready:{version.id}",
+    )
+    approvals.request(
+        db,
+        subject_type="ROUGH_CUT",
+        subject_id=project.id,
+        subject_sha256=version.content_sha256,
+        channel_id=project.channel_id,
+        actor=ORCH,
+        payload={
+            "version": version.version,
+            "proxy_asset_id": str(job.output_asset_id),
+            "duration_s": float(tlm.parse(version.timeline).duration_s),
+        },
+    )
+
+
+def _failed(db: Session, job: RenderJob, message: str) -> Outcome:
+    """Retry after a pause, twice; then tell the owner."""
+    job.error_class, job.error_detail = "RENDER", message[:1000]
+    if job.state == "RUNNING":  # the failed attempt's later moves were rolled back with it
+        engine.transition(db, RENDER, job.id, "error", actor=RENDERER, reason=message[:200])
+    if job.attempt < len(BACKOFF_S):
+        _defer(db, job, datetime.now(UTC) + timedelta(seconds=BACKOFF_S[job.attempt]))
+        db.commit()
+        return Outcome("RETRYING", message)
+    engine.transition(db, RENDER, job.id, "give_up", actor=RENDERER, reason=message[:200])
+    job.finished_at = datetime.now(UTC)
+    project = db.get_one(VideoProject, job.project_id)
+    what = "The preview of your cut" if job.kind == "PROXY" else "The final video"
+    notify_owners(
+        db,
+        event_type="render.failed",
+        severity="WARNING",
+        title=f"{what} could not be rendered",
+        body=(message[:220] + " — Open the Video Studio and press Render again.")[:300],
+        dedup_key=f"render:{job.id}:failed",
+        link=f"/projects/{project.id}/studio",
+        channel_id=project.channel_id,
+        entity_type="render_job",
+        entity_id=job.id,
+    )
+    if job.kind == "FINAL" and project.state == "RENDERING":
+        with contextlib.suppress(TransitionRejected):
+            engine.transition(db, PROJECT, project.id, "fail", actor=ORCH, reason="render failed")
+    db.commit()
+    return Outcome("FAILED", message)
+
+
+def run_render(
+    db: Session,
+    data_dir: Path,
+    render_id: uuid.UUID,
+    *,
+    runner: tools.Runner = tools.run,
+    now: Callable[[], datetime] = lambda: datetime.now(UTC),
+) -> Outcome:
+    """The ``render.run`` job. Commits as it goes (each finished scene is kept)."""
+    found = db.get(RenderJob, render_id, with_for_update=True, populate_existing=True)
+    if found is None or found.state not in ("QUEUED", "WAITING_RESOURCES", "RETRYING"):
+        return Outcome(found.state if found else "MISSING", "Nothing to do.")
+    job = found
+    if engine.emergency_stop_active(db):
+        db.rollback()
+        return Outcome("STOPPED", "Emergency Stop is on; the render waits until it is cleared.")
+    project = db.get_one(VideoProject, job.project_id)
+    if job.state == "RETRYING":
+        try:
+            engine.transition(db, RENDER, job.id, "backoff_elapsed", actor=RENDERER)
+        except TransitionRejected:
+            engine.transition(db, RENDER, job.id, "give_up", actor=RENDERER)
+            db.commit()
+            return Outcome("FAILED", job.error_detail or "The render failed.")
+        job.attempt += 1
+    wait = _must_wait(db, job, project, now())
+    if wait is not None:
+        return _waiting(db, job, *wait)
+    if job.state == "WAITING_RESOURCES":
+        engine.transition(db, RENDER, job.id, "resources_ok", actor=RENDERER)
+    version = db.get_one(TimelineVersion, job.timeline_version_id)
+    tl = tlm.parse(version.timeline)
+    channel = db.get_one(Channel, project.channel_id)
+    engine.transition(db, RENDER, job.id, "start", actor=RENDERER)
+    job.started_at, job.error_detail, job.segments_done = now(), None, 0
+    job.segments_total = max(1, len(compiler.plan_segments(tl, int(job.preset["fps"]))))
+    db.commit()
+
+    work = (
+        data_dir
+        / "work"
+        / "render"
+        / f"{project.id}"
+        / f"{version.content_sha256[:16]}_{job.kind.lower()}_{job.preset['width']}"
+    )
+    out = work / "output.mp4"
+    try:
+        t = tools.require()
+        sources = _sources(db, data_dir, tl, channel)
+        preset = preset_for(job.kind, project.render_profile, project.format, tl.canvas.fps)  # type: ignore[arg-type]
+
+        def step(done: int, total: int) -> None:
+            db.refresh(job)
+            if job.state != "CANCELLED" and engine.emergency_stop_active(db):
+                _cancel(db, job, "Emergency Stop")  # finished scenes are kept: a retry resumes there
+                db.commit()
+            if job.state == "CANCELLED":
+                raise CancelledError
+            job.segments_done, job.segments_total = done, total
+            db.commit()
+            progress.report(min(90, 5 + int(80 * done / max(1, total))), f"Scene {done} of {total} rendered")
+
+        progress.report(5, "Preparing the pictures")
+        result = compiler.render(
+            tl, sources, channel_brand(db, channel), preset, t, work, out, run=runner, progress=step
+        )
+        db.refresh(job, with_for_update=True)
+        if job.state == "CANCELLED":
+            raise CancelledError
+        engine.transition(db, RENDER, job.id, "segment_done", actor=RENDERER)
+        engine.transition(db, RENDER, job.id, "concatenate", actor=RENDERER)
+        progress.report(92, "Checking the file")
+        check = {**basic_check(t, out, tl.duration_s, preset.width, preset.height), **result.loudness}
+        engine.transition(db, RENDER, job.id, "concatenated", actor=RENDERER)
+        asset = add_asset(
+            db,
+            data_dir,
+            out,
+            mime_type="video/mp4",
+            kind=f"RENDER_{job.kind}",
+            origin="RENDER",
+            rights=_rights(db, tl, version),
+            created_by=("SYSTEM", "renderer"),
+            channel_id=project.channel_id,
+            project_id=project.id,
+            width=preset.width,
+            height=preset.height,
+            duration_s=result.duration_s,
+            retention_class="INTERMEDIATE" if job.kind == "PROXY" else "MASTER",
+        )
+        job.output_asset_id, job.qc_report = asset.id, check
+        if job.kind == "PROXY":
+            engine.transition(db, RENDER, job.id, "proxy_ok", actor=RENDERER, payload={"qc": check})
+            job.finished_at = now()
+            _proxy_ready(db, job, version)
+        db.commit()
+    except CancelledError:
+        db.rollback()
+        return Outcome("CANCELLED", "The render was cancelled.")
+    except (tools.RenderError, OSError, TransitionRejected) as exc:
+        db.rollback()
+        job = db.get_one(RenderJob, render_id, with_for_update=True, populate_existing=True)
+        return _failed(db, job, str(exc))
+    if job.kind == "PROXY":
+        shutil.rmtree(work, ignore_errors=True)  # a proxy is cheap to make again
+        return Outcome("SUCCEEDED", f"Preview ready ({result.duration_s:.1f} s)")
+    shutil.rmtree(work, ignore_errors=True)
+    return Outcome(
+        "QC_CHECK", f"Final video rendered ({result.duration_s:.1f} s); waiting for the quality check"
+    )

@@ -35,6 +35,7 @@ from tubeforge.audit import Actor, record
 from tubeforge.content import craft, scripts, value_add
 from tubeforge.db.ids import uuid7
 from tubeforge.db.models import (
+    ApprovalRequest,
     FactCheckClaim,
     OwnerValueAdd,
     ResearchBrief,
@@ -45,7 +46,7 @@ from tubeforge.db.models import (
     WorkflowTransition,
 )
 from tubeforge.db.repository import VersionConflictError, update_versioned
-from tubeforge.orchestrator import engine
+from tubeforge.orchestrator import approvals, engine
 from tubeforge.orchestrator.engine import TransitionRejected
 from tubeforge.orchestrator.guards import GUARDS, GuardContext
 from tubeforge.orchestrator.machines import MACHINES
@@ -72,7 +73,7 @@ Command = Literal[
     "start", "retry-research", "retry-script", "retry-storyboard", "retry-visuals", "retry-voice", "retry-assembly", "finish-narration", "reopen-script", "approve-research", "request-research-changes", "approve-script", "request-script-changes",
     "approve-cut", "request-cut-changes", "retry", "pause", "resume", "cancel", "choose-fix-path",
 ]  # fmt: skip
-LATER = {"approve-cut", "request-cut-changes", "choose-fix-path"}
+LATER = {"choose-fix-path"}
 # Which command the owner can use in which state (the engine still decides).
 COMMANDS_BY_STATE: dict[str, list[str]] = {
     "IDEA": ["start", "cancel"],
@@ -84,6 +85,8 @@ COMMANDS_BY_STATE: dict[str, list[str]] = {
     "ASSET_GENERATION": ["retry-visuals", "pause", "cancel"],
     "VOICEOVER": ["finish-narration", "retry-voice", "pause", "cancel"],
     "ASSEMBLY": ["retry-assembly", "pause", "cancel"],
+    "ROUGH_CUT_REVIEW": ["approve-cut", "request-cut-changes", "pause", "cancel"],
+    "RENDERING": ["pause", "cancel"],
     "PAUSED": ["resume", "cancel"],
     "FAILED": ["retry", "cancel"],
 }
@@ -430,6 +433,12 @@ def project_out(db: Session, row: VideoProject) -> ProjectOut:
 
 
 def _queue(db: Session, state: str, project: VideoProject, instruction: str = "") -> list[int]:
+    if state == "RENDERING":  # the final video of the approved cut (Phase 9 step B)
+        from tubeforge_agents.rendering import request_render
+
+        # the cut cannot change after approval (edits are only possible before), so it is the latest
+        final = request_render(db, project, "FINAL")[1]
+        return [final] if final is not None else []
     if state not in JOB_FOR_STATE:
         return []
     name, queue = JOB_FOR_STATE[state]
@@ -696,6 +705,10 @@ def project_command(
         payload.update(facts(db, project))
     elif cmd == "request-script-changes":
         event, instruction = "request_changes", (body.note or "")
+    elif cmd == "approve-cut":
+        event, payload["timeline_sha256"] = "approve_cut", _approve_cut(db, project, p, body.note)
+    elif cmd == "request-cut-changes":
+        event = "request_changes"
     else:
         event = cmd  # pause, resume, cancel, retry (universal events)
     try:
@@ -730,6 +743,36 @@ def project_command(
     idem.store(status, out.model_dump(mode="json"))
     db.commit()
     return out
+
+
+def _approve_cut(db: Session, project: VideoProject, p: Any, note: str | None) -> str:
+    """Record the owner's approval of exactly the latest cut (its SHA-256) before ``approve_cut``."""
+    from tubeforge.content import timeline as tlm
+
+    if project.state != "ROUGH_CUT_REVIEW":
+        raise ProblemError(409, "INVALID_TRANSITION", "Not now", "There is no cut waiting for your review.")
+    cut = tlm.latest(db, project.id)
+    if cut is None:
+        raise ProblemError(409, "NO_TIMELINE", "No cut yet", "Assemble the video first.")
+    row = approvals.request(
+        db, subject_type="ROUGH_CUT", subject_id=project.id, subject_sha256=cut.content_sha256,
+        channel_id=project.channel_id, actor=ORCH, payload={"version": cut.version},
+    ) if not _cut_approval(db, project.id, cut.content_sha256) else None  # fmt: skip
+    if row is not None:
+        approvals.decide(
+            db, row.id, "APPROVE", actor=p.actor, actor_user_id=p.user.id, subject_sha256=cut.content_sha256,
+            comment=note,
+        )  # fmt: skip
+    return cut.content_sha256
+
+
+def _cut_approval(db: Session, project_id: uuid.UUID, sha: str) -> bool:
+    return db.scalar(
+        select(ApprovalRequest.id).where(
+            ApprovalRequest.subject_type == "ROUGH_CUT", ApprovalRequest.subject_id == project_id,
+            ApprovalRequest.state == "APPROVED", ApprovalRequest.subject_sha256 == sha,
+        )
+    ) is not None  # fmt: skip
 
 
 @router.get("/projects/{project_id}/timeline-history", response_model=list[TransitionOut])

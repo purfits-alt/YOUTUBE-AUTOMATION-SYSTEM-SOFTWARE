@@ -267,6 +267,18 @@ def relayout(tl: Timeline) -> Timeline:
             )
         t = _r(start + clip.duration_s)
     total = _r(t)
+    # On-screen text ends 0.2 s before the next scene starts to come in (never over another scene).
+    next_start = {
+        v.scene_id: (video[i + 1].start_s if i + 1 < len(video) else total) for i, v in enumerate(video)
+    }
+
+    def _fit(g: GraphicClip) -> GraphicClip:
+        if g.scene_id not in next_start:
+            return g
+        room = next_start[g.scene_id] - 0.2 - g.start_s
+        return g.model_copy(update={"duration_s": _r(max(0.5, min(g.duration_s, room)))})
+
+    overlay = [_fit(g) for g in overlay]
     music = [
         m.model_copy(update={"start_s": 0.0, "duration_s": total, "fade_out_s": min(m.fade_out_s, total / 4)})
         for m in tl.music.clips

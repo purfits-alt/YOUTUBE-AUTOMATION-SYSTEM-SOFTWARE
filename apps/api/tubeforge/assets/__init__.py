@@ -9,6 +9,7 @@ render (CLAUDE.md): :func:`usable` is the one check renders and downloads use.
 from __future__ import annotations
 
 import hashlib
+import shutil
 import uuid
 from dataclasses import dataclass, field
 from decimal import Decimal
@@ -72,10 +73,30 @@ def write_blob(data_dir: Path, data: bytes, mime_type: str) -> tuple[str, Path]:
     return sha, path
 
 
+def store_file(data_dir: Path, src: Path, mime_type: str) -> tuple[str, Path, int]:
+    """Move a finished file (a render) into the store by content, hashing it in chunks so a large
+    video is never read into memory. Returns (sha256, path, size)."""
+    digest = hashlib.sha256()
+    with src.open("rb") as fh:
+        for chunk in iter(lambda: fh.read(1 << 20), b""):
+            digest.update(chunk)
+    sha = digest.hexdigest()
+    path = blob_path(data_dir, sha, mime_type)
+    size = src.stat().st_size
+    if path.exists():
+        src.unlink()
+    else:
+        path.parent.mkdir(parents=True, exist_ok=True)
+        tmp = path.with_suffix(path.suffix + f".{uuid.uuid4().hex}.tmp")
+        shutil.move(str(src), tmp)
+        tmp.replace(path)
+    return sha, path, size
+
+
 def add_asset(
     db: Session,
     data_dir: Path,
-    data: bytes,
+    data: bytes | Path,
     *,
     mime_type: str,
     kind: str,
@@ -89,17 +110,23 @@ def add_asset(
     duration_s: float | None = None,
     retention_class: str = "MASTER",
 ) -> MediaAsset:
-    """Store the file and add its asset and rights rows (flushed, not committed)."""
+    """Store the file and add its asset and rights rows (flushed, not committed).
+
+    ``data`` is the file's bytes, or the path of a finished file that is moved into the store."""
     if mime_type not in EXTENSIONS:
         raise ValueError(f"unsupported file type {mime_type}")
-    sha, _ = write_blob(data_dir, data, mime_type)
+    if isinstance(data, Path):
+        sha, _, size = store_file(data_dir, data, mime_type)
+    else:
+        sha, _ = write_blob(data_dir, data, mime_type)
+        size = len(data)
     asset = MediaAsset(
         id=uuid7(),
         channel_id=channel_id,
         project_id=project_id,
         kind=kind,
         mime_type=mime_type,
-        size_bytes=len(data),
+        size_bytes=size,
         sha256=sha,
         width=width,
         duration_s=Decimal(str(round(duration_s, 3))) if duration_s is not None else None,

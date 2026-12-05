@@ -494,6 +494,16 @@ def _segments(ctx: GuardContext) -> str | None:
     return None if job.segments_done >= job.segments_total else "Segments are still rendering."
 
 
+@guard("proxy_checked", "qc")
+def _proxy_checked(ctx: GuardContext) -> str | None:
+    job, qc = ctx.entity, _p(ctx, "qc") or {}
+    if job.kind != "PROXY":
+        return "Only a preview skips the full quality check."
+    if not (qc.get("streams_ok") and qc.get("resolution_ok")):
+        return "The preview file is incomplete."
+    return None if abs(float(qc.get("duration_delta_s", 99))) <= 0.1 else "The preview has the wrong length."
+
+
 @guard("render_attempts_left")
 def _attempts(ctx: GuardContext) -> str | None:
     return None if ctx.entity.attempt < 2 else "The render failed twice."

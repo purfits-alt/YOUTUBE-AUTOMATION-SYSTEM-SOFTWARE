@@ -85,8 +85,12 @@ def defer_in_transaction(
     args: dict[str, Any],
     queueing_lock: str | None = None,
     lock: str | None = None,
+    schedule_at: Any = None,
 ) -> int | None:
     """Create a Procrastinate job in the caller's SQLAlchemy transaction (transactional outbox).
+
+    ``schedule_at`` (an aware datetime) makes the job wait until then (a render waiting for RAM or
+    the night window, Phase 9).
 
     The job only becomes visible to workers when the caller commits, so a request that fails after
     this call leaves no orphan job. Returns None when ``queueing_lock`` already has a waiting job.
@@ -98,7 +102,7 @@ def defer_in_transaction(
 
     stmt = text(
         "SELECT unnest(procrastinate_defer_jobs_v1(ARRAY[ROW(:queue, :task, 0, :lock, :qlock,"
-        " CAST(:args AS jsonb), NULL)::procrastinate_job_to_defer_v1])) AS id"
+        " CAST(:args AS jsonb), CAST(:at AS timestamptz))::procrastinate_job_to_defer_v1])) AS id"
     )
     params = {
         "queue": queue,
@@ -106,6 +110,7 @@ def defer_in_transaction(
         "lock": lock,
         "qlock": queueing_lock,
         "args": json.dumps(args),
+        "at": schedule_at,
     }
     try:
         with db.begin_nested():
@@ -116,3 +121,18 @@ def defer_in_transaction(
 
     progress.queued(db, name, args)
     return int(job_id)
+
+
+def run_waiting_now(db: Any, queueing_lock: str) -> int | None:
+    """A job that waits (``todo``, maybe scheduled for later) under ``queueing_lock`` runs now instead.
+    Returns its id, or None when no job is waiting."""
+    from sqlalchemy import text
+
+    job_id = db.execute(
+        text(
+            "UPDATE procrastinate_jobs SET scheduled_at = NULL WHERE queueing_lock = :q AND status = 'todo'"
+            " RETURNING id"
+        ),
+        {"q": queueing_lock},
+    ).scalar()
+    return int(job_id) if job_id is not None else None
