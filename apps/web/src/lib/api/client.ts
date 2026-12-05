@@ -183,3 +183,9 @@ export type StockSearchOut = Schemas["StockSearchOut"];
 export type StockItemOut = Schemas["StockItemOut"];
 export type RecordingSessionOut = Schemas["RecordingSessionOut"];
 export type StyleOut = Schemas["StyleOut"];
+// Phase 9 step D
+export type TimelineOut = Schemas["TimelineOut"];
+export type TimelineSceneOut = Schemas["TimelineSceneOut"];
+export type RenderOut = Schemas["RenderOut"];
+export type QualityOut = Schemas["QualityOut"];
+export type FindingOut = Schemas["tubeforge__api__v1__renders__FindingOut"];

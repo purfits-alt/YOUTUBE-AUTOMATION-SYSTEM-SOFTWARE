@@ -1495,8 +1495,47 @@ Both are done (see below). Decision: an existing channel takes a blueprint by **
 - FFmpeg error messages now keep the last 10 lines, which is how the cause was found.
 
 **Still to come:**
-- the owner's override of a WARNING (reason ≥ 20 characters) in the Video Studio (step D);
+- ~~the owner's override of a WARNING (reason ≥ 20 characters) in the Video Studio (step D)~~ built in step D;
 - caption and per-narration sync checks (Phase 10).
+
+Free-tier check: introduces no paid dependency ✔.
+
+**Step D — built 2026-12-05.** (Owner: "go ahead with step D".)
+
+**Plan:**
+1. Backend for the owner's choices after a failed final: accept the warnings, or go back to the cut.
+2. The Video Studio page (13) on the real API.
+3. The Render Manager page (19) on the real API.
+4. Tests, then docs.
+
+**Built:**
+- **Accept the warnings** (`POST /renders/{id}/override`, `rendering.override_quality`):
+  - owner only, a reason of 20–1000 characters, and re-authentication;
+  - only for the newest final, and only when no finding is CRITICAL;
+  - writes `audit_overrides` and the audit log, then the project moves to packaging.
+  - The `qc_passed` guard checks the override itself: it must exist, belong to this project's quality report, have no critical finding and a long enough reason.
+- **Back to the cut** (`choose-fix-path` with target `cut`, `rendering.fix_cut`):
+  - new owner edge `RENDERING → ASSEMBLY` (`fix_cut`);
+  - works from a failed final (the project is resumed first) and while the final renders;
+  - cancels the running final and renders a preview of the cut. If that preview already exists it is reused, and the project goes straight to the cut review.
+- **API:** each render now includes its quality report (findings, score, overrides, whether you can accept it and why not), the project title and the video link. New `GET /renders/{id}`. The project commands list `choose-fix-path` for `RENDERING` and for a failed final.
+- **Video Studio** (`apps/web/src/pages/content/StudioPage.tsx`, `RenderCard.tsx`):
+  - a hint for each state;
+  - the final video and the preview with players, progress, Start now / Cancel / Render again, and the quality report;
+  - per scene: transition, picture motion and on-screen text (a saved change makes a new cut and a new preview);
+  - *Tell the editor what to change* (A17);
+  - Approve the cut, Ask for changes, Render the final again, Back to the cut.
+- **Render Manager** (`RendersPage.tsx`): every preview and final, with its project, progress, player and report; a filter for running or waiting renders.
+
+**Tests:**
+- 3 new integration tests:
+  - accept warnings: a short reason → 400; no re-auth → 403; then 200 → packaging; a second override → 409;
+  - back to the cut after a failed final: the preview is reused and the project is back in the cut review;
+  - critical findings can never be accepted.
+- 4 new web tests: Studio edits, instruction and approval; accept warnings with a reason; back to the cut; Render Manager Start now and the filter.
+- Browser tests: Studio and Renders are now checked as real pages (sample cut and renders as fixtures). The visual baselines move to Thumbnails and Uploads, which are still on sample data.
+
+**Not built yet:** the multi-track timeline view and clip inspector, and *Edit with…* (step E).
 
 Free-tier check: introduces no paid dependency ✔.
 

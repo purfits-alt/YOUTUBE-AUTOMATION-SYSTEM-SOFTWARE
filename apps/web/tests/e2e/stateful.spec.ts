@@ -35,7 +35,7 @@ test("Emergency Stop: two clicks to stop, broadcast to other tabs, clearing asks
   // 403 = the API asking for step-up re-authentication before clearing (expected).
   const problems = watchConsole(page, [403]);
   const other = await context.newPage();
-  await other.goto("/renders");
+  await other.goto("/uploads");
   await expect(other.getByTestId("state-success")).toBeVisible();
 
   await page.goto("/approvals");

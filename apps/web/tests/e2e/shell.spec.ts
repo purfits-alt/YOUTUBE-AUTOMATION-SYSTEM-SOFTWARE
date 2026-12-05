@@ -22,7 +22,7 @@ test("global search with Ctrl+K navigates", async ({ page }) => {
 });
 
 test("scenario switcher changes the state of the current page", async ({ page }) => {
-  await page.goto("/renders");
+  await page.goto("/uploads");
   await expect(page.getByTestId("state-success")).toBeVisible();
   await page.getByTestId("scenario-switcher").selectOption("error");
   await expect(page.getByTestId("state-error")).toBeVisible();

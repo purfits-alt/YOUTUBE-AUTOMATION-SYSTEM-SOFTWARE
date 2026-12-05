@@ -372,7 +372,8 @@ Legend: **Perm** = permission code (OAUTH_SECURITY §3) · 🔁 = `Idempotency-K
 | POST | `/projects/{id}/timeline/assemble` 🔁⚙ | auto-assemble from storyboard + narration | `content.edit` |
 | POST | `/projects/{id}/renders` 🔁⚙ | `{kind: PROXY\|FINAL, timeline_version_id}` | `render.run` |
 | GET | `/renders` · `/renders/{id}` | Page[RenderJobOut] (filter state, kind, channel) incl. QC report | `content.view` |
-| POST | `/renders/{id}/commands/{cmd}` 🔁 | `cancel, retry` | `render.run` |
+| POST | `/renders/{id}/commands/{cmd}` 🔁 | `cancel, retry, start-now` | `render.run` |
+| POST | `/renders/{id}/override` 🔁🔒 | `{reason}` (20–1000 characters; re-auth) → RenderOut. Accepts the WARNING findings of the newest final's quality report (Phase 9 step D) | `content.approve` |
 | GET | `/projects/{id}/captions` | tracks | `content.view` |
 | POST | `/projects/{id}/captions/generate` 🔁⚙ | `{languages[]}` | `content.edit` |
 | PUT | `/captions/{id}` | edited SRT/VTT text → new asset, `OWNER_EDITED`, `owner_reviewed=true` | `content.edit` |

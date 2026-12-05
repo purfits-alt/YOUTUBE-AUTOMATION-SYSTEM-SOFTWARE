@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
-import { narrationMock, storyboardMock } from "../../src/mocks/contentApi";
+import { narrationMock, storyboardMock, timelineMock } from "../../src/mocks/contentApi";
 import { SUCCESS_FIXTURES } from "./fixtures";
 import { SEED_FILE } from "./global-setup";
 import en from "../../src/i18n/en.json" with { type: "json" };
@@ -18,7 +18,7 @@ export function seed(): { channelId: string } {
 }
 
 /** Real pages whose main endpoint returns a plain array (not a cursor page). */
-const ARRAY_PAGES = new Set(["agents", "usage", "discovery", "trends", "lookup", "script"]);
+const ARRAY_PAGES = new Set(["agents", "usage", "discovery", "trends", "lookup", "script", "renders"]);
 
 /** Real pages whose main endpoint returns an object of its own shape. */
 const EMPTY_BODIES: Record<string, unknown> = {
@@ -38,6 +38,7 @@ const EMPTY_BODIES: Record<string, unknown> = {
     total_duration_s: 0,
   },
   voice: { ...narrationMock("p-101"), scenes: [], missing: 0, total_s: 0 },
+  studio: { ...timelineMock("p-101"), project_state: "ASSEMBLY", editable: false, current: null, scenes: [] },
 };
 
 /** Pages with no empty state (FRONTEND_SPECIFICATION: "Empty state: N/A" / steps always exist). */
