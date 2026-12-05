@@ -73,7 +73,7 @@ Command = Literal[
     "start", "retry-research", "retry-script", "retry-storyboard", "retry-visuals", "retry-voice", "retry-assembly", "finish-narration", "reopen-script", "approve-research", "request-research-changes", "approve-script", "request-script-changes",
     "approve-cut", "request-cut-changes", "retry", "pause", "resume", "cancel", "choose-fix-path",
 ]  # fmt: skip
-LATER = {"choose-fix-path"}
+LATER: set[str] = set()
 # Which command the owner can use in which state (the engine still decides).
 COMMANDS_BY_STATE: dict[str, list[str]] = {
     "IDEA": ["start", "cancel"],
@@ -86,7 +86,7 @@ COMMANDS_BY_STATE: dict[str, list[str]] = {
     "VOICEOVER": ["finish-narration", "retry-voice", "pause", "cancel"],
     "ASSEMBLY": ["retry-assembly", "pause", "cancel"],
     "ROUGH_CUT_REVIEW": ["approve-cut", "request-cut-changes", "pause", "cancel"],
-    "RENDERING": ["pause", "cancel"],
+    "RENDERING": ["choose-fix-path", "pause", "cancel"],
     "PAUSED": ["resume", "cancel"],
     "FAILED": ["retry", "cancel"],
 }
@@ -170,6 +170,9 @@ class ProjectPatch(BaseModel):
 class CommandIn(BaseModel):
     note: Annotated[Text, Field(max_length=1000)] | None = None
     override_reason: Annotated[Text, Field(max_length=1000)] | None = None
+    target: Literal["cut"] | None = Field(
+        default=None, description="choose-fix-path: where to fix the video (Phase 9: the cut)."
+    )
 
 
 class CommandOut(BaseModel):
@@ -427,6 +430,8 @@ def project_out(db: Session, row: VideoProject) -> ProjectOut:
     commands = COMMANDS_BY_STATE.get(
         row.state, ["cancel"] if row.state not in ("ARCHIVED", "CANCELLED") else []
     )
+    if row.state == "FAILED" and row.resume_to_state == "RENDERING":
+        commands = ["retry", "choose-fix-path", "cancel"]  # the final failed: render again or edit the cut
     return ProjectOut(
         **data, allowed_commands=commands, checks=_checks(db, row), progress=project_progress(db, row)
     )
@@ -638,6 +643,8 @@ def project_command(
     idem = Idempotency(db, request, p.user.id, {"cmd": cmd, **body.model_dump(mode="json")})
     if (replayed := idem.replay()) is not None:
         return replayed
+    if cmd == "choose-fix-path":
+        return _fix_path(db, project_id, request, response, p, idem)
     project = _project(db, project_id, lock=True)
     if cmd in RETRY:
         # The job found too little, was refused or stopped: run it again. No state change: the
@@ -741,6 +748,32 @@ def project_command(
     status = 202 if jobs else 200
     response.status_code = status
     idem.store(status, out.model_dump(mode="json"))
+    db.commit()
+    return out
+
+
+def _fix_path(
+    db: Session, project_id: uuid.UUID, request: Request, response: Response, p: Any, idem: Idempotency
+) -> CommandOut:
+    """After a failed final: back to editing the cut (a new preview is made; you approve it again)."""
+    from tubeforge_agents.rendering import NotAllowedError, fix_cut
+
+    project = _project(db, project_id, lock=True)
+    before = project.state
+    try:
+        proxy = fix_cut(db, project, actor=p.actor)
+    except NotAllowedError as exc:
+        db.rollback()
+        raise ProblemError(409, "INVALID_TRANSITION", "Not now", str(exc)) from exc
+    except TransitionRejected as exc:
+        db.rollback()
+        raise rejected(exc) from exc
+    db.flush()
+    db.refresh(project)
+    _audit(request, db, p, "project.choose-fix-path", project, from_state=before, to_state=project.state)
+    out = CommandOut(project=project_out(db, project), transition_id=None, job_ids=[proxy] if proxy else [])
+    response.status_code = 202 if proxy else 200
+    idem.store(response.status_code, out.model_dump(mode="json"))
     db.commit()
     return out
 
