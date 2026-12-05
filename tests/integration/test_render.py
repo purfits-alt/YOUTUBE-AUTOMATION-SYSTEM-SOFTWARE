@@ -19,7 +19,7 @@ from tubeforge_agents.narration import text_sha
 from tubeforge_auditors import a23_quality
 from tubeforge_media.render import loudness, tools
 
-from tests.integration.conftest import Env, login
+from tests.integration.conftest import OWNER_PASSWORD, Env, login
 from tests.integration.test_storyboard_api import jobs, project_with_storyboard
 from tubeforge.assets import Rights, add_asset
 from tubeforge.content import timeline as tlm
@@ -28,6 +28,7 @@ from tubeforge.db.models import (
     AgentRun,
     ApprovalRequest,
     AssetRights,
+    AuditOverride,
     AuditReport,
     MediaAsset,
     NarrationSegment,
@@ -526,3 +527,96 @@ def test_emergency_stop_stops_a_running_render_and_a_retry_resumes(
     assert run(env, db, data_dir, again.id, runner=stop_after_first).state == "SUCCEEDED"
     assert rendered == ["seg_00000.mp4", "seg_00001.mp4", "seg_00002.mp4"]  # scene 1 was not rendered again
     assert db.get_one(VideoProject, project.id).state == "ROUGH_CUT_REVIEW"
+
+
+def failed_with_a_warning(
+    api: tuple[TestClient, dict[str, str]], db: Session, env: Env, tmp: Path
+) -> tuple[VideoProject, RenderJob]:
+    """A final that failed A23 with a WARNING only (the wrong picture size): the project FAILED."""
+    data_dir, project, final = final_rendered(api, db, env, tmp)
+    final.preset = {**final.preset, "width": 1920, "height": 1080}  # expected size ≠ the file's
+    db.commit()
+    assert a23_quality.run_quality_check(db, data_dir, final.id).state == "QC_FAILED"
+    assert rendering.after_quality_check(db, final.id).state == "FAILED"
+    db.expire_all()
+    return db.get_one(VideoProject, project.id), db.get_one(RenderJob, final.id)
+
+
+def test_the_owner_can_accept_warnings_with_a_reason(
+    api: tuple[TestClient, dict[str, str]], db: Session, env: Env, tmp_path: Path
+) -> None:
+    client, h = api
+    project, final = failed_with_a_warning(api, db, env, tmp_path)
+    assert project.state == "FAILED"
+    view = client.get(f"/api/v1/projects/{project.id}", headers=h).json()
+    assert view["allowed_commands"] == ["retry", "choose-fix-path", "cancel"]
+    got = client.get(f"/api/v1/renders/{final.id}", headers=h).json()
+    q = got["quality"]
+    assert got["state"] == "QC_FAILED" and got["video_url"].endswith("/download") and got["project_title"]
+    assert (
+        q["result"] == "WARNING" and not q["critical"] and q["can_override"] and q["override_blocked"] is None
+    )
+    assert "RESOLUTION_WRONG" in {f["code"] for f in q["findings"]}
+
+    url = f"/api/v1/renders/{final.id}/override"
+    short = client.post(url, json={"reason": "fine"}, headers={**h, "Idempotency-Key": str(uuid.uuid4())})
+    assert short.status_code == 400  # AUDIT_AND_POLICY_SPEC §6: reason < 20 → 400
+    reason = "The size is what I want for this test video."
+    no_reauth = client.post(url, json={"reason": reason}, headers={**h, "Idempotency-Key": str(uuid.uuid4())})
+    assert no_reauth.status_code == 403 and no_reauth.json()["code"] == "REAUTH_REQUIRED"
+    assert client.post("/api/v1/auth/reauth", json={"password": OWNER_PASSWORD}, headers=h).status_code == 204
+    ok = client.post(url, json={"reason": reason}, headers={**h, "Idempotency-Key": str(uuid.uuid4())})
+    assert ok.status_code == 200, ok.text
+    body = ok.json()
+    assert body["quality"]["overrides"][0]["reason"] == reason and not body["quality"]["can_override"]
+    db.expire_all()
+    assert db.get_one(VideoProject, project.id).state == "PACKAGING"
+    (row,) = db.scalars(select(AuditOverride))
+    assert row.audit_report_id == uuid.UUID(body["quality"]["report_id"])
+    again = client.post(url, json={"reason": reason}, headers={**h, "Idempotency-Key": str(uuid.uuid4())})
+    assert again.status_code == 409 and again.json()["code"] == "NOT_OVERRIDABLE"
+
+
+def test_after_a_failed_final_the_owner_can_go_back_to_the_cut(
+    api: tuple[TestClient, dict[str, str]], db: Session, env: Env, tmp_path: Path
+) -> None:
+    client, h = api
+    project, _final = failed_with_a_warning(api, db, env, tmp_path)
+    r = client.post(
+        f"/api/v1/projects/{project.id}/commands/choose-fix-path",
+        json={"target": "cut"},
+        headers={**h, "Idempotency-Key": str(uuid.uuid4())},
+    )
+    assert r.status_code == 200, r.text
+    # The cut did not change, so its preview is reused: straight back to the review, where the owner
+    # can edit the cut (back to assembly with a new preview) or approve it again.
+    assert r.json()["project"]["state"] == "ROUGH_CUT_REVIEW"
+    assert r.json()["project"]["allowed_commands"][:2] == ["approve-cut", "request-cut-changes"]
+    assert len(renders(db, project.id, "PROXY")) == 1
+    (final,) = renders(db, project.id, "FINAL")
+    assert final.state == "QC_FAILED"
+
+
+def test_critical_findings_can_never_be_accepted(
+    api: tuple[TestClient, dict[str, str]], db: Session, env: Env, tmp_path: Path
+) -> None:
+    client, h = api
+    data_dir, project, final = final_rendered(api, db, env, tmp_path)
+    final.preset = {**final.preset, "lufs": -20.0}
+    db.commit()
+    file = db.get_one(MediaAsset, final.output_asset_id)
+    path = data_dir / "media" / "blobs" / "sha256" / file.sha256[:2] / file.sha256[2:4] / f"{file.sha256}.mp4"
+    path.write_bytes(b"broken")
+    assert a23_quality.run_quality_check(db, data_dir, final.id).state == "QC_FAILED"
+    rendering.after_quality_check(db, final.id)
+    got = client.get(f"/api/v1/renders/{final.id}", headers=h).json()["quality"]
+    assert got["critical"] and not got["can_override"] and got["override_blocked"]
+    assert client.post("/api/v1/auth/reauth", json={"password": OWNER_PASSWORD}, headers=h).status_code == 204
+    r = client.post(
+        f"/api/v1/renders/{final.id}/override",
+        json={"reason": "I really want to publish this broken file."},
+        headers={**h, "Idempotency-Key": str(uuid.uuid4())},
+    )
+    assert r.status_code == 409 and r.json()["code"] == "NOT_OVERRIDABLE"
+    db.expire_all()
+    assert db.get_one(VideoProject, project.id).state == "FAILED"

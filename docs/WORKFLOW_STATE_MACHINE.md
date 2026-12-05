@@ -107,6 +107,7 @@ stateDiagram-v2
     RENDERING --> PACKAGING : final render + QC report OK
     RENDERING --> RENDERING : QC failed, sound fixable – re-render, max 2
     RENDERING --> ASSEMBLY : caption track missing (Phase 10)
+    RENDERING --> ROUGH_CUT_REVIEW : OWNER goes back to the cut (via ASSEMBLY, preview reused)
     PACKAGING --> QC_AUDIT : thumbnails ≥3, SEO package, captions, AI-disclosure assessment done
     QC_AUDIT --> BLOCKED : any critical audit failure
     QC_AUDIT --> READY_FOR_APPROVAL : all audits ≥ thresholds
@@ -158,6 +159,11 @@ Universal: any non-terminal state → `PAUSED` | `CANCELLED` | `FAILED`.
 Loudness out of range (re-normalise), a small A/V drift (re-mux), or a missing caption track. After two loops the project goes to `FAILED` and the owner is notified.
 
 **As built (Phase 9 step C, ADR-0039):** the loudness, true-peak and A/V-drift fixes do not go back to `ASSEMBLY`. The cut is unchanged, so sending it back would only ask the owner to approve the same cut again. The project stays in `RENDERING`: the render job is `QC_FAILED`, and a new final render of the same cut with `fix` is queued (at most 2 per cut). The `qc_failed_fixable` edge stays reserved for the missing-caption-track fix (A20, Phase 10). Any other failed check → project `fail` and a `render.qc_failed` notification; a passed check → `render_ok` (guard `qc_passed`) → `PACKAGING` and a `render.ready` notification.
+
+**As built (Phase 9 step D):** after a failed final the owner has three ways on, all in the Video Studio:
+- **Accept the warnings** (`POST /renders/{id}/override`): owner only, a reason of at least 20 characters, re-authentication. It is refused when any finding is CRITICAL or the render is not the newest final of the project. One `audit_overrides` row is written. A `FAILED` project is first resumed with `retry`; then `render_ok` runs with `qc.override_id`. The `qc_passed` guard accepts an override only when it exists, belongs to a QUALITY report of this project, has no critical finding and its reason is long enough.
+- **Render the final again** (`retry`): back to `RENDERING`, which queues a new final.
+- **Back to the cut** (`choose-fix-path` with `{target: "cut"}`): from `FAILED` the project is resumed with `retry`; then active final renders are cancelled and the new owner edge `RENDERING → ASSEMBLY` (`fix_cut`) is taken. A proxy of the current cut is queued, or the finished one is reused, which takes the project on to `ROUGH_CUT_REVIEW` straight away. The cut must then be approved again. `choose-fix-path` is also offered while the final renders.
 
 ## 4. Render Job
 

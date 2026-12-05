@@ -670,3 +670,92 @@ describe("Background music (Phase 8 step D)", () => {
     });
   });
 });
+
+describe("Video Studio (real API, Phase 9 step D)", () => {
+  it("shows the cut, edits a scene, sends an instruction and approves the cut", async () => {
+    content.project = {
+      ...content.project,
+      state: "ROUGH_CUT_REVIEW",
+      allowed_commands: ["approve-cut", "request-cut-changes", "pause", "cancel"],
+    };
+    renderAt("/projects/p-101/studio");
+    const scene = await screen.findByTestId("studio-scene-2");
+    expect(scene).toHaveTextContent("Scientists filmed it in the lab.");
+    fireEvent.change(within(scene).getByLabelText("Transition in"), { target: { value: "dissolve" } });
+    fireEvent.change(within(scene).getByLabelText("Picture motion"), { target: { value: "pan_left" } });
+    fireEvent.click(within(scene).getByRole("button", { name: "Save this scene" }));
+    expect(await screen.findByText(/Saved as a new cut/)).toBeInTheDocument();
+    const edit = content.timelineEdits[0]?.body as { base_version: number; ops: { op: string }[] };
+    expect(edit.base_version).toBe(2);
+    expect(edit.ops.map((o) => o.op)).toEqual(["set_transition", "set_motion"]);
+
+    fireEvent.change(screen.getByLabelText("Tell the editor what to change"), {
+      target: { value: "Make scene 3 shorter." },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Send" }));
+    expect(await screen.findByText(/The editor is working on it/)).toBeInTheDocument();
+
+    // The preview of the cut plays in the page.
+    const proxy = screen.getByTestId("render-r-proxy");
+    expect(proxy.querySelector("video")).toHaveAttribute("src", "/api/v1/assets/asset-r-proxy/download");
+
+    fireEvent.click(screen.getByRole("button", { name: "Approve the cut" }));
+    expect(await screen.findByText(/Cut approved/)).toBeInTheDocument();
+    await waitFor(() => expect(content.project.state).toBe("RENDERING"));
+  });
+
+  it("after a failed final: shows the findings, accepts warnings with a reason, or goes back to the cut", async () => {
+    content.project = {
+      ...content.project,
+      state: "FAILED",
+      resume_to_state: "RENDERING",
+      allowed_commands: ["retry", "choose-fix-path", "cancel"],
+    };
+    content.timeline = { ...content.timeline, project_state: "FAILED", editable: false };
+    renderAt("/projects/p-101/studio");
+    const quality = await screen.findByTestId("quality-r-final");
+    expect(within(quality).getByTestId("finding-SILENCE_GAP")).toHaveTextContent("02:10.0–02:14.2");
+    expect(quality).toHaveTextContent("Score 70/100");
+    const accept = within(quality).getByRole("button", { name: "Accept and continue" });
+    expect(accept).toBeDisabled();
+    fireEvent.change(within(quality).getByRole("textbox"), { target: { value: "too short" } });
+    expect(accept).toBeDisabled();
+    fireEvent.change(within(quality).getByRole("textbox"), {
+      target: { value: "The pause at 2:10 is on purpose, for the reveal." },
+    });
+    fireEvent.click(accept);
+    expect(await screen.findByText(/Accepted. The video moves on/)).toBeInTheDocument();
+    expect(content.overrides).toEqual(["The pause at 2:10 is on purpose, for the reveal."]);
+    expect(content.project.state).toBe("PACKAGING");
+  });
+
+  it("goes back to the cut from a failed final", async () => {
+    content.project = {
+      ...content.project,
+      state: "FAILED",
+      resume_to_state: "RENDERING",
+      allowed_commands: ["retry", "choose-fix-path", "cancel"],
+    };
+    renderAt("/projects/p-101/studio");
+    fireEvent.click(await screen.findByRole("button", { name: "Back to the cut" }));
+    expect(await screen.findByText(/Back to the cut. Edit it/)).toBeInTheDocument();
+    await waitFor(() => expect(content.project.state).toBe("ROUGH_CUT_REVIEW"));
+  });
+});
+
+describe("Render Manager (real API, Phase 9 step D)", () => {
+  it("lists renders with their project, starts a waiting one now and filters to active", async () => {
+    renderAt("/renders");
+    const waiting = await screen.findByTestId("render-r-next");
+    expect(within(waiting).getByRole("link", { name: "Why octopuses dream" })).toHaveAttribute(
+      "href",
+      "/projects/p-101/studio",
+    );
+    fireEvent.click(within(waiting).getByRole("button", { name: "Start now" }));
+    expect(await screen.findByText("Rendering starts now.")).toBeInTheDocument();
+    await waitFor(() => expect(content.renders.find((r) => r.id === "r-next")?.start_now).toBe(true));
+    fireEvent.click(screen.getByLabelText("Only renders that are running or waiting"));
+    expect(await screen.findByTestId("render-r-next")).toBeInTheDocument();
+    expect(screen.queryByTestId("render-r-proxy")).not.toBeInTheDocument();
+  });
+});

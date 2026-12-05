@@ -10,7 +10,9 @@ import type {
   ClaimOut,
   IdeaOut,
   ProjectOut,
+  RenderOut,
   ReplicateOut,
+  TimelineOut,
   ValueAddOut,
   VersionOut,
   VersionSummaryOut,
@@ -505,6 +507,10 @@ interface ContentState {
   replicate: ReplicateOut;
   generated: number;
   replicated: { youtube_video_id: string; kind: string }[];
+  timeline: TimelineOut;
+  renders: RenderOut[];
+  timelineEdits: { kind: string; body: unknown }[];
+  overrides: string[];
 }
 
 function initial(): ContentState {
@@ -743,7 +749,128 @@ function initial(): ContentState {
     },
     generated: 0,
     replicated: [],
+    timeline: timelineMock(PROJECT),
+    renders: rendersMock(PROJECT),
+    timelineEdits: [],
+    overrides: [],
   };
+}
+
+/** Video Studio sample (Phase 9 step D): a cut of three scenes, ready for review. */
+export function timelineMock(projectId: string): TimelineOut {
+  const scene = (position: number, kind: string, narration: string, start: number, dur: number) => ({
+    clip_id: `clip-v-${String(position)}`,
+    position,
+    kind,
+    start_s: start,
+    duration_s: dur,
+    transition: position === 1 ? "cut" : "fade",
+    motion: kind === "picture" ? "zoom_in" : "none",
+    overlay_text: position === 1 ? "THEY DREAM?" : "",
+    narration,
+    narration_clip_id: `clip-a-${String(position)}`,
+    narration_s: dur - 0.4,
+  });
+  return {
+    project_id: projectId,
+    project_state: "ROUGH_CUT_REVIEW",
+    format: "LONG",
+    editable: true,
+    current: {
+      version: 2,
+      duration_s: 31.5,
+      note: "Assembled from the storyboard",
+      created_by_type: "AGENT",
+      created_by_id: "A16",
+      content_sha256: "0".repeat(64),
+      created_at: NOW,
+    },
+    timeline: {},
+    scenes: [
+      scene(1, "video", "Octopuses sleep, and sometimes their colours flicker.", 0, 9.5),
+      scene(2, "picture", "Scientists filmed it in the lab.", 9.5, 10),
+      scene(3, "picture", "Some think it is a kind of dream.", 19.5, 12),
+    ],
+    problems: [],
+    job: null,
+  };
+}
+
+function renderMock(projectId: string, kind: string, id: string, extra: Partial<RenderOut> = {}): RenderOut {
+  return {
+    id,
+    project_id: projectId,
+    project_title: "Why octopuses dream",
+    kind,
+    state: "SUCCEEDED",
+    timeline_version: 2,
+    width: kind === "PROXY" ? 960 : 1920,
+    height: kind === "PROXY" ? 540 : 1080,
+    attempt: 1,
+    segments_done: 3,
+    segments_total: 3,
+    start_now: false,
+    allowed_commands: [],
+    error_detail: null,
+    output_asset_id: `asset-${id}`,
+    video_url: `/api/v1/assets/asset-${id}/download`,
+    qc_report: null,
+    quality: null,
+    created_at: NOW,
+    started_at: NOW,
+    finished_at: NOW,
+    ...extra,
+  };
+}
+
+export function rendersMock(projectId: string): RenderOut[] {
+  return [
+    renderMock(projectId, "FINAL", "r-final", {
+      state: "QC_FAILED",
+      allowed_commands: ["retry"],
+      quality: {
+        report_id: "ar-1",
+        result: "FAILED",
+        score: 70,
+        critical: false,
+        created_at: NOW,
+        can_override: true,
+        override_blocked: null,
+        overrides: [],
+        findings: [
+          {
+            code: "SILENCE_GAP",
+            severity: "WARNING",
+            message: "There is a silent gap of 4.2 s that the cut did not plan.",
+            evidence: "02:10.0–02:14.2",
+            remediation: "Shorten the scene or add music under it, then render again.",
+            auto_fixable: false,
+            overridable: true,
+          },
+          {
+            code: "FROZEN_PICTURE",
+            severity: "WARNING",
+            message: "The picture does not move for 3.6 s.",
+            evidence: "04:01.0–04:04.6",
+            remediation: "Give the picture a motion, or use a video clip.",
+            auto_fixable: false,
+            overridable: true,
+          },
+        ],
+      },
+    }),
+    renderMock(projectId, "PROXY", "r-proxy"),
+    renderMock(projectId, "PROXY", "r-next", {
+      state: "QUEUED",
+      allowed_commands: ["start-now", "cancel"],
+      segments_done: 0,
+      output_asset_id: null,
+      video_url: null,
+      started_at: null,
+      finished_at: null,
+      timeline_version: 3,
+    }),
+  ];
 }
 
 /** The list form of a script version (no body, text or findings). */
@@ -986,7 +1113,102 @@ export const contentHandlers: HttpHandler[] = [
   http.get("/api/v1/pipeline", ({ request }) =>
     HttpResponse.json(pipelineOut(new URL(request.url).searchParams.get("channel_id"))),
   ),
+  http.get("/api/v1/projects/:id/timeline", ({ params }) =>
+    HttpResponse.json({ ...content.timeline, project_id: String(params.id) }),
+  ),
+  http.post("/api/v1/projects/:id/timeline/edits", async ({ request }) => {
+    const body = (await request.json()) as { base_version: number };
+    if (body.base_version !== content.timeline.current?.version)
+      return problem(409, "VERSION_CONFLICT", "The cut changed meanwhile. Reload it first.");
+    content.timelineEdits.push({ kind: "edits", body });
+    const cur = content.timeline.current;
+    if (cur) content.timeline = { ...content.timeline, current: { ...cur, version: cur.version + 1 } };
+    return HttpResponse.json(content.timeline, { status: 201 });
+  }),
+  http.post("/api/v1/projects/:id/timeline/instruction", async ({ request }) => {
+    content.timelineEdits.push({ kind: "instruction", body: await request.json() });
+    return HttpResponse.json({ job_id: 31 }, { status: 202 });
+  }),
+  http.get("/api/v1/projects/:id/renders", () => HttpResponse.json(content.renders)),
+  http.post("/api/v1/projects/:id/renders", async ({ params, request }) => {
+    const body = (await request.json()) as { kind: string };
+    const r = renderMock(String(params.id), body.kind, `r-${String(content.renders.length + 1)}`, {
+      state: "QUEUED",
+      allowed_commands: ["start-now", "cancel"],
+      segments_done: 0,
+      video_url: null,
+    });
+    content.renders = [r, ...content.renders];
+    return HttpResponse.json(r, { status: 202 });
+  }),
+  http.get("/api/v1/renders", ({ request }) => {
+    const active = new URL(request.url).searchParams.get("active") === "true";
+    const busy = [
+      "QUEUED",
+      "WAITING_RESOURCES",
+      "RUNNING",
+      "SEGMENT_DONE",
+      "CONCATENATING",
+      "QC_CHECK",
+      "RETRYING",
+    ];
+    return HttpResponse.json(
+      active ? content.renders.filter((r) => busy.includes(r.state)) : content.renders,
+    );
+  }),
+  http.post("/api/v1/renders/:id/commands/:cmd", ({ params }) => {
+    const r = content.renders.find((x) => x.id === params.id);
+    if (!r) return problem(404, "NOT_FOUND", "No such render.");
+    const next: Partial<RenderOut> =
+      params.cmd === "cancel"
+        ? { state: "CANCELLED", allowed_commands: ["retry"] }
+        : params.cmd === "start-now"
+          ? { state: "RUNNING", start_now: true, allowed_commands: ["cancel"] }
+          : { state: "QUEUED", allowed_commands: ["start-now", "cancel"] };
+    content.renders = content.renders.map((x) => (x.id === r.id ? { ...x, ...next } : x));
+    return HttpResponse.json({ ...r, ...next });
+  }),
+  http.post("/api/v1/renders/:id/override", async ({ params, request }) => {
+    const { reason } = (await request.json()) as { reason: string };
+    if (reason.trim().length < 20)
+      return problem(400, "VALIDATION_ERROR", "Give a reason of at least 20 characters.");
+    content.overrides.push(reason);
+    content.renders = content.renders.map((x) =>
+      x.id === params.id && x.quality
+        ? {
+            ...x,
+            state: "SUCCEEDED",
+            quality: {
+              ...x.quality,
+              can_override: false,
+              override_blocked: null,
+              overrides: [{ id: "ov-1", reason, created_at: NOW }],
+            },
+          }
+        : x,
+    );
+    content.project = { ...content.project, state: "PACKAGING", allowed_commands: ["pause", "cancel"] };
+    return HttpResponse.json(content.renders.find((x) => x.id === params.id));
+  }),
   http.post("/api/v1/projects/:id/commands/:cmd", ({ params }) => {
+    if (params.cmd === "choose-fix-path" || params.cmd === "request-cut-changes") {
+      content.project = {
+        ...content.project,
+        state: "ROUGH_CUT_REVIEW",
+        allowed_commands: ["approve-cut", "request-cut-changes", "pause", "cancel"],
+      };
+      content.timeline = { ...content.timeline, project_state: "ROUGH_CUT_REVIEW", editable: true };
+      return HttpResponse.json({ project: content.project, transition_id: 11, job_ids: [] });
+    }
+    if (params.cmd === "approve-cut") {
+      content.project = {
+        ...content.project,
+        state: "RENDERING",
+        allowed_commands: ["choose-fix-path", "pause", "cancel"],
+      };
+      content.timeline = { ...content.timeline, project_state: "RENDERING", editable: false };
+      return HttpResponse.json({ project: content.project, transition_id: 12, job_ids: [] });
+    }
     if (params.cmd === "finish-narration") {
       if (content.narration.missing > 0)
         return problem(409, "GUARD_FAILED", "Some scenes have no narration.");

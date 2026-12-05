@@ -4,8 +4,8 @@ import { expect, test } from "@playwright/test";
 const KEY_PAGES = [
   ["overview", "/"],
   ["approvals", "/approvals"],
-  ["studio", "/projects/p-101/studio"],
-  ["renders", "/renders"], // Discovery (Phase 6), Script Studio, Calendar (Phase 7), Storyboard (Phase 8) are real now
+  ["thumbnails", "/projects/p-101/thumbnails"],
+  ["uploads", "/uploads"], // Discovery (Phase 6), Script Studio, Calendar (Phase 7), Storyboard (Phase 8), Studio and Renders (Phase 9) are real now
 ] as const;
 
 for (const scheme of ["light", "dark"] as const) {

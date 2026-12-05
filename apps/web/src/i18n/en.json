@@ -1935,5 +1935,124 @@
       "CANCELLED": "cancelled",
       "DONE": "done"
     }
+  },
+  "renders": {
+    "kind": {
+      "PROXY": "Preview",
+      "FINAL": "Final video"
+    },
+    "state": {
+      "QUEUED": "Queued",
+      "WAITING_RESOURCES": "Waiting",
+      "RUNNING": "Rendering",
+      "SEGMENT_DONE": "Rendering",
+      "CONCATENATING": "Joining",
+      "QC_CHECK": "Quality check",
+      "RETRYING": "Will try again",
+      "SUCCEEDED": "Ready",
+      "QC_FAILED": "Failed the quality check",
+      "FAILED": "Failed",
+      "CANCELLED": "Cancelled"
+    },
+    "cmd": {
+      "cancel": "Cancel",
+      "retry": "Render again",
+      "start-now": "Start now"
+    },
+    "done": {
+      "cancel": "Render cancelled.",
+      "retry": "Render queued again.",
+      "start-now": "Rendering starts now."
+    },
+    "cut": "Cut v{n}",
+    "progress": "Render progress",
+    "scenes": "{done} of {total} scenes rendered",
+    "player": {
+      "PROXY": "Preview of the cut",
+      "FINAL": "Final video"
+    },
+    "quality": "Quality check",
+    "result": {
+      "PASSED": "Passed",
+      "WARNING": "Warnings",
+      "FAILED": "Failed"
+    },
+    "score": "Score {score}/100",
+    "severity": {
+      "INFO": "Note",
+      "WARNING": "Warning",
+      "CRITICAL": "Critical"
+    },
+    "noFindings": "Nothing was found: picture, sound, length and size are all fine.",
+    "fix": "How to fix",
+    "overridden": "Accepted by you",
+    "acceptLabel": "The video is fine as it is? Say why, and it moves on to packaging.",
+    "acceptPlaceholder": "For example: the long pause at 2:10 is on purpose, for the dramatic moment.",
+    "acceptHint": "At least 20 characters ({n} more). You will be asked for your password.",
+    "accept": "Accept and continue",
+    "accepted": "Accepted. The video moves on to packaging."
+  },
+  "rendersPage": {
+    "hint": "Every preview and final video. Long final videos wait for the night render window unless you press Start now. Each final is checked automatically.",
+    "activeOnly": "Only renders that are running or waiting",
+    "noneActive": "Nothing is rendering right now."
+  },
+  "studioPage": {
+    "summary": "Cut v{n} · {scenes} scenes · {total}",
+    "preview": "Render the preview again",
+    "previewQueued": "The preview is being rendered.",
+    "toVoice": "Back to the voice-over",
+    "cmd": {
+      "approve-cut": "Approve the cut",
+      "request-cut-changes": "Ask for changes to the cut",
+      "retry": "Render the final again",
+      "choose-fix-path": "Back to the cut"
+    },
+    "done": {
+      "approve-cut": "Cut approved. The final video is queued.",
+      "request-cut-changes": "Back to editing the cut.",
+      "retry": "The final video is queued again.",
+      "choose-fix-path": "Back to the cut. Edit it, then approve it again."
+    },
+    "hint": {
+      "ASSEMBLY": "TubeForge is putting the cut together. When the preview is ready you can review it here.",
+      "ROUGH_CUT_REVIEW": "Watch the preview. Change scenes below or tell the editor what to change; when you are happy, press Approve the cut.",
+      "RENDERING": "The final video is being rendered and then checked automatically.",
+      "FAILED": "The final video did not pass. Read what was found below: accept it with a reason, render it again, or go back to the cut.",
+      "PACKAGING": "The final video is ready. Thumbnails and the description come next (Phase 10).",
+      "other": "The cut is made after the voice-over is finished."
+    },
+    "problems": "Problems in the cut",
+    "finalTitle": "Final video",
+    "previewTitle": "Preview",
+    "instructionTitle": "Tell the editor what to change",
+    "instructionPlaceholder": "For example: make scene 3 shorter and use a fade before scene 5.",
+    "instructionSend": "Send",
+    "instructionQueued": "The editor is working on it. A new cut and preview follow.",
+    "kind": {
+      "picture": "Picture",
+      "video": "Video clip"
+    },
+    "noNarration": "(no narration)",
+    "transition": "Transition in",
+    "transitions": {
+      "cut": "Cut",
+      "fade": "Fade through black",
+      "dissolve": "Dissolve",
+      "wipeleft": "Wipe",
+      "slideleft": "Slide"
+    },
+    "motion": "Picture motion",
+    "motions": {
+      "none": "Still",
+      "zoom_in": "Zoom in",
+      "zoom_out": "Zoom out",
+      "pan_left": "Pan left",
+      "pan_right": "Pan right"
+    },
+    "text": "On-screen text",
+    "saveScene": "Save this scene",
+    "saved": "Saved as a new cut. A new preview is being rendered.",
+    "sceneNote": "Scene {n} changed in the Video Studio"
   }
 }

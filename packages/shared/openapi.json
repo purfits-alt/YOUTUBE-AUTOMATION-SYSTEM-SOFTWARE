@@ -2474,33 +2474,6 @@
         "title": "FieldError",
         "type": "object"
       },
-      "FindingOut": {
-        "properties": {
-          "code": {
-            "title": "Code",
-            "type": "string"
-          },
-          "message": {
-            "title": "Message",
-            "type": "string"
-          },
-          "severity": {
-            "enum": [
-              "ERROR",
-              "WARNING"
-            ],
-            "title": "Severity",
-            "type": "string"
-          }
-        },
-        "required": [
-          "code",
-          "severity",
-          "message"
-        ],
-        "title": "FindingOut",
-        "type": "object"
-      },
       "FontOut": {
         "properties": {
           "family": {
@@ -4195,20 +4168,29 @@
         "title": "OAuthClientOut",
         "type": "object"
       },
-      "OverrideIn": {
+      "OverrideOut": {
         "properties": {
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
           "reason": {
-            "maxLength": 1000,
-            "minLength": 20,
-            "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$",
             "title": "Reason",
             "type": "string"
           }
         },
         "required": [
-          "reason"
+          "id",
+          "reason",
+          "created_at"
         ],
-        "title": "OverrideIn",
+        "title": "OverrideOut",
         "type": "object"
       },
       "OwnerSlotOut": {
@@ -5588,6 +5570,76 @@
         "title": "PublishingSwitchIn",
         "type": "object"
       },
+      "QualityOut": {
+        "properties": {
+          "can_override": {
+            "title": "Can Override",
+            "type": "boolean"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "critical": {
+            "title": "Critical",
+            "type": "boolean"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/tubeforge__api__v1__renders__FindingOut"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "override_blocked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the findings cannot be accepted now.",
+            "title": "Override Blocked"
+          },
+          "overrides": {
+            "items": {
+              "$ref": "#/components/schemas/OverrideOut"
+            },
+            "title": "Overrides",
+            "type": "array"
+          },
+          "report_id": {
+            "format": "uuid",
+            "title": "Report Id",
+            "type": "string"
+          },
+          "result": {
+            "description": "PASSED, WARNING or FAILED (A23).",
+            "title": "Result",
+            "type": "string"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          }
+        },
+        "required": [
+          "report_id",
+          "result",
+          "score",
+          "critical",
+          "findings",
+          "overrides",
+          "can_override",
+          "override_blocked",
+          "created_at"
+        ],
+        "title": "QualityOut",
+        "type": "object"
+      },
       "ReasonIn": {
         "properties": {
           "reason": {
@@ -5862,6 +5914,10 @@
             "title": "Project Id",
             "type": "string"
           },
+          "project_title": {
+            "title": "Project Title",
+            "type": "string"
+          },
           "qc_report": {
             "anyOf": [
               {
@@ -5873,6 +5929,17 @@
               }
             ],
             "title": "Qc Report"
+          },
+          "quality": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/QualityOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "A23's report (final videos only)."
           },
           "segments_done": {
             "title": "Segments Done",
@@ -5913,6 +5980,18 @@
             ],
             "title": "Timeline Version"
           },
+          "video_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Play or download the rendered file.",
+            "title": "Video Url"
+          },
           "width": {
             "title": "Width",
             "type": "integer"
@@ -5932,6 +6011,9 @@
           "start_now",
           "output_asset_id",
           "qc_report",
+          "quality",
+          "project_title",
+          "video_url",
           "error_detail",
           "created_at",
           "started_at",
@@ -9493,7 +9575,7 @@
           },
           "findings": {
             "items": {
-              "$ref": "#/components/schemas/FindingOut"
+              "$ref": "#/components/schemas/tubeforge__api__v1__projects__FindingOut"
             },
             "title": "Findings",
             "type": "array"
@@ -10365,6 +10447,19 @@
               }
             ],
             "title": "Override Reason"
+          },
+          "target": {
+            "anyOf": [
+              {
+                "const": "cut",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "choose-fix-path: where to fix the video (Phase 9: the cut).",
+            "title": "Target"
           }
         },
         "title": "CommandIn",
@@ -10399,6 +10494,49 @@
           "transition_id"
         ],
         "title": "CommandOut",
+        "type": "object"
+      },
+      "tubeforge__api__v1__projects__FindingOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "ERROR",
+              "WARNING"
+            ],
+            "title": "Severity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "severity",
+          "message"
+        ],
+        "title": "FindingOut",
+        "type": "object"
+      },
+      "tubeforge__api__v1__projects__OverrideIn": {
+        "properties": {
+          "reason": {
+            "maxLength": 1000,
+            "minLength": 20,
+            "pattern": "^[^\\x00-\\x08\\x0b\\x0c\\x0e-\\x1f]*$",
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "OverrideIn",
         "type": "object"
       },
       "tubeforge__api__v1__projects__QueuedOut": {
@@ -10436,6 +10574,66 @@
           "job_id"
         ],
         "title": "QueuedOut",
+        "type": "object"
+      },
+      "tubeforge__api__v1__renders__FindingOut": {
+        "properties": {
+          "auto_fixable": {
+            "title": "Auto Fixable",
+            "type": "boolean"
+          },
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "evidence": {
+            "title": "Evidence",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "overridable": {
+            "title": "Overridable",
+            "type": "boolean"
+          },
+          "remediation": {
+            "title": "Remediation",
+            "type": "string"
+          },
+          "severity": {
+            "description": "INFO, WARNING (can be accepted with a reason) or CRITICAL (never).",
+            "title": "Severity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "severity",
+          "message",
+          "evidence",
+          "remediation",
+          "auto_fixable",
+          "overridable"
+        ],
+        "title": "FindingOut",
+        "type": "object"
+      },
+      "tubeforge__api__v1__renders__OverrideIn": {
+        "properties": {
+          "reason": {
+            "description": "Why the video is fine as it is.",
+            "maxLength": 1000,
+            "minLength": 20,
+            "title": "Reason",
+            "type": "string"
+          }
+        },
+        "required": [
+          "reason"
+        ],
+        "title": "OverrideIn",
         "type": "object"
       },
       "tubeforge__api__v1__trends__QueuedOut": {
@@ -20122,7 +20320,7 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/OverrideIn"
+                "$ref": "#/components/schemas/tubeforge__api__v1__projects__OverrideIn"
               }
             }
           },
@@ -31586,6 +31784,139 @@
         ]
       }
     },
+    "/api/v1/renders/{render_id}": {
+      "get": {
+        "operationId": "get_render_api_v1_renders__render_id__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "render_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Render Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RenderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR (field errors in errors[]) or a bad header"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "State conflict (e.g. IDEMPOTENCY_IN_PROGRESS)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_READY (master key or database missing)"
+          }
+        },
+        "summary": "Get Render",
+        "tags": [
+          "renders"
+        ]
+      }
+    },
     "/api/v1/renders/{render_id}/commands/{cmd}": {
       "post": {
         "operationId": "render_command_api_v1_renders__render_id__commands__cmd__post",
@@ -31733,6 +32064,155 @@
           }
         },
         "summary": "Render Command",
+        "tags": [
+          "renders"
+        ]
+      }
+    },
+    "/api/v1/renders/{render_id}/override": {
+      "post": {
+        "description": "Accept the WARNING findings of a failed quality check; the project goes on to packaging.",
+        "operationId": "override_render_api_v1_renders__render_id__override_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "render_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Render Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/tubeforge__api__v1__renders__OverrideIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RenderOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR (field errors in errors[]) or a bad header"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "REAUTH_REQUIRED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_NOW / NO_TIMELINE / INVALID_TRANSITION / EMERGENCY_STOP"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR / IDEMPOTENCY_MISMATCH"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_READY (master key or database missing)"
+          }
+        },
+        "summary": "Override Render",
         "tags": [
           "renders"
         ]

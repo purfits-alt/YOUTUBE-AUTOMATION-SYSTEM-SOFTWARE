@@ -239,7 +239,9 @@ def test_project_from_research_to_locked_script(
         "SELECT args FROM procrastinate_jobs WHERE task_name LIKE '%content.research' ORDER BY id DESC LIMIT 1"
     )[0]
     assert args["extra_queries"] == ["Code Llama", "VS Code"]  # type: ignore[index]
-    assert client.post(f"{cmd}/choose-fix-path", headers=idem(h)).json()["code"] == "NOT_AVAILABLE_YET"
+    assert (
+        client.post(f"{cmd}/choose-fix-path", headers=idem(h)).json()["code"] == "INVALID_TRANSITION"
+    )  # only after a failed final
     assert (
         client.post(f"{cmd}/approve-cut", headers=idem(h)).json()["code"] == "INVALID_TRANSITION"
     )  # no cut yet

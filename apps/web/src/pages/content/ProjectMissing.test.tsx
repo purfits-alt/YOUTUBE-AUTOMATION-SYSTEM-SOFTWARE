@@ -20,7 +20,8 @@ describe("project pages from the menu (owner report 2026-11-29)", () => {
     rememberProject(REAL);
     expect(navHref(getPage("visuals"))).toBe(`/projects/${REAL}/visuals`);
     expect(navHref(getPage("script"))).toBe(`/projects/${REAL}/script`);
-    expect(navHref(getPage("studio"))).toBe("/projects/p-101/studio"); // still on sample data
+    expect(navHref(getPage("studio"))).toBe(`/projects/${REAL}/studio`);
+    expect(navHref(getPage("thumbnails"))).toBe("/projects/p-101/thumbnails"); // still on sample data
   });
 
   it("shows 'choose a project' for an unknown project instead of a technical error", () => {

@@ -31,7 +31,7 @@ describe("app shell", () => {
 
   it("shows problem+json errors with code and request id, and retries", async () => {
     setScenario("error");
-    renderAt("/renders");
+    renderAt("/uploads");
     const error = await screen.findByTestId("state-error");
     expect(error).toHaveTextContent("Service unavailable");
     expect(error).toHaveTextContent("MOCK_ERROR");
@@ -48,7 +48,7 @@ describe("app shell", () => {
   });
 
   it("shows the project header on project pages", async () => {
-    renderAt("/projects/p-101/studio"); // a page still on mock data (Phase 9)
+    renderAt("/projects/p-101/thumbnails"); // a page still on mock data (Phase 10)
     const header = await screen.findByTestId("project-header");
     expect(header).toHaveTextContent("Why octopuses dream");
     expect(within(header).getByText("SCRIPTING").closest("li")).toHaveAttribute("aria-current", "step");

@@ -2103,6 +2103,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/renders/{render_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Render */
+        get: operations["get_render_api_v1_renders__render_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/renders/{render_id}/commands/{cmd}": {
         parameters: {
             query?: never;
@@ -2114,6 +2131,26 @@ export interface paths {
         put?: never;
         /** Render Command */
         post: operations["render_command_api_v1_renders__render_id__commands__cmd__post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/renders/{render_id}/override": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Override Render
+         * @description Accept the WARNING findings of a failed quality check; the project goes on to packaging.
+         */
+        post: operations["override_render_api_v1_renders__render_id__override_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3671,18 +3708,6 @@ export interface components {
             /** Message */
             message: string;
         };
-        /** FindingOut */
-        FindingOut: {
-            /** Code */
-            code: string;
-            /** Message */
-            message: string;
-            /**
-             * Severity
-             * @enum {string}
-             */
-            severity: "ERROR" | "WARNING";
-        };
         /** FontOut */
         FontOut: {
             /** Family */
@@ -4261,8 +4286,18 @@ export interface components {
             /** Publishing Status */
             publishing_status: string;
         };
-        /** OverrideIn */
-        OverrideIn: {
+        /** OverrideOut */
+        OverrideOut: {
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
             /** Reason */
             reason: string;
         };
@@ -4744,6 +4779,39 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** QualityOut */
+        QualityOut: {
+            /** Can Override */
+            can_override: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Critical */
+            critical: boolean;
+            /** Findings */
+            findings: components["schemas"]["tubeforge__api__v1__renders__FindingOut"][];
+            /**
+             * Override Blocked
+             * @description Why the findings cannot be accepted now.
+             */
+            override_blocked: string | null;
+            /** Overrides */
+            overrides: components["schemas"]["OverrideOut"][];
+            /**
+             * Report Id
+             * Format: uuid
+             */
+            report_id: string;
+            /**
+             * Result
+             * @description PASSED, WARNING or FAILED (A23).
+             */
+            result: string;
+            /** Score */
+            score: number;
+        };
         /** ReasonIn */
         ReasonIn: {
             /**
@@ -4867,10 +4935,14 @@ export interface components {
              * Format: uuid
              */
             project_id: string;
+            /** Project Title */
+            project_title: string;
             /** Qc Report */
             qc_report: {
                 [key: string]: unknown;
             } | null;
+            /** @description A23's report (final videos only). */
+            quality: components["schemas"]["QualityOut"] | null;
             /** Segments Done */
             segments_done: number;
             /** Segments Total */
@@ -4883,6 +4955,11 @@ export interface components {
             state: string;
             /** Timeline Version */
             timeline_version: number | null;
+            /**
+             * Video Url
+             * @description Play or download the rendered file.
+             */
+            video_url: string | null;
             /** Width */
             width: number;
         };
@@ -6272,7 +6349,7 @@ export interface components {
             /** Fact Check */
             fact_check: string;
             /** Findings */
-            findings: components["schemas"]["FindingOut"][];
+            findings: components["schemas"]["tubeforge__api__v1__projects__FindingOut"][];
             /** Hook S */
             hook_s: number;
             /**
@@ -6591,6 +6668,11 @@ export interface components {
             note?: string | null;
             /** Override Reason */
             override_reason?: string | null;
+            /**
+             * Target
+             * @description choose-fix-path: where to fix the video (Phase 9: the cut).
+             */
+            target?: "cut" | null;
         };
         /** CommandOut */
         tubeforge__api__v1__projects__CommandOut: {
@@ -6599,6 +6681,23 @@ export interface components {
             project: components["schemas"]["ProjectOut"];
             /** Transition Id */
             transition_id: number | null;
+        };
+        /** FindingOut */
+        tubeforge__api__v1__projects__FindingOut: {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "ERROR" | "WARNING";
+        };
+        /** OverrideIn */
+        tubeforge__api__v1__projects__OverrideIn: {
+            /** Reason */
+            reason: string;
         };
         /** QueuedOut */
         tubeforge__api__v1__projects__QueuedOut: {
@@ -6612,6 +6711,34 @@ export interface components {
             status: "QUEUED";
             /** Transition Id */
             transition_id?: number | null;
+        };
+        /** FindingOut */
+        tubeforge__api__v1__renders__FindingOut: {
+            /** Auto Fixable */
+            auto_fixable: boolean;
+            /** Code */
+            code: string;
+            /** Evidence */
+            evidence: string;
+            /** Message */
+            message: string;
+            /** Overridable */
+            overridable: boolean;
+            /** Remediation */
+            remediation: string;
+            /**
+             * Severity
+             * @description INFO, WARNING (can be accepted with a reason) or CRITICAL (never).
+             */
+            severity: string;
+        };
+        /** OverrideIn */
+        tubeforge__api__v1__renders__OverrideIn: {
+            /**
+             * Reason
+             * @description Why the video is fine as it is.
+             */
+            reason: string;
         };
         /** QueuedOut */
         tubeforge__api__v1__trends__QueuedOut: {
@@ -12819,7 +12946,7 @@ export interface operations {
         };
         requestBody: {
             content: {
-                "application/json": components["schemas"]["OverrideIn"];
+                "application/json": components["schemas"]["tubeforge__api__v1__projects__OverrideIn"];
             };
         };
         responses: {
@@ -20111,6 +20238,97 @@ export interface operations {
             };
         };
     };
+    get_render_api_v1_renders__render_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                render_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenderOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR (field errors in errors[]) or a bad header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description State conflict (e.g. IDEMPOTENCY_IN_PROGRESS) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description NOT_READY (master key or database missing) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     render_command_api_v1_renders__render_id__commands__cmd__post: {
         parameters: {
             query?: never;
@@ -20153,6 +20371,102 @@ export interface operations {
                 };
             };
             /** @description FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_NOW / NO_TIMELINE / INVALID_TRANSITION / EMERGENCY_STOP */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description VALIDATION_ERROR / IDEMPOTENCY_MISMATCH */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_READY (master key or database missing) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    override_render_api_v1_renders__render_id__override_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                render_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["tubeforge__api__v1__renders__OverrideIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RenderOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR (field errors in errors[]) or a bad header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description REAUTH_REQUIRED */
             403: {
                 headers: {
                     [name: string]: unknown;

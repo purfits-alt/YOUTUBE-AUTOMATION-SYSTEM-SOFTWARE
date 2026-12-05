@@ -231,6 +231,8 @@ PROJECT = Machine(
         E("EXTERNAL_EDITING", "ROUGH_CUT_REVIEW", "cancel_external_edit", [OWNER]),
         E("RENDERING", "PACKAGING", "render_ok", [ORCH], ["qc_passed"]),
         E("RENDERING", "ASSEMBLY", "qc_failed_fixable", [ORCH], ["qc_loops_left"]),
+        # Phase 9 step D: after a failed quality check the owner can go back and edit the cut.
+        E("RENDERING", "ASSEMBLY", "fix_cut", [OWNER]),
         E("PACKAGING", "QC_AUDIT", "package_ready", [ORCH], ["package_complete"]),
         E("QC_AUDIT", "BLOCKED", "audit_failed", [AUDITOR, ORCH], ["critical_audit_failure"]),
         E("QC_AUDIT", "READY_FOR_APPROVAL", "audits_passed", [AUDITOR, ORCH], ["audits_pass_thresholds"]),

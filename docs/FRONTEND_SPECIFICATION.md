@@ -355,6 +355,7 @@ The router reads `/auth/me` permissions. Pages the user can't view show a 403 pa
 |---|---|
 | **Route** | `/projects/:id/studio` |
 | **Purpose** | Timeline editor with proxy preview; assemble, adjust, approve rough cut. |
+| **Built (Phase 9 step D)** | Real API (`GET /projects/{id}/timeline`, `/projects/{id}/renders`). A hint for each project state; the cut's version, scene count and length; the assembly progress and any problems. The **final video** (up to 2) and the **preview** are shown with a player, render progress, Start now / Cancel / Render again and the quality report: score, each finding with its evidence and how to fix it, and the overrides. **Accept and continue** needs a reason of at least 20 characters and your password, and is offered only for warnings. Per scene: the narration, the transition in, the picture motion and the on-screen text → `POST timeline/edits` (a new cut and a new preview). **Tell the editor what to change** → `POST timeline/instruction` (A17). Buttons: Render the preview again · Approve the cut · Ask for changes to the cut · Render the final again · **Back to the cut** (`choose-fix-path`, target `cut`). The multi-track timeline, clip inspector and *Edit with…* (step E) are not built yet. |
 | **Layout — desktop** | Top: preview player (proxy). Bottom: multi-track timeline (video, overlays/text, narration, music, SFX, captions). Right: inspector for selected clip (in/out, effect, transition, text style). Toolbar: assemble, render proxy, approve cut. |
 | **Layout — mobile** | Preview + read-only timeline summary; editing recommended on desktop (banner). |
 | **Components** | PreviewPlayer, Timeline (tracks, clips, playhead, zoom), ClipInspector, AssetPicker, RenderProgress |
@@ -477,6 +478,7 @@ The router reads `/auth/me` permissions. Pages the user can't view show a 403 pa
 |---|---|
 | **Route** | `/renders` |
 | **Purpose** | All proxy/final render jobs with progress, QC reports and resource waits. |
+| **Built (Phase 9 step D)** | Real API (`GET /renders?active=`). One card per render, newest first: preview or final, state, cut version, size, a link to the project's Video Studio, scene progress, the error, the player and the quality report. Actions: Start now · Cancel · Render again. Filter: *only renders that are running or waiting*. |
 | **Layout — desktop** | Table with filters; detail drawer with segments progress, QC report (duration, streams, loudness, black/freeze/silence findings), logs. |
 | **Layout — mobile** | Cards. |
 | **Components** | RenderTable, SegmentProgress, QCReportView, ResourceWaitBadge, NightWindowInfo |

@@ -40,7 +40,16 @@ from tubeforge.assets import Rights, add_asset, blob_path, usable
 from tubeforge.audit import Actor
 from tubeforge.content import timeline as tlm
 from tubeforge.db.ids import uuid7
-from tubeforge.db.models import Channel, MediaAsset, RenderJob, SystemSettings, TimelineVersion, VideoProject
+from tubeforge.db.models import (
+    AuditOverride,
+    AuditReport,
+    Channel,
+    MediaAsset,
+    RenderJob,
+    SystemSettings,
+    TimelineVersion,
+    VideoProject,
+)
 from tubeforge.notifications import notify_owners
 from tubeforge.orchestrator import approvals, engine
 from tubeforge.orchestrator.engine import TransitionRejected
@@ -262,7 +271,7 @@ def basic_check(t: tools.Ffmpeg, path: Path, expected_s: float, width: int, heig
     }
 
 
-def _proxy_ready(db: Session, job: RenderJob, version: TimelineVersion) -> None:
+def _proxy_ready(db: Session, job: RenderJob, version: TimelineVersion, again: bool = False) -> None:
     """The proxy of the latest cut is ready: the project goes to the rough-cut review."""
     project = db.get_one(VideoProject, job.project_id, with_for_update=True, populate_existing=True)
     latest = tlm.latest(db, project.id)
@@ -275,7 +284,8 @@ def _proxy_ready(db: Session, job: RenderJob, version: TimelineVersion) -> None:
         "cut_ready",
         actor=ORCH,
         payload={"timeline_version_id": str(version.id), "proxy_ready": True},
-        idempotency_key=f"cut_ready:{version.id}",
+        # back from a failed final with the same cut: a second review of it is a new transition
+        idempotency_key=f"cut_ready:{version.id}" + (f":{uuid7().hex[-12:]}" if again else ""),
     )
     approvals.request(
         db,
@@ -511,3 +521,116 @@ def after_quality_check(db: Session, render_id: uuid.UUID) -> Outcome:
         engine.transition(db, PROJECT, project.id, "fail", actor=ORCH, reason="quality check failed")
     db.commit()
     return Outcome("FAILED", _found(job))
+
+
+# ----------------------------------------------------------------- the owner's choices (step D)
+MIN_REASON = 20
+
+
+class NotAllowedError(Exception):
+    """The owner's choice is not possible for this render or project now (message for the owner)."""
+
+
+def quality_report(db: Session, job: RenderJob) -> AuditReport | None:
+    """A23's report on this render's file (written by the auditor; read here only)."""
+    report_id = (job.qc_report or {}).get("audit_report_id")
+    if not report_id:
+        return None
+    try:
+        return db.get(AuditReport, uuid.UUID(str(report_id)))
+    except ValueError:
+        return None
+
+
+def overrides(db: Session, report: AuditReport) -> list[AuditOverride]:
+    return list(
+        db.scalars(
+            select(AuditOverride)
+            .where(AuditOverride.audit_report_id == report.id)
+            .order_by(AuditOverride.created_at)
+        )
+    )
+
+
+def _current_final(db: Session, job: RenderJob, project: VideoProject) -> bool:
+    latest = tlm.latest(db, project.id)
+    newer = db.scalars(
+        select(RenderJob).where(
+            RenderJob.project_id == project.id,
+            RenderJob.kind == "FINAL",
+            RenderJob.created_at > job.created_at,
+        )
+    ).first()
+    return latest is not None and latest.id == job.timeline_version_id and newer is None
+
+
+def override_problem(db: Session, job: RenderJob, project: VideoProject) -> str | None:
+    """Why the owner cannot accept this render's findings, or None if they can."""
+    if job.kind != "FINAL" or job.state != "QC_FAILED":
+        return "Only a final video that failed the quality check can be accepted as it is."
+    report = quality_report(db, job)
+    if report is None:
+        return "There is no quality report for this video."
+    if report.critical or any(
+        f.get("severity") == "CRITICAL" or f.get("overridable") is False
+        for f in report.findings
+        if f.get("severity") != "INFO"
+    ):
+        return "This problem cannot be accepted (for example a broken file or a Short that is too long)."
+    if project.state not in ("FAILED", "RENDERING") or (
+        project.state == "FAILED" and project.resume_to_state != "RENDERING"
+    ):
+        return "The project has moved on since this check."
+    if not _current_final(db, job, project):
+        return "A newer cut or render replaced this video."
+    return None
+
+
+def override_quality(
+    db: Session, job: RenderJob, *, user_id: uuid.UUID, actor: Actor, reason: str
+) -> AuditOverride:
+    """The owner accepts the WARNING findings of a failed check (reason ≥ 20 characters); the project
+    moves on to packaging with this file. Critical findings can never be accepted."""
+    project = db.get_one(VideoProject, job.project_id, with_for_update=True, populate_existing=True)
+    if len(reason.strip()) < MIN_REASON:
+        raise NotAllowedError(f"Write at least {MIN_REASON} characters on why the video is fine.")
+    problem = override_problem(db, job, project)
+    if problem:
+        raise NotAllowedError(problem)
+    report = quality_report(db, job)
+    assert report is not None
+    row = AuditOverride(id=uuid7(), audit_report_id=report.id, overridden_by=user_id, reason=reason.strip())
+    db.add(row)
+    db.flush()
+    if project.state == "FAILED":
+        engine.transition(db, PROJECT, project.id, "retry", actor=actor, reason="quality findings accepted")
+    qc = {**(job.qc_report or {}), "override_id": str(row.id)}
+    engine.transition(
+        db, PROJECT, project.id, "render_ok", actor=ORCH, payload={"qc": qc},
+        reason=f"owner accepted the quality findings: {reason.strip()[:150]}",
+        idempotency_key=f"render_ok:{job.id}",
+    )  # fmt: skip
+    job.qc_report = qc
+    return row
+
+
+def fix_cut(db: Session, project: VideoProject, *, actor: Actor) -> int | None:
+    """After a failed final (quality check or render): back to editing the cut, with a new preview."""
+    if project.state == "FAILED" and project.resume_to_state == "RENDERING":
+        engine.transition(db, PROJECT, project.id, "retry", actor=actor, reason="back to the cut")
+    elif project.state != "RENDERING":
+        raise NotAllowedError("Going back to the cut is possible after the final video failed.")
+    for old in db.scalars(
+        select(RenderJob).where(
+            RenderJob.project_id == project.id, RenderJob.kind == "FINAL", RenderJob.state.in_(ACTIVE)
+        )
+    ):
+        _cancel(db, old, "the owner went back to the cut", actor)
+    engine.transition(db, PROJECT, project.id, "fix_cut", actor=actor, reason="edit the cut")
+    version = tlm.latest(db, project.id)
+    if version is None:
+        return None
+    proxy, queued = request_render(db, project, "PROXY", version=version)
+    if queued is None and proxy.state == "SUCCEEDED":  # the preview of this cut exists: review it now
+        _proxy_ready(db, proxy, version, again=True)
+    return queued

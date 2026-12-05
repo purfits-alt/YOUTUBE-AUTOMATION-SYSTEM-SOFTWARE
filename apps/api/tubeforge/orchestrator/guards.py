@@ -22,6 +22,8 @@ from sqlalchemy.orm import Session
 from tubeforge.db.models import (
     ApprovalRequest,
     AssetRights,
+    AuditOverride,
+    AuditReport,
     Channel,
     ChannelPublishingRules,
     KillSwitch,
@@ -332,6 +334,8 @@ def _declared(ctx: GuardContext) -> str | None:
 @guard("qc_passed", "qc")
 def _qc(ctx: GuardContext) -> str | None:
     qc = _p(ctx, "qc") or {}
+    if qc.get("override_id"):  # the owner accepted the findings (never a critical one)
+        return _qc_override(ctx, str(qc["override_id"]))
     checks = [
         (abs(float(qc.get("duration_delta_s", 99))) <= 0.1, "duration"),
         (bool(qc.get("streams_ok")), "streams"),
@@ -347,6 +351,19 @@ def _qc(ctx: GuardContext) -> str | None:
     ]
     failed = [name for ok, name in checks if not ok]
     return f"Quality check failed: {', '.join(failed)}." if failed else None
+
+
+def _qc_override(ctx: GuardContext, override_id: str) -> str | None:
+    try:
+        row = ctx.db.get(AuditOverride, uuid.UUID(override_id))
+    except ValueError:
+        row = None
+    report = ctx.db.get(AuditReport, row.audit_report_id) if row else None
+    if report is None or report.audit_type != "QUALITY" or report.project_id != ctx.entity.id:
+        return "The override does not belong to this video's quality check."
+    if report.critical or len(row.reason.strip()) < 20:  # type: ignore[union-attr]
+        return "A critical quality finding cannot be overridden."
+    return None
 
 
 @guard("qc_loops_left")

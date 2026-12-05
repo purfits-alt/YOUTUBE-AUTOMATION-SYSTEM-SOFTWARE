@@ -71,7 +71,8 @@ Checks per VIDEO_PRODUCTION_SPEC §8. Corrupt or unreadable file, missing audio,
 | CAPTIONS_NOT_CHECKED | INFO | – | – |
 
 - **Score:** 100 − 40 per CRITICAL − 15 per WARNING. The result follows §1, with the channel's `min_audit_scores.quality` (default 75, floor 50).
-- **What blocks:** any WARNING or CRITICAL finding makes the render `QC_FAILED`. The owner's override of a WARNING comes with the Video Studio (step D).
+- **What blocks:** any WARNING or CRITICAL finding makes the render `QC_FAILED`.
+- **Override (built in step D):** in the Video Studio the owner can accept a report whose findings are all WARNING (none CRITICAL), for the newest final of the project only. It needs a reason of at least 20 characters (otherwise 400) and recent re-authentication (otherwise 403 `REAUTH_REQUIRED`). It writes an `audit_overrides` row and an audit-log entry (`render.quality_override`), and the project moves to `PACKAGING`. A second override of the same report → 409 `NOT_OVERRIDABLE`.
 - **What is stored:** each finding also has `auto_fixable` and `overridable`. The report's `subject_sha256` is the rendered file's SHA-256, and its `agent_run_id` points to the measurements and the expected values.
 
 ### 2.5 Thumbnail audit (A22/A18 checks) — threshold `min_audit_scores.thumbnail` (default 70)

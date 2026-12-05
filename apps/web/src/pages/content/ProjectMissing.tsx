@@ -12,7 +12,7 @@ import { asProblem } from "../PageView";
 import { getPage } from "../registry";
 import type { PageId } from "../types";
 
-type ProjectPage = Extract<PageId, "script" | "storyboard" | "visuals" | "voice">;
+type ProjectPage = Extract<PageId, "script" | "storyboard" | "visuals" | "voice" | "studio">;
 
 /** The chosen channel's video projects, newest first (cancelled ones left out). */
 function useChannelProjects(channelId: string | undefined) {

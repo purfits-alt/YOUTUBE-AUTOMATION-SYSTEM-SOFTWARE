@@ -2378,6 +2378,7 @@ stateDiagram-v2
     RENDERING --> PACKAGING : final render + QC report OK
     RENDERING --> RENDERING : QC failed, sound fixable – re-render, max 2
     RENDERING --> ASSEMBLY : caption track missing (Phase 10)
+    RENDERING --> ROUGH_CUT_REVIEW : OWNER goes back to the cut (via ASSEMBLY, preview reused)
     PACKAGING --> QC_AUDIT : thumbnails ≥3, SEO package, captions, AI-disclosure assessment done
     QC_AUDIT --> BLOCKED : any critical audit failure
     QC_AUDIT --> READY_FOR_APPROVAL : all audits ≥ thresholds

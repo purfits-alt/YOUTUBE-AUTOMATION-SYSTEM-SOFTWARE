@@ -4,8 +4,12 @@
 - ``POST /projects/{id}/renders``: render a preview of the latest cut again (``PROXY``), or the
   final video while the project is ``RENDERING`` (``FINAL``; normally queued by *Approve the cut*).
 - ``GET /renders``: every render (the Render Manager), optionally only the active ones.
+- ``GET /renders/{id}``: one render with its quality report (A23 findings) and any override.
 - ``POST /renders/{id}/commands/{cancel|retry|start-now}``: stop a render, render it again, or start
   a final render now instead of in the night window.
+- ``POST /renders/{id}/override`` (step D): the owner accepts the WARNING findings of a failed quality
+  check with a reason (≥ 20 characters, password again); the project moves on to packaging. Critical
+  findings (a broken file, no sound, a Short too long or the wrong shape) can never be accepted.
 
 The finished file is a media asset (``output_asset_id``): play or download it with
 ``GET /assets/{id}/download``.
@@ -24,13 +28,13 @@ from sqlalchemy.orm import Session
 from tubeforge_agents import rendering
 from tubeforge_agents.assembly import EDIT_STATES
 
-from tubeforge.api.deps import Db
+from tubeforge.api.deps import Db, require_recent_reauth
 from tubeforge.api.errors import ProblemError, not_found, problem_doc
 from tubeforge.api.idempotency import Idempotency
 from tubeforge.api.v1.channels import rejected
-from tubeforge.api.v1.projects import Edit, View, _audit, _project
+from tubeforge.api.v1.projects import Approve, Edit, View, _audit, _project
 from tubeforge.content import timeline as tlm
-from tubeforge.db.models import RenderJob, TimelineVersion, VideoProject
+from tubeforge.db.models import AuditReport, RenderJob, TimelineVersion, VideoProject
 from tubeforge.orchestrator import engine
 from tubeforge.orchestrator.engine import TransitionRejected
 
@@ -40,6 +44,34 @@ WRITE: dict[int | str, dict[str, Any]] = {
     422: problem_doc("VALIDATION_ERROR / IDEMPOTENCY_MISMATCH"),
 }
 RenderCommand = Literal["cancel", "retry", "start-now"]
+
+
+class FindingOut(BaseModel):
+    code: str
+    severity: str = Field(description="INFO, WARNING (can be accepted with a reason) or CRITICAL (never).")
+    message: str
+    evidence: str
+    remediation: str
+    auto_fixable: bool
+    overridable: bool
+
+
+class OverrideOut(BaseModel):
+    id: uuid.UUID
+    reason: str
+    created_at: datetime
+
+
+class QualityOut(BaseModel):
+    report_id: uuid.UUID
+    result: str = Field(description="PASSED, WARNING or FAILED (A23).")
+    score: float
+    critical: bool
+    findings: list[FindingOut]
+    overrides: list[OverrideOut]
+    can_override: bool
+    override_blocked: str | None = Field(description="Why the findings cannot be accepted now.")
+    created_at: datetime
 
 
 class RenderOut(BaseModel):
@@ -56,6 +88,9 @@ class RenderOut(BaseModel):
     start_now: bool
     output_asset_id: uuid.UUID | None
     qc_report: dict[str, Any] | None
+    quality: QualityOut | None = Field(description="A23's report (final videos only).")
+    project_title: str
+    video_url: str | None = Field(description="Play or download the rendered file.")
     error_detail: str | None = Field(description="Why it failed, or what it is waiting for.")
     created_at: datetime
     started_at: datetime | None
@@ -66,6 +101,10 @@ class RenderOut(BaseModel):
 class RenderIn(BaseModel):
     kind: Literal["PROXY", "FINAL"] = "PROXY"
     start_now: bool = False
+
+
+class OverrideIn(BaseModel):
+    reason: str = Field(min_length=20, max_length=1000, description="Why the video is fine as it is.")
 
 
 class RenderQueuedOut(BaseModel):
@@ -88,8 +127,33 @@ def _commands(job: RenderJob) -> list[RenderCommand]:
     return out
 
 
+def _quality(db: Session, job: RenderJob, project: VideoProject) -> QualityOut | None:
+    report: AuditReport | None = rendering.quality_report(db, job)
+    if report is None:
+        return None
+    blocked = rendering.override_problem(db, job, project)
+    return QualityOut(
+        report_id=report.id, result=report.result, score=float(report.score), critical=report.critical,
+        findings=[
+            FindingOut(
+                code=str(f.get("code", "")), severity=str(f.get("severity", "INFO")),
+                message=str(f.get("message", "")), evidence=str(f.get("evidence", "")),
+                remediation=str(f.get("remediation", "")), auto_fixable=bool(f.get("auto_fixable")),
+                overridable=bool(f.get("overridable")),
+            )
+            for f in report.findings
+        ],
+        overrides=[
+            OverrideOut(id=o.id, reason=o.reason, created_at=o.created_at)
+            for o in rendering.overrides(db, report)
+        ],
+        can_override=blocked is None, override_blocked=blocked, created_at=report.created_at,
+    )  # fmt: skip
+
+
 def render_out(db: Session, job: RenderJob) -> RenderOut:
     version = db.get(TimelineVersion, job.timeline_version_id)
+    project = db.get_one(VideoProject, job.project_id)
     preset = job.preset or {}
     return RenderOut(
         id=job.id, project_id=job.project_id, kind=job.kind, state=job.state,
@@ -97,7 +161,9 @@ def render_out(db: Session, job: RenderJob) -> RenderOut:
         height=int(preset.get("height", 0)), segments_total=job.segments_total,
         segments_done=job.segments_done,
         attempt=job.attempt, start_now=bool(preset.get("start_now")), output_asset_id=job.output_asset_id,
-        qc_report=job.qc_report, error_detail=job.error_detail, created_at=job.created_at,
+        qc_report=job.qc_report, quality=_quality(db, job, project), project_title=project.working_title,
+        video_url=f"/api/v1/assets/{job.output_asset_id}/download" if job.output_asset_id else None,
+        error_detail=job.error_detail, created_at=job.created_at,
         started_at=job.started_at, finished_at=job.finished_at, allowed_commands=_commands(job),
     )  # fmt: skip
 
@@ -131,6 +197,11 @@ def list_renders(
     if active:
         stmt = stmt.where(RenderJob.state.in_(rendering.ACTIVE))
     return [render_out(db, r) for r in db.scalars(stmt)]
+
+
+@router.get("/renders/{render_id}", response_model=RenderOut)
+def get_render(render_id: uuid.UUID, db: Db, p: View) -> RenderOut:
+    return render_out(db, _job(db, render_id))
 
 
 @router.post(
@@ -197,6 +268,35 @@ def render_command(render_id: uuid.UUID, cmd: RenderCommand, request: Request, d
     db.flush()
     _audit(request, db, p, f"render.{cmd}", project, render_id=str(job.id))
     out = RenderQueuedOut(render=render_out(db, job), job_id=queued)
+    idem.store(200, out.model_dump(mode="json"))
+    db.commit()
+    return out
+
+
+@router.post(
+    "/renders/{render_id}/override",
+    response_model=RenderOut,
+    responses={**WRITE, 403: problem_doc("REAUTH_REQUIRED")},
+)
+def override_render(render_id: uuid.UUID, body: OverrideIn, request: Request, db: Db, p: Approve) -> Any:
+    """Accept the WARNING findings of a failed quality check; the project goes on to packaging."""
+    require_recent_reauth(p)
+    idem = Idempotency(db, request, p.user.id, {"render": str(render_id), **body.model_dump(mode="json")})
+    if (replayed := idem.replay()) is not None:
+        return replayed
+    job = _job(db, render_id, lock=True)
+    project = _project(db, job.project_id)
+    try:
+        row = rendering.override_quality(db, job, user_id=p.user.id, actor=p.actor, reason=body.reason)
+    except rendering.NotAllowedError as exc:
+        db.rollback()
+        raise ProblemError(409, "NOT_OVERRIDABLE", "Cannot accept", str(exc)) from exc
+    except TransitionRejected as exc:
+        db.rollback()
+        raise rejected(exc) from exc
+    db.flush()
+    _audit(request, db, p, "render.quality_override", project, render_id=str(job.id), override_id=str(row.id))
+    out = render_out(db, job)
     idem.store(200, out.model_dump(mode="json"))
     db.commit()
     return out

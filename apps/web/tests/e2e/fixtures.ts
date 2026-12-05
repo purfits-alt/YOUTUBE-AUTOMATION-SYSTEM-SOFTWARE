@@ -8,11 +8,17 @@ import {
   content,
   narrationMock,
   pipelineOut,
+  rendersMock,
   storyboardMock,
+  timelineMock,
   versionSummary,
 } from "../../src/mocks/contentApi";
 
 const NOW = "2026-11-10T06:00:00Z";
+
+function stills() {
+  return rendersMock("p-101").map((r) => ({ ...r, video_url: null }));
+}
 const FOOTER = "Estimates based on cited sources. Not a prediction of views, subscribers or earnings.";
 
 const candidate = {
@@ -173,6 +179,18 @@ export const SUCCESS_FIXTURES: Record<string, Record<string, unknown>> = {
     "/api/v1/projects/p-101/narration": narrationMock("p-101"),
     "/api/v1/projects/p-101/music": { track: null, volume_db: -18 },
   },
+  // A cut, its preview and a final that failed the quality check (Phase 9 step D): no worker
+  // assembles or renders in e2e. No video files exist there, so the players are left out.
+  studio: {
+    "/api/v1/projects/p-101/timeline": timelineMock("p-101"),
+    "/api/v1/projects/p-101/renders": stills(),
+    "/api/v1/projects/p-101": {
+      ...content.project,
+      state: "ROUGH_CUT_REVIEW",
+      allowed_commands: ["approve-cut", "request-cut-changes", "pause", "cancel"],
+    },
+  },
+  renders: { "/api/v1/renders": stills() },
   // One drawn logo with its rights record (Phase 8): the e2e database has no worker to draw it.
   assets: {
     "/api/v1/assets": {
