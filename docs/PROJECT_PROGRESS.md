@@ -1487,6 +1487,11 @@ Both are done (see below). Decision: an existing channel takes a blueprint by **
   - a final with the wrong loudness is rendered again with the fix and then passes;
   - a corrupt final fails the project with a notification and is not re-rendered.
 
+**Fix found by Windows CI after step B merged:**
+- **Problem:** with the pinned FFmpeg 7.1.1, every scene render produced no picture when the filter graph was passed with the newer `-/filter_complex` file syntax. Linux CI and the dev machine use FFmpeg 6.1, so this code path had never run.
+- **Fix:** TubeForge now uses `-filter_complex_script` up to FFmpeg 7.x, and the new syntax only from FFmpeg 8.
+- FFmpeg error messages now keep the last 10 lines, so the cause shows.
+
 **Still to come:**
 - the owner's override of a WARNING (reason ≥ 20 characters) in the Video Studio (step D);
 - caption and per-narration sync checks (Phase 10).
