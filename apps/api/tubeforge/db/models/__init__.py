@@ -643,6 +643,33 @@ class RenderJob(Base):
     idempotency_key: Mapped[str] = mapped_column(Text, unique=True)
 
 
+class AuditReport(Base):
+    """An auditor's verdict on one exact file or text (``subject_sha256``). Append-only."""
+
+    __tablename__ = "audit_reports"
+    id: Mapped[uuid.UUID] = _id()
+    project_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    channel_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    audit_type: Mapped[str] = mapped_column(Text)
+    subject_sha256: Mapped[str] = mapped_column(String(64))
+    result: Mapped[str] = mapped_column(Text)
+    critical: Mapped[bool] = mapped_column(Boolean, default=False)
+    score: Mapped[Decimal] = mapped_column(Numeric(5, 2))
+    findings: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    auditor_agent: Mapped[str] = mapped_column(Text)
+    agent_run_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
+
+
+class AuditOverride(Base):
+    __tablename__ = "audit_overrides"
+    id: Mapped[uuid.UUID] = _id()
+    audit_report_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    overridden_by: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    reason: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
+
+
 class VoiceProfile(Base):
     __tablename__ = "voice_profiles"
     id: Mapped[uuid.UUID] = _id()

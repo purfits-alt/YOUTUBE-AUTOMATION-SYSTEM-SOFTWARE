@@ -61,6 +61,19 @@
 ### 2.4 Video quality audit (A23) — threshold `min_audit_scores.quality` (default 75)
 Checks per VIDEO_PRODUCTION_SPEC §8. Corrupt or unreadable file, missing audio, or a Short > 180 s or wrong aspect → CRITICAL (no override). Loudness out of range, black/freeze/silence anomalies, caption drift → WARNING with an auto-fix loop (max 2).
 
+**As built (Phase 9 step C, ADR-0039):**
+
+| Code | Severity | Auto-fix | Overridable |
+|---|---|---|---|
+| FILE_CORRUPT · AUDIO_MISSING · STREAMS_WRONG · SHORT_TOO_LONG · SHORT_WRONG_SHAPE | CRITICAL | no | **no** |
+| LOUDNESS_OUT_OF_RANGE · TRUE_PEAK_HIGH · AV_DRIFT | WARNING | yes (re-render with the sound fixed, max 2) | yes |
+| BLACK_PICTURE · FROZEN_PICTURE · SILENCE_GAP · DURATION_MISMATCH · RESOLUTION_WRONG · CODEC_WRONG | WARNING | no | yes |
+| CAPTIONS_NOT_CHECKED | INFO | – | – |
+
+- **Score:** 100 − 40 per CRITICAL − 15 per WARNING. The result follows §1, with the channel's `min_audit_scores.quality` (default 75, floor 50).
+- **What blocks:** any WARNING or CRITICAL finding makes the render `QC_FAILED`. The owner's override of a WARNING comes with the Video Studio (step D).
+- **What is stored:** each finding also has `auto_fixable` and `overridable`. The report's `subject_sha256` is the rendered file's SHA-256, and its `agent_run_id` points to the measurements and the expected values.
+
 ### 2.5 Thumbnail audit (A22/A18 checks) — threshold `min_audit_scores.thumbnail` (default 70)
 Checks per THUMBNAIL_SEO_SPEC §1.3. Wrong size or format → CRITICAL (fix). Misleading → CRITICAL. Low contrast or readability → WARNING.
 

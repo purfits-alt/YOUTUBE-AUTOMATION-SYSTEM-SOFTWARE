@@ -2376,7 +2376,8 @@ stateDiagram-v2
     EXTERNAL_EDITING --> RENDERING : OWNER re-imports file + declaration (QC runs on the imported master)
     EXTERNAL_EDITING --> ROUGH_CUT_REVIEW : OWNER cancels external edit (built-in cut kept)
     RENDERING --> PACKAGING : final render + QC report OK
-    RENDERING --> ASSEMBLY : QC failed (auto-fixable) – max 2 loops
+    RENDERING --> RENDERING : QC failed, sound fixable – re-render, max 2
+    RENDERING --> ASSEMBLY : caption track missing (Phase 10)
     PACKAGING --> QC_AUDIT : thumbnails ≥3, SEO package, captions, AI-disclosure assessment done
     QC_AUDIT --> BLOCKED : any critical audit failure
     QC_AUDIT --> READY_FOR_APPROVAL : all audits ≥ thresholds

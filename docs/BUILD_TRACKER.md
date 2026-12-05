@@ -23,7 +23,7 @@ Each phase lists its steps and **your part** for that module.
 
 | | |
 |---|---|
-| **Current module** | **Phase 9 — Editing & rendering (started 2026-12-04).** Steps A and B built: the rough cut is assembled automatically and can be edited; TubeForge now renders a preview of every cut, and after you approve the cut it renders the final video (at night for long videos, or Start now). Next: step C, the automatic quality check. Your part: run `tubeforge.ps1 update` once so setup installs FFmpeg. |
+| **Current module** | **Phase 9 — Editing & rendering (started 2026-12-04).** Steps A and B built: the rough cut is assembled automatically and can be edited; TubeForge now renders a preview of every cut, and after you approve the cut it renders the final video (at night for long videos, or Start now). Step C built: every final video is checked automatically (black, frozen or silent stretches, loudness, size, length, Shorts rules); a passed video moves on to packaging, a sound problem is fixed by rendering again. Next: step D, the Video Studio and Render Manager pages. Your part: run `tubeforge.ps1 update` once so setup installs FFmpeg. |
 | Your channel | **Open Node AI**, handle **@OpenNodeAIHQ**, https://www.youtube.com/@OpenNodeAIHQ (created 2026-11-15; name, description and handle set from the setup kit) |
 | Created in TubeForge | yes, from the approved blueprint, as a test channel (private uploads only) |
 | Connected | ✅ 2026-11-15: Google sign-in done; private test upload visible (private) in YouTube Studio |
@@ -147,7 +147,7 @@ Each phase lists its steps and **your part** for that module.
 |---|---|
 | Timeline schema, auto-assemble, edit instructions | ✅ step A (2026-12-04): timeline v1 + checks, A16 auto-assemble, A17 instructions → checked edits, API |
 | FFmpeg rendering (segments, loudness, RAM guard) | ✅ step B (2026-12-04): scene segments with resume, transitions, Ken Burns, on-screen text, exact music ducking, 2-pass loudness, proxy → review → Approve the cut → final, RAM guard, night window, Start now, FFmpeg installed by setup |
-| Quality checks (black, frozen, silence, loudness) | ⬜ |
+| Quality checks (black, frozen, silence, loudness) | ✅ step C (2026-12-05): A23 checks every final in one FFmpeg pass (black, frozen, silence, loudness, true peak, A/V, size, length, Shorts rules), ignores intended stills and pauses, stores the report; passed → packaging, sound wrong → automatic re-render (max 2), else the project fails and you are told what was found |
 | Video Studio, Render Manager | ⬜ |
 | External editors (hand-off and return, declaration) | ⬜ |
 | Benchmarks on your PC | ⬜ |
