@@ -435,6 +435,27 @@ def render_run(render_id: str, project_id: str = "") -> str:
     return f"{outcome.state}: {outcome.message}"
 
 
+def a23_quality_check(render_id: str, project_id: str = "") -> str:
+    """a23.quality_check: A23 audits a finished final video (black, frozen, silence, loudness, ...)."""
+    from tubeforge_auditors.a23_quality import run_quality_check
+
+    data_dir = get_settings().resolved_data_dir
+    with _tracked("a23.quality_check", project_id=project_id), _deps() as (db, *_):
+        outcome = run_quality_check(db, data_dir, uuid.UUID(render_id))
+    log.info("a23.quality_check", render_id=render_id, state=outcome.state)
+    return f"{outcome.state}: {outcome.message}"
+
+
+def render_after_qc(render_id: str, project_id: str = "") -> str:
+    """render.after_qc: on to packaging, one automatic sound fix, or tell the owner what failed."""
+    from tubeforge_agents.rendering import after_quality_check
+
+    with _deps() as (db, *_):
+        outcome = after_quality_check(db, uuid.UUID(render_id))
+    log.info("render.after_qc", render_id=render_id, project_id=project_id, state=outcome.state)
+    return f"{outcome.state}: {outcome.message}"
+
+
 def content_edit(project_id: str, base_version: int, instruction: str, user_id: str) -> str:
     """content.edit: A17 turns the owner's instruction into checked edit operations (a new version)."""
     from tubeforge_agents.assembly import run_instruction

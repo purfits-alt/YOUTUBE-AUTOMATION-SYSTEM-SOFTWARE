@@ -41,7 +41,8 @@ from tubeforge_media.render.tools import Ffmpeg, RenderError, Runner, script_arg
 XFADE = {"fade": "fadeblack", "dissolve": "fade", "wipeleft": "wipeleft", "slideleft": "slideleft"}
 DUCK_RAMP_S = 0.3
 OVERLAY_FADE_S = 0.25
-COMPILER_VERSION = "1"  # bump when the generated commands change, so old segments are not reused
+COMPILER_VERSION = "2"  # bump when the generated commands change, so old segments are not reused
+FIX_TOL_LU = 0.5  # the automatic fix re-normalises sound further off target than this
 
 
 @dataclass(frozen=True)
@@ -155,7 +156,9 @@ class _Graph:
         return (
             f"fps={fps},setsar=1,format=yuv420p,"
             f"tpad=stop_mode=clone:stop_duration={_num(frames / fps + 1)},"
-            f"trim=end_frame={frames},setpts=PTS-STARTPTS"
+            # FFmpeg 7.1: setpts leaves the frame rate unknown and xfade then refuses the input,
+            # so the rate is stated again (a no-op for the frames themselves).
+            f"trim=end_frame={frames},setpts=PTS-STARTPTS,fps={fps}"
         )
 
     def window(self, win: Window, picture: Path | None, source: Source, label: str) -> None:
@@ -429,6 +432,18 @@ def _concat_line(path: Path) -> str:
     return "file '" + path.as_posix().replace("'", "'\\''") + "'"
 
 
+def _fix_sound(
+    tools: Ffmpeg, sound: Path, work: Path, preset: Preset, stats: dict[str, float], *, run: Runner
+) -> tuple[Path, dict[str, float]]:
+    m = loudness.measure(tools, sound, run=run, lufs=preset.lufs, tp=preset.true_peak, lra=preset.lra)
+    off = abs(m.get("input_i", preset.lufs) - preset.lufs) > FIX_TOL_LU
+    if not off and m.get("input_tp", preset.true_peak) <= preset.true_peak:
+        return sound, {**stats, "fix": 0.0}
+    fixed = work / "sound_fixed.m4a"
+    again = loudness.normalise(tools, sound, fixed, preset, run=run)
+    return fixed, {**stats, "fix": 1.0, "fix_measured_lufs": again.get("measured_lufs", 0.0)}
+
+
 def render(
     tl: tlm.Timeline,
     sources: Mapping[uuid.UUID, Source],
@@ -440,8 +455,12 @@ def render(
     *,
     run: Runner,
     progress: Progress | None = None,
+    fix: bool = False,
 ) -> Result:
-    """Render the timeline to ``out`` (MP4). ``work`` keeps finished segments for a resume."""
+    """Render the timeline to ``out`` (MP4). ``work`` keeps finished segments for a resume.
+
+    ``fix`` (the automatic fix after a failed quality check): the encoded sound is measured again and,
+    if it is off target, normalised a second time before sound and picture are joined again."""
     if not tl.video.clips or tl.duration_s <= 0:
         raise RenderError("The cut has no scenes to render.")
     missing = [str(a) for a in _asset_ids(tl) if a not in sources]
@@ -491,6 +510,8 @@ def render(
         run(audio_argv(tools, tl, sources, work, mix, ["-c:a", "pcm_f32le"]))
         sound = work / "sound.m4a"
         stats = loudness.normalise(tools, mix, sound, preset, run=run)
+        if fix:
+            sound, stats = _fix_sound(tools, sound, work, preset, stats, run=run)
     else:
         sound = work / "sound.m4a"
         run(

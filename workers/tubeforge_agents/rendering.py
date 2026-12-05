@@ -11,8 +11,11 @@
   record (or not commercial-OK on a monetised channel) stops it (CLAUDE.md).
 - **Proxy:** when the proxy of the latest cut is ready, the project moves to the rough-cut review
   (``cut_ready``) and an approval of exactly that cut (its SHA-256) is requested.
-- **Final:** the file is kept as ``RENDER_FINAL``; the job waits in ``QC_CHECK`` for the
-  quality check (A23, step C).
+- **Final:** the file is kept as ``RENDER_FINAL`` and the quality check (A23, job
+  ``a23.quality_check``) is queued. :func:`after_quality_check` (job ``render.after_qc``) acts on its
+  verdict: passed → the project goes to packaging (``render_ok``); only loudness / true peak / A/V
+  drift wrong → one more render with the sound fixed (``preset.fix``, at most 2); anything else →
+  the project fails and the owner is told what the check found.
 - A failure is retried twice (after 1 and 5 minutes), then the owner is told.
 """
 
@@ -54,6 +57,8 @@ REDO = {"FAILED", "CANCELLED", "QC_FAILED"}
 BACKOFF_S = (60, 300)
 RAM_WAIT_S = 300
 JOB = "render.run"
+QC_JOB = "a23.quality_check"
+MAX_FIXES = 2
 
 
 class CancelledError(Exception):
@@ -95,6 +100,7 @@ def request_render(
     *,
     version: TimelineVersion | None = None,
     start_now: bool = False,
+    fix: bool = False,
 ) -> tuple[RenderJob, int | None]:
     """Queue a render of ``version`` (default: the latest cut). Returns (job, queued job id or None)."""
     version = version or tlm.latest(db, project.id)
@@ -123,7 +129,7 @@ def request_render(
         timeline_version_id=version.id,
         kind=kind,
         state="QUEUED",
-        preset={**preset.dump(), "start_now": start_now},
+        preset={**preset.dump(), "start_now": start_now, **({"fix": True} if fix else {})},
         segments_total=max(1, len(tl.video.clips)),
         segments_done=0,
         attempt=0,
@@ -382,8 +388,9 @@ def run_render(
 
         progress.report(5, "Preparing the pictures")
         result = compiler.render(
-            tl, sources, channel_brand(db, channel), preset, t, work, out, run=runner, progress=step
-        )
+            tl, sources, channel_brand(db, channel), preset, t, work, out, run=runner, progress=step,
+            fix=bool(job.preset.get("fix")),
+        )  # fmt: skip
         db.refresh(job, with_for_update=True)
         if job.state == "CANCELLED":
             raise CancelledError
@@ -413,6 +420,13 @@ def run_render(
             engine.transition(db, RENDER, job.id, "proxy_ok", actor=RENDERER, payload={"qc": check})
             job.finished_at = now()
             _proxy_ready(db, job, version)
+        else:
+            progress.report(96, "Queued the quality check")
+            defer_in_transaction(
+                db, QC_JOB, queue="heavy",
+                args={"render_id": str(job.id), "project_id": str(project.id)},
+                queueing_lock=f"qc:{job.id}",
+            )  # fmt: skip
         db.commit()
     except CancelledError:
         db.rollback()
@@ -425,6 +439,75 @@ def run_render(
         shutil.rmtree(work, ignore_errors=True)  # a proxy is cheap to make again
         return Outcome("SUCCEEDED", f"Preview ready ({result.duration_s:.1f} s)")
     shutil.rmtree(work, ignore_errors=True)
-    return Outcome(
-        "QC_CHECK", f"Final video rendered ({result.duration_s:.1f} s); waiting for the quality check"
+    return Outcome("QC_CHECK", f"Final video rendered ({result.duration_s:.1f} s); the quality check is next")
+
+
+# ------------------------------------------------------------------------- after the quality check
+def _fixes_so_far(db: Session, job: RenderJob) -> int:
+    rows = db.scalars(
+        select(RenderJob).where(
+            RenderJob.project_id == job.project_id,
+            RenderJob.timeline_version_id == job.timeline_version_id,
+            RenderJob.kind == "FINAL",
+        )
     )
+    return sum(1 for r in rows if r.preset.get("fix"))
+
+
+def _found(job: RenderJob) -> str:
+    return job.error_detail or "Quality check failed."
+
+
+def after_quality_check(db: Session, render_id: uuid.UUID) -> Outcome:
+    """The ``render.after_qc`` job: move the project on from A23's verdict on a FINAL render."""
+    job = db.get(RenderJob, render_id, with_for_update=True, populate_existing=True)
+    if job is None or job.kind != "FINAL" or job.state not in ("SUCCEEDED", "QC_FAILED"):
+        return Outcome(job.state if job else "MISSING", "Nothing to do.")
+    project = db.get_one(VideoProject, job.project_id, with_for_update=True, populate_existing=True)
+    latest = tlm.latest(db, project.id)
+    if project.state != "RENDERING" or latest is None or latest.id != job.timeline_version_id:
+        db.rollback()
+        return Outcome(project.state, "The project has moved on; nothing to do.")
+    qc = job.qc_report or {}
+    if job.state == "SUCCEEDED":
+        engine.transition(
+            db, PROJECT, project.id, "render_ok", actor=ORCH, payload={"qc": qc},
+            idempotency_key=f"render_ok:{job.id}",
+        )  # fmt: skip
+        notify_owners(
+            db,
+            event_type="render.ready",
+            severity="INFO",
+            title="The final video is ready",
+            body=f"It passed the quality check (score {qc.get('score', '?')}). Packaging is next.",
+            dedup_key=f"render:{job.id}:ready",
+            link=f"/projects/{project.id}/studio",
+            channel_id=project.channel_id,
+            entity_type="render_job",
+            entity_id=job.id,
+        )
+        db.commit()
+        return Outcome("PACKAGING", "Passed the quality check; the project moved to packaging.")
+    if qc.get("fixable") and _fixes_so_far(db, job) < MAX_FIXES:
+        version = db.get_one(TimelineVersion, job.timeline_version_id)
+        new, _ = request_render(
+            db, project, "FINAL", version=version, start_now=bool(job.preset.get("start_now")), fix=True
+        )
+        db.commit()
+        return Outcome("RENDERING", f"{_found(job)} Rendering again with the sound fixed ({new.id}).")
+    notify_owners(
+        db,
+        event_type="render.qc_failed",
+        severity="WARNING",
+        title="The final video failed the quality check",
+        body=(_found(job)[:200] + " — Open the Video Studio to see what was found.")[:300],
+        dedup_key=f"render:{job.id}:qc_failed",
+        link=f"/projects/{project.id}/studio",
+        channel_id=project.channel_id,
+        entity_type="render_job",
+        entity_id=job.id,
+    )
+    with contextlib.suppress(TransitionRejected):
+        engine.transition(db, PROJECT, project.id, "fail", actor=ORCH, reason="quality check failed")
+    db.commit()
+    return Outcome("FAILED", _found(job))

@@ -337,8 +337,13 @@ def _qc(ctx: GuardContext) -> str | None:
         (bool(qc.get("streams_ok")), "streams"),
         (bool(qc.get("resolution_ok")), "resolution/fps"),
         (abs(float(qc.get("loudness_delta_lu", 99))) <= 1.0, "loudness"),
-        (float(qc.get("black_or_frozen_s", 99)) <= 2.0, "black/frozen picture"),
+        (qc.get("true_peak_ok") is True, "true peak"),
+        (float(qc.get("black_s", 99)) <= 2.0, "black picture"),
+        (float(qc.get("frozen_s", 99)) <= 3.0, "frozen picture"),
         (float(qc.get("silence_gap_s", 99)) <= 3.0, "silence"),
+        (float(qc.get("av_drift_ms", 9999)) <= 80.0, "A/V sync"),
+        (qc.get("short_ok") is True, "Shorts length/shape"),
+        (qc.get("critical") is False, "critical finding"),
     ]
     failed = [name for ok, name in checks if not ok]
     return f"Quality check failed: {', '.join(failed)}." if failed else None

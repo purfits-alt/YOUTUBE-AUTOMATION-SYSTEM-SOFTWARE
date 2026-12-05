@@ -121,7 +121,7 @@ Validation: every `asset_id` exists **and has a rights record allowed for the ch
 - **Proxy:** half the size (LONG_1080 → 960×540), CRF 28 `ultrafast`. It is queued after every assembly and edit; when it is ready the project goes to the rough-cut review. A final is rendered after the owner approves exactly that cut.
 - **Rights:** each input is checked again right before rendering (rights record, not deleted or quarantined, commercial-OK on a monetised channel). The video gets a `SYSTEM_GENERATED` rights record that is commercial-OK only if every input is, with the timeline SHA-256, the input ids and any credits in its lineage.
 - **Waiting:** free RAM below the preset's need (proxy 1 GB, final 1.8–2.5 GB) → wait 5 min; a long-form final outside the night window → wait for it (or **Start now**). See WORKFLOW_STATE_MACHINE §4.
-- **Check after a render** (until A23 in step C): one video and one audio stream, the right size, length within 0.1 s; for a final also the measured loudness.
+- **Check after a render:** a proxy gets the technical check (one video and one audio stream, the right size, length within 0.1 s). A final gets the full quality check by A23 (§8).
 
 ## 5. Visual styles available on H-LITE (procedural template registry v1)
 `kinetic_title`, `lower_third`, `bullet_reveal`, `quote_card`, `bar_chart`, `line_chart`, `pie_chart`, `number_counter`, `map_highlight` (public-domain base maps only), `timeline_steps`, `split_compare`, `ken_burns_photo`, `screen_recording_frame`, `owner_cam_frame`, `progress_bar`, `subscribe_reminder_soft` (no fake buttons).
@@ -174,6 +174,24 @@ Sources:
 | Captions | cue times vs narration alignment | ≤ 200 ms |
 | Shorts | aspect 9:16 or 1:1, ≤ 180 s | hard |
 | Watermark (external edits) | template match on known free-plan watermarks (best effort) | warning |
+
+**Built in Phase 9 step C** (measurements `workers/tubeforge_media/render/qc.py`, rules `workers/tubeforge_auditors/a23_quality.py`, ADR-0039):
+- **One ffprobe call and one FFmpeg pass** per final: `blackdetect`, `freezedetect` and `silencedetect` with the settings above, and `ebur128=peak=true` for integrated loudness and true peak.
+- **Intended stills** are pictures shown without motion (Ken Burns `none`), so a frozen run inside one is fine. **Intended pauses** are stretches with no narration and no music clip. Only the part of a run outside them counts.
+- **Thresholds as built:**
+  - duration ±0.1 s;
+  - 1 video + 1 audio stream, H.264 + AAC;
+  - the profile's size and fps;
+  - loudness within ±1 LU of the target;
+  - true peak ≤ −1 dBTP + 0.5 dB, because AAC encoding can overshoot the limiter slightly;
+  - black run ≤ 2 s;
+  - unplanned frozen run ≤ 3 s;
+  - unplanned silence ≤ 3 s;
+  - A/V drift ≤ 80 ms, measured as the gap between where the sound and the picture start and end;
+  - Shorts ≤ 180 s and 9:16 or 1:1.
+- **A/V sync per narration onset and caption sync** are measured once captions and word alignment exist (A20, Phase 10). Until then the report carries an INFO finding `CAPTIONS_NOT_CHECKED`.
+- **The watermark check** applies only to external edits (Phase 10+).
+- **Automatic fix:** when only loudness, true peak or A/V drift is wrong, the final is rendered again with `fix`. The finished scenes are reused, the encoded sound is measured and normalised a second time, and sound and picture are joined again. This happens at most twice per cut. Anything else fails the project, and the owner is told what was found.
 
 ## 9. Shorts specifics
 - From an idea (SHORT format) or **cut from the owner's own long-form** (parent_project_id). Never from third-party videos.

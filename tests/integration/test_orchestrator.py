@@ -288,8 +288,13 @@ QC_OK = {
     "streams_ok": True,
     "resolution_ok": True,
     "loudness_delta_lu": 0.2,
-    "black_or_frozen_s": 0,
+    "true_peak_ok": True,
+    "black_s": 0,
+    "frozen_s": 0,
     "silence_gap_s": 0,
+    "av_drift_ms": 0,
+    "short_ok": True,
+    "critical": False,
 }
 AUDITS_OK = [
     {"kind": k, "status": "PASSED"} for k in ("CONTENT", "COPYRIGHT", "POLICY", "QUALITY", "THUMBNAIL")

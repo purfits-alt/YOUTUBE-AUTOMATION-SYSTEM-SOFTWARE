@@ -85,10 +85,13 @@ def require() -> Ffmpeg:
 
 
 def script_args(tools: Ffmpeg, graph_file: Path) -> list[str]:
-    """Read the filter graph from a file (FFmpeg 7+ syntax, or the older option)."""
+    """Read the filter graph from a file.
+
+    ``-filter_complex_script`` works on every FFmpeg up to 7.x (only deprecated in 7) and is proven
+    on the pinned Windows build 7.1.1 (CI); ``-/filter_complex`` is used from FFmpeg 8 on."""
     return (
         ["-/filter_complex", str(graph_file)]
-        if tools.major >= 7
+        if tools.major >= 8
         else ["-filter_complex_script", str(graph_file)]
     )
 
@@ -113,8 +116,8 @@ def run(argv: Sequence[str], *, timeout_s: float = 6 * 3600) -> str:
     except OSError as exc:
         raise RenderError(f"FFmpeg could not start: {exc}") from exc
     if proc.returncode != 0:
-        tail = " | ".join(line for line in proc.stderr.strip().splitlines()[-4:] if line.strip())
-        raise RenderError(f"FFmpeg stopped with code {proc.returncode}: {tail[-500:]}")
+        tail = " | ".join(line for line in proc.stderr.strip().splitlines()[-10:] if line.strip())
+        raise RenderError(f"FFmpeg stopped with code {proc.returncode}: {tail[-1200:]}")
     return proc.stderr
 
 

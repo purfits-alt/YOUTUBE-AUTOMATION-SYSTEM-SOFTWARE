@@ -16,6 +16,7 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 from tubeforge_agents import assembly, rendering
 from tubeforge_agents.narration import text_sha
+from tubeforge_auditors import a23_quality
 from tubeforge_media.render import loudness, tools
 
 from tests.integration.conftest import Env, login
@@ -24,8 +25,10 @@ from tubeforge.assets import Rights, add_asset
 from tubeforge.content import timeline as tlm
 from tubeforge.db.ids import uuid7
 from tubeforge.db.models import (
+    AgentRun,
     ApprovalRequest,
     AssetRights,
+    AuditReport,
     MediaAsset,
     NarrationSegment,
     Notification,
@@ -262,7 +265,8 @@ def test_preview_review_approve_and_final_render(
     assert now_.status_code == 200 and now_.json()["render"]["start_now"]
     assert scheduled(env, final.id)[-1] is None  # the job waiting for the night now runs at once
     rendered = run(env, db, data_dir, final.id, now=lambda: NOON)
-    assert rendered.state == "QC_CHECK", rendered.message  # the full quality check is step C (A23)
+    assert rendered.state == "QC_CHECK", rendered.message
+    assert jobs(env, "a23.quality_check") == [{"render_id": str(final.id), "project_id": str(project.id)}]
     db.expire_all()
     final = db.get_one(RenderJob, final.id)
     file = db.get_one(MediaAsset, final.output_asset_id)
@@ -276,6 +280,105 @@ def test_preview_review_approve_and_final_render(
     measured = loudness.measure(tools.require(), path, run=tools.run)
     assert measured["input_i"] == pytest.approx(-14.0, abs=1.0)
     assert db.get_one(VideoProject, project.id).state == "RENDERING"
+
+    # Step C: A23 checks the file, writes its report and passes the render; the project moves on.
+    checked = a23_quality.run_quality_check(db, data_dir, final.id)
+    assert checked.state == "SUCCEEDED", checked.message
+    db.expire_all()
+    report = db.get_one(AuditReport, checked.report_id)
+    assert (report.audit_type, report.result, report.critical, report.subject_sha256) == (
+        "QUALITY",
+        "PASSED",
+        False,
+        file.sha256,
+    )
+    assert report.score == 100 and report.auditor_agent == "A23_QUALITY_AUDITOR"
+    assert {f["code"] for f in report.findings} == {"CAPTIONS_NOT_CHECKED"}
+    agent_run = db.get_one(AgentRun, report.agent_run_id)
+    assert agent_run.agent_code == "A23_QUALITY_AUDITOR" and agent_run.output["qc"]["score"] == 100
+    final = db.get_one(RenderJob, final.id)
+    assert final.qc_report and final.qc_report["audit_report_id"] == str(report.id)
+    assert jobs(env, "render.after_qc") == [{"render_id": str(final.id), "project_id": str(project.id)}]
+    moved = rendering.after_quality_check(db, final.id)
+    assert moved.state == "PACKAGING", moved.message
+    db.expire_all()
+    assert db.get_one(VideoProject, project.id).state == "PACKAGING"
+    assert db.scalars(select(Notification).where(Notification.event_type == "render.ready")).first()
+    assert rendering.after_quality_check(db, final.id).state == "PACKAGING"  # a second run does nothing
+    assert a23_quality.run_quality_check(db, data_dir, final.id).state == "SUCCEEDED"  # nor here
+
+
+def final_rendered(
+    api: tuple[TestClient, dict[str, str]], db: Session, env: Env, tmp: Path
+) -> tuple[Path, VideoProject, RenderJob]:
+    """A project whose final video is rendered and waits for the quality check."""
+    client, h = api
+    data_dir: Path = client.app.state.settings.resolved_data_dir  # type: ignore[attr-defined]
+    project, proxy = assembled(db, data_dir, tmp)
+    assert run(env, db, data_dir, proxy.id, now=lambda: NOON).state == "SUCCEEDED"
+    approved = client.post(
+        f"/api/v1/projects/{project.id}/commands/approve-cut",
+        json={},
+        headers={**h, "Idempotency-Key": str(uuid.uuid4())},
+    )
+    assert approved.status_code == 202, approved.text
+    (final,) = renders(db, project.id, "FINAL")
+    rendering.start_now(db, final)
+    db.commit()
+    assert run(env, db, data_dir, final.id, now=lambda: NOON).state == "QC_CHECK"
+    db.expire_all()
+    return data_dir, db.get_one(VideoProject, project.id), db.get_one(RenderJob, final.id)
+
+
+def test_quality_check_fixes_the_sound_automatically(
+    api: tuple[TestClient, dict[str, str]], db: Session, env: Env, tmp_path: Path
+) -> None:
+    data_dir, project, final = final_rendered(api, db, env, tmp_path)
+    final.preset = {**final.preset, "lufs": -20.0}  # the file is now 6 LU too loud for its preset
+    db.commit()
+    failed = a23_quality.run_quality_check(db, data_dir, final.id)
+    assert failed.state == "QC_FAILED", failed.message
+    db.expire_all()
+    report = db.get_one(AuditReport, failed.report_id)
+    assert (report.result, report.critical, report.score) == ("WARNING", False, 85)  # blocks the render
+    assert "LOUDNESS_OUT_OF_RANGE" in {f["code"] for f in report.findings}
+    again = rendering.after_quality_check(db, final.id)
+    assert again.state == "RENDERING", again.message
+    db.expire_all()
+    assert db.get_one(VideoProject, project.id).state == "RENDERING"
+    first, fix = renders(db, project.id, "FINAL")
+    assert (first.state, fix.state, fix.preset.get("fix")) == ("QC_FAILED", "QUEUED", True)
+    assert fix.preset["start_now"]  # the owner already chose not to wait
+
+    assert run(env, db, data_dir, fix.id, now=lambda: NOON).state == "QC_CHECK"
+    assert a23_quality.run_quality_check(db, data_dir, fix.id).state == "SUCCEEDED"
+    assert rendering.after_quality_check(db, fix.id).state == "PACKAGING"
+    db.expire_all()
+    assert db.get_one(VideoProject, project.id).state == "PACKAGING"
+
+
+def test_a_corrupt_final_video_fails_the_project(
+    api: tuple[TestClient, dict[str, str]], db: Session, env: Env, tmp_path: Path
+) -> None:
+    data_dir, project, final = final_rendered(api, db, env, tmp_path)
+    file = db.get_one(MediaAsset, final.output_asset_id)
+    path = data_dir / "media" / "blobs" / "sha256" / file.sha256[:2] / file.sha256[2:4] / f"{file.sha256}.mp4"
+    path.write_bytes(path.read_bytes()[:4000])  # cut off: unreadable
+    checked = a23_quality.run_quality_check(db, data_dir, final.id)
+    assert checked.state == "QC_FAILED"
+    db.expire_all()
+    report = db.get_one(AuditReport, checked.report_id)
+    assert report.critical and report.result == "FAILED"
+    (finding,) = [f for f in report.findings if f["severity"] == "CRITICAL"]
+    assert finding["code"] == "FILE_CORRUPT" and finding["overridable"] is False
+    assert "FILE_CORRUPT" in (db.get_one(RenderJob, final.id).error_detail or "")
+    done = rendering.after_quality_check(db, final.id)
+    assert done.state == "FAILED"
+    db.expire_all()
+    assert db.get_one(VideoProject, project.id).state == "FAILED"
+    note = db.scalars(select(Notification).where(Notification.event_type == "render.qc_failed")).one()
+    assert note.severity == "WARNING" and "FILE_CORRUPT" in note.body
+    assert len(renders(db, project.id, "FINAL")) == 1  # a corrupt file is not re-rendered on its own
 
 
 def test_an_edit_during_review_needs_a_new_preview(

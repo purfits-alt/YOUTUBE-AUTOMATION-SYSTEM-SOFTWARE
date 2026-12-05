@@ -105,7 +105,8 @@ stateDiagram-v2
     EXTERNAL_EDITING --> RENDERING : OWNER re-imports file + declaration (QC runs on the imported master)
     EXTERNAL_EDITING --> ROUGH_CUT_REVIEW : OWNER cancels external edit (built-in cut kept)
     RENDERING --> PACKAGING : final render + QC report OK
-    RENDERING --> ASSEMBLY : QC failed (auto-fixable) – max 2 loops
+    RENDERING --> RENDERING : QC failed, sound fixable – re-render, max 2
+    RENDERING --> ASSEMBLY : caption track missing (Phase 10)
     PACKAGING --> QC_AUDIT : thumbnails ≥3, SEO package, captions, AI-disclosure assessment done
     QC_AUDIT --> BLOCKED : any critical audit failure
     QC_AUDIT --> READY_FOR_APPROVAL : all audits ≥ thresholds
@@ -156,6 +157,8 @@ Universal: any non-terminal state → `PAUSED` | `CANCELLED` | `FAILED`.
 ### What "auto-fixable" means (RENDERING → ASSEMBLY)
 Loudness out of range (re-normalise), a small A/V drift (re-mux), or a missing caption track. After two loops the project goes to `FAILED` and the owner is notified.
 
+**As built (Phase 9 step C, ADR-0039):** the loudness, true-peak and A/V-drift fixes do not go back to `ASSEMBLY`. The cut is unchanged, so sending it back would only ask the owner to approve the same cut again. The project stays in `RENDERING`: the render job is `QC_FAILED`, and a new final render of the same cut with `fix` is queued (at most 2 per cut). The `qc_failed_fixable` edge stays reserved for the missing-caption-track fix (A20, Phase 10). Any other failed check → project `fail` and a `render.qc_failed` notification; a passed check → `render_ok` (guard `qc_passed`) → `PACKAGING` and a `render.ready` notification.
+
 ## 4. Render Job
 
 ```mermaid
@@ -187,7 +190,7 @@ Resume after a crash restarts from the last `SEGMENT_DONE` checkpoint. Proxy ren
 - One segment per scene. A finished segment is kept in the work folder with a marker of exactly what it contains (the scene, its transition and on-screen text, the preset). After a crash, a retry or a cancel, the next run reuses every matching segment. `segments_done` counts them; the `segment_done` and `concatenate` events are recorded once, when the last segment is finished (no workflow row per scene).
 - `QUEUED → WAITING_RESOURCES` happens when free RAM is below the preset's need (proxy 1 GB, final 1.8–2.5 GB); the job tries again 5 minutes later. It also happens for a long-form **final** outside the night window (Settings, default 01:00–07:00 in the owner's time zone); the job is scheduled for the next window start. **Start now** runs it at once. Shorts and proxies never wait for the night.
 - Emergency Stop: nothing starts while it is on. A running render stops after the current scene and becomes `CANCELLED`, keeping its finished scenes.
-- `QC_CHECK → SUCCEEDED` (`proxy_ok`, guard `proxy_checked`) is for proxies only: the file has one video and one audio stream, the right size, and a length within 0.1 s. A final waits in `QC_CHECK` for A23 (step C, guard `qc_passed`).
+- `QC_CHECK → SUCCEEDED` (`proxy_ok`, guard `proxy_checked`) is for proxies only: the file has one video and one audio stream, the right size, and a length within 0.1 s. A final goes to A23 (job `a23.quality_check`, step C): `qc_pass` (guard `qc_passed`) or `qc_fail`, then `render.after_qc` moves the project (see §3 "As built").
 - Proxy `SUCCEEDED` for the project's latest cut while the project is in `ASSEMBLY` → project `cut_ready` (ORCH) and an approval request `ROUGH_CUT` for that cut's SHA-256. The owner's **Approve the cut** records the approval and takes `approve_cut`; entering `RENDERING` queues the final render. An edit during the review sends the project back to `ASSEMBLY` and queues a new proxy; a newer cut cancels a proxy of an older cut that has not finished.
 - A render that fails after its retries notifies the owner. A final that fails moves the project to `FAILED` (Retry on the project resumes rendering).
 

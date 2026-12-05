@@ -1444,6 +1444,62 @@ Both are done (see below). Decision: an existing channel takes a blueprint by **
   - 6 integration tests: preview → review → approve the cut → final (night-window wait, Start now, loudness, 1280×720 master); an edit during review needs a new preview and expires the old approval; RAM guard and Emergency Stop; a file without rights is never rendered (2 retries, then FAILED and a notification); cancel between scenes and a newer cut replacing a queued preview; Emergency Stop mid-render and a retry that resumes.
 - Free-tier check: introduces no paid dependency ✔ (FFmpeg is free; the build is downloaded on your PC, not shipped).
 
+**Step C — built 2026-12-05.** (Owner: "go ahead with step C".)
+
+**Plan:**
+1. Measure each final in one FFmpeg pass.
+2. Judge it against its cut (A23).
+3. Store the report.
+4. Move the project on: packaging, an automatic sound fix, or a failure.
+
+**Built:**
+- **Measurements** (`workers/tubeforge_media/render/qc.py`):
+  - one ffprobe call for streams, codecs, size, fps, length, and where sound and picture start and end;
+  - one FFmpeg pass with `blackdetect`, `freezedetect`, `silencedetect` and `ebur128` (loudness and true peak).
+- **A23 Video Quality Auditor** (`workers/tubeforge_auditors/a23_quality.py`, job `a23.quality_check`, ADR-0039):
+  - **Context from the cut:** a picture without motion is an intended still, and a stretch with no narration and no music is an intended pause. Neither counts as a defect.
+  - **Findings:**
+    - CRITICAL (never overridable): corrupt file, no sound, wrong streams, Short over 180 s or not 9:16 / 1:1;
+    - WARNING: loudness, true peak, A/V drift, black > 2 s, frozen > 3 s, silence > 3 s, wrong length, size, fps or codec;
+    - INFO: caption timing waits for Phase 10.
+  - **Score:** 100 − 40 per CRITICAL − 15 per WARNING, against the channel's quality threshold (default 75).
+  - **Stored:** one `audit_reports` row (QUALITY, the file's SHA-256) and one `agent_runs` row with all the measurements. New ORM models `AuditReport` and `AuditOverride`.
+  - **Independence:** the auditor imports nothing from the production agents and changes nothing in the video.
+- **What happens next** (`render.after_qc`):
+  - **passed** → project `PACKAGING` and a "final video ready" notification;
+  - **only the sound wrong** (loudness, peak, A/V drift) → the final is rendered again with the sound fixed. The finished scenes are reused, and this happens at most twice per cut;
+  - **anything else** → the project fails, and the notification lists what was found.
+- **Guard and docs:** the `qc_passed` guard now checks true peak, black and frozen separately, A/V drift, the Shorts rules and "no critical finding". VIDEO_PRODUCTION_SPEC §8, AUDIT_AND_POLICY_SPEC §2.4 and WORKFLOW_STATE_MACHINE §3–§4 have "as built" notes, and both diagrams are updated.
+
+**Tests:**
+- 9 unit tests with real FFmpeg defect fixtures: a clean file passes, and each of these is detected:
+  - black;
+  - frozen;
+  - silence;
+  - no sound;
+  - corrupt file;
+  - a Short of 181 s;
+  - a landscape Short.
+
+  They also cover intended stills and pauses (allowed, and only partly covered), size, length and loudness rules, the automatic-fix decision, A/V drift, the score against the channel threshold, the log parser and the span arithmetic.
+- 2 new integration tests and 1 extended:
+  - a real final passes A23 with score 100, gets its report and agent run, and the project moves to packaging (a second run changes nothing);
+  - a final with the wrong loudness is rendered again with the fix and then passes;
+  - a corrupt final fails the project with a notification and is not re-rendered.
+
+**Fix found by Windows CI after step B merged:**
+- **Problem:** with the pinned FFmpeg 7.1.1, every render with a transition failed. Linux CI and the dev machine use FFmpeg 6.1, so this had never shown.
+- **Cause:** on 7.1, `setpts` leaves the frame rate unknown, and `xfade` then refuses its inputs.
+- **Fix:** each scene's chain states the frame rate again (`fps`) after `setpts`. The compiler version is bumped, so no older scene is reused.
+- The filter graph file is now read with `-filter_complex_script` up to FFmpeg 7.x (proven on 7.1.1), and with `-/filter_complex` from FFmpeg 8.
+- FFmpeg error messages now keep the last 10 lines, which is how the cause was found.
+
+**Still to come:**
+- the owner's override of a WARNING (reason ≥ 20 characters) in the Video Studio (step D);
+- caption and per-narration sync checks (Phase 10).
+
+Free-tier check: introduces no paid dependency ✔.
+
 ## Resource consumption
 
 | Resource | Used |

@@ -367,3 +367,14 @@ def test_missing_files_and_empty_cuts_are_refused(media: dict[str, Path], tmp_pa
         compiler.render(
             tlm.empty("LONG"), {}, BRAND, small("PROXY"), t, tmp_path / "w", tmp_path / "o.mp4", run=tools.run
         )
+
+
+def test_filter_graph_file_option_per_ffmpeg_version(tmp_path: Path) -> None:
+    graph = tmp_path / "a graph.txt"
+    for major, option in (
+        (6, "-filter_complex_script"),
+        (7, "-filter_complex_script"),
+        (8, "-/filter_complex"),
+    ):
+        t = tools.Ffmpeg("ffmpeg", "ffprobe", major)
+        assert tools.script_args(t, graph) == [option, str(graph)]
