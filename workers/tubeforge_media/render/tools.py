@@ -87,9 +87,8 @@ def require() -> Ffmpeg:
 def script_args(tools: Ffmpeg, graph_file: Path) -> list[str]:
     """Read the filter graph from a file.
 
-    ``-filter_complex_script`` works on every FFmpeg up to 7.x (only deprecated in 7); the pinned
-    Windows build is 7.1.1. The ``-/filter_complex`` file syntax is used only from FFmpeg 8 on: on
-    7.1.1 every scene render produced no picture with it (CI, Windows, 2026-12-05)."""
+    ``-filter_complex_script`` works on every FFmpeg up to 7.x (only deprecated in 7) and is proven
+    on the pinned Windows build 7.1.1 (CI); ``-/filter_complex`` is used from FFmpeg 8 on."""
     return (
         ["-/filter_complex", str(graph_file)]
         if tools.major >= 8

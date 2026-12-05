@@ -1488,9 +1488,11 @@ Both are done (see below). Decision: an existing channel takes a blueprint by **
   - a corrupt final fails the project with a notification and is not re-rendered.
 
 **Fix found by Windows CI after step B merged:**
-- **Problem:** with the pinned FFmpeg 7.1.1, every scene render produced no picture when the filter graph was passed with the newer `-/filter_complex` file syntax. Linux CI and the dev machine use FFmpeg 6.1, so this code path had never run.
-- **Fix:** TubeForge now uses `-filter_complex_script` up to FFmpeg 7.x, and the new syntax only from FFmpeg 8.
-- FFmpeg error messages now keep the last 10 lines, so the cause shows.
+- **Problem:** with the pinned FFmpeg 7.1.1, every render with a transition failed. Linux CI and the dev machine use FFmpeg 6.1, so this had never shown.
+- **Cause:** on 7.1, `setpts` leaves the frame rate unknown, and `xfade` then refuses its inputs.
+- **Fix:** each scene's chain states the frame rate again (`fps`) after `setpts`. The compiler version is bumped, so no older scene is reused.
+- The filter graph file is now read with `-filter_complex_script` up to FFmpeg 7.x (proven on 7.1.1), and with `-/filter_complex` from FFmpeg 8.
+- FFmpeg error messages now keep the last 10 lines, which is how the cause was found.
 
 **Still to come:**
 - the owner's override of a WARNING (reason ≥ 20 characters) in the Video Studio (step D);

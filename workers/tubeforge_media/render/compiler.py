@@ -41,7 +41,7 @@ from tubeforge_media.render.tools import Ffmpeg, RenderError, Runner, script_arg
 XFADE = {"fade": "fadeblack", "dissolve": "fade", "wipeleft": "wipeleft", "slideleft": "slideleft"}
 DUCK_RAMP_S = 0.3
 OVERLAY_FADE_S = 0.25
-COMPILER_VERSION = "1"  # bump when the generated commands change, so old segments are not reused
+COMPILER_VERSION = "2"  # bump when the generated commands change, so old segments are not reused
 FIX_TOL_LU = 0.5  # the automatic fix re-normalises sound further off target than this
 
 
@@ -156,7 +156,9 @@ class _Graph:
         return (
             f"fps={fps},setsar=1,format=yuv420p,"
             f"tpad=stop_mode=clone:stop_duration={_num(frames / fps + 1)},"
-            f"trim=end_frame={frames},setpts=PTS-STARTPTS"
+            # FFmpeg 7.1: setpts leaves the frame rate unknown and xfade then refuses the input,
+            # so the rate is stated again (a no-op for the frames themselves).
+            f"trim=end_frame={frames},setpts=PTS-STARTPTS,fps={fps}"
         )
 
     def window(self, win: Window, picture: Path | None, source: Source, label: str) -> None:
