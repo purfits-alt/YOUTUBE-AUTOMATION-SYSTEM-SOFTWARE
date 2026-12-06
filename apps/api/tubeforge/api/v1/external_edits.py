@@ -330,7 +330,8 @@ async def _receive(request: Request, dest: Path, limit: int) -> int:
             "required": True,
             "description": "The exported video (MP4, MOV or WebM), raw body, ≤ 20 GB.",
             "content": {
-                m: {"schema": {"type": "string", "format": "binary"}} for m in set(ext.RETURN_TYPES.values())
+                m: {"schema": {"type": "string", "format": "binary"}}
+                for m in sorted(set(ext.RETURN_TYPES.values()))
             },
         }
     },

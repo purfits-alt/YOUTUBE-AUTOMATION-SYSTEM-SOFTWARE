@@ -605,9 +605,17 @@ def run_visuals(
         idempotent=False,
         now=now,
     )
-    if outcome.data is None:
-        raise _outcome_error(outcome)
-    proposals = {str(p.get("scene_id")): p for p in outcome.data.get("scenes", [])}
+    proposals: dict[str, dict[str, Any]] = {}
+    if outcome.data is not None:
+        proposals = {str(p.get("scene_id")): p for p in outcome.data.get("scenes", [])}
+    else:
+        error = _outcome_error(outcome)
+        if error.status != "FAILED":
+            raise error  # a quota wait or a stop pauses the project as before
+        # Owner report 2026-12-06: a failed A13 run (provider error, unusable answer) no longer fails
+        # the project; every scene gets the safe text template chosen in code, and the owner can
+        # change any picture in the Visual Studio.
+        log.warning("visuals.a13_failed", project_id=str(project.id), detail=error.message[:300])
     by_id = {c["id"]: c["text"] for c in claims}
     choices = [
         choose(proposals.get(f"scene{s.position}"), s, last=s.position >= len(scenes) - 1, claims=by_id)
