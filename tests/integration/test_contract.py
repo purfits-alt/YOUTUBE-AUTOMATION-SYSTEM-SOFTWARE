@@ -21,6 +21,8 @@ from tubeforge.main import create_app
 pytestmark = pytest.mark.integration
 # Raw audio bodies (narration takes, Phase 8 C) are sent as bytes, like the octet-stream ones.
 schemathesis.serializer.alias("audio/wav", "application/octet-stream")
+# So are the exported videos of an external edit (Phase 9 step E).
+schemathesis.serializer.alias(["video/mp4", "video/quicktime", "video/webm"], "application/octet-stream")
 
 
 @pytest.fixture
