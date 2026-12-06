@@ -29,6 +29,8 @@ from tubeforge.youtube import oauth, retention, uploads
 from tubeforge.youtube.client import SafeYouTubeClient
 
 OAUTH_HEALTH_CRON = "0 2 * * *"
+#: External edits (ADR-0021): look for exported files in the hand-off return folders.
+EXTERNAL_WATCH_CRON = "* * * * *"
 REAUTH_CHECK_CRON = "30 2 * * *"
 DELETION_CRON = "15 * * * *"
 CACHE_PURGE_CRON = "45 * * * *"
@@ -454,6 +456,25 @@ def render_after_qc(render_id: str, project_id: str = "") -> str:
         outcome = after_quality_check(db, uuid.UUID(render_id))
     log.info("render.after_qc", render_id=render_id, project_id=project_id, state=outcome.state)
     return f"{outcome.state}: {outcome.message}"
+
+
+def external_edit_handoff(session_id: str, render_id: str) -> str:
+    """external_edit.handoff: copy the files for an external editor and open the folder (ADR-0021)."""
+    from tubeforge_agents.external_edit import prepare_handoff
+
+    data_dir = get_settings().resolved_data_dir
+    with _deps() as (db, *_):
+        outcome = prepare_handoff(db, data_dir, uuid.UUID(session_id), uuid.UUID(render_id))
+    log.info("external_edit.handoff", session_id=session_id, state=outcome.state)
+    return f"{outcome.state}: {outcome.message}"
+
+
+def external_edit_watch(timestamp: int) -> int:
+    """mnt.external_edit_watch: tell the owner when an edited video lands in a return folder."""
+    from tubeforge_agents.external_edit import watch_returns
+
+    with _deps() as (db, *_):
+        return watch_returns(db)
 
 
 def content_edit(project_id: str, base_version: int, instruction: str, user_id: str) -> str:

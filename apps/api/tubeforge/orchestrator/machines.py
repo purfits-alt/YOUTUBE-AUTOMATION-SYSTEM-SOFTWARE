@@ -229,6 +229,8 @@ PROJECT = Machine(
         ),
         E("EXTERNAL_EDITING", "RENDERING", "reimport", [OWNER], ["reimport_declared"]),
         E("EXTERNAL_EDITING", "ROUGH_CUT_REVIEW", "cancel_external_edit", [OWNER]),
+        # Phase 9 step E: an edit started from packaging is cancelled back to packaging (final kept).
+        E("EXTERNAL_EDITING", "PACKAGING", "back_to_packaging", [OWNER]),
         E("RENDERING", "PACKAGING", "render_ok", [ORCH], ["qc_passed"]),
         E("RENDERING", "ASSEMBLY", "qc_failed_fixable", [ORCH], ["qc_loops_left"]),
         # Phase 9 step D: after a failed quality check the owner can go back and edit the cut.

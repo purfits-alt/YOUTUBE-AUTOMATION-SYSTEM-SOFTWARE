@@ -201,6 +201,8 @@ Sources:
 ## 10. External editors (optional, ADR-0021)
 Hand-off folder → owner edits in any enabled app → re-import with a declaration → same QC, rights, policy and thumbnail gates → new approval. The built-in cut is always kept.
 
+As built (Phase 9 step E): see ADR-0021 "As built". The hand-off folder holds the video (the final from packaging, or the 540p preview from the cut review), each scene's picture or clip, the narration, the music and a `README.txt` with the export settings of §5 (size, fps, H.264/AAC, −14 LUFS, Shorts ≤ 180 s and upright). The returned file is checked with §8 in external mode: a changed length is INFO `LENGTH_CHANGED`, no automatic re-render, and `WATERMARK_LIKELY` for a free plan known to watermark.
+
 ## 11. Performance expectations on H-LITE (to be measured in Phase 9 and recorded here)
 | Job | Estimate (unverified) |
 |---|---|

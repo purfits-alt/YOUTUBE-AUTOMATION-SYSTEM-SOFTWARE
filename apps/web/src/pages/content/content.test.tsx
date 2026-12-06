@@ -743,6 +743,87 @@ describe("Video Studio (real API, Phase 9 step D)", () => {
   });
 });
 
+describe("External editors (real API, Phase 9 step E, ADR-0021)", () => {
+  it("is off until turned on in Settings", async () => {
+    renderAt("/settings");
+    const row = await screen.findByTestId("editor-kdenlive");
+    const toggle = within(row).getByLabelText("Kdenlive");
+    expect(toggle).not.toBeChecked();
+    fireEvent.click(toggle);
+    expect(await screen.findByText("Kdenlive saved.")).toBeInTheDocument();
+    expect(content.editors.find((e) => e.code === "kdenlive")?.enabled).toBe(true);
+    fireEvent.change(within(row).getByLabelText(/full path to the .exe/), {
+      target: { value: "C:\\Program Files\\kdenlive\\bin\\kdenlive.exe" },
+    });
+    fireEvent.click(within(row).getByRole("button", { name: "Save" }));
+    await waitFor(() =>
+      expect(content.editors.find((e) => e.code === "kdenlive")?.exe_path).toContain("kdenlive.exe"),
+    );
+  });
+
+  it("hands the cut over, takes the edit back with a declaration, and asks proof for library music", async () => {
+    content.project = { ...content.project, state: "ROUGH_CUT_REVIEW" };
+    renderAt("/projects/p-101/studio");
+    const panel = await screen.findByTestId("external-edit");
+    expect(panel).toHaveTextContent("No editing app is turned on yet.");
+    content.editors = content.editors.map((e) => (e.code === "capcut" ? { ...e, enabled: true } : e));
+    renderAt("/projects/p-101/studio");
+    const picker = (await screen.findAllByLabelText("Edit with")).at(-1);
+    expect(picker).toHaveValue("capcut");
+    fireEvent.click(screen.getAllByRole("button", { name: "Hand it over" }).at(-1) as HTMLElement);
+    expect(await screen.findByText(/put in a folder for you/)).toBeInTheDocument();
+    expect(content.project.state).toBe("EXTERNAL_EDITING");
+
+    const card = (await screen.findAllByTestId("external-session")).at(-1) as HTMLElement;
+    expect(card).toHaveTextContent("handoff");
+    expect(within(card).getByTestId("external-waiting")).toBeInTheDocument();
+    const video = new File([new Uint8Array(16)], "capcut export.mp4", { type: "video/mp4" });
+    fireEvent.change(within(card).getByLabelText("Upload the exported video"), {
+      target: { files: [video] },
+    });
+    expect(await screen.findByText("capcut export.mp4 is in the return folder.")).toBeInTheDocument();
+
+    const form = await within(card).findByTestId("external-return");
+    expect(within(form).getByTestId("external-flagged")).toHaveTextContent("CapCut library music");
+    fireEvent.click(within(form).getByRole("button", { name: "Add an item" }));
+    fireEvent.change(within(form).getByLabelText("Name"), { target: { value: "Happy beat" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Bring it back and check it" }));
+    expect(await within(form).findByText("Please confirm the declaration.")).toBeInTheDocument();
+    fireEvent.click(within(form).getByLabelText(/I confirm this declaration/));
+    fireEvent.click(within(form).getByRole("button", { name: "Bring it back and check it" }));
+    expect(await screen.findByText(/need licence proof: Happy beat/)).toBeInTheDocument();
+
+    const proof = new File([new Uint8Array(8)], "licence.pdf", { type: "application/pdf" });
+    fireEvent.change(within(form).getByLabelText(/Licence proof/), { target: { files: [proof] } });
+    expect(await screen.findByText("The licence proof is saved.")).toBeInTheDocument();
+    fireEvent.click(within(form).getByRole("button", { name: "Bring it back and check it" }));
+    expect(await screen.findByText(/The edit is back/)).toBeInTheDocument();
+    expect(content.returned[0]).toMatchObject({
+      file_name: "capcut export.mp4",
+      declaration: {
+        app: "CapCut",
+        plan: "FREE",
+        ai_content: "NONE",
+        confirm: true,
+        assets: [{ kind: "MUSIC", name: "Happy beat", licence: "" }],
+      },
+    });
+    expect(content.project.state).toBe("RENDERING");
+    expect(await screen.findByText("Edited in CapCut")).toBeInTheDocument();
+  });
+
+  it("stops the edit and goes back to the cut", async () => {
+    content.editors = content.editors.map((e) => (e.code === "inshot" ? { ...e, enabled: true } : e));
+    renderAt("/projects/p-101/studio");
+    fireEvent.click(await screen.findByRole("button", { name: "Hand it over" }));
+    const card = await screen.findByTestId("external-session");
+    expect(card).toHaveTextContent("Copy the files to your phone");
+    fireEvent.click(within(card).getByRole("button", { name: "Stop and go back" }));
+    expect(await screen.findByText(/You are back where you started/)).toBeInTheDocument();
+    await waitFor(() => expect(content.project.state).toBe("ROUGH_CUT_REVIEW"));
+  });
+});
+
 describe("Render Manager (real API, Phase 9 step D)", () => {
   it("lists renders with their project, starts a waiting one now and filters to active", async () => {
     renderAt("/renders");

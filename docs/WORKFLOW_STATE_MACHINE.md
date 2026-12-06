@@ -104,6 +104,7 @@ stateDiagram-v2
     PACKAGING --> EXTERNAL_EDITING : OWNER edits final video externally (optional)
     EXTERNAL_EDITING --> RENDERING : OWNER re-imports file + declaration (QC runs on the imported master)
     EXTERNAL_EDITING --> ROUGH_CUT_REVIEW : OWNER cancels external edit (built-in cut kept)
+    EXTERNAL_EDITING --> PACKAGING : OWNER cancels an edit started in packaging (back_to_packaging)
     RENDERING --> PACKAGING : final render + QC report OK
     RENDERING --> RENDERING : QC failed, sound fixable – re-render, max 2
     RENDERING --> ASSEMBLY : caption track missing (Phase 10)
@@ -152,6 +153,7 @@ Universal: any non-terminal state → `PAUSED` | `CANCELLED` | `FAILED`.
 | ROUGH_CUT_REVIEW / PACKAGING → EXTERNAL_EDITING | Editor enabled in Settings. Hand-off folder created. | OWNER |
 | EXTERNAL_EDITING → RENDERING | Re-imported file present. **Declaration form complete** (app, plan, library assets + licences, AI content). In RENDERING the imported master skips FFmpeg rendering and goes straight to QC_CHECK. All later audits and approvals apply as normal (content hash changed → old approvals invalidated). | OWNER |
 | EXTERNAL_EDITING → ROUGH_CUT_REVIEW | Owner cancels. The session is closed and the built-in timeline is kept. | OWNER |
+| EXTERNAL_EDITING → PACKAGING | Owner cancels an edit that started in packaging (`back_to_packaging`, Phase 9 step E). The project's video stays as it was. | OWNER |
 
 **Thumbnails:** the same round trip without a project-state change. The re-imported image becomes a new thumbnail variant (`origin = EXTERNAL_EDIT`) that must pass thumbnail checks and the rights declaration before it can be selected.
 

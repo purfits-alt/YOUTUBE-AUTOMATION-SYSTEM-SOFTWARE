@@ -562,6 +562,8 @@ CREATE TABLE external_edit_sessions (
 CREATE INDEX ON external_edit_sessions (project_id, state);
 ```
 
+As built (Phase 9 step E): migration 0024 seeds the 14 editors (all disabled) and removes unused ones on downgrade; no table change. `video_projects.final_render_job_id` names the project's video (built-in or external edit).
+
 ## 7. Audits, approvals, policy
 
 ```sql

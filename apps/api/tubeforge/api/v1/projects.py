@@ -442,7 +442,11 @@ def _queue(db: Session, state: str, project: VideoProject, instruction: str = ""
         from tubeforge_agents.rendering import request_render
 
         # the cut cannot change after approval (edits are only possible before), so it is the latest
-        final = request_render(db, project, "FINAL")[1]
+        render, final = request_render(db, project, "FINAL")
+        if final is None and render.state == "SUCCEEDED":  # this cut's final already passed: use it
+            from tubeforge_agents.rendering import reuse_final
+
+            reuse_final(db, project, render)
         return [final] if final is not None else []
     if state not in JOB_FOR_STATE:
         return []

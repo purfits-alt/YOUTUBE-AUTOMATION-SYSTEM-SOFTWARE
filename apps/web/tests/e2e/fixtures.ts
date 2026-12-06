@@ -6,6 +6,7 @@
  */
 import {
   content,
+  editorsMock,
   narrationMock,
   pipelineOut,
   rendersMock,
@@ -184,6 +185,9 @@ export const SUCCESS_FIXTURES: Record<string, Record<string, unknown>> = {
   studio: {
     "/api/v1/projects/p-101/timeline": timelineMock("p-101"),
     "/api/v1/projects/p-101/renders": stills(),
+    // External editors (Phase 9 step E): one turned on, no hand-off open.
+    "/api/v1/external-editors": editorsMock().map((e) => ({ ...e, enabled: e.code === "kdenlive" })),
+    "/api/v1/external-edit-sessions": [],
     "/api/v1/projects/p-101": {
       ...content.project,
       state: "ROUGH_CUT_REVIEW",

@@ -124,6 +124,33 @@ def test_intended_stills_and_pauses_are_not_defects(files: dict[str, Path]) -> N
     assert "FROZEN_PICTURE" in codes(part)
 
 
+def test_an_external_edit_is_checked_the_same_but_fixed_in_the_app(files: dict[str, Path]) -> None:
+    """ADR-0021: a re-imported edit gets the same rules; its length may change; nothing is auto-fixed."""
+    good = measure(files["good"])
+    longer = a23.evaluate(good, exp(5.0, external="CapCut"))
+    assert longer.passed and "DURATION_MISMATCH" not in codes(longer)
+    changed = next(f for f in longer.findings if f["code"] == "LENGTH_CHANGED")
+    assert changed["severity"] == "INFO" and "CapCut" in changed["message"]
+    assert longer.qc["external"] == "CapCut" and longer.qc["fixable"] is False
+    # the cut's still only counts while the timing is the same (within 0.5 s)
+    frozen = measure(files["frozen"])
+    same = a23.evaluate(frozen, exp(6.2, intended_stills=((0.0, 6.0),), external="CapCut"))
+    assert "FROZEN_PICTURE" not in codes(same)
+    moved = a23.evaluate(frozen, exp(8.0, intended_stills=((0.0, 6.0),), external="CapCut"))
+    assert "FROZEN_PICTURE" in codes(moved)
+    # a defect: the owner fixes it in the app, never an automatic re-render
+    wrong = a23.evaluate(good, exp(6.0, w=1920, h=1080, external="CapCut"))
+    (size,) = [f for f in wrong.findings if f["code"] == "RESOLUTION_WRONG"]
+    assert not wrong.passed and not wrong.fixable
+    assert size["auto_fixable"] is False and size["responsible_agent"] == "OWNER"
+    assert "Fix it in CapCut" in size["remediation"]
+    # a free plan known to watermark: a warning the owner checks by eye
+    marked = a23.evaluate(good, exp(6.0, external="Filmora", watermark_risk=True))
+    assert codes(marked) == {"WATERMARK_LIKELY"} and not marked.passed and not marked.critical
+    (mark,) = [f for f in marked.findings if f["code"] == "WATERMARK_LIKELY"]
+    assert mark["overridable"] and "Filmora" in mark["remediation"]
+
+
 def test_shorts_rules_are_hard(files: dict[str, Path]) -> None:
     long_short = a23.evaluate(measure(files["short_long"]), exp(181.0, fmt="SHORT", w=90, h=160))
     assert "SHORT_TOO_LONG" in codes(long_short) and long_short.critical
