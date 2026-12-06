@@ -56,7 +56,9 @@ export function Tabs<T extends string>({
             onClick={() => onChange(name)}
             onKeyDown={(e) => onKey(e, i)}
             className={`flex-1 rounded-lg px-3 py-2 text-sm font-medium transition ${
-              value === name ? "bg-accent text-accent-fg shadow-glow" : "text-fg hover:bg-surface-2"
+              value === name
+                ? "tf-btn-3d tf-btn-accent bg-accent text-accent-fg"
+                : "tf-btn-3d tf-btn-soft text-fg hover:bg-surface-2"
             }`}
           >
             {labelOf(name)}

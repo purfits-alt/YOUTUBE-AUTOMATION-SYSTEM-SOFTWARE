@@ -53,7 +53,12 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               <Icon name={toast.tone === "danger" ? "alert" : "check"} className="size-3" />
             </span>
             <span>{toast.message}</span>
-            <button type="button" aria-label={t("toast.close")} onClick={() => dismiss(toast.id)}>
+            <button
+              type="button"
+              className="tf-btn-3d tf-btn-soft rounded-md px-1.5"
+              aria-label={t("toast.close")}
+              onClick={() => dismiss(toast.id)}
+            >
               ×
             </button>
           </div>

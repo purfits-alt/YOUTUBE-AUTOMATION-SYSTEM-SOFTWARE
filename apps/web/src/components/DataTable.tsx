@@ -119,7 +119,7 @@ export function DataTable({
                   >
                     <button
                       type="button"
-                      className="inline-flex items-center gap-1"
+                      className="tf-btn-3d tf-btn-soft -mx-1 inline-flex items-center gap-1 rounded-md px-1"
                       onClick={header.column.getToggleSortingHandler()}
                     >
                       {flexRender(header.column.columnDef.header, header.getContext())}

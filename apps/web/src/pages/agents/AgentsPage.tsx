@@ -310,7 +310,11 @@ function RecentRuns() {
               {items.map((r) => (
                 <tr key={r.id} className="border-t border-line">
                   <td className="py-2 pe-3 whitespace-nowrap">
-                    <button type="button" className="text-accent underline" onClick={() => setOpen(r)}>
+                    <button
+                      type="button"
+                      className="text-accent tf-btn-3d tf-btn-soft rounded-md px-2 py-0.5"
+                      onClick={() => setOpen(r)}
+                    >
                       {new Date(r.started_at).toLocaleTimeString()}
                     </button>
                   </td>

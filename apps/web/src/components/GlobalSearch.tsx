@@ -42,7 +42,7 @@ export function GlobalSearch() {
         type="button"
         data-testid="search-button"
         onClick={() => setOpen(true)}
-        className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-line bg-surface px-2.5 text-sm text-muted hover:bg-surface-2"
+        className="tf-btn-3d inline-flex min-h-9 items-center gap-2 rounded-lg border border-line bg-surface px-2.5 text-sm text-muted hover:bg-surface-2"
       >
         <Icon name="search" />
         <span className="sr-only sm:not-sr-only">{t("topbar.search")}</span>
@@ -73,7 +73,7 @@ export function GlobalSearch() {
                 <button
                   type="button"
                   onClick={() => go(hit.href)}
-                  className="flex w-full items-center justify-between gap-3 rounded px-2 py-2 text-start hover:bg-surface-2"
+                  className="tf-btn-3d tf-btn-soft flex w-full items-center justify-between gap-3 rounded px-2 py-2 text-start hover:bg-surface-2"
                 >
                   <span>{hit.label}</span>
                   <span className="text-xs text-muted">{hit.kind}</span>

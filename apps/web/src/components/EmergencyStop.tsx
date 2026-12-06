@@ -55,7 +55,7 @@ export function EmergencyStop({ compact = false }: { compact?: boolean }) {
         data-testid="emergency-stop"
         aria-pressed={active}
         onClick={() => setDialog(active ? "clear" : "stop")}
-        className={`inline-flex min-h-9 items-center gap-1.5 rounded-lg border-2 border-danger px-3 py-1 text-sm font-bold transition ${
+        className={`tf-btn-3d tf-btn-danger inline-flex min-h-9 items-center gap-1.5 rounded-lg border-2 border-danger px-3 py-1 text-sm font-bold transition ${
           active
             ? "tf-pulse bg-danger text-white dark:text-black"
             : "bg-surface text-danger-text hover:bg-danger-soft dark:text-danger"
