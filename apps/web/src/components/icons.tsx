@@ -25,6 +25,7 @@ const PATHS = {
   arrowUp: "M12 19V5m0 0-6 6m6-6 6 6",
   arrowDown: "M12 5v14m0 0-6-6m6 6 6-6",
   menu: "M4 6h16M4 12h16M4 18h16",
+  chevron: "m6 9 6 6 6-6",
 } as const;
 
 export type IconName = keyof typeof PATHS;

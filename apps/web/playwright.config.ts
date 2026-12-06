@@ -17,6 +17,9 @@ export default defineConfig({
     baseURL: process.env.TUBEFORGE_E2E_URL ?? "http://127.0.0.1:8765",
     trace: "off",
     storageState: STORAGE_STATE,
+    // Buttons float gently (styles.css .tf-btn-3d); "reduce motion" keeps them still so Playwright's
+    // "element is stable" check before each click passes. The 3D look itself is unchanged.
+    reducedMotion: "reduce",
     ...(process.env.PLAYWRIGHT_CHROMIUM_PATH
       ? { launchOptions: { executablePath: process.env.PLAYWRIGHT_CHROMIUM_PATH } }
       : {}),

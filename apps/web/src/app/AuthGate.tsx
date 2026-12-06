@@ -154,7 +154,11 @@ function MfaForm({ onDone }: { onDone: () => void }) {
       <Button type="submit" variant="primary" className="mt-6 w-full" disabled={formState.isSubmitting}>
         {t("login.verify")}
       </Button>
-      <button type="button" className="mt-3 text-sm text-accent underline" onClick={() => void signOut()}>
+      <button
+        type="button"
+        className="mt-3 text-sm text-accent tf-btn-3d tf-btn-soft rounded-md px-2 py-0.5"
+        onClick={() => void signOut()}
+      >
         {t("login.useOtherAccount")}
       </button>
     </form>

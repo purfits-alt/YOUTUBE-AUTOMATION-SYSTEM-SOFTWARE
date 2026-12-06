@@ -23,7 +23,7 @@ export function UserMenu() {
         type="button"
         data-testid="sign-out"
         onClick={() => void signOut()}
-        className="inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-sm hover:bg-surface-2"
+        className="tf-btn-3d inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-sm hover:bg-surface-2"
       >
         <Icon name="publish" className="size-4 rotate-90" />
         <span className="sr-only sm:not-sr-only">{t("user.signOut")}</span>

@@ -12,6 +12,7 @@
 - **Desktop (≥ 1024 px):** collapsible left sidebar (grouped nav), top bar, content area. Max content width 1440 px.
 - **Tablet (640–1023 px):** sidebar collapses to icons.
 - **Mobile (< 640 px):** bottom tab bar (Home, Approvals, Projects, Notifications, More) and a drawer for everything else.
+- **Buttons (owner, 2026-12-06):** every button on every page is 3D (`.tf-btn-3d` in `styles.css`). It sits on a solid **shadow bar** in a darker shade of its own colour (purple, red or grey) with a soft floor shadow, and **floats** gently up and down (3 px, about 3 s, neighbours out of step). Hover lifts it and stops the float; a click presses it down onto the bar. Borderless buttons (tabs, menus, links-as-buttons, list rows, table sort) use a thinner bar (`.tf-btn-soft`). The browser's "Choose file" button has the same look. **Pickers** (every dropdown: channel, project, visual template, theme and the rest) sit on the same bar and float; pointing at one or opening it holds it still. Tick boxes and round options get the accent colour and a small edge (no float). In dark mode the grey bar is lighter (`--tf-bar-neutral`) so it shows on the dark background. The **notification bell** is a shining dark yellow (gold): `--tf-bell` #b07d00 on light, #f2b705 on dark, with a soft glow that brightens briefly every few seconds (still with "reduce motion"). Disabled buttons are flat and still. With the computer's "reduce motion" setting there is no float and no movement (Playwright runs with it, so clicks see still buttons).
 - **Top bar (always visible on every page):**
   - 🔴 **Emergency Stop** button. A red outlined button; when active it is solid red with "STOPPED". Pressing it opens a confirm dialog with an optional reason field (target < 2 clicks). Clearing it needs re-authentication.
   - **Global search** (`Ctrl+K`): searches channels, ideas, projects, assets and notifications.
@@ -656,9 +657,10 @@ The onboarding **setup kit** (step 2) shows the picked logo, banner and watermar
 | **Layout — mobile** | Inbox list; matrix as per-event list. |
 | **Components** | NotificationList, PreferenceMatrix, TelegramSetup (BotFather guide), EmailSetup, DeliveryTable |
 | **Forms & validation** | Telegram bot token (regex '^[0-9]+:[A-Za-z0-9_-]{30,}$'), chat ID (integer); SMTP host/port/user/password/from/to; quiet hours shown read-only (edit in Settings). |
-| **Buttons & actions** | Mark read · Mark all read · Save preferences · Send test message. |
+| **Buttons & actions** | Mark read · Mark all read · **Delete** (a read notification) · **Delete all read** (with a confirmation; unread ones stay) · Save preferences · Send test message. |
+| **Inbox paging (owner, 2026-12-06)** | The inbox loads **10 at a time**. Each group of 10 has a fold button ("Notifications 1–10 (page 1)") that shows or hides it; a folded group says how many are unread. **Show the next 10** adds the next group below, open. An unread notification has no Delete button: read it first, so no alert disappears unseen. |
 | **Tables** | Deliveries: notification, channel, state, attempts, last error, sent at. |
-| **API calls** | GET /notifications, POST read, GET/PUT preferences, PUT targets/*, POST test, GET deliveries |
+| **API calls** | GET /notifications (limit 10, cursor), POST read, POST /notifications/{id}/delete, POST /notifications/delete-read, GET/PUT preferences, PUT targets/*, POST test, GET deliveries |
 | **Real-time events** | notification.created |
 | **Permissions** | session; targets settings.manage |
 | **Empty state** | Inbox zero. |

@@ -26,7 +26,7 @@ function Banner({
       <span aria-hidden="true">{tone === "danger" ? "■" : tone === "warn" ? "!" : "i"}</span>
       <p className="flex-1">{children}</p>
       {onDismiss && (
-        <button type="button" className="underline" onClick={onDismiss}>
+        <button type="button" className="tf-btn-3d tf-btn-soft rounded-md px-2 py-0.5" onClick={onDismiss}>
           {t("banners.dismiss")}
         </button>
       )}

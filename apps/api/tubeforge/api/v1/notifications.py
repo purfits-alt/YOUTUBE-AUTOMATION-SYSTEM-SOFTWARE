@@ -8,13 +8,13 @@ from typing import Annotated, Literal
 
 from fastapi import APIRouter, Depends, Response
 from pydantic import BaseModel
-from sqlalchemy import func, select, update
+from sqlalchemy import delete, func, select, update
 
 from tubeforge.api.deps import Db, Principal, authenticated
-from tubeforge.api.errors import not_found
+from tubeforge.api.errors import ProblemError, not_found
 from tubeforge.api.pagination import Cursor, Limit, Page, clamp_limit
 from tubeforge.api.v1.channels import uuid_cursor
-from tubeforge.db.models import Notification
+from tubeforge.db.models import Notification, NotificationDelivery
 
 router = APIRouter(tags=["notifications"])
 Me = Annotated[Principal, Depends(authenticated)]
@@ -31,6 +31,10 @@ class NotificationOut(BaseModel):
     link: str | None
     created_at: datetime
     read_at: datetime | None
+
+
+class DeletedOut(BaseModel):
+    deleted: int
 
 
 class SummaryOut(BaseModel):
@@ -101,3 +105,35 @@ def mark_all_read(db: Db, p: Me) -> Response:
     )
     db.commit()
     return Response(status_code=204)
+
+
+def _remove(db: Db, ids: list[uuid.UUID]) -> int:
+    """Delete notifications and their delivery records (owner request 2026-12-06)."""
+    if not ids:
+        return 0
+    db.execute(delete(NotificationDelivery).where(NotificationDelivery.notification_id.in_(ids)))
+    db.execute(delete(Notification).where(Notification.id.in_(ids)))
+    db.commit()
+    return len(ids)
+
+
+@router.post("/notifications/{notification_id}/delete", status_code=204)
+def delete_notification(notification_id: uuid.UUID, db: Db, p: Me) -> Response:
+    """Delete one old notification. Unread ones must be read first, so no alert disappears unseen."""
+    row = db.get(Notification, notification_id)
+    if row is None or row.user_id != p.user.id:
+        raise not_found("No such notification.")
+    if row.read_at is None:
+        raise ProblemError(
+            409, "NOTIFICATION_UNREAD", "Not read yet", "Mark this notification as read before deleting it."
+        )
+    _remove(db, [row.id])
+    return Response(status_code=204)
+
+
+@router.post("/notifications/delete-read", response_model=DeletedOut)
+def delete_read(db: Db, p: Me) -> DeletedOut:
+    """Delete every notification you have already read. Unread ones stay."""
+    mine_and_read = (Notification.user_id == p.user.id, Notification.read_at.is_not(None))
+    ids = list(db.scalars(select(Notification.id).where(*mine_and_read)))
+    return DeletedOut(deleted=_remove(db, ids))

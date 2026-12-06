@@ -23,6 +23,7 @@ from tubeforge.db.ids import uuid7
 from tubeforge.db.models import (
     Channel,
     Notification,
+    NotificationDelivery,
     OnboardingStep,
     QuotaLedger,
     UploadJob,
@@ -552,3 +553,40 @@ def test_notifications_bell(world: World, add_user) -> None:  # type: ignore[no-
     with world.db() as db:
         assert db.scalar(select(func.count()).select_from(OnboardingStep)) == 0
         assert db.scalar(select(func.count()).select_from(Channel)) == 0
+
+
+def test_old_notifications_can_be_deleted(world: World, add_user) -> None:  # type: ignore[no-untyped-def]
+    with world.db() as db:
+        from tubeforge.notifications import notify_owners
+
+        for i in range(3):
+            notify_owners(db, event_type="t", severity="INFO", title=f"N{i}", body="b", dedup_key=f"d{i}")
+        db.commit()
+        first = db.scalars(select(Notification).order_by(Notification.id)).first()
+        assert first is not None
+        db.add(NotificationDelivery(notification_id=first.id, channel="EMAIL", state="SENT"))
+        db.commit()
+    items = world.client.get("/api/v1/notifications").json()["items"]
+    oldest = items[-1]["id"]
+    # An unread notification cannot be deleted: it must be seen first.
+    r = world.client.post(f"/api/v1/notifications/{oldest}/delete", headers=world.headers)
+    assert r.status_code == 409 and r.json()["code"] == "NOTIFICATION_UNREAD"
+    world.client.post(f"/api/v1/notifications/{oldest}/read", headers=world.headers)
+    add_user("viewer2@example.com", "VIEWER")
+    with TestClient(world.client.app, base_url=BASE_URL) as other:
+        h = login(other, "viewer2@example.com")
+        assert other.post(f"/api/v1/notifications/{oldest}/delete", headers=h).status_code == 404
+    assert (
+        world.client.post(f"/api/v1/notifications/{oldest}/delete", headers=world.headers).status_code == 204
+    )
+    assert (
+        world.client.post(f"/api/v1/notifications/{oldest}/delete", headers=world.headers).status_code == 404
+    )
+    assert [i["title"] for i in world.client.get("/api/v1/notifications").json()["items"]] == ["N2", "N1"]
+    # Delete all read: only the read one goes, the unread one stays.
+    world.client.post(f"/api/v1/notifications/{items[0]['id']}/read", headers=world.headers)
+    r = world.client.post("/api/v1/notifications/delete-read", headers=world.headers)
+    assert r.json() == {"deleted": 1}
+    assert [i["title"] for i in world.client.get("/api/v1/notifications").json()["items"]] == ["N1"]
+    with world.db() as db:
+        assert db.scalar(select(func.count()).select_from(NotificationDelivery)) == 0

@@ -198,7 +198,7 @@ export function MobileNav() {
               type="button"
               data-testid="more-button"
               onClick={() => setDrawer(true)}
-              className="flex min-h-14 w-full flex-col items-center justify-center gap-0.5 text-xs text-fg"
+              className="tf-btn-3d tf-btn-soft flex min-h-14 w-full flex-col items-center justify-center gap-0.5 text-xs text-fg"
             >
               <Icon name="menu" className="size-5" />
               {t("mobileTabs.more")}
@@ -210,7 +210,11 @@ export function MobileNav() {
         <nav aria-label={t("app.mainNav")} className="max-h-[70vh] overflow-y-auto">
           <NavGroups onNavigate={() => setDrawer(false)} />
         </nav>
-        <button type="button" className="mt-3 text-sm underline" onClick={() => setDrawer(false)}>
+        <button
+          type="button"
+          className="mt-3 text-sm tf-btn-3d tf-btn-soft rounded-md px-2 py-0.5"
+          onClick={() => setDrawer(false)}
+        >
           {t("app.close")}
         </button>
       </Dialog>

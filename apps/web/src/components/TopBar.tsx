@@ -132,9 +132,9 @@ function Bell() {
     <Link
       to="/notifications"
       data-testid="notification-bell"
-      className="relative inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg border border-line bg-surface hover:bg-surface-2"
+      className="tf-btn-3d relative inline-flex min-h-9 min-w-9 items-center justify-center rounded-lg border border-line bg-surface hover:bg-surface-2"
     >
-      <Icon name="bell" className="size-5" />
+      <Icon name="bell" className="tf-bell size-5" />
       <span className="sr-only">
         {t("topbar.notifications")}, {t("topbar.unread", { count: unread })}
       </span>

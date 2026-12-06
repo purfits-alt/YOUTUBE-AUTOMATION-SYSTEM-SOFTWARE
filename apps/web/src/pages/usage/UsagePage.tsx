@@ -221,7 +221,11 @@ function ModelRow({
         <a className="text-accent underline" href={p.verified_url} target="_blank" rel="noreferrer noopener">
           {t("usagePage.source")}
         </a>{" "}
-        <button type="button" className="text-accent underline" onClick={() => void verify()}>
+        <button
+          type="button"
+          className="text-accent tf-btn-3d tf-btn-soft rounded-md px-2 py-0.5"
+          onClick={() => void verify()}
+        >
           {t("usagePage.markVerified")}
         </button>
       </p>
@@ -470,7 +474,7 @@ export function UsagePage() {
                         <Badge tone="ok">{t("usagePage.keySet")}</Badge>{" "}
                         <button
                           type="button"
-                          className="text-accent underline"
+                          className="text-accent tf-btn-3d tf-btn-soft rounded-md px-2 py-0.5"
                           onClick={() =>
                             void call(() =>
                               api.DELETE("/api/v1/providers/{code}/credentials", {

@@ -19,7 +19,7 @@ export function RouteError() {
       <div className="flex gap-3">
         <button
           type="button"
-          className="rounded-lg bg-accent px-3.5 py-1.5 text-sm font-medium text-accent-fg"
+          className="tf-btn-3d tf-btn-accent rounded-lg bg-accent px-3.5 py-1.5 text-sm font-medium text-accent-fg"
           onClick={() => window.location.reload()}
         >
           {t("routeError.reload")}

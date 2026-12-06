@@ -156,7 +156,7 @@ function ChannelCard({ channel }: { channel: ChannelOut }) {
         <Link
           to={`/channels/${channel.id}/onboarding`}
           onClick={() => setChannelId(channel.id)}
-          className="inline-flex min-h-9 items-center rounded-lg bg-accent px-3.5 py-1.5 text-sm font-medium text-accent-fg"
+          className="tf-btn-3d tf-btn-accent inline-flex min-h-9 items-center rounded-lg bg-accent px-3.5 py-1.5 text-sm font-medium text-accent-fg"
         >
           {channel.state === "ACTIVE" ? t("channelsPage.openSetup") : t("channelsPage.continueSetup")}
         </Link>

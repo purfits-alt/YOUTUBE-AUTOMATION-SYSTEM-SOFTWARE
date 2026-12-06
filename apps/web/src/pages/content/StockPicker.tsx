@@ -152,7 +152,7 @@ export function StockPicker({
             <button
               key={s}
               type="button"
-              className="mr-2 text-accent underline"
+              className="mr-2 text-accent tf-btn-3d tf-btn-soft rounded-md px-2 py-0.5"
               onClick={() => {
                 setText(s);
                 setAsked({ q: s, page: 1 });
@@ -176,7 +176,7 @@ export function StockPicker({
                   <button
                     type="button"
                     aria-pressed={picked?.id === item.id}
-                    className={`block w-full overflow-hidden rounded-lg border text-left ${
+                    className={`tf-btn-3d tf-btn-soft block w-full overflow-hidden rounded-lg border text-left ${
                       picked?.id === item.id ? "border-accent ring-2 ring-accent" : "border-line"
                     }`}
                     onClick={() => {

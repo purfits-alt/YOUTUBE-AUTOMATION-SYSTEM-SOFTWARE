@@ -197,7 +197,7 @@ function ChannelCards({
               aria-pressed={c.id === selected}
               data-testid={`channel-card-${c.id}`}
               onClick={() => onPick(c.id)}
-              className={`tf-card w-full rounded-xl border p-3 text-left text-xs transition-colors ${
+              className={`tf-btn-3d tf-btn-soft w-full rounded-xl border p-3 text-left text-xs ${
                 c.id === selected
                   ? "border-accent bg-accent-soft"
                   : "border-line bg-surface hover:border-accent"

@@ -564,7 +564,7 @@ export function DiscoveryPage() {
                           type="button"
                           aria-pressed={r.id === current}
                           onClick={() => setSelected(r.id)}
-                          className={`w-full rounded-lg px-2 py-1.5 text-left text-sm ${r.id === current ? "bg-surface-2 font-semibold" : "hover:bg-surface-2"}`}
+                          className={`tf-btn-3d tf-btn-soft w-full rounded-lg px-2 py-1.5 text-left text-sm ${r.id === current ? "bg-surface-2 font-semibold" : "hover:bg-surface-2"}`}
                         >
                           {new Date(r.created_at).toLocaleString()}
                           <span className="block">

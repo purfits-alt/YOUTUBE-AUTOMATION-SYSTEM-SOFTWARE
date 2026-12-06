@@ -96,7 +96,7 @@ function GeneralSettings({ data }: { data: SettingsOut }) {
             {t("settingsPage.conflict")}{" "}
             <button
               type="button"
-              className="underline"
+              className="tf-btn-3d tf-btn-soft rounded-md px-2 py-0.5"
               onClick={() => void qc.invalidateQueries({ queryKey: ["page", "settings"] })}
             >
               {t("settingsPage.reload")}
