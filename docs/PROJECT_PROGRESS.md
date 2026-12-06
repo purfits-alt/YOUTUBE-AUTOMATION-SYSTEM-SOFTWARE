@@ -1539,6 +1539,29 @@ Free-tier check: introduces no paid dependency ✔.
 
 Free-tier check: introduces no paid dependency ✔.
 
+### Step E — External editors (ADR-0021) — done 2026-12-06
+
+**Owner:** "go ahead with step E".
+
+**Plan:** registry and Settings section; hand-off folder and launch; return folder watcher; declaration with licence guard rails; the same A23 check on the returned file; the built-in final kept and restorable.
+
+**Built:**
+- **Registry** (migration 0024): 14 editors seeded **off**: Canva, CapCut, InShot, Filmora, DaVinci Resolve, Kdenlive, Shotcut, OpenShot, GIMP, Krita, Photopea, Adobe Express, Premiere Pro, Photoshop. Settings › External editors turns one on (password asked again), takes the `.exe` path (must exist) or an `https://` address, and adds your own (`custom:<slug>`). The guard `external_editor_enabled` now reads this registry.
+- **Hand-off** (`workers/tubeforge_agents/external_edit.py`): *Edit in another app* in the Video Studio, from the cut review or from packaging. The project moves to `EXTERNAL_EDITING`; a maintenance job fills `<data>\handoff\<project>\<session>\` with the video (final or 540p preview), scenes, narration, music and a `README.txt` with the export settings, then (on Windows) opens the folder and starts the app.
+- **Return:** save the export in `return\` or upload it in the page. A watcher checks every minute and tells you when a file arrives. The declaration (app, plan, library items with licences, AI content, confirm) is required. CapCut library music/sound effects/effects and Canva library music need licence proof on a monetised channel (409 `BLOCKED_LIBRARY_ITEM`); proof is kept as a `LICENCE_PROOF` asset.
+- **Check:** the file becomes a FINAL render job that starts at the quality check: the same A23 rules; a changed length is information only; nothing is re-rendered automatically; free plan of an app that watermarks → `WATERMARK_LIKELY` warning. Passed → packaging, and the edit becomes the project's video (`final_render_job_id`).
+- **Back:** cancel returns to where you started (new edge `EXTERNAL_EDITING → PACKAGING`, `back_to_packaging`); *Use TubeForge's own final video* switches back at any time. A retry after a failed external edit reuses the built-in final instead of rendering again.
+- **Web:** `ExternalEdit.tsx` (Settings section, picker, session card with folder paths, open again, website link, phone instructions, upload, declaration form with library items and proof); Render cards show *Edited in X* and *The project's video*.
+
+**Tests:**
+- 3 new integration tests: the round trip from the cut review (registry off, re-auth, `.exe` checks, hand-off files and README, upload with an unsafe name, declaration required, the returned 540p file fails the size rule with an in-app fix and no re-render); library music blocked until proof, then passed → packaging, master switched and switched back; custom editor, watcher told once, cancel back to packaging.
+- 1 new A23 unit test for external mode (length, stills, no auto-fix, watermark).
+- 3 new web tests (Settings toggle and path; hand-over, upload, declaration, proof, return; cancel). Browser fixtures for the Studio's new calls.
+
+**Differences from ADR-0021 (recorded there):** watcher every minute instead of every 5 s; watermark warning by declared plan (no image matching); the app is started without arguments; the return is upload + return instead of one multipart call; captions in the folder come with Phase 10.
+
+Free-tier check: introduces no paid dependency ✔.
+
 ## Resource consumption
 
 | Resource | Used |

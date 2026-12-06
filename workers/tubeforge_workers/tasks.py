@@ -52,6 +52,7 @@ def make_blueprint() -> procrastinate.Blueprint:
         ("orch.approvals_expire", maintenance.APPROVALS_CRON, maintenance.expire_approvals),
         ("a32.usage_scan", maintenance.A32_CRON, maintenance.a32_usage_scan),
         ("a03.trend_scan", maintenance.TREND_SCAN_CRON, maintenance.trend_scan),
+        ("mnt.external_edit_watch", maintenance.EXTERNAL_WATCH_CRON, maintenance.external_edit_watch),
     ]
     for name, cron, fn in periodic:
         queue = QUEUE_ORCHESTRATOR if name.startswith("orch.") else QUEUE_MAINTENANCE
@@ -76,6 +77,7 @@ def make_blueprint() -> procrastinate.Blueprint:
     bp.task(name="a23.quality_check", queue=QUEUE_HEAVY)(maintenance.a23_quality_check)
     bp.task(name="render.after_qc", queue=QUEUE_ORCHESTRATOR)(maintenance.render_after_qc)
     bp.task(name="content.edit", queue=QUEUE_AGENTS)(maintenance.content_edit)
+    bp.task(name="external_edit.handoff", queue=QUEUE_MAINTENANCE)(maintenance.external_edit_handoff)
     bp.task(name="media.voice_preview", queue=QUEUE_HEAVY)(maintenance.voice_preview)
     bp.task(name="media.recording", queue=QUEUE_HEAVY)(maintenance.recording)
     bp.task(name="voice.verify", queue=QUEUE_HEAVY)(maintenance.voice_verify)

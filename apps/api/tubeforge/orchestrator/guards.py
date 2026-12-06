@@ -26,6 +26,7 @@ from tubeforge.db.models import (
     AuditReport,
     Channel,
     ChannelPublishingRules,
+    ExternalEditor,
     KillSwitch,
     MediaAsset,
     OAuthConnection,
@@ -321,7 +322,10 @@ def _cut_approved(ctx: GuardContext) -> str | None:
 
 @guard("external_editor_enabled")
 def _editor(ctx: GuardContext) -> str | None:
-    return None if ctx.option("external_editors", []) else "No external editor is enabled in Settings."
+    enabled = ctx.db.scalar(
+        select(ExternalEditor.code).where(ExternalEditor.enabled, ExternalEditor.supports_video).limit(1)
+    )
+    return None if enabled else "No external editor is enabled in Settings."
 
 
 @guard("reimport_declared", "declaration")

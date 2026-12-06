@@ -1990,7 +1990,9 @@
     "acceptPlaceholder": "For example: the long pause at 2:10 is on purpose, for the dramatic moment.",
     "acceptHint": "At least 20 characters ({n} more). You will be asked for your password.",
     "accept": "Accept and continue",
-    "accepted": "Accepted. The video moves on to packaging."
+    "accepted": "Accepted. The video moves on to packaging.",
+    "editedIn": "Edited in {app}",
+    "master": "The project's video"
   },
   "rendersPage": {
     "hint": "Every preview and final video. Long final videos wait for the night render window unless you press Start now. Each final is checked automatically.",
@@ -2020,7 +2022,8 @@
       "RENDERING": "The final video is being rendered and then checked automatically.",
       "FAILED": "The final video did not pass. Read what was found below: accept it with a reason, render it again, or go back to the cut.",
       "PACKAGING": "The final video is ready. Thumbnails and the description come next (Phase 10).",
-      "other": "The cut is made after the voice-over is finished."
+      "other": "The cut is made after the voice-over is finished.",
+      "EXTERNAL_EDITING": "The video is being edited in another app. When you have exported it, bring it back below; it then gets the same quality check."
     },
     "problems": "Problems in the cut",
     "finalTitle": "Final video",
@@ -2054,5 +2057,96 @@
     "saveScene": "Save this scene",
     "saved": "Saved as a new cut. A new preview is being rendered.",
     "sceneNote": "Scene {n} changed in the Video Studio"
+  },
+  "externalEdit": {
+    "title": "Edit in another app",
+    "intro": "Prefer your own editing app? TubeForge puts the video and its pictures, narration and music in a folder for you. When you bring the edit back, it gets the same quality check, and your built-in cut is kept.",
+    "noneEnabled": "No editing app is turned on yet.",
+    "toSettings": "Turn one on in Settings",
+    "editWith": "Edit with",
+    "start": "Hand it over",
+    "started": "The files are being put in a folder for you.",
+    "useBuiltIn": "Use TubeForge's own final video",
+    "builtInChosen": "TubeForge's own final video is the project's video again.",
+    "editingIn": "Editing in {app}",
+    "ready": "Folder ready",
+    "preparing": "Preparing the folder…",
+    "folder": "Your files are in this folder (the README.txt there explains what to export):",
+    "how": "Export the finished video as MP4 and save it in this folder, or upload it below:",
+    "howPhone": "Copy the files to your phone, edit there, then copy the exported MP4 back into this folder, or upload it below:",
+    "openAgain": "Open the app and folder again",
+    "opened": "The app and the folder are opening.",
+    "openYourself": "Open the folder yourself: TubeForge can open it only on your Windows PC.",
+    "website": "Open {app}",
+    "cancel": "Stop and go back",
+    "cancelled": "Stopped. You are back where you started.",
+    "upload": "Upload the exported video",
+    "uploaded": "{name} is in the return folder.",
+    "waiting": "Waiting for the exported video. TubeForge checks the folder every minute and tells you when it arrives.",
+    "stillWriting": "still being saved",
+    "declare": "Bring the edit back",
+    "whichFile": "Which file?",
+    "app": "App used",
+    "plan": "Plan",
+    "plans": {
+      "FREE": "Free plan",
+      "PAID": "Paid plan"
+    },
+    "ai": "AI content added in the app",
+    "aiContent": {
+      "NONE": "None",
+      "NOT_REALISTIC": "Yes, but clearly not realistic",
+      "REALISTIC": "Yes, realistic (people, places or events)"
+    },
+    "aiNote": "What is realistic and AI-made?",
+    "library": "Anything from the app's own library",
+    "libraryHint": "Music, sound effects, effects, templates, fonts, stock clips, AI voices or pictures you added in the app, with their licence.",
+    "flagged": "On a monetised channel these need proof that you may use them commercially: {items}.",
+    "itemKind": "Type",
+    "itemKinds": {
+      "MUSIC": "Music",
+      "SOUND_EFFECT": "Sound effect",
+      "EFFECT": "Effect",
+      "TEMPLATE": "Template",
+      "STOCK": "Stock clip or photo",
+      "FONT": "Font",
+      "AI_VOICE": "AI voice",
+      "AI_IMAGE": "AI picture",
+      "OTHER": "Other"
+    },
+    "itemName": "Name",
+    "itemLicence": "Licence",
+    "addItem": "Add an item",
+    "removeItem": "Remove",
+    "itemNeeded": "Give every item a name.",
+    "proof": "Licence proof (PDF, PNG or JPG, at most 10 MB)",
+    "proofOnFile": "Proof saved",
+    "proofSaved": "The licence proof is saved.",
+    "confirm": "I confirm this declaration is true and complete.",
+    "confirmNeeded": "Please confirm the declaration.",
+    "bringBack": "Bring it back and check it",
+    "returned": "The edit is back. The quality check is running.",
+    "kind": {
+      "DESKTOP": "PC app",
+      "WEB": "Website",
+      "MOBILE": "Phone app"
+    },
+    "settings": {
+      "title": "External editors",
+      "intro": "Apps you may edit videos in, outside TubeForge. Every app is off until you turn it on (you are asked for your password). TubeForge never logs in to them or uses their accounts.",
+      "video": "Video",
+      "pictures": "Pictures (Phase 10)",
+      "watermark": "Free plan adds a watermark",
+      "exe": "Where the app is installed (full path to the .exe)",
+      "url": "Website address",
+      "save": "Save",
+      "saved": "{app} saved.",
+      "customName": "Another app",
+      "customKind": "Type",
+      "customWhere": "Full path to the .exe or website (optional)",
+      "add": "Add",
+      "added": "{app} added and turned on.",
+      "nameNeeded": "Give the app a name (2 to 60 characters)."
+    }
   }
 }

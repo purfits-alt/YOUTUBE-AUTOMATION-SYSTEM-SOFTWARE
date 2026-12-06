@@ -484,6 +484,7 @@ def after_quality_check(db: Session, render_id: uuid.UUID) -> Outcome:
             db, PROJECT, project.id, "render_ok", actor=ORCH, payload={"qc": qc},
             idempotency_key=f"render_ok:{job.id}",
         )  # fmt: skip
+        project.final_render_job_id = job.id  # the project's video (built-in or external, ADR-0021)
         notify_owners(
             db,
             event_type="render.ready",
@@ -611,7 +612,19 @@ def override_quality(
         idempotency_key=f"render_ok:{job.id}",
     )  # fmt: skip
     job.qc_report = qc
+    project.final_render_job_id = job.id
     return row
+
+
+def reuse_final(db: Session, project: VideoProject, job: RenderJob) -> None:
+    """The final of this cut already passed (e.g. after an external edit failed and the owner chose
+    to render again): use it, without rendering the same cut twice."""
+    engine.transition(
+        db, PROJECT, project.id, "render_ok", actor=ORCH, payload={"qc": job.qc_report or {}},
+        reason="the built-in final of this cut already passed",
+        idempotency_key=f"render_ok:{job.id}:{uuid7().hex[-8:]}",
+    )  # fmt: skip
+    project.final_render_job_id = job.id
 
 
 def fix_cut(db: Session, project: VideoProject, *, actor: Actor) -> int | None:

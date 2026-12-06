@@ -92,6 +92,10 @@ class Expected:
     true_peak: float
     intended_stills: tuple[Span, ...] = ()
     intended_pauses: tuple[Span, ...] = ()
+    #: An externally edited file (ADR-0021): the app's name. Its length may differ from the cut,
+    #: nothing is fixed automatically, and ``watermark_risk`` means a free plan known to watermark.
+    external: str = ""
+    watermark_risk: bool = False
 
 
 @dataclass
@@ -144,6 +148,7 @@ def expected_for(tl: tlm.Timeline, preset: dict[str, Any]) -> Expected:
     )
     sound = [(c.start_s, c.start_s + c.duration_s) for c in (*tl.narration.clips, *tl.music.clips)]
     pauses = tuple(measure_qc.complement(sound, tl.duration_s))
+    ext = preset.get("external") or {}
     return Expected(
         width=int(preset["width"]),
         height=int(preset["height"]),
@@ -154,7 +159,14 @@ def expected_for(tl: tlm.Timeline, preset: dict[str, Any]) -> Expected:
         true_peak=float(preset.get("true_peak", -1.0)),
         intended_stills=stills,
         intended_pauses=pauses,
+        external=str(ext.get("editor_name") or "") if ext else "",
+        watermark_risk=bool(ext.get("watermark_risk")),
     )
+
+
+#: An external edit keeps the cut's timing when it is this close to the cut's length: the cut's
+#: stills and pauses then still count as intended.
+SAME_TIMING_S = 0.5
 
 
 def evaluate(m: measure_qc.Measures, exp: Expected, *, threshold: int = DEFAULT_THRESHOLD) -> Verdict:
@@ -191,7 +203,21 @@ def evaluate(m: measure_qc.Measures, exp: Expected, *, threshold: int = DEFAULT_
             )
         )  # fmt: skip
     delta = round(m.duration_s - exp.duration_s, 3)
-    if abs(delta) > DURATION_TOL_S:
+    # An external edit that changed the timing: the cut's stills and pauses no longer line up.
+    same_timing = not exp.external or abs(delta) <= SAME_TIMING_S
+    stills = exp.intended_stills if same_timing else ()
+    pauses = exp.intended_pauses if same_timing else ()
+    if abs(delta) <= DURATION_TOL_S:
+        pass
+    elif exp.external:
+        f.append(
+            _finding(
+                "LENGTH_CHANGED", "INFO", f"The edit in {exp.external} changed the length of the video.",
+                "VIDEO", "OWNER", f"file {m.duration_s:.2f} s, cut {exp.duration_s:.2f} s ({delta:+.2f} s)",
+                "Nothing to do if this was on purpose.",
+            )
+        )  # fmt: skip
+    else:
         f.append(
             _finding(
                 "DURATION_MISMATCH", "WARNING", "The video is not as long as the cut.", "VIDEO", "A16",
@@ -239,7 +265,7 @@ def evaluate(m: measure_qc.Measures, exp: Expected, *, threshold: int = DEFAULT_
                 "Check the scenes at these times in the Video Studio and replace the picture.",
             )
         )  # fmt: skip
-    frozen = measure_qc.subtract(m.frozen, exp.intended_stills)
+    frozen = measure_qc.subtract(m.frozen, stills)
     frozen_s = measure_qc.longest(frozen)
     if frozen_s > FROZEN_MAX_S:
         f.append(
@@ -249,7 +275,7 @@ def evaluate(m: measure_qc.Measures, exp: Expected, *, threshold: int = DEFAULT_
                 "Check these scenes: a video clip may be too short, or add motion to the picture.",
             )
         )  # fmt: skip
-    silent = measure_qc.subtract(m.silent, exp.intended_pauses)
+    silent = measure_qc.subtract(m.silent, pauses)
     silence_s = measure_qc.longest(silent)
     if silence_s > SILENCE_MAX_S:
         f.append(
@@ -286,6 +312,24 @@ def evaluate(m: measure_qc.Measures, exp: Expected, *, threshold: int = DEFAULT_
                     "VIDEO", "A16", f"{m.width}×{m.height}", "Render the Short at 1080×1920.",
                 )
             )  # fmt: skip
+    if exp.watermark_risk:
+        f.append(
+            _finding(
+                "WATERMARK_LIKELY", "WARNING", f"The free plan of {exp.external} adds a watermark.",
+                "VIDEO", "OWNER", f"declared plan: free ({exp.external})",
+                f"Watch the video for a {exp.external} mark. Export without a watermark (paid plan), "
+                "or accept this warning if there is none.",
+            )
+        )  # fmt: skip
+    if exp.external:  # nothing is re-rendered automatically: the owner fixes it in the app
+        for x in f:
+            x["auto_fixable"] = False
+            if x["severity"] != "INFO" and x["code"] != "WATERMARK_LIKELY":
+                x["responsible_agent"] = "OWNER"
+                x["remediation"] = (
+                    f"Fix it in {exp.external} and export again, accept the warning, or go back to "
+                    "TubeForge's own cut."
+                )
     f.append(
         _finding(
             "CAPTIONS_NOT_CHECKED", "INFO", "Caption timing is checked once captions exist (Phase 10).",
@@ -307,7 +351,12 @@ def evaluate(m: measure_qc.Measures, exp: Expected, *, threshold: int = DEFAULT_
         "av_drift_ms": round(drift, 1),
         "short_ok": short_ok,
     }
-    return _verdict(f, qc, m, threshold)
+    verdict = _verdict(f, qc, m, threshold)
+    if exp.external:
+        verdict.fixable = False
+        verdict.qc["fixable"] = False
+        verdict.qc["external"] = exp.external
+    return verdict
 
 
 def _shape(w: int, h: int) -> tuple[int, int]:
@@ -431,6 +480,7 @@ def _dump(exp: Expected) -> dict[str, Any]:
         "format": exp.fmt, "lufs": exp.lufs, "true_peak": exp.true_peak,
         "intended_stills": [list(s) for s in exp.intended_stills],
         "intended_pauses": [list(s) for s in exp.intended_pauses],
+        "external": exp.external, "watermark_risk": exp.watermark_risk,
     }  # fmt: skip
 
 

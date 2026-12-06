@@ -307,6 +307,8 @@ class VideoProject(Base):
     render_profile: Mapped[dict[str, Any]] = mapped_column(JSONB)
     locked_script_version_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     music: Mapped[dict[str, Any] | None] = mapped_column(JSONB)  # {asset_id, volume_db}, Phase 8 D
+    # The project's final video: the render that passed last or that the owner chose (Phase 9 E).
+    final_render_job_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     originality_score: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
     inauthentic_risk: Mapped[str | None] = mapped_column(Text)
     youtube_video_id: Mapped[str | None] = mapped_column(Text, unique=True)
@@ -668,6 +670,42 @@ class AuditOverride(Base):
     overridden_by: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
     reason: Mapped[str] = mapped_column(Text)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
+
+
+class ExternalEditor(Base):
+    """An app the owner may edit a video or thumbnail in (ADR-0021). Off until the owner enables it."""
+
+    __tablename__ = "external_editors"
+    code: Mapped[str] = mapped_column(Text, primary_key=True)
+    name: Mapped[str] = mapped_column(Text)
+    kind: Mapped[str] = mapped_column(Text)
+    supports_video: Mapped[bool] = mapped_column(Boolean)
+    supports_thumbnail: Mapped[bool] = mapped_column(Boolean)
+    launch_type: Mapped[str] = mapped_column(Text)
+    exe_path: Mapped[str | None] = mapped_column(Text)
+    url: Mapped[str | None] = mapped_column(Text)
+    enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    licence_notes: Mapped[str | None] = mapped_column(Text)
+    watermark_on_free_plan: Mapped[bool | None] = mapped_column(Boolean)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
+
+
+class ExternalEditSession(Base):
+    """One round trip to an external editor: hand-off folder out, edited file and declaration back."""
+
+    __tablename__ = "external_edit_sessions"
+    id: Mapped[uuid.UUID] = _id()
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("video_projects.id"))
+    channel_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    subject: Mapped[str] = mapped_column(Text)
+    editor_code: Mapped[str] = mapped_column(ForeignKey("external_editors.code"))
+    handoff_path: Mapped[str] = mapped_column(Text)
+    source_asset_ids: Mapped[list[uuid.UUID]] = mapped_column(ARRAY(UUID(as_uuid=True)), default=list)
+    state: Mapped[str] = mapped_column(Text)
+    returned_asset_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    declaration: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
+    returned_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class VoiceProfile(Base):

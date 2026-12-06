@@ -178,6 +178,10 @@ export function RenderCard({
         <span className="text-muted">
           {render.width}×{render.height}
         </span>
+        {render.editor_name && (
+          <Badge tone="info">{t("renders.editedIn", { app: render.editor_name })}</Badge>
+        )}
+        {render.is_master && <Badge tone="ok">{t("renders.master")}</Badge>}
         {showProject && (
           <Link className="text-accent underline" to={`/projects/${render.project_id}/studio`} dir="auto">
             {render.project_title}

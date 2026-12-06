@@ -96,6 +96,10 @@ class RenderOut(BaseModel):
     started_at: datetime | None
     finished_at: datetime | None
     allowed_commands: list[RenderCommand]
+    editor_name: str | None = Field(
+        default=None, description="Edited in this external app (ADR-0021); None: rendered by TubeForge."
+    )
+    is_master: bool = Field(default=False, description="The project's final video right now.")
 
 
 class RenderIn(BaseModel):
@@ -116,7 +120,8 @@ def _commands(job: RenderJob) -> list[RenderCommand]:
     out: list[RenderCommand] = []
     if job.state in rendering.ACTIVE:
         out.append("cancel")
-    if job.state in rendering.REDO or job.state in ("QUEUED", "WAITING_RESOURCES"):
+    external = bool(job.preset.get("external"))  # an external edit is never re-rendered here
+    if not external and (job.state in rendering.REDO or job.state in ("QUEUED", "WAITING_RESOURCES")):
         out.append("retry")
     if (
         job.kind == "FINAL"
@@ -165,6 +170,8 @@ def render_out(db: Session, job: RenderJob) -> RenderOut:
         video_url=f"/api/v1/assets/{job.output_asset_id}/download" if job.output_asset_id else None,
         error_detail=job.error_detail, created_at=job.created_at,
         started_at=job.started_at, finished_at=job.finished_at, allowed_commands=_commands(job),
+        editor_name=(preset.get("external") or {}).get("editor_name"),
+        is_master=job.kind == "FINAL" and project.final_render_job_id == job.id,
     )  # fmt: skip
 
 

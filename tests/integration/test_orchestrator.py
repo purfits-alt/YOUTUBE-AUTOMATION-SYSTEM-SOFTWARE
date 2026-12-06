@@ -20,7 +20,7 @@ from typing import Any
 import pytest
 from hypothesis import HealthCheck, given, settings
 from hypothesis import strategies as st
-from sqlalchemy import create_engine, func, select, text
+from sqlalchemy import create_engine, func, select, text, update
 from sqlalchemy.orm import Session
 
 from tests.integration.conftest import Env
@@ -31,6 +31,7 @@ from tubeforge.db.models import (
     AssetRights,
     Channel,
     ChannelPublishingRules,
+    ExternalEditor,
     MediaAsset,
     Notification,
     NotificationDelivery,
@@ -403,6 +404,18 @@ def _blocked_topic(c: Case) -> None:
     c.db.flush()
 
 
+def _editors(on: bool) -> Fix:
+    """External editors are a registry (ADR-0021, Phase 9 step E): turn DaVinci on, or all off."""
+
+    def fix(c: Case) -> None:
+        c.db.execute(update(ExternalEditor).values(enabled=False))
+        if on:
+            c.db.execute(update(ExternalEditor).where(ExternalEditor.code == "davinci").values(enabled=True))
+        c.db.flush()
+
+    return fix
+
+
 def _setting(**kw: Any) -> Fix:
     def fix(c: Case) -> None:
         c.settings().settings = {**(c.settings().settings or {}), **kw}
@@ -436,7 +449,7 @@ GOOD: dict[str, Fix] = {
     "voice_consent_valid": _pay(voice_source="owner_recording"),
     "timeline_and_proxy_ready": _pay(timeline_version_id="tv1", proxy_ready=True),
     "cut_version_approved": _cut_approval(SHA_A),
-    "external_editor_enabled": _setting(external_editors=["davinci"]),
+    "external_editor_enabled": _editors(True),
     "reimport_declared": _pay(declaration={"app": "x", "plan": "free", "assets": [], "ai_content": False}),
     "qc_passed": _pay(qc=QC_OK),
     "qc_loops_left": lambda c: None,
@@ -518,7 +531,7 @@ BAD: dict[str, Fix] = {
     "voice_consent_valid": _pay(voice_source="owner_clone", voice_profile_id=str(uuid7())),
     "timeline_and_proxy_ready": _pay(proxy_ready=False),
     "cut_version_approved": _cut_approval(SHA_B),
-    "external_editor_enabled": _setting(external_editors=[]),
+    "external_editor_enabled": _editors(False),
     "reimport_declared": _pay(declaration={"app": "x"}),
     "qc_passed": _pay(qc={**QC_OK, "loudness_delta_lu": 3.0}),
     "qc_loops_left": _qc_loops,

@@ -11,6 +11,7 @@ import { inputCls, problemText } from "../channels/common";
 import { LoadingSkeleton, PageTitle } from "../PageView";
 import { getPage } from "../registry";
 import { OtherChannelNote, ProjectProblem, ProjectSwitcher, useRememberProject } from "./ProjectMissing";
+import { ExternalEditPanel } from "./ExternalEdit";
 import { ACTIVE, RenderCard } from "./RenderCard";
 
 const TRANSITIONS = ["cut", "fade", "dissolve", "wipeleft", "slideleft"] as const;
@@ -326,6 +327,12 @@ export function StudioPage() {
               </ul>
             </Card>
           )}
+          <ExternalEditPanel
+            projectId={id}
+            projectState={data.project_state}
+            finals={finals}
+            onChanged={refresh}
+          />
           {finals.length > 0 && (
             <section aria-label={t("studioPage.finalTitle")} className="space-y-3">
               <h2 className="text-base font-semibold">{t("studioPage.finalTitle")}</h2>
@@ -368,6 +375,6 @@ export function StudioPage() {
 
 function hintFor(state: string): string {
   if (state === "ASSEMBLY" || state === "ROUGH_CUT_REVIEW") return state;
-  if (state === "RENDERING" || state === "FAILED" || state === "PACKAGING") return state;
+  if (["RENDERING", "FAILED", "PACKAGING", "EXTERNAL_EDITING"].includes(state)) return state;
   return "other";
 }

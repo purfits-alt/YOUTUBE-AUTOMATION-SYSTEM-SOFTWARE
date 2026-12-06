@@ -390,6 +390,8 @@ Legend: **Perm** = permission code (OAUTH_SECURITY §3) · 🔁 = `Idempotency-K
 | POST | `/external-edit-sessions/{id}/cancel` | | `content.edit` |
 | GET | `/external-edit-sessions?project_id=` | sessions | `content.view` |
 
+**As built (Phase 9 step E):** `PATCH /external-editors/{code}` also needs recent re-authentication. `POST /projects/{id}/external-edit` takes `{editor_code}` (video only; thumbnails come in Phase 10) and returns the session (202); the folder is filled by the `external_edit.handoff` maintenance job. The return is two steps instead of one multipart call: `PUT /external-edit-sessions/{id}/upload?name=` (raw body ≤ 20 GB into `return\`, optional when the file was saved there by hand) and `PUT …/proof` (PDF/PNG/JPG ≤ 10 MB), then `POST …/return` `{file_name, declaration}` → the render job in `QC_CHECK` (202; 409 `BLOCKED_LIBRARY_ITEM` or `NOT_NOW`). Also `GET /external-edit-sessions/{id}`, `POST …/open` (`{opened}`: false when not on Windows) and `POST /projects/{id}/use-built-in-final`. Renders now carry `editor_name` and `is_master`.
+
 ### 4.11 Thumbnails, SEO, disclosure
 
 | Method | Path | Request → Response | Perm |

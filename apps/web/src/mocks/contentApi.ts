@@ -511,6 +511,9 @@ interface ContentState {
   renders: RenderOut[];
   timelineEdits: { kind: string; body: unknown }[];
   overrides: string[];
+  editors: EditorOut[];
+  editSessions: EditSessionOut[];
+  returned: { file_name: string; declaration: unknown }[];
 }
 
 function initial(): ContentState {
@@ -753,6 +756,80 @@ function initial(): ContentState {
     renders: rendersMock(PROJECT),
     timelineEdits: [],
     overrides: [],
+    editors: editorsMock(),
+    editSessions: [],
+    returned: [],
+  };
+}
+
+type EditorOut = components["schemas"]["EditorOut"];
+type EditSessionOut = components["schemas"]["EditSessionOut"];
+
+function editor(code: string, name: string, extra: Partial<EditorOut> = {}): EditorOut {
+  return {
+    code,
+    name,
+    kind: "DESKTOP",
+    supports_video: true,
+    supports_thumbnail: false,
+    launch_type: "EXE",
+    exe_path: null,
+    url: null,
+    enabled: false,
+    licence_notes: null,
+    watermark_on_free_plan: false,
+    custom: false,
+    flagged_library: {},
+    ...extra,
+  };
+}
+
+/** External editors sample (Phase 9 step E, ADR-0021): all off until the owner turns one on. */
+export function editorsMock(): EditorOut[] {
+  return [
+    editor("capcut", "CapCut", {
+      licence_notes: "Library music and effects may not be licensed for monetised YouTube videos.",
+      watermark_on_free_plan: false,
+      flagged_library: {
+        MUSIC: "CapCut library music",
+        SOUND_EFFECT: "CapCut sound effects",
+        EFFECT: "CapCut effects",
+      },
+    }),
+    editor("canva", "Canva", {
+      kind: "WEB",
+      launch_type: "URL",
+      url: "https://www.canva.com/",
+      supports_thumbnail: true,
+      flagged_library: { MUSIC: "Canva library music" },
+    }),
+    editor("inshot", "InShot", { kind: "MOBILE", launch_type: "MANUAL", watermark_on_free_plan: true }),
+    editor("kdenlive", "Kdenlive", { licence_notes: "Open source and free; no watermark." }),
+  ];
+}
+
+export function editSessionMock(
+  projectId: string,
+  ed: EditorOut,
+  extra: Partial<EditSessionOut> = {},
+): EditSessionOut {
+  const folder = `D:\\YOUTUBE AUTOMATION SYSTEM SOFTWARE\\data\\handoff\\${projectId}\\s-1`;
+  return {
+    id: "s-1",
+    project_id: projectId,
+    subject: "VIDEO",
+    state: "HANDED_OFF",
+    editor: ed,
+    handoff_path: folder,
+    return_path: `${folder}\\return`,
+    ready: true,
+    files: [],
+    has_proof: false,
+    declaration: null,
+    render_id: null,
+    started_at: NOW,
+    returned_at: null,
+    ...extra,
   };
 }
 
@@ -816,6 +893,8 @@ function renderMock(projectId: string, kind: string, id: string, extra: Partial<
     video_url: `/api/v1/assets/asset-${id}/download`,
     qc_report: null,
     quality: null,
+    editor_name: null,
+    is_master: kind === "FINAL",
     created_at: NOW,
     started_at: NOW,
     finished_at: NOW,
@@ -1189,6 +1268,89 @@ export const contentHandlers: HttpHandler[] = [
     );
     content.project = { ...content.project, state: "PACKAGING", allowed_commands: ["pause", "cancel"] };
     return HttpResponse.json(content.renders.find((x) => x.id === params.id));
+  }),
+  http.get("/api/v1/external-editors", () => HttpResponse.json(content.editors)),
+  http.patch("/api/v1/external-editors/:code", async ({ params, request }) => {
+    const body = (await request.json()) as Partial<EditorOut>;
+    const found = content.editors.find((e) => e.code === params.code);
+    if (!found) return problem(404, "NOT_FOUND", "No such editor.");
+    const next = { ...found, ...body };
+    content.editors = content.editors.map((e) => (e.code === found.code ? next : e));
+    return HttpResponse.json(next);
+  }),
+  http.post("/api/v1/external-editors", async ({ request }) => {
+    const body = (await request.json()) as Partial<EditorOut> & { name: string };
+    const next = editor(`custom:${body.name.toLowerCase().replace(/[^a-z0-9]+/g, "-")}`, body.name, {
+      ...body,
+      enabled: true,
+      custom: true,
+    });
+    content.editors = [...content.editors, next];
+    return HttpResponse.json(next, { status: 201 });
+  }),
+  http.post("/api/v1/projects/:id/external-edit", async ({ params, request }) => {
+    const { editor_code } = (await request.json()) as { editor_code: string };
+    const ed = content.editors.find((e) => e.code === editor_code && e.enabled);
+    if (!ed) return problem(409, "NOT_ALLOWED", "Enable it in Settings first.");
+    const session = editSessionMock(String(params.id), ed);
+    content.editSessions = [session];
+    content.project = {
+      ...content.project,
+      state: "EXTERNAL_EDITING",
+      allowed_commands: ["pause", "cancel"],
+    };
+    content.timeline = { ...content.timeline, project_state: "EXTERNAL_EDITING", editable: false };
+    return HttpResponse.json(session, { status: 202 });
+  }),
+  http.get("/api/v1/external-edit-sessions", () => HttpResponse.json(content.editSessions)),
+  http.put("/api/v1/external-edit-sessions/:sid/upload", ({ request }) => {
+    const name = new URL(request.url).searchParams.get("name") ?? "edit.mp4";
+    content.editSessions = content.editSessions.map((x) => ({
+      ...x,
+      files: [{ name, size_bytes: 52_000_000, modified_at: NOW, stable: true }],
+    }));
+    return HttpResponse.json(content.editSessions[0]);
+  }),
+  http.put("/api/v1/external-edit-sessions/:sid/proof", () => {
+    content.editSessions = content.editSessions.map((x) => ({ ...x, has_proof: true }));
+    return HttpResponse.json(content.editSessions[0]);
+  }),
+  http.post("/api/v1/external-edit-sessions/:sid/open", () => HttpResponse.json({ opened: false })),
+  http.post("/api/v1/external-edit-sessions/:sid/return", async ({ request }) => {
+    const body = (await request.json()) as {
+      file_name: string;
+      declaration: { app: string; assets: { kind: string; name: string }[] };
+    };
+    const s = content.editSessions[0];
+    if (!s) return problem(404, "NOT_FOUND", "No such session.");
+    const flagged = body.declaration.assets.filter((a) => a.kind in s.editor.flagged_library);
+    if (flagged.length && !s.has_proof)
+      return problem(
+        409,
+        "BLOCKED_LIBRARY_ITEM",
+        `On a monetised channel these need licence proof: ${flagged.map((a) => a.name).join(", ")}.`,
+      );
+    content.returned.push(body);
+    const r = renderMock(s.project_id, "FINAL", `r-ext-${String(content.returned.length)}`, {
+      state: "QC_CHECK",
+      editor_name: s.editor.name,
+      is_master: false,
+    });
+    content.renders = [r, ...content.renders];
+    content.editSessions = [{ ...s, state: "RETURNED", render_id: r.id }];
+    content.project = { ...content.project, state: "RENDERING" };
+    content.timeline = { ...content.timeline, project_state: "RENDERING", editable: false };
+    return HttpResponse.json(r, { status: 202 });
+  }),
+  http.post("/api/v1/external-edit-sessions/:sid/cancel", () => {
+    content.editSessions = content.editSessions.map((x) => ({ ...x, state: "CANCELLED" }));
+    content.project = { ...content.project, state: "ROUGH_CUT_REVIEW" };
+    content.timeline = { ...content.timeline, project_state: "ROUGH_CUT_REVIEW", editable: true };
+    return HttpResponse.json(content.editSessions[0]);
+  }),
+  http.post("/api/v1/projects/:id/use-built-in-final", () => {
+    content.renders = content.renders.map((x) => ({ ...x, is_master: x.kind === "FINAL" && !x.editor_name }));
+    return HttpResponse.json(content.renders.find((x) => x.is_master));
   }),
   http.post("/api/v1/projects/:id/commands/:cmd", ({ params }) => {
     if (params.cmd === "choose-fix-path" || params.cmd === "request-cut-changes") {
