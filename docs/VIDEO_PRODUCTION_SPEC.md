@@ -213,6 +213,19 @@ As built (Phase 9 step E): see ADR-0021 "As built". The hand-off folder holds th
 | Captions alignment 10 min | 5–10 min |
 These numbers are placeholders until benchmarks run on the owner's PC. The UI shows measured ETAs.
 
+**How to measure (Phase 9 step F):** `tubeforge.ps1 benchmark` (or `tubeforge-admin benchmark`) builds a 2-minute sample cut offline (photo-like pictures with Ken Burns, a video clip every fourth scene, transitions, on-screen text, narration, ducked music), renders it with the real renderer as a preview and a final, runs the quality-check measurements, and speaks a paragraph with the first installed voice. Times are scaled to a 10-minute video and saved in `<data>\benchmarks\benchmark-<date>.json`. Nothing goes to the database or the internet.
+
+**First measurement (build machine, Linux, 4 CPU threads, FFmpeg 6, 2026-12-06), for a 10-minute long video:**
+
+| Job | Measured | Speed |
+|---|---|---|
+| Preview 960×540 | about 6 min | 1.8× real time |
+| Final 1920×1080 (x264 `faster`, CRF 20, 2-pass loudness) | about 22 min | 0.46× real time |
+| Quality check (A23 measurements) | about 1 min | 9.9× real time |
+| TTS, voice clone, captions | not measured there (no voices installed) | – |
+
+The owner's PC (H-LITE) results replace this table when `benchmark` has run there.
+
 ## 12. Acceptance tests (Phases 8–9)
 - The same timeline rendered twice gives the same duration, streams and resolution (determinism).
 - A timeline containing an asset without rights → save is refused (`RIGHTS_MISSING`).

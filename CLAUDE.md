@@ -24,7 +24,7 @@ Owner install root: `D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE` (the path has spaces
 | Install deps | `uv sync` · `pnpm -C apps/web install` |
 | Database migrations | `uv run tubeforge-db upgrade` · `uv run tubeforge-db downgrade -1` · `uv run tubeforge-db current` |
 | Schema DDL (from the doc) | `uv run python tools/gen_schema_sql.py` (after editing DATABASE_SCHEMA.md; a test fails if stale) — ADR-0024 |
-| Admin (one-time) | `uv run tubeforge-admin init-keys` · `create-owner --email E --name N` · `has-owner` · `reset-password --email E` · `fetch-models` (local similarity model, ADR-0029) · `fetch-voices [--only en,de]` (TTS engines in `<data>/tools/tts`, voices in `<data>/models/tts`, sha256-checked, ADR-0033) · `fetch-ffmpeg` (Windows: pinned FFmpeg 7.1.1 into `<data>/tools/ffmpeg`, sha256-checked; Linux: use apt, ADR-0038) · `similarity-check` (dev/CI: `TUBEFORGE_MASTER_KEY`, `TUBEFORGE_OWNER_PASSWORD`) |
+| Admin (one-time) | `uv run tubeforge-admin init-keys` · `create-owner --email E --name N` · `has-owner` · `reset-password --email E` · `fetch-models` (local similarity model, ADR-0029) · `fetch-voices [--only en,de]` (TTS engines in `<data>/tools/tts`, voices in `<data>/models/tts`, sha256-checked, ADR-0033) · `fetch-ffmpeg` (Windows: pinned FFmpeg 7.1.1 into `<data>/tools/ffmpeg`, sha256-checked; Linux: use apt, ADR-0038) · `benchmark [--minutes 2] [--short] [--skip-voice]` (Phase 9 step F: times preview, final, quality check and a voice; report in `<data>/benchmarks`) · `similarity-check` (dev/CI: `TUBEFORGE_MASTER_KEY`, `TUBEFORGE_OWNER_PASSWORD`) |
 | Run API (dev) | `uv run tubeforge-api --reload` → http://127.0.0.1:8765 (`/healthz`, `/readyz`, `/api/docs`) |
 | Run workers (dev) | `uv run tubeforge-worker --queues light` · `uv run tubeforge-worker --queues heavy` (`--once` = drain and exit; renders run here and need FFmpeg: `TUBEFORGE_FFMPEG`, `<data>/tools/ffmpeg` or PATH) |
 | Run web (dev) | `pnpm -C apps/web dev` → http://127.0.0.1:5173 (proxies the API) |
@@ -40,7 +40,7 @@ Owner install root: `D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE` (the path has spaces
 | Security | `uv run pre-commit run --all-files` (gitleaks, ruff, traceability) · `uv run pip-audit --skip-editable` · `pnpm -C apps/web audit --audit-level high` · licences: `tools/check_licenses.py` |
 | Local Postgres for dev (Linux) | `docker compose -f infra/compose/docker-compose.dev.yml up -d` |
 | Privacy/terms site | `site/` → GitHub Pages via `.github/workflows/pages.yml` (owner: Settings › Pages › Source: GitHub Actions) |
-| Windows (owner PC) | `tubeforge.ps1 doctor` · `setup` · `start` · `stop` · `status` (shows the installed version) · `update` (stop → git update → setup → start, one step) (in `infra/windows/`); first install: `get-tubeforge.ps1` |
+| Windows (owner PC) | `tubeforge.ps1 doctor` · `setup` · `start` · `stop` · `status` (shows the installed version) · `update` (stop → git update → setup → start, one step) · `benchmark` (in `infra/windows/`); first install: `get-tubeforge.ps1` |
 
 ## Coding standards
 - **Python 3.12:** ruff (lint + format), mypy `--strict`, pytest (+ hypothesis). Pydantic v2 for all I/O. SQLAlchemy 2.0 typed ORM. Alembic migrations with downgrades. Async for I/O; heavy work only in workers.

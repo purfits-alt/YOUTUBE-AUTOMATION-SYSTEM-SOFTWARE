@@ -11,6 +11,7 @@
     status  - show running processes, readiness and the installed version
     update  - stop, download the newest version, run setup, start again (one step; needs git)
     reset-password - set a new owner password (if you forgot it); signs out all sessions
+    benchmark - time a 2-minute sample render, the quality check and a voice on this PC
 
   Install root (owner decision C3): D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE
   The program lives in <root>\app (this repository). Data, models, database and backups
@@ -22,7 +23,7 @@
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('doctor', 'setup', 'start', 'stop', 'status', 'update', 'reset-password')]
+    [ValidateSet('doctor', 'setup', 'start', 'stop', 'status', 'update', 'reset-password', 'benchmark')]
     [string]$Command = 'status',
 
     [string]$InstallRoot = '',
@@ -555,6 +556,14 @@ function Invoke-Status {
     if ($allUp) { return 0 } else { return 1 }
 }
 
+function Invoke-Benchmark {
+    # Phase 9 step F: time a 2-minute sample render, the quality check and a voice on this PC.
+    Set-TubeForgeEnvironment
+    Write-Host 'Benchmark: renders a 2-minute sample video (a few minutes; TubeForge can keep running).'
+    & (Join-Path $VenvScripts 'tubeforge-admin.exe') benchmark
+    return $LASTEXITCODE
+}
+
 # ---------------------------------------------------------------- main
 switch ($Command) {
     'doctor' { exit (Invoke-Doctor) }
@@ -564,4 +573,5 @@ switch ($Command) {
     'stop'   { Invoke-Stop; exit 0 }
     'status' { exit (Invoke-Status) }
     'update' { Invoke-Update; exit 0 }
+    'benchmark' { exit (Invoke-Benchmark) }
 }
