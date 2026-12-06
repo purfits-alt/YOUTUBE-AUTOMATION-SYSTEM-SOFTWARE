@@ -1574,7 +1574,21 @@ Free-tier check: introduces no paid dependency ✔.
 
 Free-tier check: introduces no paid dependency ✔.
 
-## Resource consumption
+### Step F — Benchmarks (VIDEO_PRODUCTION_SPEC §11) — built 2026-12-06
+
+**Owner:** "run step".
+
+- **Built:** `workers/tubeforge_media/render/benchmark.py`, run as `tubeforge-admin benchmark [--minutes 2] [--short] [--skip-voice]` or `tubeforge.ps1 benchmark`.
+  - It renders an offline sample cut as a preview and a final with the real renderer, times the A23 measurements, and speaks a paragraph with the first installed voice.
+  - Times are scaled to a 10-minute video and saved as JSON in `<data>\benchmarks`.
+  - Nothing goes to the database or the internet; the sample files are deleted afterwards.
+- **First measurement (build machine, 4 threads):** preview ≈ 6 min, final ≈ 22 min, quality check ≈ 1 min for a 10-minute video. Recorded in §11.
+- **Tests:** `tests/unit/test_benchmark.py` (the sample cut is valid and realistic; a small real run reports all three jobs, saves the JSON and cleans up).
+- **Owner's part (open):** run `tubeforge.ps1 benchmark` once on the owner's PC; its table replaces §11's placeholders.
+
+Free-tier check: introduces no paid dependency ✔.
+
+
 
 | Resource | Used |
 |---|---|

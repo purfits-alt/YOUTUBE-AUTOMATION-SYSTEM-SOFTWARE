@@ -183,6 +183,26 @@ def fetch_ffmpeg() -> int:
     return 0
 
 
+def benchmark(minutes: float, short: bool, voice: bool) -> int:
+    """Phase 9 step F: time a sample render, quality check and voice on this PC (§11)."""
+    from tubeforge_media.render import benchmark as bench
+    from tubeforge_media.render.tools import RenderError
+
+    try:
+        report, path = bench.run(
+            get_settings().resolved_data_dir, minutes=minutes, fmt="SHORT" if short else "LONG", tts=voice
+        )
+    except RenderError as exc:
+        print(f"The benchmark could not render: {exc}")
+        return 1
+    print()
+    print(bench.table(report))
+    print()
+    print(f"Saved: {path}")
+    print("Send this file (or the table above) to update the timings in the docs.")
+    return 0
+
+
 def similarity_check() -> int:
     """Print how the installed similarity method scores fixed example pairs."""
     from tubeforge.content import similarity
@@ -210,6 +230,10 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("fetch-models")
     sub.add_parser("similarity-check")
     sub.add_parser("fetch-ffmpeg")
+    bench = sub.add_parser("benchmark")
+    bench.add_argument("--minutes", type=float, default=2.0, help="length of the sample video (default 2)")
+    bench.add_argument("--short", action="store_true", help="a vertical Short instead of a long video")
+    bench.add_argument("--skip-voice", action="store_true", help="do not time the narration voice")
     voices = sub.add_parser("fetch-voices")
     voices.add_argument("--only", default="", help="voice ids or languages, comma-separated (default: all)")
     voices.add_argument("--clone", action="store_true", help="also install your own-voice clone (~1.5 GB)")
@@ -218,6 +242,8 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(fetch_models())
     if args.cmd == "fetch-voices":
         sys.exit(fetch_voices(args.only, args.clone))
+    if args.cmd == "benchmark":
+        sys.exit(benchmark(max(0.5, min(args.minutes, 30.0)), args.short, not args.skip_voice))
     if args.cmd == "fetch-ffmpeg":
         sys.exit(fetch_ffmpeg())
     if args.cmd == "similarity-check":
