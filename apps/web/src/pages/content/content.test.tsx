@@ -119,6 +119,49 @@ describe("Script Studio (real API)", () => {
   });
 });
 
+describe("Missing facts for the script (owner report 2026-12-06)", () => {
+  it("changes the title and promise to match the research", async () => {
+    renderAt("/projects/p-101/script");
+    const header = await screen.findByTestId("project-header");
+    fireEvent.click(within(header).getByTestId("edit-packaging"));
+    const form = await within(header).findByTestId("packaging-form");
+    fireEvent.change(within(form).getByLabelText("What the viewer will get (one sentence)"), {
+      target: { value: "short" },
+    });
+    fireEvent.click(within(form).getByRole("button", { name: "Save title and promise" }));
+    expect(await within(form).findByText("At least 10 characters.")).toBeInTheDocument();
+    fireEvent.change(within(form).getByLabelText("What the viewer will get (one sentence)"), {
+      target: { value: "What scientists saw when sleeping octopuses changed colour." },
+    });
+    fireEvent.click(within(form).getByRole("button", { name: "Save title and promise" }));
+    await waitFor(() =>
+      expect(content.project.packaging_promise).toMatchObject({
+        title_idea: "Why octopuses dream",
+        promise_statement: "What scientists saw when sleeping octopuses changed colour.",
+      }),
+    );
+    expect(content.project.version).toBe(2);
+    expect(await screen.findByText(/Title and promise saved/)).toBeInTheDocument();
+  });
+
+  it("sends the project back to research with extra search words", async () => {
+    renderAt("/projects/p-101/script");
+    const box = await screen.findByTestId("redo-research");
+    expect(box).toHaveTextContent("Missing facts?");
+    fireEvent.change(within(box).getByLabelText(/Extra search words/), {
+      target: { value: "food sources of vitamin D, food swaps" },
+    });
+    fireEvent.click(within(box).getByRole("button", { name: "Research again" }));
+    await waitFor(() =>
+      expect(content.commandRequests).toContainEqual({
+        cmd: "redo-research",
+        body: { note: "food sources of vitamin D, food swaps" },
+      }),
+    );
+    expect(await screen.findByText(/Back to research with your extra search words/)).toBeInTheDocument();
+  });
+});
+
 describe("Script Studio while researching", () => {
   it("runs research again with extra search words", async () => {
     content.project = {

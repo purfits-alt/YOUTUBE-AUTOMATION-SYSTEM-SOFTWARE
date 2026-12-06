@@ -1347,7 +1347,8 @@
       "finish-narration": "Use this narration",
       "retry-assembly": "Assemble again",
       "approve-cut": "Approve the cut",
-      "request-cut-changes": "Ask for changes to the cut"
+      "request-cut-changes": "Ask for changes to the cut",
+      "redo-research": "Research again"
     },
     "done": {
       "start": "Research started.",
@@ -1368,7 +1369,8 @@
       "finish-narration": "Narration saved: the video moves on to editing.",
       "retry-assembly": "The rough cut is being assembled again.",
       "approve-cut": "Cut approved: the final video is being rendered.",
-      "request-cut-changes": "The cut is back in editing."
+      "request-cut-changes": "The cut is back in editing.",
+      "redo-research": "Back to research with your extra search words. Approve the new brief, then the script is written again."
     },
     "overrideTitle": "Accept this claim anyway",
     "overrideReason": "Why is it fine? (at least 20 characters)",
@@ -1465,6 +1467,19 @@
         "QUESTION": "Ask viewers",
         "NEUTRAL": "General line"
       }
+    },
+    "redoResearchWhy": "Missing facts? (for example, the promise names food swaps the research never found.) Send the project back to research with search words for them. You approve the new brief, then the script is written from it.",
+    "packaging": {
+      "edit": "Change title and promise",
+      "why": "Make the promise match what the research covers. Then press Write again.",
+      "title": "Working title",
+      "thumb": "Thumbnail text",
+      "promise": "What the viewer will get (one sentence)",
+      "save": "Save title and promise",
+      "saved": "Title and promise saved. Press Write again for a new draft.",
+      "titleShort": "At least 5 characters.",
+      "thumbShort": "Enter the thumbnail text.",
+      "promiseShort": "At least 10 characters."
     }
   },
   "routeError": {

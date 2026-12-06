@@ -234,6 +234,41 @@ def test_write_again_and_channel_jobs(api: tuple[TestClient, dict[str, str]], en
     ]
 
 
+def test_research_again_from_script_writing(
+    api: tuple[TestClient, dict[str, str]], eng: Engine, env: Env
+) -> None:
+    """Owner request 2026-12-06: the script was refused because the brief lacks facts the promise needs.
+    From script writing (or review) the owner sends the project back to research with extra words."""
+    client, h = api
+    pid = started_project(eng, client, h)
+    cmd = f"/api/v1/projects/{pid}/commands"
+    early = client.post(f"{cmd}/redo-research", headers=idem(h))
+    assert early.status_code == 409  # not while it is still researching
+    for state in ("SCRIPTING", "SCRIPT_REVIEW"):
+        with Session(eng) as s:
+            s.get_one(VideoProject, uuid.UUID(pid)).state = state
+            s.commit()
+        assert "redo-research" in client.get(f"/api/v1/projects/{pid}").json()["allowed_commands"]
+        again = client.post(
+            f"{cmd}/redo-research",
+            json={"note": "food sources of vitamin D, healthy food swaps\nmagnesium"},
+            headers=idem(h),
+        )
+        assert again.status_code == 202 and again.json()["project"]["state"] == "RESEARCHING"
+        (args,) = env.sql(
+            "SELECT args FROM procrastinate_jobs WHERE task_name LIKE '%content.research' "
+            "ORDER BY id DESC LIMIT 1"
+        )[0]
+        assert args == {
+            "project_id": pid,
+            "extra_queries": ["food sources of vitamin D", "healthy food swaps", "magnesium"],
+        }
+    (audit,) = env.sql(
+        "SELECT details FROM audit_log WHERE action = 'project.redo-research' ORDER BY id DESC LIMIT 1"
+    )[0]
+    assert audit["extra_queries"] == ["food sources of vitamin D", "healthy food swaps", "magnesium"]
+
+
 def test_finished_progress_is_purged_after_30_days(eng: Engine, env: Env) -> None:
     old, recent = datetime.now(UTC) - timedelta(days=31), datetime.now(UTC) - timedelta(days=1)
     for finished in (old, recent, None):

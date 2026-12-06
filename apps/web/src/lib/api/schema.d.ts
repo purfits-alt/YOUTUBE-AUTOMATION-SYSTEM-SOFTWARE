@@ -17994,7 +17994,7 @@ export interface operations {
             header?: never;
             path: {
                 project_id: string;
-                cmd: "start" | "retry-research" | "retry-script" | "retry-storyboard" | "retry-visuals" | "retry-voice" | "retry-assembly" | "finish-narration" | "reopen-script" | "approve-research" | "request-research-changes" | "approve-script" | "request-script-changes" | "approve-cut" | "request-cut-changes" | "retry" | "pause" | "resume" | "cancel" | "choose-fix-path";
+                cmd: "start" | "retry-research" | "retry-script" | "retry-storyboard" | "retry-visuals" | "retry-voice" | "retry-assembly" | "finish-narration" | "reopen-script" | "approve-research" | "request-research-changes" | "approve-script" | "request-script-changes" | "redo-research" | "approve-cut" | "request-cut-changes" | "retry" | "pause" | "resume" | "cancel" | "choose-fix-path";
             };
             cookie?: never;
         };
