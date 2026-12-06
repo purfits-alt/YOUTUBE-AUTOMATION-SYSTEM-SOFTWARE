@@ -6,6 +6,9 @@
 /* Design tokens (FRONTEND_SPECIFICATION §0.4 theming). Light first, dark overrides. */
 :root {
   --tf-bg: #f4f5fb;
+  /* Notification bell: shining dark yellow (gold), readable on light and dark backgrounds. */
+  --tf-bell: #b07d00;
+  --tf-bell-glow: rgb(214 158 0 / 0.55);
   /* 3D buttons: the grey shadow bar under neutral buttons and pickers. */
   --tf-bar-neutral: color-mix(in oklab, var(--tf-border) 55%, #000 45%);
   --tf-surface: #ffffff;
@@ -35,6 +38,8 @@
 }
 .dark {
   --tf-bg: #080a16;
+  --tf-bell: #f2b705;
+  --tf-bell-glow: rgb(242 183 5 / 0.6);
   --tf-bar-neutral: color-mix(in oklab, var(--tf-border) 78%, #fff 22%);
   --tf-surface: #10132a;
   --tf-surface-2: #181c3a;
@@ -401,5 +406,29 @@ input[type="file"]:active::file-selector-button {
   input[type="file"]:hover::file-selector-button,
   input[type="file"]:active::file-selector-button {
     transform: none;
+  }
+}
+
+/* Notification bell (owner, 2026-12-06): shining dark yellow. A gold stroke with a soft glow, and
+   a slow shine every few seconds. Still with "reduce motion". */
+.tf-bell {
+  color: var(--tf-bell);
+  fill: color-mix(in oklab, var(--tf-bell) 35%, transparent);
+  filter: drop-shadow(0 0 3px var(--tf-bell-glow));
+  animation: tf-bell-shine 3.5s ease-in-out infinite;
+}
+@keyframes tf-bell-shine {
+  0%,
+  70%,
+  100% {
+    filter: drop-shadow(0 0 3px var(--tf-bell-glow));
+  }
+  82% {
+    filter: drop-shadow(0 0 7px var(--tf-bell-glow)) brightness(1.25);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .tf-bell {
+    animation: none;
   }
 }
