@@ -799,7 +799,7 @@ The onboarding **setup kit** (step 2) shows the picked logo, banner and watermar
 | **Success state** | State board and the list of videos. A job queued for more than 2 minutes, or running with no news for 10 minutes, shows a hint (is TubeForge running? restart it). A stopped job shows its reason. |
 | **Compliance** | Read-only. Owner stations still need the owner's approval; the page never moves a video itself. |
 
-**Script Studio** shows the same live bar under the stepper and follows the project to the next station by itself (the new brief or draft loads when the job finishes). In **Script writing** it offers **Write again** with an optional instruction (`retry-script`). The projects list shows a compact bar per project.
+**Script Studio** shows the same live bar under the stepper and follows the project to the next station by itself (the new brief or draft loads when the job finishes). In **Script writing** it offers **Write again** with an optional instruction (`retry-script`). In **Script writing** and **Script review** it also offers **Research again** with extra search words (`redo-research`, back to research; owner report 2026-12-06), and from Idea to Script review **Change title and promise** (title, thumbnail text, one-sentence promise; react-hook-form + zod; `PATCH /projects/{id}` with If-Match), so the promise can match what the research covers. The projects list shows a compact bar per project.
 
 ## 34. Test plan for the frontend (Phase 2 onward)
 - **Phase 2 (shell):** all 31 routes render with mocked data in all four states. A Playwright test visits each route × state via MSW (Mock Service Worker) scenarios.

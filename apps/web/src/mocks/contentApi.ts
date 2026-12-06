@@ -491,6 +491,7 @@ interface ContentState {
   profiles: VoiceProfileOut[];
   narration: NarrationOut;
   narrationRequests: { kind: string; body: unknown }[];
+  commandRequests: { cmd: string; body: unknown }[];
   storyboard: StoryboardOut;
   sceneRequests: { scene: string; template_id: string; params: Record<string, unknown> }[];
   art: ChannelArtOut;
@@ -540,7 +541,7 @@ function initial(): ContentState {
     version: 1,
     created_at: NOW,
     updated_at: NOW,
-    allowed_commands: ["approve-script", "request-script-changes", "pause", "cancel"],
+    allowed_commands: ["approve-script", "request-script-changes", "redo-research", "pause", "cancel"],
     checks: [
       { code: "no_contradicted_claims", ok: true, message: null },
       { code: "owner_value_add", ok: false, message: "Add your own value: 0 of 1 owner fields filled." },
@@ -638,6 +639,7 @@ function initial(): ContentState {
     profiles: [],
     narration: narrationMock(PROJECT),
     narrationRequests: [],
+    commandRequests: [],
     sceneRequests: [],
     stockReady: true,
     stockFills: 0,
@@ -1352,7 +1354,31 @@ export const contentHandlers: HttpHandler[] = [
     content.renders = content.renders.map((x) => ({ ...x, is_master: x.kind === "FINAL" && !x.editor_name }));
     return HttpResponse.json(content.renders.find((x) => x.is_master));
   }),
-  http.post("/api/v1/projects/:id/commands/:cmd", ({ params }) => {
+  http.patch("/api/v1/projects/:id", async ({ request }) => {
+    if (request.headers.get("If-Match") !== `"${content.project.version}"`)
+      return problem(412, "VERSION_CONFLICT", "Reload and try again.");
+    const body = (await request.json()) as Partial<ProjectOut>;
+    content.project = { ...content.project, ...body, version: content.project.version + 1 };
+    return HttpResponse.json(content.project);
+  }),
+  http.post("/api/v1/projects/:id/commands/:cmd", async ({ params, request }) => {
+    const text = await request.text();
+    content.commandRequests.push({
+      cmd: String(params.cmd),
+      body: text ? (JSON.parse(text) as unknown) : null,
+    });
+    if (params.cmd === "redo-research") {
+      content.project = {
+        ...content.project,
+        state: "RESEARCHING",
+        allowed_commands: ["retry-research", "pause", "cancel"],
+        checks: [],
+      };
+      return HttpResponse.json(
+        { project: content.project, transition_id: 13, job_ids: [79] },
+        { status: 202 },
+      );
+    }
     if (params.cmd === "choose-fix-path" || params.cmd === "request-cut-changes") {
       content.project = {
         ...content.project,

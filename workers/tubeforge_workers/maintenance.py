@@ -305,23 +305,25 @@ def _content_failed(db: Session, kind: str, subject_id: str, link: str, exc: Any
         "assembly": "The rough cut could not be assembled",
         "edit": "Your edit could not be made",
     }
+    hint = {
+        "research": " — Open the project and press Research again.",
+        "script": (
+            " — Open the project and press Write again with a note, or Research again with extra"
+            " search words, or change the title and promise to match the research."
+        ),
+        "storyboard": " — Open the Storyboard Studio and press Make the storyboard again.",
+        "visuals": " — Open the Visual Studio and press Make the visuals again.",
+        "narration": " — Open the Voiceover Studio: record it yourself or press Make it again.",
+        "assembly": " — Open the Video Studio, fix the scene, and press Assemble again.",
+        "edit": " — Open the Video Studio and try a clearer instruction, or edit the scene yourself.",
+    }.get(kind, "")
+    reason = exc.message if len(exc.message) + len(hint) <= 300 else exc.message[: 299 - len(hint)] + "…"
     notify_owners(
         db,
         event_type=f"content.{kind}_failed",
         severity="INFO" if exc.status in ("WAITING_QUOTA", "STOPPED") else "WARNING",
         title=titles[kind],
-        body=(
-            exc.message[:240]
-            + {
-                "research": " — Open the project and press Research again.",
-                "script": " — Open the project and press Write again.",
-                "storyboard": " — Open the Storyboard Studio and press Make the storyboard again.",
-                "visuals": " — Open the Visual Studio and press Make the visuals again.",
-                "narration": " — Open the Voiceover Studio: record it yourself or press Make it again.",
-                "assembly": " — Open the Video Studio, fix the scene, and press Assemble again.",
-                "edit": " — Open the Video Studio and try a clearer instruction, or edit the scene yourself.",
-            }.get(kind, "")
-        )[:300],
+        body=reason + hint,  # the hint (what to do next) is never cut off
         dedup_key=f"content:{kind}:{subject_id}:{exc.status}",
         link=link,
     )

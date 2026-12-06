@@ -198,6 +198,9 @@ PROJECT = Machine(
         E("RESEARCH_REVIEW", "SCRIPTING", "approve_research", [OWNER], ["research_brief_valid"], gate=""),
         E("SCRIPTING", "SCRIPT_REVIEW", "script_done", [AGENT, ORCH], ["script_and_fact_check_done"]),
         E("SCRIPT_REVIEW", "SCRIPTING", "request_changes", [OWNER]),
+        # Owner request 2026-12-06: the brief lacks facts the script needs (e.g. the promise names food
+        # swaps the research never found). Back to research, with extra search words; approve again.
+        E(["SCRIPTING", "SCRIPT_REVIEW"], "RESEARCHING", "redo_research", [OWNER]),
         E(
             "SCRIPT_REVIEW",
             "STORYBOARDING",

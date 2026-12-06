@@ -276,6 +276,7 @@ Legend: **Perm** = permission code (OAUTH_SECURITY §3) · 🔁 = `Idempotency-K
   - `start` (the orchestrator moves IDEA → RESEARCHING) queues `content.research`.
   - `retry-research {note?}` (RESEARCHING only, no state change) queues research again. The note is up to 5 comma-separated extra search words, used first. It is for when the brief could not be made: too few sources, or A09 refused.
   - `reopen-script` (STORYBOARDING only; owner) brings an approved script back to SCRIPT_REVIEW and clears the lock (ADR-0032).
+  - `redo-research {note?}` (SCRIPTING or SCRIPT_REVIEW → RESEARCHING, edge `redo_research`, owner request 2026-12-06) sends the project back to research when the brief lacks facts the script needs (A11 refused because, for example, the promise names food swaps the research never verified). The note is up to 5 comma-separated extra search words, used first; they are audited. The new brief must be approved again before the script is written. The title and packaging promise can also be changed with `PATCH /projects/{id}` (If-Match) in IDEA…SCRIPT_REVIEW.
   - `retry-script {note?}` (SCRIPTING only, no state change; owner request 2026-11-18) queues the script again, with the note as the owner's instruction for the draft. It is for when the draft could not be made or the job stopped.
   - `approve-research` reads the latest SUBMITTED brief's claims for the guard (a contradicted claim needs a claim override). The brief becomes APPROVED and `content.script` is queued.
   - `request-research-changes` rejects the brief and re-queues research.

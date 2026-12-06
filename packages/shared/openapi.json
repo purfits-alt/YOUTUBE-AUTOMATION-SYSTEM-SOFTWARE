@@ -27985,6 +27985,7 @@
                 "request-research-changes",
                 "approve-script",
                 "request-script-changes",
+                "redo-research",
                 "approve-cut",
                 "request-cut-changes",
                 "retry",

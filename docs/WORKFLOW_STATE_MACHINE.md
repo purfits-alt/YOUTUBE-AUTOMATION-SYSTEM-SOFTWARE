@@ -92,6 +92,8 @@ stateDiagram-v2
     RESEARCH_REVIEW --> SCRIPTING : OWNER approves
     SCRIPTING --> SCRIPT_REVIEW : AGENT scriptwriting + AGENT fact_check done
     SCRIPT_REVIEW --> SCRIPTING : OWNER requests changes
+    SCRIPTING --> RESEARCHING : OWNER researches again (missing facts, 2026-12-06)
+    SCRIPT_REVIEW --> RESEARCHING : OWNER researches again (missing facts, 2026-12-06)
     SCRIPT_REVIEW --> STORYBOARDING : OWNER approves [S] (no empty [[OWNER]] parts; value-add optional, ADR-0032)
     STORYBOARDING --> SCRIPT_REVIEW : OWNER reopens the script (ADR-0032)
     STORYBOARDING --> ASSET_GENERATION : AGENT storyboard done (OWNER review optional)

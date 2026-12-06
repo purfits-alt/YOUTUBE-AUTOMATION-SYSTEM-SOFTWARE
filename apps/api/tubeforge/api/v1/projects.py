@@ -70,7 +70,7 @@ DEFAULT_DURATION_S = {"LONG": 480, "SHORT": 45}
 EDITABLE_STATES = {"IDEA", "RESEARCHING", "RESEARCH_REVIEW", "SCRIPTING", "SCRIPT_REVIEW"}
 SCRIPT_EDIT_STATES = {"SCRIPTING", "SCRIPT_REVIEW"}
 Command = Literal[
-    "start", "retry-research", "retry-script", "retry-storyboard", "retry-visuals", "retry-voice", "retry-assembly", "finish-narration", "reopen-script", "approve-research", "request-research-changes", "approve-script", "request-script-changes",
+    "start", "retry-research", "retry-script", "retry-storyboard", "retry-visuals", "retry-voice", "retry-assembly", "finish-narration", "reopen-script", "approve-research", "request-research-changes", "approve-script", "request-script-changes", "redo-research",
     "approve-cut", "request-cut-changes", "retry", "pause", "resume", "cancel", "choose-fix-path",
 ]  # fmt: skip
 LATER: set[str] = set()
@@ -79,8 +79,8 @@ COMMANDS_BY_STATE: dict[str, list[str]] = {
     "IDEA": ["start", "cancel"],
     "RESEARCHING": ["retry-research", "pause", "cancel"],
     "RESEARCH_REVIEW": ["approve-research", "request-research-changes", "pause", "cancel"],
-    "SCRIPTING": ["retry-script", "pause", "cancel"],
-    "SCRIPT_REVIEW": ["approve-script", "request-script-changes", "pause", "cancel"],
+    "SCRIPTING": ["retry-script", "redo-research", "pause", "cancel"],
+    "SCRIPT_REVIEW": ["approve-script", "request-script-changes", "redo-research", "pause", "cancel"],
     "STORYBOARDING": ["retry-storyboard", "reopen-script", "pause", "cancel"],
     "ASSET_GENERATION": ["retry-visuals", "pause", "cancel"],
     "VOICEOVER": ["finish-narration", "retry-voice", "pause", "cancel"],
@@ -437,7 +437,18 @@ def project_out(db: Session, row: VideoProject) -> ProjectOut:
     )
 
 
-def _queue(db: Session, state: str, project: VideoProject, instruction: str = "") -> list[int]:
+def _search_words(note: str | None) -> list[str]:
+    """The owner's extra search words for research: comma- or line-separated, at most 5."""
+    return [w.strip() for w in (note or "").replace("\n", ",").split(",") if w.strip()][:5]
+
+
+def _queue(
+    db: Session,
+    state: str,
+    project: VideoProject,
+    instruction: str = "",
+    extra_queries: list[str] | None = None,
+) -> list[int]:
     if state == "RENDERING":  # the final video of the approved cut (Phase 9 step B)
         from tubeforge_agents.rendering import request_render
 
@@ -454,6 +465,8 @@ def _queue(db: Session, state: str, project: VideoProject, instruction: str = ""
     args: dict[str, Any] = {"project_id": str(project.id)}
     if name == "content.script" and instruction:
         args["instruction"] = instruction
+    if name == "content.research" and extra_queries:
+        args["extra_queries"] = extra_queries
     job = defer_in_transaction(db, name, queue=queue, args=args)
     return [job] if job is not None else []
 
@@ -660,7 +673,7 @@ def project_command(
         args: dict[str, Any] = {"project_id": str(project.id)}
         details: dict[str, Any] = {}
         if cmd == "retry-research":
-            extra = [w.strip() for w in (body.note or "").replace("\n", ",").split(",") if w.strip()][:5]
+            extra = _search_words(body.note)
             args["extra_queries"] = extra
             details = {"extra_queries": extra}
         elif cmd == "retry-voice":
@@ -682,6 +695,7 @@ def project_command(
     if body.override_reason:
         payload["override_reason"] = body.override_reason
     instruction = ""
+    extra_queries: list[str] = []
     brief: ResearchBrief | None = None
     version: ScriptVersion | None = None
     if cmd == "start":
@@ -709,6 +723,8 @@ def project_command(
         payload.update(_script_facts(db, project, version))
     elif cmd == "reopen-script":
         event = "reopen_script"
+    elif cmd == "redo-research":
+        event, extra_queries = "redo_research", _search_words(body.note)
     elif cmd == "finish-narration":
         from tubeforge_agents.narration import facts
 
@@ -746,8 +762,11 @@ def project_command(
     db.refresh(project)
     jobs: list[int] = []
     if result.from_state != result.to_state and cmd != "pause":
-        jobs = _queue(db, project.state, project, instruction)
-    _audit(request, db, p, f"project.{cmd}", project, from_state=result.from_state, to_state=result.to_state)
+        jobs = _queue(db, project.state, project, instruction, extra_queries)
+    _audit(
+        request, db, p, f"project.{cmd}", project, from_state=result.from_state, to_state=result.to_state,
+        **({"extra_queries": extra_queries} if extra_queries else {}),
+    )  # fmt: skip
     out = CommandOut(project=project_out(db, project), transition_id=result.transition_id, job_ids=jobs)
     status = 202 if jobs else 200
     response.status_code = status

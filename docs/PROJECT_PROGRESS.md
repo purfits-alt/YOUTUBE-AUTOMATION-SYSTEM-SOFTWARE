@@ -1062,6 +1062,15 @@ Both are done (see below). Decision: an existing channel takes a blueprint by **
   - The API returns `pictures_editable`. When pictures are locked, Visual Studio says why.
 - **Tests:** API test (pictures change in ASSEMBLY, storyboard text refused) and Vitest (buttons during assembly; the "locked" note).
 
+**Owner (2026-12-06, report):** "The script draft could not be made: the research brief provides general definitions and deficiency risks but contains no verified food swaps. Under integrity rules, we cannot invent food swaps."
+- **Cause:** correct behaviour by A11: the packaging promise named "food swaps", but the approved brief had no verified claims about them, and the script writer may not invent facts. The gap: in Script writing the owner could only press Write again, which keeps the same promise and the same brief, so it would refuse again.
+- **Fix (all channels):**
+  - **Research again** in Script writing and Script review: back to research with up to 5 extra search words (e.g. "food sources of vitamin D, healthy food swaps"). New owner edge `SCRIPTING/SCRIPT_REVIEW → RESEARCHING` (`redo_research`). The new brief is approved again, then the script is written from it.
+  - **Change title and promise** in Script Studio (Idea to Script review), so the promise can match what the research covers; then Write again.
+  - The failure notice now names all three ways forward, and the advice is never cut off.
+- **Not changed:** the integrity rule. The script still never invents facts the research did not verify.
+- **Tests:** Python integration (redo-research from both states, extra words to the job, audited; refused while researching); orchestrator table covers the new edge. Vitest (title/promise form with validation; Research again sends the words). Introduces no paid dependency ✔.
+
 **Owner (2026-12-06, later):** "There is no button to delete old notifications. Show 10 with a fold button, then the next 10 on a 2nd page below, folded in 10s."
 - **Delete:** every read notification has a **Delete** button, and **Delete all read** (after a confirmation) clears them all. Unread ones must be read first, so no alert disappears unseen. API: `POST /notifications/{id}/delete` (409 `NOTIFICATION_UNREAD` if unread) and `POST /notifications/delete-read`; delivery records go with them. The audit log is not touched.
 - **10 at a time:** the inbox loads 10 notifications per page. Each page is a group with a fold button ("Notifications 1–10 (page 1)"); a folded group shows its unread count. **Show the next 10** adds page 2 below, then page 3, and so on.

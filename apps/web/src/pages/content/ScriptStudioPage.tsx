@@ -1,6 +1,9 @@
+import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
+import { useForm } from "react-hook-form";
 import { useParams } from "react-router";
+import { z } from "zod";
 import { Dialog } from "../../components/Dialog";
 import { JobProgress } from "../../components/JobProgress";
 import { ProblemDisplay } from "../../components/ProblemDisplay";
@@ -35,6 +38,7 @@ type Command =
   | "start"
   | "retry-research"
   | "retry-script"
+  | "redo-research"
   | "reopen-script"
   | "approve-research"
   | "request-research-changes"
@@ -90,6 +94,7 @@ function ProjectPanel({
           {promise.promise_statement}
         </p>
       )}
+      {PACKAGING_EDIT_STATES.has(project.state) && <PackagingEditor project={project} />}
       <ol aria-label={t("project.stepper")} className="mt-3 flex flex-wrap gap-1.5 text-xs">
         {STEPS.map((s, i) => (
           <li
@@ -133,7 +138,7 @@ function ProjectPanel({
       )}
       <div className="mt-3 flex flex-wrap gap-2" data-testid="commands">
         {(project.allowed_commands ?? []).map((cmd) =>
-          cmd === "retry-research" || cmd === "retry-script" ? (
+          cmd === "retry-research" || cmd === "retry-script" || cmd === "redo-research" ? (
             <RetryBox key={cmd} cmd={cmd} onRetry={(note) => onCommand(cmd, note)} />
           ) : (
             <Button
@@ -156,20 +161,127 @@ function ProjectPanel({
   );
 }
 
+const PACKAGING_EDIT_STATES = new Set([
+  "IDEA",
+  "RESEARCHING",
+  "RESEARCH_REVIEW",
+  "SCRIPTING",
+  "SCRIPT_REVIEW",
+]);
+
+const packagingSchema = z.object({
+  working_title: z.string().trim().min(5, t("scriptPage.packaging.titleShort")).max(100),
+  thumbnail_text_idea: z.string().trim().min(1, t("scriptPage.packaging.thumbShort")).max(40),
+  promise_statement: z.string().trim().min(10, t("scriptPage.packaging.promiseShort")).max(200),
+});
+type PackagingForm = z.infer<typeof packagingSchema>;
+
+/** Owner request 2026-12-06: when the research cannot back the promise (e.g. "food swaps" nobody
+ * verified), change the title and promise to what the research covers, then write again. */
+function PackagingEditor({ project }: { project: ProjectOut }) {
+  const [open, setOpen] = useState(false);
+  const toast = useToast();
+  const qc = useQueryClient();
+  const promise = (project.packaging_promise ?? {}) as Partial<PackagingForm> & { title_idea?: string };
+  const form = useForm<PackagingForm>({
+    resolver: zodResolver(packagingSchema),
+    values: {
+      working_title: project.working_title,
+      thumbnail_text_idea: promise.thumbnail_text_idea ?? "",
+      promise_statement: promise.promise_statement ?? "",
+    },
+  });
+  const save = form.handleSubmit(async (v) => {
+    try {
+      await call(() =>
+        api.PATCH("/api/v1/projects/{project_id}", {
+          params: { path: { project_id: project.id }, header: { "If-Match": `"${project.version}"` } },
+          body: {
+            working_title: v.working_title,
+            packaging_promise: {
+              title_idea: v.working_title,
+              thumbnail_text_idea: v.thumbnail_text_idea,
+              promise_statement: v.promise_statement,
+            },
+          },
+        }),
+      );
+      toast(t("scriptPage.packaging.saved"));
+      setOpen(false);
+      await qc.invalidateQueries({ queryKey: ["project", project.id] });
+    } catch (e) {
+      toast(problemText(e), "danger");
+    }
+  });
+  const err = form.formState.errors;
+  if (!open)
+    return (
+      <Button className="mt-2" data-testid="edit-packaging" onClick={() => setOpen(true)}>
+        {t("scriptPage.packaging.edit")}
+      </Button>
+    );
+  return (
+    <form
+      className="mt-3 space-y-2 rounded-lg border border-line p-3"
+      data-testid="packaging-form"
+      onSubmit={(e) => void save(e)}
+      noValidate
+    >
+      <p className="text-sm text-muted">{t("scriptPage.packaging.why")}</p>
+      {(
+        [
+          ["working_title", "title"],
+          ["thumbnail_text_idea", "thumb"],
+          ["promise_statement", "promise"],
+        ] as const
+      ).map(([name, key]) => (
+        <div key={name}>
+          <label htmlFor={`pkg-${name}`} className="block text-sm font-medium">
+            {t(`scriptPage.packaging.${key}`)}
+          </label>
+          <input
+            id={`pkg-${name}`}
+            className={inputCls}
+            aria-invalid={Boolean(err[name])}
+            aria-describedby={err[name] ? `pkg-${name}-err` : undefined}
+            {...form.register(name)}
+          />
+          {err[name] && (
+            <p id={`pkg-${name}-err`} role="alert" className="mt-0.5 text-sm text-danger-text">
+              {err[name]?.message}
+            </p>
+          )}
+        </div>
+      ))}
+      <div className="flex gap-2">
+        <Button type="submit" variant="primary" disabled={form.formState.isSubmitting}>
+          {t("scriptPage.packaging.save")}
+        </Button>
+        <Button type="button" variant="ghost" onClick={() => setOpen(false)}>
+          {t("confirm.cancel")}
+        </Button>
+      </div>
+    </form>
+  );
+}
+
 /** A job found too little, was refused or stopped: run it again — research with optional extra
  * search words, the script with an optional instruction for the new draft. */
 function RetryBox({
   cmd,
   onRetry,
 }: {
-  cmd: "retry-research" | "retry-script";
+  cmd: "retry-research" | "retry-script" | "redo-research";
   onRetry: (note: string) => void;
 }) {
   const [note, setNote] = useState("");
-  const research = cmd === "retry-research";
+  const research = cmd !== "retry-script";
   return (
     <div className="flex w-full flex-wrap items-end gap-2" data-testid={cmd}>
       <div className="min-w-0 flex-1">
+        {cmd === "redo-research" && (
+          <p className="mb-1 text-sm text-muted">{t("scriptPage.redoResearchWhy")}</p>
+        )}
         <label htmlFor={`${cmd}-note`} className="block text-sm font-medium">
           {t(research ? "scriptPage.extraWords" : "scriptPage.scriptNote")}
         </label>
