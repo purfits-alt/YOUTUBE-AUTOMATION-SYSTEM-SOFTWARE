@@ -69,6 +69,7 @@ Code + tests (new and existing passing) + docs updated (relevant spec + `PROJECT
 3. Implement in small commits on a phase branch. Run tests as you go.
 4. Run the full phase test suite. Write the phase report (10 items, TESTING_AND_QA §7).
 5. Show the owner the results and the demo script, then **stop** until the owner replies "approved".
+   - **Owner rule (2026-12-06):** every report that changes the app ends with the **full update steps** for the owner's PC, numbered, from opening PowerShell to checking the change in the browser. Use `cd "D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE\app\infra\windows"` (no trailing backslash), then `powershell -ExecutionPolicy Bypass -File .\tubeforge.ps1 update`, then `status`, then open http://127.0.0.1:8765 and press Ctrl+F5, then say exactly where to look.
 6. `docs/BUILD_TRACKER.md` is the checklist (owner rule, 2026-11-15):
    - Build phase by phase in the roadmap's order, and close the listed gaps before new work.
    - Update the step statuses (✅ 🟡 ⬜ ⛔) in the same PR as the work.
