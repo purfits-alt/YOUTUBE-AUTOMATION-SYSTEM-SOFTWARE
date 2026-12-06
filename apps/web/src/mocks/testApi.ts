@@ -537,9 +537,39 @@ export const testApiHandlers: HttpHandler[] = [
       critical_unread: unread.filter((n) => n.severity === "CRITICAL").length,
     });
   }),
-  http.get("/api/v1/notifications", () =>
-    HttpResponse.json({ items: state.notifications, next_cursor: null }),
-  ),
+  http.get("/api/v1/notifications", ({ request }) => {
+    const q = new URL(request.url).searchParams;
+    const limit = Number(q.get("limit") ?? 50);
+    const start = Number(q.get("cursor")?.slice(1) ?? 0);
+    const all =
+      q.get("unread") === "true" ? state.notifications.filter((n) => !n.read_at) : state.notifications;
+    const items = all.slice(start, start + limit);
+    const next = start + limit < all.length ? `c${start + limit}` : null;
+    return HttpResponse.json({ items, next_cursor: next });
+  }),
+  http.post("/api/v1/notifications/:id/read", ({ params }) => {
+    state.notifications = state.notifications.map((n) =>
+      n.id === params.id ? { ...n, read_at: n.read_at ?? "2026-11-08T10:00:00Z" } : n,
+    );
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.post("/api/v1/notifications/:id/delete", ({ params }) => {
+    const row = state.notifications.find((n) => n.id === params.id);
+    if (!row)
+      return HttpResponse.json({ title: "Not found", status: 404, code: "NOT_FOUND" }, { status: 404 });
+    if (!row.read_at)
+      return HttpResponse.json(
+        { title: "Not read yet", status: 409, code: "NOTIFICATION_UNREAD", detail: "Mark it as read first." },
+        { status: 409 },
+      );
+    state.notifications = state.notifications.filter((n) => n.id !== params.id);
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.post("/api/v1/notifications/delete-read", () => {
+    const before = state.notifications.length;
+    state.notifications = state.notifications.filter((n) => !n.read_at);
+    return HttpResponse.json({ deleted: before - state.notifications.length });
+  }),
   http.post("/api/v1/notifications/read-all", () => {
     state.notifications = state.notifications.map((n) => ({ ...n, read_at: "2026-11-08T10:00:00Z" }));
     return new HttpResponse(null, { status: 204 });

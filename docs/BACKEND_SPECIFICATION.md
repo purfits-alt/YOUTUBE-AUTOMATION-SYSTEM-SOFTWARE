@@ -450,6 +450,8 @@ Legend: **Perm** = permission code (OAUTH_SECURITY §3) · 🔁 = `Idempotency-K
 | GET | `/notifications` | Page (filter unread, severity, channel) | session |
 | GET | `/notifications/summary` | `{unread, critical_unread}` for the bell | session |
 | POST | `/notifications/{id}/read` · `/notifications/read-all` | | session |
+| POST | `/notifications/{id}/delete` | 204; only a **read** notification (unread → 409 `NOTIFICATION_UNREAD`); its delivery rows go with it | session |
+| POST | `/notifications/delete-read` | `{deleted}`: removes every read notification of the user; unread stay | session |
 | GET/PUT | `/notifications/preferences` | matrix event_type × channel {enabled, digest} | session |
 | PUT | `/notifications/targets/telegram` | `{bot_token, chat_id}` (write-only, encrypted) | `settings.manage` |
 | POST | `/notifications/targets/telegram/test` | sends a test message | `settings.manage` |

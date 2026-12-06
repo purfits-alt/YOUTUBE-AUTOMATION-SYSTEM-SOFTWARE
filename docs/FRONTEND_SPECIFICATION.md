@@ -657,9 +657,10 @@ The onboarding **setup kit** (step 2) shows the picked logo, banner and watermar
 | **Layout — mobile** | Inbox list; matrix as per-event list. |
 | **Components** | NotificationList, PreferenceMatrix, TelegramSetup (BotFather guide), EmailSetup, DeliveryTable |
 | **Forms & validation** | Telegram bot token (regex '^[0-9]+:[A-Za-z0-9_-]{30,}$'), chat ID (integer); SMTP host/port/user/password/from/to; quiet hours shown read-only (edit in Settings). |
-| **Buttons & actions** | Mark read · Mark all read · Save preferences · Send test message. |
+| **Buttons & actions** | Mark read · Mark all read · **Delete** (a read notification) · **Delete all read** (with a confirmation; unread ones stay) · Save preferences · Send test message. |
+| **Inbox paging (owner, 2026-12-06)** | The inbox loads **10 at a time**. Each group of 10 has a fold button ("Notifications 1–10 (page 1)") that shows or hides it; a folded group says how many are unread. **Show the next 10** adds the next group below, open. An unread notification has no Delete button: read it first, so no alert disappears unseen. |
 | **Tables** | Deliveries: notification, channel, state, attempts, last error, sent at. |
-| **API calls** | GET /notifications, POST read, GET/PUT preferences, PUT targets/*, POST test, GET deliveries |
+| **API calls** | GET /notifications (limit 10, cursor), POST read, POST /notifications/{id}/delete, POST /notifications/delete-read, GET/PUT preferences, PUT targets/*, POST test, GET deliveries |
 | **Real-time events** | notification.created |
 | **Permissions** | session; targets settings.manage |
 | **Empty state** | Inbox zero. |

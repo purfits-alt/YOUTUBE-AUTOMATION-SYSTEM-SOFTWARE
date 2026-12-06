@@ -803,7 +803,19 @@
       "INFO": "Info",
       "WARNING": "Warning",
       "CRITICAL": "Critical"
-    }
+    },
+    "group": "Notifications {first}–{last} (page {page})",
+    "unreadInGroup": "· {count} unread",
+    "fold": "Fold",
+    "unfold": "Show",
+    "next": "Show the next {count}",
+    "delete": "Delete",
+    "deleteOne": "Delete notification: {title}",
+    "deleted": "Notification deleted.",
+    "deletedMany": "{count} read notifications deleted.",
+    "deleteRead": "Delete all read",
+    "deleteReadTitle": "Delete all read notifications?",
+    "deleteReadBody": "Every notification you have already read is removed for good. Unread ones stay. The audit log is not affected."
   },
   "agentsPage": {
     "agents": "Agents",

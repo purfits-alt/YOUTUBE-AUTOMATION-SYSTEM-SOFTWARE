@@ -1062,6 +1062,11 @@ Both are done (see below). Decision: an existing channel takes a blueprint by **
   - The API returns `pictures_editable`. When pictures are locked, Visual Studio says why.
 - **Tests:** API test (pictures change in ASSEMBLY, storyboard text refused) and Vitest (buttons during assembly; the "locked" note).
 
+**Owner (2026-12-06, later):** "There is no button to delete old notifications. Show 10 with a fold button, then the next 10 on a 2nd page below, folded in 10s."
+- **Delete:** every read notification has a **Delete** button, and **Delete all read** (after a confirmation) clears them all. Unread ones must be read first, so no alert disappears unseen. API: `POST /notifications/{id}/delete` (409 `NOTIFICATION_UNREAD` if unread) and `POST /notifications/delete-read`; delivery records go with them. The audit log is not touched.
+- **10 at a time:** the inbox loads 10 notifications per page. Each page is a group with a fold button ("Notifications 1–10 (page 1)"); a folded group shows its unread count. **Show the next 10** adds page 2 below, then page 3, and so on.
+- **Tests:** Python integration (delete rules, other users 404, delete-read keeps unread, deliveries removed), contract tests; Vitest 94 (groups of 10, fold, next 10, delete, delete all read). Introduces no paid dependency ✔.
+
 **Owner (2026-12-06):** "Make whole TubeForge frontend/dashboard buttons in 3D styles, with shadow bars and animated floating … whole buttons in whole system, including all pages."
 - **Done:** every button on every page now sits on a solid shadow bar (a darker shade of its own colour) with a soft shadow under it, and floats gently. Hover lifts it, a click presses it down onto the bar. This covers the shared `Button` (all four kinds) and every hand-made button: tabs, Emergency Stop, Search, Sign out, the mobile menu, toasts, banners, table sorting, the Pipeline channel cards, the Discovery list, stock-picker tiles, the small "link" buttons, and the browser's "Choose file" button.
 - **Owner (same day):** "Add it on channel picker, video project picker, visualization picker; every clickable button must be 3D." Every dropdown picker now has the same shadow bar and float. The bell and the channel-art download link are 3D buttons too. Tick boxes and round options get a small 3D edge. The grey bar is lighter in dark mode so it stays visible.
