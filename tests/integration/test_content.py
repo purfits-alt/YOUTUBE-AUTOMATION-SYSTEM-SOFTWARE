@@ -728,6 +728,25 @@ def test_locked_script_to_scenes_with_rights_cleared_visuals(
         sb.redraw_scene(db, tmp_path, redrawn.id, "owner_cam_frame", {})
 
 
+def test_visuals_still_come_when_the_picture_planner_fails(
+    db: Session, env: Env, gw: Gateway, model: ScriptedModel, tmp_path: Path
+) -> None:
+    """Owner report 2026-12-06: a video failed at the visuals step. When A13 gives no usable answer,
+    each scene gets the safe text picture chosen in code and the project moves on to the voice-over."""
+    project = storyboard_project(db, env)
+    model.replies["A12_STORYBOARD"] = lambda _r, _ids: {"scenes": [
+        {"first": "s0", "last": "s3", "visual_instruction": "Bold title", "style": "kinetic_text"},
+        {"first": "s4", "last": "s9", "visual_instruction": "Calm close", "style": "kinetic_text"},
+    ]}  # fmt: skip
+    sb.run_storyboard(db, gw, project.id, now=NOW)
+    model.replies["A13_VISUAL_CREATIVE"] = lambda _r, _ids: {"scenes": "not a list"}
+    visuals = sb.run_visuals(db, gw, tmp_path, project.id, now=NOW)
+    assert visuals.scenes and all(s.visual_asset_id is not None for s in visuals.scenes)
+    assert all(s.template_params["_why"] == "no template proposed" for s in visuals.scenes)
+    db.refresh(project)
+    assert project.state == "VOICEOVER"
+
+
 def test_visuals_keep_a_picture_the_owner_chose_before_they_ran(
     db: Session, env: Env, gw: Gateway, model: ScriptedModel, tmp_path: Path
 ) -> None:

@@ -1562,6 +1562,18 @@ Free-tier check: introduces no paid dependency ✔.
 
 Free-tier check: introduces no paid dependency ✔.
 
+### Fix — a video no longer fails at the visuals step when the AI picture planner fails (owner report 2026-12-06)
+
+**Owner:** "purfitwellnesshub next video not forwarded at visualization stage, it's fail the project video in this stage".
+
+- **Cause:** at the visuals step, A13 proposes a picture style for each scene. If that AI run failed (a provider error or an unusable answer), the whole project failed. The safe text pictures that code already chooses for every scene were never used.
+- **Fix** (`run_visuals`, `workers/tubeforge_agents/storyboard.py`): a failed A13 run is logged and each scene gets the safe text picture chosen in code (stock first still applies when it is on). The project moves on to the voice-over, and every picture can be changed in the Visual Studio.
+- **Unchanged:** a quota wait or Emergency Stop still pauses the project.
+- **To do:** confirm the cause against the message shown on the owner's PC.
+- **Test:** `test_visuals_still_come_when_the_picture_planner_fails`.
+
+Free-tier check: introduces no paid dependency ✔.
+
 ## Resource consumption
 
 | Resource | Used |
