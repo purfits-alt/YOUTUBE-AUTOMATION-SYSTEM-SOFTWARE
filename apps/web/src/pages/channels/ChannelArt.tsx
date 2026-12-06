@@ -51,7 +51,7 @@ function ArtActions({ art, label }: { art: ArtOut; label: string }) {
   return (
     <span className="flex flex-wrap gap-2">
       <a
-        className="inline-flex items-center rounded-lg border border-line px-3 py-1.5 text-sm font-medium hover:border-accent"
+        className="tf-btn-3d inline-flex items-center rounded-lg border border-line bg-surface px-3 py-1.5 text-sm font-medium hover:border-accent"
         href={art.download_url}
         download
       >

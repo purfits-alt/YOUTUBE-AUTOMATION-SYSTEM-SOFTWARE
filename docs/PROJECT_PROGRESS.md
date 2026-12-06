@@ -1064,6 +1064,7 @@ Both are done (see below). Decision: an existing channel takes a blueprint by **
 
 **Owner (2026-12-06):** "Make whole TubeForge frontend/dashboard buttons in 3D styles, with shadow bars and animated floating … whole buttons in whole system, including all pages."
 - **Done:** every button on every page now sits on a solid shadow bar (a darker shade of its own colour) with a soft shadow under it, and floats gently. Hover lifts it, a click presses it down onto the bar. This covers the shared `Button` (all four kinds) and every hand-made button: tabs, Emergency Stop, Search, Sign out, the mobile menu, toasts, banners, table sorting, the Pipeline channel cards, the Discovery list, stock-picker tiles, the small "link" buttons, and the browser's "Choose file" button.
+- **Owner (same day):** "Add it on channel picker, video project picker, visualization picker; every clickable button must be 3D." Every dropdown picker now has the same shadow bar and float. The bell and the channel-art download link are 3D buttons too. Tick boxes and round options get a small 3D edge. The grey bar is lighter in dark mode so it stays visible.
 - **Calm by design:** disabled buttons are flat and still; with the computer's "reduce motion" setting nothing floats. The end-to-end tests run with that setting so clicks are reliable.
 - **Tests:** web lint, types, Vitest 91, build and demo build pass. Reference screenshots refreshed by CI (`[update-snapshots]`). Introduces no paid dependency ✔.
 
