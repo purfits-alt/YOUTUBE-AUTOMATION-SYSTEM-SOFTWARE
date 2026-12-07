@@ -1479,8 +1479,32 @@
       "saved": "Title and promise saved. Press Write again for a new draft.",
       "titleShort": "At least 5 characters.",
       "thumbShort": "Enter the thumbnail text.",
-      "promiseShort": "At least 10 characters."
-    }
+      "promiseShort": "At least 10 characters.",
+      "suggestion": "Suggestion: “{text}”",
+      "use": "Use",
+      "useFor": "Use the suggestion for {field}",
+      "useAll": "Use all suggestions"
+    },
+    "refusal": {
+      "title": "The writer refused this script",
+      "why": "Why:",
+      "unchanged": "Pressing Write again with the same title, promise and research gets the same answer. Use the suggestion (or your own words), press Research again, or type a note.",
+      "changed": "You changed the title, promise or research since then. Press Write again for a new draft.",
+      "suggested": "Suggested change (only facts the research backs):",
+      "useSuggestion": "Change title and promise to the suggestion",
+      "noSuggestion": "No suggestion yet. Press Change title and promise and write what the research covers, or type a note below."
+    },
+    "promiseCheck": {
+      "title": "The research doesn't back all of your promise",
+      "body": "The writer can only use facts from this research. These parts of the title, thumbnail text or promise have no fact behind them:",
+      "fix": "Before you approve: change the title and promise to the suggestion (or your own words), or press Ask for new research.",
+      "useSuggestion": "Use the suggested title and promise",
+      "ok": "The research backs your title and promise."
+    },
+    "noteSuggestion": "Suggested note: “{text}”",
+    "useNote": "Use this note",
+    "needChange": "Change the title or promise, or type a note, before you press Write again.",
+    "defaultNote": "Do not promise anything the research brief does not verify. Use only its facts."
   },
   "routeError": {
     "title": "Something went wrong on this page",

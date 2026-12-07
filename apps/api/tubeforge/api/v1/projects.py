@@ -32,9 +32,10 @@ from tubeforge.api.v1.channels import get_channel, if_match, rejected, uuid_curs
 from tubeforge.api.v1.ideas import PackagingPromise, Text
 from tubeforge.api.v1.pipeline import JobProgressOut, project_progress
 from tubeforge.audit import Actor, record
-from tubeforge.content import craft, scripts, value_add
+from tubeforge.content import craft, promise, scripts, value_add
 from tubeforge.db.ids import uuid7
 from tubeforge.db.models import (
+    AgentRun,
     ApprovalRequest,
     FactCheckClaim,
     OwnerValueAdd,
@@ -124,6 +125,26 @@ class GuardOut(BaseModel):
     message: str | None
 
 
+class PackagingSuggestionOut(BaseModel):
+    """Wording the research backs, for the owner to use or ignore (A09/A11 v1.2)."""
+
+    working_title: str
+    thumbnail_text: str
+    promise_statement: str
+    write_note: str
+
+
+class ScriptRefusalOut(BaseModel):
+    """The writer's last draft was refused (owner request 2026-12-07)."""
+
+    reason: str
+    at: datetime
+    changed: bool = Field(
+        description="The title, thumbnail text or promise changed, or the research was redone, since the refusal."
+    )
+    suggestion: PackagingSuggestionOut | None = None
+
+
 class ProjectOut(BaseModel):
     id: uuid.UUID
     channel_id: uuid.UUID
@@ -148,6 +169,10 @@ class ProjectOut(BaseModel):
     )
     progress: JobProgressOut | None = Field(
         default=None, description="The live job of the current station (ADR-0031), if any."
+    )
+    script_refusal: ScriptRefusalOut | None = Field(
+        default=None,
+        description="In script writing: the writer refused the last draft, why, and a suggestion.",
     )
 
 
@@ -425,6 +450,60 @@ def _checks(db: Session, project: VideoProject) -> list[GuardOut]:
     return out
 
 
+def _same(a: Any, b: Any) -> bool:
+    return " ".join(str(a or "").split()) == " ".join(str(b or "").split())
+
+
+def script_refusal(db: Session, row: VideoProject) -> ScriptRefusalOut | None:
+    """The last script draft run of the project, when the writer refused it.
+
+    ``changed`` compares what the writer was given (stored with the run: title, promise, brief claims)
+    with the project now; Write again without a note needs a change."""
+    if row.state != "SCRIPTING":
+        return None
+    run = db.scalar(
+        select(AgentRun)
+        .where(
+            AgentRun.project_id == row.id,
+            AgentRun.agent_code == "A11_SCRIPTWRITING",
+            AgentRun.input.has_key("target_duration_s"),  # a draft, not owner-part suggestions
+        )
+        .order_by(AgentRun.started_at.desc(), AgentRun.id.desc())
+        .limit(1)
+    )
+    if run is None or run.status != "FAILED" or run.error_class != "REFUSAL":
+        return None
+    from tubeforge_agents.base import redact  # the stored input is redacted the same way
+
+    given = run.input or {}
+    given_promise = given.get("packaging_promise") or {}
+    now = promise.current_packaging(row.working_title, row.packaging_promise)
+    brief = _latest_brief(db, row.id, "APPROVED")  # the brief the writer works from
+    # New research means other facts than the writer had (the claims it is given, as in run_script).
+    facts = [
+        {"id": c["id"], "text": c["text"]}
+        for c in (brief.content.get("claims", []) if brief else [])
+        if c.get("verdict") != "CONTRADICTED" or c.get("override_reason")
+    ][:40]
+    researched = brief is not None and redact(facts) != given.get("claims")
+    changed = researched or not (
+        _same(given.get("title"), redact(now["working_title"]))
+        and _same(given_promise.get("thumbnail_text_idea"), redact(now["thumbnail_text"]))
+        and _same(given_promise.get("promise_statement"), redact(now["promise_statement"]))
+    )
+    refusal = (run.output or {}).get("refusal") or {}
+    suggestion = promise.clean_suggestion(refusal.get("suggestion"))
+    if suggestion is None:
+        check = (brief.content.get("promise_check") if brief else None) or {}
+        suggestion = promise.clean_suggestion(check.get("suggestion"))
+    return ScriptRefusalOut(
+        reason=str(refusal.get("reason") or run.error_detail or "The writer refused this script."),
+        at=run.finished_at or run.started_at,
+        changed=changed,
+        suggestion=PackagingSuggestionOut(**suggestion) if suggestion else None,
+    )
+
+
 def project_out(db: Session, row: VideoProject) -> ProjectOut:
     data = {k: getattr(row, k) for k in ProjectOut.model_fields if hasattr(row, k)}
     commands = COMMANDS_BY_STATE.get(
@@ -433,7 +512,11 @@ def project_out(db: Session, row: VideoProject) -> ProjectOut:
     if row.state == "FAILED" and row.resume_to_state == "RENDERING":
         commands = ["retry", "choose-fix-path", "cancel"]  # the final failed: render again or edit the cut
     return ProjectOut(
-        **data, allowed_commands=commands, checks=_checks(db, row), progress=project_progress(db, row)
+        **data,
+        allowed_commands=commands,
+        checks=_checks(db, row),
+        progress=project_progress(db, row),
+        script_refusal=script_refusal(db, row),
     )
 
 
@@ -679,6 +762,16 @@ def project_command(
         elif cmd == "retry-voice":
             args["redo"] = True  # TubeForge's takes are spoken again; your own recordings stay
         elif cmd == "retry-script":
+            refused = script_refusal(db, project)
+            if refused is not None and not refused.changed and not (body.note and body.note.strip()):
+                # The same title, promise and research would be refused again (owner request 2026-12-07).
+                raise ProblemError(
+                    409,
+                    "SCRIPT_REFUSED_UNCHANGED",
+                    "Change something first",
+                    f"The writer refused the last draft: {refused.reason} Change the title and promise "
+                    "(a suggestion is shown), press Research again, or type a note, then press Write again.",
+                )
             if body.note and body.note.strip():
                 args["instruction"] = body.note.strip()
             details = {"instruction": bool(body.note and body.note.strip())}

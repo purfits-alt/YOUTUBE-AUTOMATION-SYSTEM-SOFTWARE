@@ -4716,6 +4716,35 @@
         "title": "PackagingPromise",
         "type": "object"
       },
+      "PackagingSuggestionOut": {
+        "description": "Wording the research backs, for the owner to use or ignore (A09/A11 v1.2).",
+        "properties": {
+          "promise_statement": {
+            "title": "Promise Statement",
+            "type": "string"
+          },
+          "thumbnail_text": {
+            "title": "Thumbnail Text",
+            "type": "string"
+          },
+          "working_title": {
+            "title": "Working Title",
+            "type": "string"
+          },
+          "write_note": {
+            "title": "Write Note",
+            "type": "string"
+          }
+        },
+        "required": [
+          "working_title",
+          "thumbnail_text",
+          "promise_statement",
+          "write_note"
+        ],
+        "title": "PackagingSuggestionOut",
+        "type": "object"
+      },
       "Page_AgentRunOut_": {
         "properties": {
           "items": {
@@ -5711,6 +5740,17 @@
               }
             ],
             "title": "Resume To State"
+          },
+          "script_refusal": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ScriptRefusalOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "In script writing: the writer refused the last draft, why, and a suggestion."
           },
           "state": {
             "title": "State",
@@ -7488,6 +7528,42 @@
           "params"
         ],
         "title": "SceneVisualIn",
+        "type": "object"
+      },
+      "ScriptRefusalOut": {
+        "description": "The writer's last draft was refused (owner request 2026-12-07).",
+        "properties": {
+          "at": {
+            "format": "date-time",
+            "title": "At",
+            "type": "string"
+          },
+          "changed": {
+            "description": "The title, thumbnail text or promise changed, or the research was redone, since the refusal.",
+            "title": "Changed",
+            "type": "boolean"
+          },
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "suggestion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PackagingSuggestionOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "required": [
+          "reason",
+          "at",
+          "changed"
+        ],
+        "title": "ScriptRefusalOut",
         "type": "object"
       },
       "ScriptVersionIn": {

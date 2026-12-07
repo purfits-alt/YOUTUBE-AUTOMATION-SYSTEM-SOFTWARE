@@ -308,8 +308,8 @@ def _content_failed(db: Session, kind: str, subject_id: str, link: str, exc: Any
     hint = {
         "research": " — Open the project and press Research again.",
         "script": (
-            " — Open the project and press Write again with a note, or Research again with extra"
-            " search words, or change the title and promise to match the research."
+            " — Open the project: Script Studio shows a suggested title, promise and note. Use them,"
+            " or Research again with extra search words, then press Write again."
         ),
         "storyboard": " — Open the Storyboard Studio and press Make the storyboard again.",
         "visuals": " — Open the Visual Studio and press Make the visuals again.",

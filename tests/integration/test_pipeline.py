@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from tests.integration.conftest import Env, login
 from tubeforge import progress
 from tubeforge.db.ids import uuid7
-from tubeforge.db.models import Channel, JobProgress, VideoProject
+from tubeforge.db.models import AgentRun, Channel, JobProgress, VideoProject
 
 pytestmark = pytest.mark.integration
 
@@ -267,6 +267,53 @@ def test_research_again_from_script_writing(
         "SELECT details FROM audit_log WHERE action = 'project.redo-research' ORDER BY id DESC LIMIT 1"
     )[0]
     assert audit["extra_queries"] == ["food sources of vitamin D", "healthy food swaps", "magnesium"]
+
+
+def test_write_again_after_a_refusal_needs_a_change(
+    api: tuple[TestClient, dict[str, str]], eng: Engine, env: Env
+) -> None:
+    """Owner request 2026-12-07: the same title, promise and research are refused again, so Write again
+    needs a note, a changed title or promise, or new research. Script Studio shows why, in red."""
+    client, h = api
+    pid = started_project(eng, client, h)
+    with Session(eng) as s:
+        project = s.get_one(VideoProject, uuid.UUID(pid))
+        project.state = "SCRIPTING"
+        s.add(
+            AgentRun(
+                id=uuid7(), agent_code="A11_SCRIPTWRITING", project_id=project.id, input_sha256="0" * 64,
+                input={"title": project.working_title, "target_duration_s": 480,
+                       "packaging_promise": {"title_idea": project.working_title, "thumbnail_text_idea": "",
+                                             "promise_statement": project.working_title}},
+                output={"refusal": {"code": "INSUFFICIENT_EVIDENCE", "reason": "No benchmarks in the brief.",
+                                    "suggestion": {"working_title": "x"}}},  # incomplete: not offered
+                status="FAILED", error_class="REFUSAL", error_detail="No benchmarks in the brief.",
+                started_at=datetime.now(UTC),
+            )
+        )  # fmt: skip
+        s.commit()
+    url, cmd = f"/api/v1/projects/{pid}", f"/api/v1/projects/{pid}/commands/retry-script"
+    got = client.get(url).json()
+    assert got["script_refusal"]["reason"] == "No benchmarks in the brief."
+    assert got["script_refusal"]["changed"] is False and got["script_refusal"]["suggestion"] is None
+    same = client.post(cmd, json={}, headers=idem(h))
+    assert same.status_code == 409 and same.json()["code"] == "SCRIPT_REFUSED_UNCHANGED"
+    noted = client.post(cmd, json={"note": "Do not compare model sizes."}, headers=idem(h))
+    assert noted.status_code == 202
+    edit = client.patch(
+        url,
+        json={
+            "working_title": "Whisper explained simply",
+            "packaging_promise": {
+                "title_idea": "Whisper explained simply",
+                "thumbnail_text_idea": "FREE SPEECH TO TEXT",
+                "promise_statement": "What Whisper is and how it turns speech into text.",
+            },
+        },
+        headers={**h, "If-Match": f'"{got["version"]}"'},
+    )
+    assert edit.status_code == 200 and edit.json()["script_refusal"]["changed"] is True
+    assert client.post(cmd, json={}, headers=idem(h)).status_code == 202
 
 
 def test_finished_progress_is_purged_after_30_days(eng: Engine, env: Env) -> None:

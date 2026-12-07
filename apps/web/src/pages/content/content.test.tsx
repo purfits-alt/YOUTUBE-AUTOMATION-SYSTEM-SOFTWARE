@@ -162,6 +162,131 @@ describe("Missing facts for the script (owner report 2026-12-06)", () => {
   });
 });
 
+const SUGGESTION = {
+  working_title: "Whisper Explained: Free Speech-to-Text on Your Own PC",
+  thumbnail_text: "FREE SPEECH TO TEXT",
+  promise_statement:
+    "What Whisper is, how it turns speech into text, and which model sizes you can choose from.",
+  write_note: "Do not compare speed or error rates between model sizes.",
+};
+
+describe("Refused script and unbacked promise (owner request 2026-12-07)", () => {
+  it("shows the refusal in red, blocks a repeat press and fills every box from the suggestion", async () => {
+    content.project = {
+      ...content.project,
+      state: "SCRIPTING",
+      allowed_commands: ["retry-script", "redo-research", "pause", "cancel"],
+      checks: [],
+      script_refusal: {
+        reason: "The brief lacks benchmarks comparing speed across Whisper model sizes.",
+        at: "2026-12-07T19:16:00Z",
+        changed: false,
+        suggestion: SUGGESTION,
+      },
+    };
+    content.versions = [];
+    renderAt("/projects/p-101/script");
+    const refusal = await screen.findByTestId("script-refusal");
+    expect(refusal).toHaveTextContent("The writer refused this script");
+    expect(refusal).toHaveTextContent("lacks benchmarks comparing speed");
+    expect(refusal).toHaveTextContent(SUGGESTION.working_title);
+    const retry = screen.getByTestId("retry-script");
+    const write = within(retry).getByRole("button", { name: "Write again" });
+    expect(write).toBeDisabled();
+    expect(within(retry).getByTestId("suggest-note")).toHaveTextContent(SUGGESTION.write_note);
+    fireEvent.click(within(retry).getByRole("button", { name: "Use this note" }));
+    expect(within(retry).getByLabelText(/Instruction for the new draft/)).toHaveValue(SUGGESTION.write_note);
+    expect(write).toBeEnabled();
+
+    fireEvent.click(within(refusal).getByTestId("refusal-use-suggestion"));
+    const form = await screen.findByTestId("packaging-form");
+    expect(within(form).getByTestId("suggest-working_title")).toHaveTextContent(SUGGESTION.working_title);
+    expect(within(form).getByTestId("suggest-thumbnail_text_idea")).toHaveTextContent(
+      SUGGESTION.thumbnail_text,
+    );
+    expect(within(form).getByTestId("suggest-promise_statement")).toHaveTextContent(
+      SUGGESTION.promise_statement,
+    );
+    fireEvent.click(within(form).getByTestId("use-all-suggestions"));
+    expect(within(form).getByLabelText("Working title")).toHaveValue(SUGGESTION.working_title);
+    expect(within(form).getByLabelText("Thumbnail text")).toHaveValue(SUGGESTION.thumbnail_text);
+    fireEvent.click(within(form).getByRole("button", { name: "Save title and promise" }));
+    await waitFor(() => expect(content.project.working_title).toBe(SUGGESTION.working_title));
+    expect(content.project.packaging_promise).toMatchObject({
+      thumbnail_text_idea: SUGGESTION.thumbnail_text,
+      promise_statement: SUGGESTION.promise_statement,
+    });
+    expect(await screen.findByText(/You changed the title, promise or research/)).toBeInTheDocument();
+  });
+
+  it("warns at research review when the research does not back the promise", async () => {
+    const promise = content.project.packaging_promise as Record<string, string>;
+    content.project = {
+      ...content.project,
+      state: "RESEARCH_REVIEW",
+      allowed_commands: ["approve-research", "request-research-changes", "pause", "cancel"],
+      checks: [],
+    };
+    const brief = content.briefs[0];
+    if (!brief) throw new Error("no brief in the mock");
+    content.briefs = [
+      {
+        ...brief,
+        status: "SUBMITTED",
+        content: {
+          ...brief.content,
+          promise_check: {
+            backed: false,
+            unsupported: ["what the colour patterns mean"],
+            suggestion: SUGGESTION,
+            checked: {
+              working_title: content.project.working_title,
+              thumbnail_text: promise.thumbnail_text_idea,
+              promise_statement: promise.promise_statement,
+            },
+          },
+        },
+      },
+    ];
+    renderAt("/projects/p-101/script");
+    const warning = await screen.findByTestId("promise-warning");
+    expect(warning).toHaveTextContent("what the colour patterns mean");
+    fireEvent.click(within(warning).getByTestId("promise-use-suggestion"));
+    const form = await screen.findByTestId("packaging-form");
+    fireEvent.click(within(form).getByRole("button", { name: "Use the suggestion for Thumbnail text" }));
+    expect(within(form).getByLabelText("Thumbnail text")).toHaveValue(SUGGESTION.thumbnail_text);
+    expect(within(form).getByLabelText("Working title")).toHaveValue("Why octopuses dream");
+  });
+
+  it("drops the warning once the promise it was about has changed", async () => {
+    content.project = { ...content.project, state: "RESEARCH_REVIEW", checks: [] };
+    const brief = content.briefs[0];
+    if (!brief) throw new Error("no brief in the mock");
+    content.briefs = [
+      {
+        ...brief,
+        content: {
+          ...brief.content,
+          promise_check: {
+            backed: false,
+            unsupported: ["x"],
+            suggestion: SUGGESTION,
+            checked: {
+              working_title: "An older title",
+              thumbnail_text: "OLD",
+              promise_statement: "An older promise.",
+            },
+          },
+        },
+      },
+    ];
+    renderAt("/projects/p-101/script");
+    await screen.findByTestId("project-header");
+    expect(await screen.findByText(/Researchers filmed sleeping octopuses/)).toBeInTheDocument();
+    expect(screen.queryByTestId("promise-warning")).not.toBeInTheDocument();
+  });
+});
+
 describe("Script Studio while researching", () => {
   it("runs research again with extra search words", async () => {
     content.project = {

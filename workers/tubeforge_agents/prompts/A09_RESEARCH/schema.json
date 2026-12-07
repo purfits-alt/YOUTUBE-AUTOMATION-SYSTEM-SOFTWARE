@@ -24,6 +24,17 @@
       "type": "array", "maxItems": 10,
       "items": { "type": "object", "required": ["section", "purpose"], "properties": { "section": { "type": "string", "maxLength": 80 }, "purpose": { "type": "string", "maxLength": 200 } } }
     },
-    "hook_ideas": { "type": "array", "maxItems": 5, "items": { "type": "string", "maxLength": 200 } }
+    "hook_ideas": { "type": "array", "maxItems": 5, "items": { "type": "string", "maxLength": 200 } },
+    "promise_check": {
+      "type": "object", "required": ["backed", "unsupported"],
+      "properties": {
+        "backed": { "type": "boolean" },
+        "unsupported": { "type": "array", "maxItems": 5, "items": { "type": "string", "maxLength": 200 } },
+        "suggestion": {
+          "type": "object", "required": ["working_title", "thumbnail_text", "promise_statement", "write_note"],
+          "properties": { "working_title": { "type": "string", "maxLength": 100 }, "thumbnail_text": { "type": "string", "maxLength": 40 }, "promise_statement": { "type": "string", "maxLength": 200 }, "write_note": { "type": "string", "maxLength": 300 } }
+        }
+      }
+    }
   }
 }

@@ -50,11 +50,13 @@ def test_catalogue_has_the_32_agents_and_matches_the_seed_migration() -> None:
         after11 = swaps.get(json.dumps(chain), chain)
         return swaps14.get(json.dumps(after11), after11)
 
-    prompts16 = {**_migration("0016").PROMPTS, **_migration("0022").PROMPTS}  # prompt upgrades
+    upgrades = [_migration(m).PROMPTS for m in ("0016", "0022", "0025")]  # prompt upgrades, in order
 
     def prompt_now(code: str, prompt: str) -> str:
-        old, new = prompts16.get(code, (prompt, prompt))
-        return new if prompt == old else prompt
+        for step in upgrades:
+            old, new = step.get(code, (prompt, prompt))
+            prompt = new if prompt == old else prompt
+        return prompt
 
     seeded = [
         (code, name, auditor, prompt_now(code, prompt), chain_now(chain), limits)

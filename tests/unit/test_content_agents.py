@@ -43,7 +43,7 @@ def test_the_content_agents_use_the_catalogue_prompt_versions() -> None:
         "A13_VISUAL_CREATIVE",
     }
     for code in ca.CONTENT_AGENTS:
-        assert (BY_CODE[code].prompt_version) in {"v1.0", "v1.1"}
+        assert (BY_CODE[code].prompt_version) in {"v1.0", "v1.1", "v1.2"}
 
 
 def test_a08_prompt_lists_recent_titles_trends_and_variation_safely() -> None:

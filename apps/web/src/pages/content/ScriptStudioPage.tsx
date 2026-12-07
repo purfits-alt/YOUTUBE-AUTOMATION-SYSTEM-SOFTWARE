@@ -17,6 +17,7 @@ import {
   idempotencyKey,
   type ClaimOut,
   type ProjectOut,
+  type Schemas,
   type ValueAddIn,
   type VersionOut,
 } from "../../lib/api/client";
@@ -61,15 +62,25 @@ interface ScriptBody {
   [key: string]: unknown;
 }
 
+type Suggestion = Schemas["PackagingSuggestionOut"];
+
 function ProjectPanel({
   project,
   channelName,
   onCommand,
+  suggestion,
+  editing,
+  setEditing,
 }: {
   project: ProjectOut;
   channelName: string;
   onCommand: (cmd: Command, note?: string) => void;
+  suggestion: Suggestion | null;
+  editing: boolean;
+  setEditing: (open: boolean) => void;
 }) {
+  const working = project.progress && ["QUEUED", "RUNNING"].includes(project.progress.status);
+  const refusal = working ? null : (project.script_refusal ?? null);
   const current = STEPS.indexOf(project.state as (typeof STEPS)[number]);
   const promise = project.packaging_promise as {
     thumbnail_text_idea?: string;
@@ -77,6 +88,7 @@ function ProjectPanel({
   } | null;
   return (
     <section
+      id="project-header"
       aria-label={t("project.header")}
       data-testid="project-header"
       className="tf-card tf-rise rounded-xl border border-line bg-surface p-5"
@@ -94,7 +106,10 @@ function ProjectPanel({
           {promise.promise_statement}
         </p>
       )}
-      {PACKAGING_EDIT_STATES.has(project.state) && <PackagingEditor project={project} />}
+      {refusal && <RefusalBox refusal={refusal} suggestion={suggestion} onUse={() => setEditing(true)} />}
+      {PACKAGING_EDIT_STATES.has(project.state) && (
+        <PackagingEditor project={project} suggestion={suggestion} open={editing} setOpen={setEditing} />
+      )}
       <ol aria-label={t("project.stepper")} className="mt-3 flex flex-wrap gap-1.5 text-xs">
         {STEPS.map((s, i) => (
           <li
@@ -139,7 +154,17 @@ function ProjectPanel({
       <div className="mt-3 flex flex-wrap gap-2" data-testid="commands">
         {(project.allowed_commands ?? []).map((cmd) =>
           cmd === "retry-research" || cmd === "retry-script" || cmd === "redo-research" ? (
-            <RetryBox key={cmd} cmd={cmd} onRetry={(note) => onCommand(cmd, note)} />
+            <RetryBox
+              key={cmd}
+              cmd={cmd}
+              onRetry={(note) => onCommand(cmd, note)}
+              {...(cmd === "retry-script" && refusal
+                ? {
+                    suggestedNote: suggestion?.write_note || t("scriptPage.defaultNote"),
+                    needsChange: !refusal.changed,
+                  }
+                : {})}
+            />
           ) : (
             <Button
               key={cmd}
@@ -178,8 +203,17 @@ type PackagingForm = z.infer<typeof packagingSchema>;
 
 /** Owner request 2026-12-06: when the research cannot back the promise (e.g. "food swaps" nobody
  * verified), change the title and promise to what the research covers, then write again. */
-function PackagingEditor({ project }: { project: ProjectOut }) {
-  const [open, setOpen] = useState(false);
+function PackagingEditor({
+  project,
+  suggestion,
+  open,
+  setOpen,
+}: {
+  project: ProjectOut;
+  suggestion: Suggestion | null;
+  open: boolean;
+  setOpen: (open: boolean) => void;
+}) {
   const toast = useToast();
   const qc = useQueryClient();
   const promise = (project.packaging_promise ?? {}) as Partial<PackagingForm> & { title_idea?: string };
@@ -228,13 +262,19 @@ function PackagingEditor({ project }: { project: ProjectOut }) {
       noValidate
     >
       <p className="text-sm text-muted">{t("scriptPage.packaging.why")}</p>
-      {(
-        [
-          ["working_title", "title"],
-          ["thumbnail_text_idea", "thumb"],
-          ["promise_statement", "promise"],
-        ] as const
-      ).map(([name, key]) => (
+      {suggestion && (
+        <Button
+          type="button"
+          data-testid="use-all-suggestions"
+          onClick={() => {
+            for (const [name, from] of SUGGESTED)
+              form.setValue(name, suggestion[from], { shouldValidate: true });
+          }}
+        >
+          {t("scriptPage.packaging.useAll")}
+        </Button>
+      )}
+      {SUGGESTED.map(([name, from, key]) => (
         <div key={name}>
           <label htmlFor={`pkg-${name}`} className="block text-sm font-medium">
             {t(`scriptPage.packaging.${key}`)}
@@ -251,6 +291,21 @@ function PackagingEditor({ project }: { project: ProjectOut }) {
               {err[name]?.message}
             </p>
           )}
+          {suggestion && (
+            <p className="mt-1 flex flex-wrap items-center gap-2 text-sm" data-testid={`suggest-${name}`}>
+              <span className="min-w-0 flex-1 text-muted" dir="auto">
+                {t("scriptPage.packaging.suggestion", { text: suggestion[from] })}
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                aria-label={t("scriptPage.packaging.useFor", { field: t(`scriptPage.packaging.${key}`) })}
+                onClick={() => form.setValue(name, suggestion[from], { shouldValidate: true })}
+              >
+                {t("scriptPage.packaging.use")}
+              </Button>
+            </p>
+          )}
         </div>
       ))}
       <div className="flex gap-2">
@@ -265,17 +320,134 @@ function PackagingEditor({ project }: { project: ProjectOut }) {
   );
 }
 
+/** Each box of the packaging form, the suggestion field that fills it, and its label key. */
+const SUGGESTED = [
+  ["working_title", "working_title", "title"],
+  ["thumbnail_text_idea", "thumbnail_text", "thumb"],
+  ["promise_statement", "promise_statement", "promise"],
+] as const;
+
+/** Owner request 2026-12-07: a refused script shows why, in red, with the change the research backs. */
+function RefusalBox({
+  refusal,
+  suggestion,
+  onUse,
+}: {
+  refusal: NonNullable<ProjectOut["script_refusal"]>;
+  suggestion: Suggestion | null;
+  onUse: () => void;
+}) {
+  return (
+    <div
+      role="alert"
+      data-testid="script-refusal"
+      className="mt-3 space-y-2 rounded-lg border border-danger bg-danger-soft p-3 text-sm"
+    >
+      <p className="font-semibold text-danger-text">{t("scriptPage.refusal.title")}</p>
+      <p dir="auto">
+        <span className="font-medium">{t("scriptPage.refusal.why")}</span> {refusal.reason}
+      </p>
+      <p>{t(refusal.changed ? "scriptPage.refusal.changed" : "scriptPage.refusal.unchanged")}</p>
+      {suggestion ? (
+        <>
+          <p className="font-medium">{t("scriptPage.refusal.suggested")}</p>
+          <SuggestionList suggestion={suggestion} />
+          <Button data-testid="refusal-use-suggestion" onClick={onUse}>
+            {t("scriptPage.refusal.useSuggestion")}
+          </Button>
+        </>
+      ) : (
+        <p className="text-muted">{t("scriptPage.refusal.noSuggestion")}</p>
+      )}
+    </div>
+  );
+}
+
+function SuggestionList({ suggestion }: { suggestion: Suggestion }) {
+  return (
+    <dl className="grid gap-x-3 gap-y-1 sm:grid-cols-[auto_1fr]">
+      {SUGGESTED.map(([, from, key]) => (
+        <div key={from} className="contents">
+          <dt className="font-medium">{t(`scriptPage.packaging.${key}`)}</dt>
+          <dd dir="auto">{suggestion[from]}</dd>
+        </div>
+      ))}
+    </dl>
+  );
+}
+
+/** A09 v1.2 checks the promise against the brief: warn at research review, before the writer runs. */
+interface PromiseCheck {
+  backed?: boolean;
+  unsupported?: string[];
+  suggestion?: Suggestion | null;
+  checked?: { working_title?: string; thumbnail_text?: string; promise_statement?: string };
+}
+
+const squash = (s: string | null | undefined) => (s ?? "").split(/\s+/).join(" ").trim();
+
+/** The check is about the promise it was made for: once the owner changes it, it no longer applies. */
+export function promiseWarning(project: ProjectOut | undefined, check: PromiseCheck | undefined) {
+  if (!project || !check || check.backed !== false || !check.checked) return null;
+  const promise = (project.packaging_promise ?? {}) as {
+    thumbnail_text_idea?: string;
+    promise_statement?: string;
+  };
+  const now = {
+    working_title: squash(project.working_title),
+    thumbnail_text: squash(promise.thumbnail_text_idea).slice(0, 40),
+    promise_statement: squash(promise.promise_statement || project.working_title).slice(0, 200),
+  };
+  const same =
+    squash(check.checked.working_title) === now.working_title &&
+    squash(check.checked.thumbnail_text) === now.thumbnail_text &&
+    squash(check.checked.promise_statement) === now.promise_statement;
+  return same ? check : null;
+}
+
+function PromiseWarning({ check, onUse }: { check: PromiseCheck; onUse: () => void }) {
+  return (
+    <div
+      role="status"
+      data-testid="promise-warning"
+      className="mt-3 space-y-2 rounded-lg border border-warn-text bg-warn-soft p-3 text-sm"
+    >
+      <p className="font-semibold">{t("scriptPage.promiseCheck.title")}</p>
+      <p>{t("scriptPage.promiseCheck.body")}</p>
+      <ul className="list-disc pl-5">
+        {(check.unsupported ?? []).map((u) => (
+          <li key={u} dir="auto">
+            {u}
+          </li>
+        ))}
+      </ul>
+      {check.suggestion && <SuggestionList suggestion={check.suggestion} />}
+      <p>{t("scriptPage.promiseCheck.fix")}</p>
+      {check.suggestion && (
+        <Button data-testid="promise-use-suggestion" onClick={onUse}>
+          {t("scriptPage.promiseCheck.useSuggestion")}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 /** A job found too little, was refused or stopped: run it again — research with optional extra
  * search words, the script with an optional instruction for the new draft. */
 function RetryBox({
   cmd,
   onRetry,
+  suggestedNote,
+  needsChange = false,
 }: {
   cmd: "retry-research" | "retry-script" | "redo-research";
   onRetry: (note: string) => void;
+  suggestedNote?: string;
+  needsChange?: boolean;
 }) {
   const [note, setNote] = useState("");
   const research = cmd !== "retry-script";
+  const blocked = needsChange && !note.trim();
   return (
     <div className="flex w-full flex-wrap items-end gap-2" data-testid={cmd}>
       <div className="min-w-0 flex-1">
@@ -290,10 +462,26 @@ function RetryBox({
           className={inputCls}
           value={note}
           placeholder={t(research ? "scriptPage.extraWordsHint" : "scriptPage.scriptNoteHint")}
+          aria-describedby={blocked ? `${cmd}-blocked` : undefined}
           onChange={(e) => setNote(e.target.value)}
         />
+        {suggestedNote && (
+          <p className="mt-1 flex flex-wrap items-center gap-2 text-sm" data-testid="suggest-note">
+            <span className="min-w-0 flex-1 text-muted" dir="auto">
+              {t("scriptPage.noteSuggestion", { text: suggestedNote })}
+            </span>
+            <Button variant="ghost" onClick={() => setNote(suggestedNote)}>
+              {t("scriptPage.useNote")}
+            </Button>
+          </p>
+        )}
+        {blocked && (
+          <p id={`${cmd}-blocked`} className="mt-1 text-sm text-danger-text">
+            {t("scriptPage.needChange")}
+          </p>
+        )}
       </div>
-      <Button variant="primary" onClick={() => onRetry(note.trim())}>
+      <Button variant="primary" disabled={blocked} onClick={() => onRetry(note.trim())}>
         {t(`scriptPage.cmd.${cmd}`)}
       </Button>
     </div>
@@ -899,6 +1087,7 @@ export function ScriptStudioPage() {
   const toast = useToast();
   const qc = useQueryClient();
   const [selected, setSelected] = useState<number | null>(null);
+  const [editing, setEditing] = useState(false);
   const project = useQuery({
     queryKey: ["project", id],
     queryFn: () =>
@@ -968,7 +1157,11 @@ export function ScriptStudioPage() {
     }
   };
   const brief = briefs.data?.[0];
-  const briefContent = (brief?.content ?? {}) as { summary?: string; open_questions?: string[] };
+  const briefContent = (brief?.content ?? {}) as {
+    summary?: string;
+    open_questions?: string[];
+    promise_check?: PromiseCheck;
+  };
   const allClaims = claims.data ?? [];
   const briefClaims = allClaims.filter(
     (c) => c.subject_type === "RESEARCH_BRIEF" && c.subject_id === brief?.id,
@@ -977,6 +1170,12 @@ export function ScriptStudioPage() {
     (c) => c.subject_type === "SCRIPT_VERSION" && c.subject_id === version.data?.id,
   );
   const p = project.data;
+  const warning = promiseWarning(p, briefContent.promise_check);
+  const suggestion = p?.script_refusal?.suggestion ?? warning?.suggestion ?? null;
+  const useSuggestion = () => {
+    setEditing(true);
+    document.getElementById("project-header")?.scrollIntoView?.({ block: "start" });
+  };
   return (
     <div className="space-y-4" data-testid="page-script">
       <PageTitle page={page} />
@@ -986,7 +1185,14 @@ export function ScriptStudioPage() {
         <ProjectProblem page="script" id={id} error={project.error} onRetry={() => void project.refetch()} />
       )}
       {p && (
-        <ProjectPanel project={p} channelName={channelName} onCommand={(c, note) => void command(c, note)} />
+        <ProjectPanel
+          project={p}
+          channelName={channelName}
+          onCommand={(c, note) => void command(c, note)}
+          suggestion={suggestion}
+          editing={editing}
+          setEditing={setEditing}
+        />
       )}
       {brief && (
         <Card
@@ -998,6 +1204,7 @@ export function ScriptStudioPage() {
           <p className="text-sm" dir="auto">
             {briefContent.summary}
           </p>
+          {warning && <PromiseWarning check={warning} onUse={useSuggestion} />}
           {(briefContent.open_questions ?? []).length > 0 && (
             <>
               <p className="mt-2 text-sm font-medium">{t("scriptPage.openQuestions")}</p>
