@@ -120,17 +120,28 @@ API_PREFIXES = ("/api/", "/healthz", "/readyz")
 
 
 class SPAStaticFiles(StaticFiles):
-    """Serve the built web app; unknown non-file paths (client-side routes) get index.html."""
+    """Serve the built web app; unknown non-file paths (client-side routes) get index.html.
+
+    Owner report 2026-12-08 ("build again and again, it shows the old version"): the page itself
+    (index.html) is never kept by the browser without asking again, so a plain reload after an
+    update loads the new pages. The files in assets/ have a content hash in their name, so they
+    can be kept for a year: a new build gives them new names.
+    """
 
     async def get_response(self, path: str, scope: Scope) -> Response:
         try:
-            return await super().get_response(path, scope)
+            response = await super().get_response(path, scope)
         except StarletteHTTPException as exc:
             request_path: str = scope.get("path", "")
             last_segment = request_path.rsplit("/", 1)[-1]
             if exc.status_code != 404 or request_path.startswith(API_PREFIXES) or "." in last_segment:
                 raise
-            return await super().get_response("index.html", scope)
+            response = await super().get_response("index.html", scope)
+        if path.replace("\\", "/").startswith("assets/") and response.status_code in (200, 304):
+            response.headers["Cache-Control"] = "public, max-age=31536000, immutable"
+        else:
+            response.headers["Cache-Control"] = "no-cache"
+        return response
 
 
 def data_dir_writable(path: Path) -> tuple[bool, str]:

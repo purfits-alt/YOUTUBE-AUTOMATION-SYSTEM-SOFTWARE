@@ -240,6 +240,8 @@ jobs:
           if ($statusOut -match 'TubeForge memory\s+(\d+) MB') {
             if ([int]$Matches[1] -gt 1500) { Write-Error "TubeForge memory $($Matches[1]) MB is implausible"; exit 1 }
           } else { Write-Error 'status printed no memory total'; exit 1 }
+          # Owner report 2026-12-08: status must say whether the web pages are the installed version.
+          if ($statusOut -notmatch 'Web pages') { Write-Error 'status printed no web pages check'; exit 1 }
           & $script stop -InstallRoot "$env:INSTALL_ROOT"
           # stop must end TubeForge's processes and nothing else (this shell is still alive to check).
           Start-Sleep -Seconds 2

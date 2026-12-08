@@ -314,13 +314,7 @@ function Invoke-Setup {
             else { Write-Check 'Voice clone' 'WARN' 'not installed; run setup again later' }
         }
 
-        if (Get-Command pnpm -ErrorAction SilentlyContinue) {
-            & pnpm -C (Join-Path $AppDir 'apps\web') install --frozen-lockfile
-            & pnpm -C (Join-Path $AppDir 'apps\web') build
-            if ($LASTEXITCODE -eq 0) { Write-Check 'Dashboard build' 'OK' 'apps\web\dist' }
-        } else {
-            Write-Check 'Dashboard build' 'WARN' 'pnpm not found - placeholder page will be shown'
-        }
+        Build-Dashboard | Out-Null
     } finally { Pop-Location }
 
     if (-not $NonInteractive) { New-DesktopShortcut }
@@ -330,6 +324,74 @@ function Invoke-Setup {
     } else {
         Write-Host "Setup complete. Start TubeForge with: tubeforge.ps1 start" -ForegroundColor Green
     }
+}
+
+function Get-HeadCommit {
+    # The short commit the app folder is on ('' when unknown).
+    if (-not (Get-Command git -ErrorAction SilentlyContinue)) { return '' }
+    if (-not (Test-Path -LiteralPath (Join-Path $AppDir '.git'))) { return '' }
+    $sha = & git -C $AppDir rev-parse --short=12 HEAD
+    if ($LASTEXITCODE -ne 0 -or -not $sha) { return '' }
+    return ([string]$sha).Trim()
+}
+
+function Get-DashboardVersion {
+    # The commit the web pages in apps\web\dist were built from ('' when unknown or not built).
+    $file = Join-Path $AppDir 'apps\web\dist\tubeforge-version.txt'
+    if (-not (Test-Path -LiteralPath $file)) { return '' }
+    return ([string](Get-Content -LiteralPath $file -TotalCount 1)).Trim()
+}
+
+function Build-Dashboard {
+    # Owner report 2026-12-08 ("build again and again, it shows the old version"): a failed web
+    # build used to leave the old pages in place without a word. Now every step is checked, the
+    # build is stamped with its commit, and a failure says plainly that the pages are still old.
+    $web = Join-Path $AppDir 'apps\web'
+    $pnpm = @()
+    if (Get-Command pnpm -ErrorAction SilentlyContinue) { $pnpm = @('pnpm') }
+    elseif (Get-Command corepack -ErrorAction SilentlyContinue) {
+        # Node.js ships corepack; it runs the pnpm version named in package.json (free).
+        $env:COREPACK_ENABLE_DOWNLOAD_PROMPT = '0'
+        $pnpm = @('corepack', 'pnpm')
+    }
+    if ($pnpm.Count -eq 0) {
+        Write-Check 'Dashboard build' 'FAIL' 'pnpm and Node.js not found - the web pages were NOT rebuilt (install Node.js 22 LTS from nodejs.org, then run update again)'
+        return $false
+    }
+    $exe = $pnpm[0]
+    $pre = @($pnpm | Select-Object -Skip 1)
+    & $exe @pre -C $web install --frozen-lockfile
+    if ($LASTEXITCODE -ne 0) {
+        Write-Check 'Dashboard build' 'FAIL' 'installing the web packages failed - the browser still shows the OLD pages. Send the messages above.'
+        return $false
+    }
+    $version = Get-HeadCommit
+    & $exe @pre -C $web build
+    if ($LASTEXITCODE -ne 0) {
+        Write-Check 'Dashboard build' 'FAIL' 'building the web pages failed - the browser still shows the OLD pages. Send the messages above.'
+        return $false
+    }
+    if ($version) {
+        Set-Content -LiteralPath (Join-Path $web 'dist\tubeforge-version.txt') -Value $version -Encoding ASCII
+    }
+    Write-Check 'Dashboard build' 'OK' "apps\web\dist (built from $version)"
+    return $true
+}
+
+function Test-DashboardCurrent {
+    # OK when the web pages were built from the commit the app folder is on.
+    $head = Get-HeadCommit
+    $built = Get-DashboardVersion
+    if (-not (Test-Path -LiteralPath (Join-Path $AppDir 'apps\web\dist\index.html'))) {
+        # Not built at all: the browser shows a plain "TubeForge is running" page that says so.
+        Write-Check 'Web pages' 'WARN' 'not built yet - run update (or setup) again'
+        return $true
+    }
+    if (-not $head) { Write-Check 'Web pages' 'INFO' 'built (version unknown: not a git install)'; return $true }
+    if ($built -eq $head) { Write-Check 'Web pages' 'OK' "built from the installed version ($head)"; return $true }
+    if (-not $built) { $built = 'an older version' }
+    Write-Check 'Web pages' 'FAIL' "OLD - built from $built, but the app is $head. Run update again; if it repeats, send the red lines."
+    return $false
 }
 
 function Initialize-Owner {
@@ -530,12 +592,19 @@ function Invoke-Update {
     & powershell -NoProfile -ExecutionPolicy Bypass -File $newScript setup @pass
     if ($LASTEXITCODE -ne 0) { throw 'setup failed - see the messages above.' }
     & powershell -NoProfile -ExecutionPolicy Bypass -File $newScript start @pass
-    Write-Host 'Update finished. In the browser press Ctrl + F5 once to load the new pages.' -ForegroundColor Green
+    $head = Get-HeadCommit
+    if (-not $head -or (Get-DashboardVersion) -eq $head) {
+        Write-Host 'Update finished. Reload the page in the browser (F5) to see the new version.' -ForegroundColor Green
+    } else {
+        Write-Host 'Update finished, BUT the web pages are still the old version (see the red line above).' -ForegroundColor Red
+        Write-Host 'Copy everything this window shows and send it, so the cause can be fixed.' -ForegroundColor Red
+    }
 }
 
 function Invoke-Status {
     Write-Check 'Version' 'INFO' (Get-AppVersion)
     $allUp = $true
+    if (-not (Test-DashboardCurrent)) { $allUp = $false }
     $totalMb = 0
     foreach ($p in $Processes) {
         $proc = Get-RunningProcess $p.Name
