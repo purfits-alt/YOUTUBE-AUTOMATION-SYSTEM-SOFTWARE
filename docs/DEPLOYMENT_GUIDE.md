@@ -49,6 +49,14 @@ Removes the 7-day token expiry. In Google Cloud Console › OAuth consent screen
 ## 6. Updates
 `tubeforge.ps1 update`: stop → backup → pull release → `uv sync` → migrate → start. It rolls back automatically if migrations fail (restores the pre-update DB dump).
 
+**The web pages are checked too (owner report 2026-12-08):**
+- Setup checks that installing and building the web pages worked.
+- It stamps the build with its commit in `apps\web\dist\tubeforge-version.txt`.
+- When the build fails, a red `FAIL` line says that the browser still shows the OLD pages.
+- `status` shows a **Web pages** line: built from the installed version, or OLD.
+- Without `pnpm`, the build uses Node.js's `corepack`.
+- The API sends `index.html` with `Cache-Control: no-cache` (assets with a hash in their name: one year, immutable), so a normal reload shows the new version.
+
 ## 7. Backup & restore
 - Automatic daily backup 03:00 PKT: DB dump (`pg_dump -Fc`) + encrypted secrets export into `data\backups\` (keep 14 daily, 8 weekly). Media backup is manual (masters folder copy).
 - Restore: `tubeforge.ps1 restore <backup> --key-file <usb>\tubeforge.key` → prompts for the passphrase.

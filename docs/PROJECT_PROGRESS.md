@@ -1071,6 +1071,18 @@ Both are done (see below). Decision: an existing channel takes a blueprint by **
 - **Not changed:** the integrity rule. The script still never invents facts the research did not verify.
 - **Tests:** Python integration (redo-research from both states, extra words to the job, audited; refused while researching); orchestrator table covers the new edge. Vitest (title/promise form with validation; Research again sends the words). Introduces no paid dependency ✔.
 
+**Owner (2026-12-08, report):** "Why not build again and again, it shows the old version."
+- **Cause found:**
+  - `setup` rebuilt the web pages without checking whether installing or building them worked. A failure left the old pages in place without a word.
+  - Without `pnpm`, it said "placeholder", while in fact the old pages stayed.
+  - The page itself had no cache rule, so the browser could keep an old copy.
+- **Fixed:**
+  - Each web step is checked; a failure prints a red line saying the browser still shows the OLD pages, and the update ends in red instead of "finished".
+  - The build is stamped with its commit; `status` shows **Web pages: built from the installed version** or **OLD**.
+  - Without `pnpm`, the build runs through Node.js's corepack (free).
+  - The API sends the page with `no-cache` (hashed files: one year), so a plain reload loads the new version.
+- **Tests:** unit (cache headers; static checks that the Windows script checks each step and that status reports the pages); the Windows CI checks that status prints the Web pages line. Introduces no paid dependency ✔.
+
 **Owner (2026-12-08):** "Update not working yet. If the research or script stage fails, automatically change its title, thumbnail text and video promise according to the topic/focus keywords."
 - **Built (all channels):**
   - **Research finds too few articles:** it searches once more with the topic's key words, each word once (for example "budget", "student", the pillar). It fails only if that also finds fewer than 2 articles.

@@ -76,6 +76,18 @@ def test_spa_deep_links_fall_back_to_index(settings: Settings, tmp_path: Path) -
     assert c.get("/api/v1/unknown").status_code == 404
 
 
+def test_pages_are_asked_for_again_after_an_update(settings: Settings, tmp_path: Path) -> None:
+    # Owner report 2026-12-08: after an update the browser kept showing the old pages.
+    dist = tmp_path / "dist"
+    (dist / "assets").mkdir(parents=True)
+    (dist / "index.html").write_text("<html><body>TubeForge SPA</body></html>", encoding="utf-8")
+    (dist / "assets" / "index-abc123.js").write_text("console.log(1)", encoding="utf-8")
+    c = client(settings.model_copy(update={"web_dist_dir": dist}))
+    for route in ("/", "/projects/p-101/script"):
+        assert c.get(route).headers["cache-control"] == "no-cache", route
+    assert "immutable" in c.get("/assets/index-abc123.js").headers["cache-control"]
+
+
 def test_readyz_reports_missing_master_key(settings: Settings, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.delenv("TUBEFORGE_MASTER_KEY", raising=False)
     body = client(settings).get("/readyz").json()
