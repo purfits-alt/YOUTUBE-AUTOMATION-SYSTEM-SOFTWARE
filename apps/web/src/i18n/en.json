@@ -1522,7 +1522,17 @@
     "noteSuggestion": "Suggested note: “{text}”",
     "useNote": "Use this note",
     "needChange": "Change the title or promise, or type a note, before you press Write again.",
-    "defaultNote": "Do not promise anything the research brief does not verify. Use only its facts."
+    "defaultNote": "Do not promise anything the research brief does not verify. Use only its facts.",
+    "autoChanged": {
+      "title": "Title and promise changed automatically",
+      "research": "The research had no facts for the old promise, so TubeForge switched to wording it backs before your review.",
+      "script": "The writer could not keep the old promise with the research's facts, so TubeForge switched to wording they back and wrote again.",
+      "why": "Why:",
+      "before": "Before",
+      "after": "Now",
+      "undo": "Undo: put the old title and promise back",
+      "undone": "The old title and promise are back."
+    }
   },
   "routeError": {
     "title": "Something went wrong on this page",

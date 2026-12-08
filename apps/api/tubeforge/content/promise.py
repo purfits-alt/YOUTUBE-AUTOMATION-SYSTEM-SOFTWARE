@@ -75,3 +75,45 @@ def current_packaging(working_title: str, promise: dict[str, Any] | None) -> dic
         "thumbnail_text": _text(promise.get("thumbnail_text_idea"))[:40],
         "promise_statement": _text(promise.get("promise_statement") or working_title)[:200],
     }
+
+
+#: Automatic changes per project (owner request 2026-12-08). The owner's own edit starts the count again.
+MAX_AUTO_CHANGES = 2
+
+
+def auto_change(
+    working_title: str,
+    promise: dict[str, Any] | None,
+    suggestion: dict[str, str] | None,
+    *,
+    stage: str,
+    reason: str,
+    at: str,
+) -> tuple[str, dict[str, Any]] | None:
+    """The title and packaging promise after switching to ``suggestion`` automatically, or ``None``
+    when there is no usable suggestion, it changes nothing, or the project used its automatic changes.
+
+    The old wording is kept in ``auto_changed.from`` so Script Studio can show it and undo it."""
+    clean = clean_suggestion(suggestion)
+    promise = promise or {}
+    done = int(promise.get("auto_changes", 0) or 0)
+    if clean is None or done >= MAX_AUTO_CHANGES:
+        return None
+    before = current_packaging(working_title, promise)
+    after = {k: clean[k] for k in ("working_title", "thumbnail_text", "promise_statement")}
+    if before == after:
+        return None
+    return clean["working_title"], {
+        "title_idea": clean["working_title"],
+        "thumbnail_text_idea": clean["thumbnail_text"],
+        "promise_statement": clean["promise_statement"],
+        "auto_changes": done + 1,
+        "auto_changed": {
+            "from": before,
+            "to": after,
+            "stage": stage,
+            "reason": _text(reason)[:300],
+            "write_note": clean["write_note"],
+            "at": at,
+        },
+    }

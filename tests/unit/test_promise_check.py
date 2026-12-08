@@ -68,3 +68,34 @@ def test_only_the_scriptwriter_refusal_carries_a_suggestion() -> None:
     assert output_schema("A11_SCRIPTWRITING")["oneOf"][1]["properties"]["refusal"]["properties"]["suggestion"]
     a09 = output_schema("A09_RESEARCH")["oneOf"][0]
     assert "promise_check" in a09["properties"] and "promise_check" not in a09["required"]
+
+
+def test_automatic_change_keeps_the_old_wording_and_stops_after_two() -> None:
+    old = {
+        "title_idea": "Whisper sizes compared",
+        "thumbnail_text_idea": "FASTEST?",
+        "promise_statement": "Every model size, timed.",
+    }
+    first = promise.auto_change(
+        "Whisper sizes compared", old, GOOD, stage="research", reason="no timings", at="t1"
+    )
+    assert first is not None
+    title, after = first
+    assert title == GOOD["working_title"] and after["auto_changes"] == 1
+    assert after["auto_changed"]["from"] == {
+        "working_title": "Whisper sizes compared",
+        "thumbnail_text": "FASTEST?",
+        "promise_statement": "Every model size, timed.",
+    }
+    assert after["auto_changed"]["write_note"] == GOOD["write_note"]
+    # the same wording again is no change; an unusable suggestion is ignored
+    assert promise.auto_change(title, after, GOOD, stage="script", reason="r", at="t2") is None
+    assert (
+        promise.auto_change(title, after, {**GOOD, "thumbnail_text": ""}, stage="script", reason="r", at="t2")
+        is None
+    )
+    other = {**GOOD, "working_title": "Whisper, plainly explained"}
+    second = promise.auto_change(title, after, other, stage="script", reason="r", at="t2")
+    assert second is not None and second[1]["auto_changes"] == 2
+    third = {**GOOD, "working_title": "A third title for Whisper"}
+    assert promise.auto_change(second[0], second[1], third, stage="script", reason="r", at="t3") is None

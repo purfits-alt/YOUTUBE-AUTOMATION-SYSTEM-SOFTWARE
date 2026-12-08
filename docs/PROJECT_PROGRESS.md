@@ -1071,6 +1071,15 @@ Both are done (see below). Decision: an existing channel takes a blueprint by **
 - **Not changed:** the integrity rule. The script still never invents facts the research did not verify.
 - **Tests:** Python integration (redo-research from both states, extra words to the job, audited; refused while researching); orchestrator table covers the new edge. Vitest (title/promise form with validation; Research again sends the words). Introduces no paid dependency ✔.
 
+**Owner (2026-12-08):** "Update not working yet. If the research or script stage fails, automatically change its title, thumbnail text and video promise according to the topic/focus keywords."
+- **Built (all channels):**
+  - **Research finds too few articles:** it searches once more with the topic's key words, each word once (for example "budget", "student", the pillar). It fails only if that also finds fewer than 2 articles.
+  - **Research does not back the promise:** the title, thumbnail text and promise switch by themselves to the wording A09 suggested from its claims, before your review. The research-ready notice says so.
+  - **The writer refuses:** the title, thumbnail text and promise switch to the writer's suggestion (or the brief's), and the script is written once more with its note.
+  - **Limits and safety:** at most 2 automatic changes per project (your own edit starts the count again). The old wording is kept, Script Studio shows a before/now box with **Undo**, and each change is notified and audited. No facts are invented, and research and script approval stay yours. When research finds nothing even with the key words, the title is not changed, because there are no facts to base it on.
+- **Tests:** unit (old wording kept, at most 2 changes); integration (research switch with notice and audit; refusal → switch → second draft with the note; the third refusal is left to you; second search with the topic's key words); Vitest (the change box and Undo). Introduces no paid dependency ✔.
+- **"Update not working":** waiting for the owner's PowerShell output to find the cause.
+
 **Owner (2026-12-08, report):** "There is no proper research / research approve action to initiate a project after clicking idea generation; the step to click forward to the next move is missing."
 - **Cause:** a new idea offered only **Shortlist** and **Discard**. **Approve**, which makes the project and starts research, appeared only after Shortlist, and nothing said so. Generated ideas also needed a page reload to appear.
 - **Fix (Idea Generator):**

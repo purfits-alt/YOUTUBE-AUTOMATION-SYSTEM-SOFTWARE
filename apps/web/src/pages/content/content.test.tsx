@@ -242,6 +242,53 @@ describe("Refused script and unbacked promise (owner request 2026-12-07)", () =>
     expect(await screen.findByText(/You changed the title, promise or research/)).toBeInTheDocument();
   });
 
+  it("shows an automatic change with the old wording, and Undo puts it back (owner request 2026-12-08)", async () => {
+    const old = {
+      working_title: "Whisper model sizes compared",
+      thumbnail_text: "WHICH IS FASTEST?",
+      promise_statement: "Speed and accuracy of every Whisper model size, tested.",
+    };
+    content.project = {
+      ...content.project,
+      state: "RESEARCH_REVIEW",
+      allowed_commands: ["approve-research", "request-research-changes", "pause", "cancel"],
+      checks: [],
+      working_title: SUGGESTION.working_title,
+      packaging_promise: {
+        title_idea: SUGGESTION.working_title,
+        thumbnail_text_idea: SUGGESTION.thumbnail_text,
+        promise_statement: SUGGESTION.promise_statement,
+        auto_changes: 1,
+        auto_changed: {
+          from: old,
+          to: {
+            working_title: SUGGESTION.working_title,
+            thumbnail_text: SUGGESTION.thumbnail_text,
+            promise_statement: SUGGESTION.promise_statement,
+          },
+          stage: "research",
+          reason: "the research has no facts for: speed per model size.",
+          write_note: SUGGESTION.write_note,
+          at: "2026-12-08T03:00:00Z",
+        },
+      },
+    };
+    renderAt("/projects/p-101/script");
+    const box = await screen.findByTestId("auto-changed");
+    expect(box).toHaveTextContent("Title and promise changed automatically");
+    expect(box).toHaveTextContent("speed per model size");
+    expect(box).toHaveTextContent(old.working_title);
+    expect(box).toHaveTextContent(SUGGESTION.working_title);
+    fireEvent.click(within(box).getByTestId("auto-undo"));
+    await waitFor(() => expect(content.project.working_title).toBe(old.working_title));
+    expect(content.project.packaging_promise).toEqual({
+      title_idea: old.working_title,
+      thumbnail_text_idea: old.thumbnail_text,
+      promise_statement: old.promise_statement,
+    });
+    await waitFor(() => expect(screen.queryByTestId("auto-changed")).not.toBeInTheDocument());
+  });
+
   it("warns at research review when the research does not back the promise", async () => {
     const promise = content.project.packaging_promise as Record<string, string>;
     content.project = {

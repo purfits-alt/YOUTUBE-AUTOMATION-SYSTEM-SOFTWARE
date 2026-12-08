@@ -811,6 +811,7 @@ def test_research_checks_the_promise_and_a_refused_script_suggests_one_it_backs(
 
     model.replies["A09_RESEARCH"] = a09
     model.replies["A10_FACT_CHECKING"] = a10_reply({})
+    checked_title = project.working_title
     with fetcher(["Budget", "Budget plan"]) as f:
         brief = pipe.run_research(db, gw, f, project.id, now=NOW).brief
     assert "(A09_RESEARCH v1.2)" in model.systems("A09_RESEARCH")[0]
@@ -818,8 +819,9 @@ def test_research_checks_the_promise_and_a_refused_script_suggests_one_it_backs(
         "backed": False,
         "unsupported": ["the 9,000 rupees figure"],  # the instruction-like line is dropped
         "suggestion": SUGGESTION,
+        "applied": True,  # since 2026-12-08 the suggestion is used by itself (Undo in Script Studio)
         "checked": {
-            "working_title": project.working_title,
+            "working_title": checked_title,
             "thumbnail_text": PROMISE["thumbnail_text_idea"],
             "promise_statement": PROMISE["promise_statement"],
         },
@@ -828,7 +830,7 @@ def test_research_checks_the_promise_and_a_refused_script_suggests_one_it_backs(
     assert (
         ready is not None
         and ready.severity == "WARNING"
-        and "does not back part of your promise" in ready.body
+        and "were changed to what the research backs" in ready.body
     )
 
     engine.transition(db, MACHINES["video_project"], project.id, "approve_research", actor=owner(env),
@@ -875,3 +877,128 @@ def test_research_checks_the_promise_and_a_refused_script_suggests_one_it_backs(
     db.commit()
     refused = script_refusal(db, project)
     assert refused is not None and refused.changed is True
+
+
+def test_research_and_script_switch_to_a_backed_promise_by_themselves(
+    db: Session, env: Env, gw: Gateway, model: ScriptedModel
+) -> None:
+    """Owner request 2026-12-08: when research or the script cannot keep the promise, change the
+    title, thumbnail text and promise automatically to wording the research backs (Undo kept)."""
+    from tubeforge.api.v1.projects import script_refusal
+    from tubeforge.db.models import AuditLog
+
+    project = approved_project(db, env)
+    old_title = project.working_title
+
+    def a09(req: TextRequest, ids: list[str]) -> dict[str, Any]:
+        return {
+            **a09_reply(req, ids),
+            "promise_check": {
+                "backed": False,
+                "unsupported": ["the 9,000 rupees figure"],
+                "suggestion": SUGGESTION,
+            },
+        }
+
+    model.replies["A09_RESEARCH"] = a09
+    model.replies["A10_FACT_CHECKING"] = a10_reply({})
+    with fetcher(["Budget", "Budget plan"]) as f:
+        brief = pipe.run_research(db, gw, f, project.id, now=NOW).brief
+    db.refresh(project)
+    assert project.working_title == SUGGESTION["working_title"] and project.version == 2
+    changed = project.packaging_promise["auto_changed"]
+    assert changed["from"] == {
+        "working_title": old_title,
+        "thumbnail_text": PROMISE["thumbnail_text_idea"],
+        "promise_statement": PROMISE["promise_statement"],
+    }
+    assert changed["stage"] == "research" and "9,000 rupees" in changed["reason"]
+    assert project.packaging_promise["promise_statement"] == SUGGESTION["promise_statement"]
+    assert brief.content["promise_check"]["applied"] is True
+    titles = set(db.scalars(select(Notification.title)))
+    assert "Title and promise changed to match the research" in titles
+    ready = db.scalar(select(Notification).where(Notification.event_type == "research.ready"))
+    assert ready is not None and "were changed to what the research backs" in ready.body
+    audit = db.scalar(select(AuditLog).where(AuditLog.action == "project.packaging_auto_changed"))
+    assert audit is not None and audit.details["from_title"] == old_title
+
+    engine.transition(db, MACHINES["video_project"], project.id, "approve_research", actor=owner(env),
+                      payload={"claims": pipe.brief_facts(brief)})  # fmt: skip
+    brief.status = "APPROVED"
+    db.commit()
+
+    # The writer refuses once with its own suggestion: switched again, then written with its note.
+    second = {
+        **SUGGESTION,
+        "working_title": "Budgets for students, plainly",
+        "write_note": "Skip any amounts.",
+    }
+    answers: list[dict[str, Any]] = [
+        {"refusal": {"code": "INSUFFICIENT_EVIDENCE", "reason": "No figure.", "suggestion": second}},
+        fx.long_script(),
+    ]
+    model.replies["A11_SCRIPTWRITING"] = lambda _r, _ids: answers.pop(0)
+    result = pipe.run_script(db, gw, project.id, now=NOW)
+    db.refresh(project)
+    assert result.version.version == 1 and project.state == "SCRIPT_REVIEW"
+    assert project.working_title == "Budgets for students, plainly"
+    assert project.packaging_promise["auto_changes"] == 2
+    assert project.packaging_promise["auto_changed"]["stage"] == "script"
+    users = model.users("A11_SCRIPTWRITING")
+    assert "Budgets for students, plainly" in users[1] and "Skip any amounts." in users[1]
+
+    # Two automatic changes per project: a third refusal is left to the owner (red box, suggestion).
+    project.state = "SCRIPTING"
+    db.commit()
+    third = {**SUGGESTION, "working_title": "Yet another title here"}
+    model.replies["A11_SCRIPTWRITING"] = lambda _r, _ids: {
+        "refusal": {"code": "INSUFFICIENT_EVIDENCE", "reason": "Still no figure.", "suggestion": third}
+    }
+    with pytest.raises(PipelineError, match="Still no figure"):
+        pipe.run_script(db, gw, project.id, instruction="Try once more.", now=NOW)
+    db.commit()
+    db.refresh(project)
+    assert project.working_title == "Budgets for students, plainly"
+    refused = script_refusal(db, project)
+    assert refused is not None and refused.suggestion is not None
+    assert refused.suggestion.working_title == "Yet another title here"
+
+
+def test_research_searches_again_with_the_topic_key_words_when_too_few_articles(
+    db: Session, env: Env, gw: Gateway, model: ScriptedModel
+) -> None:
+    """Owner request 2026-12-08: the long searches found one article; the topic's single key words
+    ("budget", the pillar …) find the rest, and the brief is written."""
+    project = approved_project(db, env)
+    searched: list[str] = []
+
+    def handler(req: httpx.Request) -> httpx.Response:
+        if req.url.path == "/w/rest.php/v1/search/page":
+            q = req.url.params["q"]
+            searched.append(q)
+            pages = (
+                ["Budget"]
+                if q.lower() in ("budget", "student")
+                else ["Personal budget"]
+                if len(searched) == 1
+                else []
+            )
+            return httpx.Response(200, json={"pages": [{"title": t} for t in pages]})
+        if req.url.path == "/w/api.php":
+            title = req.url.params["titles"]
+            return httpx.Response(
+                200, json={"query": {"pages": [{"title": title, "extract": (FACT + " ") * 4}]}}
+            )
+        return httpx.Response(404)
+
+    dns = resolver({"en.wikipedia.org": ["185.15.59.224"]})
+    model.replies["A09_RESEARCH"] = a09_reply
+    model.replies["A10_FACT_CHECKING"] = a10_reply({})
+    with ResearchFetcher(transport=httpx.MockTransport(handler), resolver=dns, contact="") as f:
+        brief = pipe.run_research(db, gw, f, project.id, now=NOW).brief
+    assert len(brief.content["documents"]) == 2
+    first = searched.index("Where my 9,000 rupees went") + 1  # the last search of the first round
+    again = searched[first:]
+    assert "budget" in again and len({q.lower() for q in again}) == len(again)  # each word once
+    db.refresh(project)
+    assert project.state == "RESEARCH_REVIEW"
