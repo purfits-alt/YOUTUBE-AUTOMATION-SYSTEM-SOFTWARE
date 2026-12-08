@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { Dialog } from "../../components/Dialog";
 import { ProblemDisplay } from "../../components/ProblemDisplay";
@@ -36,10 +36,12 @@ export function GenerateDialog({
   channelId,
   open,
   onClose,
+  onQueued,
 }: {
   channelId: string;
   open: boolean;
   onClose: () => void;
+  onQueued?: () => void;
 }) {
   const toast = useToast();
   const [count, setCount] = useState(10);
@@ -56,6 +58,7 @@ export function GenerateDialog({
         }),
       );
       toast(t("ideasPage.generateQueued"));
+      onQueued?.();
       onClose();
     } catch (e) {
       toast(problemText(e), "danger");
@@ -246,24 +249,52 @@ function NewIdeaDialog({
   );
 }
 
+const NEXT: Record<string, true> = {
+  SUGGESTED: true,
+  SHORTLISTED: true,
+  SCHEDULED: true,
+  APPROVED: true,
+  IN_PRODUCTION: true,
+};
+
+/** The four steps from an idea to an approved script, always visible on the page. */
+function Steps() {
+  return (
+    <section
+      aria-label={t("ideasPage.steps.title")}
+      data-testid="idea-steps"
+      className="rounded-xl border border-line bg-surface p-4 text-sm"
+    >
+      <p className="font-semibold">{t("ideasPage.steps.title")}</p>
+      <ol className="mt-1 list-decimal space-y-0.5 pl-5">
+        {(["1", "2", "3", "4"] as const).map((n) => (
+          <li key={n}>{t(`ideasPage.steps.${n}`)}</li>
+        ))}
+      </ol>
+    </section>
+  );
+}
+
 function IdeaCard({ idea, onChanged }: { idea: IdeaOut; onChanged: () => void }) {
   const toast = useToast();
   const navigate = useNavigate();
   const [date, setDate] = useState(idea.calendar_date ?? "");
   const [reason, setReason] = useState("");
   const [asking, setAsking] = useState(false);
+  const send = (cmd: "shortlist" | "schedule" | "approve" | "discard") =>
+    call(() =>
+      api.POST("/api/v1/ideas/{idea_id}/commands/{cmd}", {
+        params: { path: { idea_id: idea.id, cmd } },
+        headers: { "Idempotency-Key": idempotencyKey() },
+        body: {
+          date: cmd === "schedule" ? date || null : null,
+          override_reason: cmd === "approve" && reason.trim() ? reason.trim() : null,
+        },
+      }),
+    );
   const command = async (cmd: "shortlist" | "schedule" | "approve" | "discard") => {
     try {
-      const out = await call(() =>
-        api.POST("/api/v1/ideas/{idea_id}/commands/{cmd}", {
-          params: { path: { idea_id: idea.id, cmd } },
-          headers: { "Idempotency-Key": idempotencyKey() },
-          body: {
-            date: cmd === "schedule" ? date || null : null,
-            override_reason: cmd === "approve" && reason.trim() ? reason.trim() : null,
-          },
-        }),
-      );
+      const out = await send(cmd);
       toast(t(`ideasPage.done.${cmd}`));
       setAsking(false);
       onChanged();
@@ -277,7 +308,28 @@ function IdeaCard({ idea, onChanged }: { idea: IdeaOut; onChanged: () => void })
     thumbnail_text_idea?: string;
     promise_statement?: string;
   } | null;
+  /** Owner report 2026-12-08: a new idea had no way forward but Shortlist. One press now shortlists
+   * and approves it (both owner steps of the idea, with their checks), which creates the project and
+   * starts research; a possible repeat still asks for the owner's reason first. */
+  const start = async () => {
+    try {
+      await send("shortlist");
+      if (idea.duplicate) {
+        onChanged();
+        setAsking(true);
+        return;
+      }
+      const out = await send("approve");
+      toast(t("ideasPage.done.start"));
+      onChanged();
+      if (out.project_id) void navigate(`/projects/${out.project_id}/script`);
+    } catch (e) {
+      toast(problemText(e), "danger");
+      onChanged();
+    }
+  };
   const approvable = idea.state === "SHORTLISTED" || idea.state === "SCHEDULED";
+  const nextKey = idea.state in NEXT ? idea.state : null;
   return (
     <li data-testid={`idea-${idea.id}`}>
       <Card title={idea.title}>
@@ -314,6 +366,14 @@ function IdeaCard({ idea, onChanged }: { idea: IdeaOut; onChanged: () => void })
         <div className="mt-3 flex flex-wrap items-center gap-2">
           {idea.state === "SUGGESTED" && (
             <>
+              <Button
+                variant="primary"
+                data-testid="idea-start"
+                title={t("ideasPage.startHint")}
+                onClick={() => void start()}
+              >
+                {t("ideasPage.start")}
+              </Button>
               <Button onClick={() => void command("shortlist")}>{t("ideasPage.shortlist")}</Button>
               <Button variant="ghost" onClick={() => void command("discard")}>
                 {t("ideasPage.discard")}
@@ -350,11 +410,19 @@ function IdeaCard({ idea, onChanged }: { idea: IdeaOut; onChanged: () => void })
               )
             ))}
           {idea.project_id && (
-            <Link className="text-sm text-accent underline" to={`/projects/${idea.project_id}/script`}>
+            <Link
+              className="tf-btn-3d tf-btn-accent rounded-lg bg-accent px-3.5 py-2 text-sm font-semibold text-accent-fg"
+              to={`/projects/${idea.project_id}/script`}
+            >
               {t("ideasPage.openProject")}
             </Link>
           )}
         </div>
+        {nextKey && (
+          <p className="mt-2 text-sm text-muted" data-testid="idea-next">
+            {t(`ideasPage.next.${nextKey}`)}
+          </p>
+        )}
         {asking && (
           <div className="mt-3 space-y-2" data-testid="override">
             <label htmlFor={`reason-${idea.id}`} className="block text-sm font-medium">
@@ -397,9 +465,17 @@ export function IdeasPage() {
   const [filter, setFilter] = useState<Filter>("ALL");
   const [generating, setGenerating] = useState(false);
   const [adding, setAdding] = useState(false);
+  const [waiting, setWaiting] = useState(false);
+  useEffect(() => {
+    if (!waiting) return;
+    const stop = setTimeout(() => setWaiting(false), 3 * 60_000);
+    return () => clearTimeout(stop);
+  }, [waiting]);
   const ideas = useQuery({
     queryKey: ["ideas", channelId, filter],
     enabled: channelId.length > 0,
+    // After Generate ideas the list refreshes by itself for 3 minutes (the ideas are written in the background).
+    refetchInterval: waiting ? 5000 : false,
     queryFn: () =>
       call(() =>
         api.GET("/api/v1/channels/{channel_id}/ideas", {
@@ -433,6 +509,12 @@ export function IdeasPage() {
         </div>
       </PageTitle>
       {name && <p className="text-sm text-muted">{t("ideasPage.forChannel", { name })}</p>}
+      <Steps />
+      {waiting && (
+        <p role="status" className="text-sm text-muted" data-testid="ideas-waiting">
+          {t("ideasPage.waiting")}
+        </p>
+      )}
       {pillars.data && !hasBlueprint && <NoBlueprintHint />}
       <div className="flex flex-wrap gap-1" role="group" aria-label={t("ideasPage.filter")}>
         {FILTERS.map((f) => (
@@ -465,7 +547,12 @@ export function IdeasPage() {
         </ul>
       )}
       {generating && (
-        <GenerateDialog channelId={channelId} open={generating} onClose={() => setGenerating(false)} />
+        <GenerateDialog
+          channelId={channelId}
+          open={generating}
+          onClose={() => setGenerating(false)}
+          onQueued={() => setWaiting(true)}
+        />
       )}
       {adding && (
         <NewIdeaDialog

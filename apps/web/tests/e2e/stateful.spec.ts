@@ -18,7 +18,7 @@ test("Ideas → calendar on the real API: add an idea, shortlist and schedule it
   await dialog.getByLabel(/Angle/).fill("My own month of testing free AI tools.");
   await dialog.getByRole("button", { name: "Add idea" }).click();
   const card = page.locator("li", { hasText: title }).first();
-  await card.getByRole("button", { name: "Shortlist" }).click();
+  await card.getByRole("button", { name: "Shortlist (decide later)" }).click();
   const today = new Date().toISOString().slice(0, 10);
   await card.getByLabel("Date").fill(today);
   await card.getByRole("button", { name: "Schedule" }).click();

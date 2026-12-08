@@ -19,20 +19,42 @@ describe("Idea Generator (real API)", () => {
     const first = await screen.findByTestId("idea-i-1");
     expect(within(first).getByTestId("promise")).toHaveTextContent("5 APPS, 1 WINNER");
     expect(first).toHaveTextContent("Your part: Which app did you keep");
-    fireEvent.click(within(first).getByRole("button", { name: "Shortlist" }));
+    fireEvent.click(within(first).getByRole("button", { name: "Shortlist (decide later)" }));
     expect(await screen.findByText("Shortlisted.")).toBeInTheDocument();
     await waitFor(() => expect(content.ideas[0]?.state).toBe("SHORTLISTED"));
 
     // The near-duplicate asks for a written reason before approval.
     const dup = screen.getByTestId("idea-i-2");
     expect(dup).toHaveTextContent("Same as “My student budget for 2026, explained” (91% alike)");
-    fireEvent.click(within(dup).getByRole("button", { name: "Approve" }));
+    fireEvent.click(within(dup).getByRole("button", { name: "Approve and start research" }));
     const reason = within(dup).getByLabelText(/Why make it anyway/);
     const anyway = within(dup).getByRole("button", { name: "Approve with this reason" });
     expect(anyway).toBeDisabled();
     fireEvent.change(reason, { target: { value: "A yearly update with this year's real numbers." } });
     fireEvent.click(anyway);
     await waitFor(() => expect(router.state.location.pathname).toBe("/projects/p-101/script"));
+  });
+
+  it("starts a new idea in one press: the project is made and research starts (owner report 2026-12-08)", async () => {
+    const router = renderAt("/channels/ch-1/ideas");
+    expect(await screen.findByTestId("idea-steps")).toHaveTextContent("press Start this video");
+    const first = await screen.findByTestId("idea-i-1");
+    expect(within(first).getByTestId("idea-next")).toHaveTextContent("Next: press Start this video");
+    fireEvent.click(within(first).getByTestId("idea-start"));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/projects/p-101/script"));
+    expect(content.ideas.find((i) => i.id === "i-1")).toMatchObject({
+      state: "IN_PRODUCTION",
+      project_id: "p-101",
+    });
+  });
+
+  it("asks for a reason first when the new idea repeats an older one", async () => {
+    content.ideas = content.ideas.map((i) => (i.id === "i-2" ? { ...i, state: "SUGGESTED" } : i));
+    renderAt("/channels/ch-1/ideas");
+    const dup = await screen.findByTestId("idea-i-2");
+    fireEvent.click(within(dup).getByTestId("idea-start"));
+    expect(await within(dup).findByLabelText(/Why make it anyway/)).toBeInTheDocument();
+    expect(content.ideas.find((i) => i.id === "i-2")?.state).toBe("SHORTLISTED");
   });
 
   it("adds an owner idea (forbidden promises refused) and queues generation", async () => {
@@ -52,6 +74,7 @@ describe("Idea Generator (real API)", () => {
     const gen = await screen.findByTestId("generate-dialog");
     fireEvent.click(within(gen).getByRole("button", { name: "Generate ideas" }));
     await waitFor(() => expect(content.generated).toBe(1));
+    expect(await screen.findByTestId("ideas-waiting")).toBeInTheDocument();
   });
 });
 
