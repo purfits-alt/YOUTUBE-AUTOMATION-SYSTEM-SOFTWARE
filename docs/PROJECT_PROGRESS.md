@@ -1071,6 +1071,8 @@ Both are done (see below). Decision: an existing channel takes a blueprint by **
 - **Not changed:** the integrity rule. The script still never invents facts the research did not verify.
 - **Tests:** Python integration (redo-research from both states, extra words to the job, audited; refused while researching); orchestrator table covers the new edge. Vitest (title/promise form with validation; Research again sends the words). Introduces no paid dependency ✔.
 
+**Fix (CI on Windows, 2026-12-08):** after #62 merged, the Windows job on main failed once: `test_old_notifications_can_be_deleted` got two notifications in the wrong order. Cause: ids made in the same millisecond (Windows' clock moves about every 15 ms) had a random order. `uuid7()` now uses the RFC 9562 counter: within one process ids strictly increase, even in the same millisecond or if the clock goes back. Test: `test_uuid7_strictly_increases_in_the_same_millisecond_and_when_the_clock_goes_back` (fails with the old code). Introduces no paid dependency ✔.
+
 **Owner (2026-12-07):** the Whisper video was refused four times: "The brief lacks empirical benchmarks comparing execution speed and word error rate across Whisper model sizes." Then: "build both; on changing the title, give suggestion text at their boxes: working title, thumbnail text, what the viewer will get, Write again box."
 - **Cause:** same as the food-swaps video. Research reads Wikipedia, which has no speed or error-rate tests per model size, and the writer may not invent them. The owner only found out at script writing, and Write again with the same title, promise and research gets the same answer.
 - **Built:**

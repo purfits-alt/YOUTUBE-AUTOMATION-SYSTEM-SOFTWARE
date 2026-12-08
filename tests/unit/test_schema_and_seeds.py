@@ -8,6 +8,8 @@ import uuid
 from pathlib import Path
 from types import ModuleType
 
+import pytest
+
 from tools import gen_schema_sql
 from tubeforge.auth.permissions import PERMISSIONS, ROLE_PERMISSIONS
 from tubeforge.db.ids import uuid7
@@ -69,6 +71,19 @@ def test_uuid7_layout_and_ordering() -> None:
     assert all(i.version == 7 and i.variant == uuid.RFC_4122 for i in ids)
     assert len(set(ids)) == 50
     assert [i.int >> 80 for i in ids] == sorted(i.int >> 80 for i in ids)
+
+
+def test_uuid7_strictly_increases_in_the_same_millisecond_and_when_the_clock_goes_back(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """CI on Windows (coarse clock): rows made one after the other came back in a random order."""
+    from tubeforge.db import ids as ids_module
+
+    clock = iter([5_000_000_000_000_000] * 5000 + [4_000_000_000_000_000] * 3)  # stuck, then back
+    monkeypatch.setattr(ids_module.time, "time_ns", lambda: next(clock))
+    made = [uuid7() for _ in range(5003)]
+    assert made == sorted(made) and len(set(made)) == len(made)  # > 4096 in one ms: the ms moves on
+    assert all(i.version == 7 and i.variant == uuid.RFC_4122 for i in made)
 
 
 def test_commas_inside_string_defaults_are_kept_together() -> None:
