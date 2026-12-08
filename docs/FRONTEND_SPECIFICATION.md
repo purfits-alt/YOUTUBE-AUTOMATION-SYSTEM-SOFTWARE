@@ -264,6 +264,13 @@ The router reads `/auth/me` permissions. Pages the user can't view show a 403 pa
 - **Generate** is a queued job.
 - **Channels without a blueprint** see a hint linking to Discovery › Build. Ideas there use one general pillar.
 
+**Clear next step (owner report 2026-12-08):** a new idea used to offer only Shortlist and Discard, so there was no visible way to start research.
+- A **"How an idea becomes a video"** box lists the four steps: generate, Start this video, approve the research in Script Studio, review the script.
+- A suggested idea has a primary **Start this video** button. It sends the idea's two owner commands, `shortlist` then `approve`, with all their checks. That creates the project, queues research and opens Script Studio. A possible repeat stops after Shortlist and asks for the reason first.
+- The other buttons read **Shortlist (decide later)** and **Approve and start research**.
+- Every card shows its **Next:** line, and **Open the project** is a button.
+- After **Generate ideas**, the list refreshes every 5 s for 3 minutes, with a "Writing your ideas…" line.
+
 ## 10. Content Calendar
 
 | Item | Specification |
