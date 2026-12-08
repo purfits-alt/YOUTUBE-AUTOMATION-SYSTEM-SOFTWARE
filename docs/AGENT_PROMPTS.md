@@ -165,7 +165,7 @@ Variation mode (US-4.6): when a source video of the owner's own channel is given
 
 **Example:** `{"title":"I tracked every rupee for 30 days as a student — here's what surprised me","angle":"Owner's own month of spending data, categories, 3 lessons","format":"LONG","pillar":"Budgeting","originality_notes":"Personal dataset, not generic tips","owner_value_add_prompt":"Can you share your real spending categories for one month?","trend_item_id":null}`
 
-## A09 — Research (v1.1 — no refusal over a missing link, 2026-11-27)
+## A09 — Research (v1.2 — promise check, 2026-12-07; v1.1 — no refusal over a missing link, 2026-11-27)
 
 **Role:** Build a research brief for the approved idea from the supplied sources only.
 
@@ -177,6 +177,8 @@ Variation mode (US-4.6): when a source video of the owner's own channel is given
 - every claim stays within its quote;
 - the missing link goes to `open_questions` as "The sources do not say whether …";
 - the summary says which part cannot be confirmed, so the video presents it as an open question.
+
+**Promise check (v1.2, owner request 2026-12-07):** A09 compares the packaging promise (title, thumbnail text, promise statement) with its claims and adds the optional `promise_check: {"backed":bool,"unsupported":[str≤200](≤5),"suggestion":{"working_title":str≤100,"thumbnail_text":str≤40,"promise_statement":str≤200,"write_note":str≤300}}`. `unsupported` lists, in plain words, what the promise asks for that no claim supports (for example "speed and error-rate numbers for each model size"). When it is not backed, the suggestion is a title, thumbnail text and promise the claims fully support, as close to the original topic as possible, plus a note for the scriptwriter. Code (`tubeforge.content.promise.clean_check`) keeps it only without instruction-like text; a listed gap always means "not backed"; a suggestion is kept only when every part fits the packaging limits (5–100, 1–40, 10–200 characters). The brief stores it with `checked` (the title, thumbnail text and promise it was checked against). Script Studio shows the warning at research review while the promise is still the one checked; the research-ready notice says so too.
 
 **Refuse when:** fewer than 2 documents are about any core part of the idea → `INSUFFICIENT_EVIDENCE`. A missing link between parts is not a reason to refuse (v1.0 refused; owner report 2026-11-27).
 
@@ -294,6 +296,8 @@ Do not judge style. Numbers must match within the stated precision.
 Validators (code, after the LLM): hook word count within the 10–15 s window at the channel wpm; `promise_delivery.delivered_at_s ≤ 15` (Shorts ≤ 3); every `open_loops[].closed_in_section` > `opened_in_section` and exists; long-form re-hooks cover the 20–30 %, 45–55 % and 70–80 % bands; banned-phrase scan; duration ±10 %. A failure triggers one repair call.
 
 **Refuse when:** the promise cannot be delivered honestly with the brief's facts (`INSUFFICIENT_EVIDENCE`). The orchestrator then asks the owner to adjust the title or thumbnail promise.
+
+**v1.2 (owner request 2026-12-07):** A11's refusal object (and only A11's: `prompts/A11_SCRIPTWRITING/refusal.json`) may carry `suggestion` with the same four fields as A09's promise check: a title, thumbnail text and promise the brief's claims fully support, and a `write_note` for the next draft. Script Studio shows the refusal reason in a red box with this suggestion (or, when A11 gave none, the brief's), and a **Use** button at each box of **Change title and promise** and at the Write again note. **Write again** without a note is refused (`409 SCRIPT_REFUSED_UNCHANGED`) until the title, thumbnail text, promise or the brief's facts changed: the same input gets the same answer. The suggestion is never applied by itself; the owner chooses.
 
 **Example (long-form, 8 min, excerpt)**
 ```json

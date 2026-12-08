@@ -4777,6 +4777,20 @@ export interface components {
             /** Title Idea */
             title_idea: string;
         };
+        /**
+         * PackagingSuggestionOut
+         * @description Wording the research backs, for the owner to use or ignore (A09/A11 v1.2).
+         */
+        PackagingSuggestionOut: {
+            /** Promise Statement */
+            promise_statement: string;
+            /** Thumbnail Text */
+            thumbnail_text: string;
+            /** Working Title */
+            working_title: string;
+            /** Write Note */
+            write_note: string;
+        };
         /** Page[AgentRunOut] */
         Page_AgentRunOut_: {
             /** Items */
@@ -5124,6 +5138,8 @@ export interface components {
             };
             /** Resume To State */
             resume_to_state: string | null;
+            /** @description In script writing: the writer refused the last draft, why, and a suggestion. */
+            script_refusal?: components["schemas"]["ScriptRefusalOut"] | null;
             /** State */
             state: string;
             /** Target Duration S */
@@ -5767,6 +5783,25 @@ export interface components {
             };
             /** Template Id */
             template_id: string;
+        };
+        /**
+         * ScriptRefusalOut
+         * @description The writer's last draft was refused (owner request 2026-12-07).
+         */
+        ScriptRefusalOut: {
+            /**
+             * At
+             * Format: date-time
+             */
+            at: string;
+            /**
+             * Changed
+             * @description The title, thumbnail text or promise changed, or the research was redone, since the refusal.
+             */
+            changed: boolean;
+            /** Reason */
+            reason: string;
+            suggestion?: components["schemas"]["PackagingSuggestionOut"] | null;
         };
         /** ScriptVersionIn */
         ScriptVersionIn: {

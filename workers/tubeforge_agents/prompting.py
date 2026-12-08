@@ -33,7 +33,7 @@ Hard rules:
 Context: channel="{{ channel_name }}", language={{ language }}, format={{ format }}, today={{ date_utc }}.
 """  # noqa: E501 - verbatim from AGENT_PROMPTS §1
 
-REFUSAL = {
+REFUSAL: dict[str, Any] = {
     "type": "object",
     "required": ["refusal"],
     "additionalProperties": False,
@@ -76,7 +76,22 @@ def prompt_source(agent_code: str, version: str) -> str:
 def output_schema(agent_code: str) -> dict[str, Any]:
     """The agent's output schema; every schema also accepts the refusal object (AGENT_PROMPTS §1)."""
     schema: dict[str, Any] = json.loads((PROMPTS / agent_code / "schema.json").read_text(encoding="utf-8"))
-    return {"oneOf": [schema, REFUSAL]}
+    return {"oneOf": [schema, refusal_schema(agent_code)]}
+
+
+@cache
+def refusal_schema(agent_code: str) -> dict[str, Any]:
+    """The refusal object; ``prompts/<code>/refusal.json`` adds optional fields for one agent (A11's
+    packaging ``suggestion``, owner request 2026-12-07)."""
+    extra = PROMPTS / agent_code / "refusal.json"
+    if not extra.exists():
+        return REFUSAL
+    fields: dict[str, Any] = json.loads(extra.read_text(encoding="utf-8"))
+    inner = REFUSAL["properties"]["refusal"]
+    return {
+        **REFUSAL,
+        "properties": {"refusal": {**inner, "properties": {**inner["properties"], **fields}}},
+    }
 
 
 def render_system(

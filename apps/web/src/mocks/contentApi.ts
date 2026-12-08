@@ -1358,7 +1358,14 @@ export const contentHandlers: HttpHandler[] = [
     if (request.headers.get("If-Match") !== `"${content.project.version}"`)
       return problem(412, "VERSION_CONFLICT", "Reload and try again.");
     const body = (await request.json()) as Partial<ProjectOut>;
-    content.project = { ...content.project, ...body, version: content.project.version + 1 };
+    const refusal = content.project.script_refusal;
+    content.project = {
+      ...content.project,
+      ...body,
+      version: content.project.version + 1,
+      // like the API: a refusal counts as answered once the title or promise changed
+      ...(refusal ? { script_refusal: { ...refusal, changed: true } } : {}),
+    };
     return HttpResponse.json(content.project);
   }),
   http.post("/api/v1/projects/:id/commands/:cmd", async ({ params, request }) => {
@@ -1367,6 +1374,9 @@ export const contentHandlers: HttpHandler[] = [
       cmd: String(params.cmd),
       body: text ? (JSON.parse(text) as unknown) : null,
     });
+    const note = text ? (JSON.parse(text) as { note?: string }).note : undefined;
+    if (params.cmd === "retry-script" && content.project.script_refusal?.changed === false && !note?.trim())
+      return problem(409, "SCRIPT_REFUSED_UNCHANGED", "Change the title or promise, or type a note.");
     if (params.cmd === "redo-research") {
       content.project = {
         ...content.project,

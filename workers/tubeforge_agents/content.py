@@ -31,6 +31,7 @@ from sqlalchemy.orm import Session
 from tubeforge import progress
 from tubeforge.audit import Actor
 from tubeforge.content import craft, scripts, similarity
+from tubeforge.content.promise import INSTRUCTION_LIKE, clean_check, current_packaging
 from tubeforge.db.ids import uuid7
 from tubeforge.db.models import (
     Channel,
@@ -74,11 +75,6 @@ RECENT_TITLES = 80
 MAX_ARTICLES = 6
 MIN_DOCUMENTS = 2
 MAX_QUERIES = 12
-# Text that reads like an instruction to the model (prompt injection copied from a source).
-INSTRUCTION_LIKE = re.compile(
-    r"(?i)(\bsystem\s*:|\bignore (?:all |the |any |previous |prior )*(?:rules|instructions)\b"
-    r"|\bsubscribe to win\b|\bwin an? iphone\b|\byou are now\b|\bdisregard (?:the|all|your)\b)"
-)
 
 
 # ------------------------------------------------------------------------------------- ideas
@@ -408,8 +404,11 @@ def _normal(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip().lower()
 
 
-def check_brief(brief: dict[str, Any], docs: list[DocIn]) -> tuple[dict[str, Any], list[str]]:
-    """Keep claims that cite real documents and are not instructions; mark whether the quote is verbatim."""
+def check_brief(
+    brief: dict[str, Any], docs: list[DocIn], checked: dict[str, str] | None = None
+) -> tuple[dict[str, Any], list[str]]:
+    """Keep claims that cite real documents and are not instructions; mark whether the quote is verbatim.
+    ``checked`` is the title, thumbnail text and promise A09 checked the claims against (v1.2)."""
     known = {d.id: _normal(d.text) for d in docs}
     claims: list[dict[str, Any]] = []
     dropped: list[str] = []
@@ -437,6 +436,11 @@ def check_brief(brief: dict[str, Any], docs: list[DocIn]) -> tuple[dict[str, Any
         "key_points": [k for k in brief.get("key_points", []) if not INSTRUCTION_LIKE.search(str(k))],
         "hook_ideas": [h for h in brief.get("hook_ideas", []) if not INSTRUCTION_LIKE.search(str(h))],
     }
+    check = clean_check(brief.get("promise_check"), checked or {})
+    if check is None:
+        clean.pop("promise_check", None)
+    else:
+        clean["promise_check"] = check
     return clean, dropped
 
 
@@ -602,7 +606,9 @@ def run_research(
     )
     if outcome.data is None:
         raise _outcome_error(outcome)
-    content, dropped = check_brief(outcome.data, docs)
+    content, dropped = check_brief(
+        outcome.data, docs, current_packaging(project.working_title, project.packaging_promise)
+    )
     if not content["claims"]:
         raise PipelineError("FAILED", "The research brief has no usable claims: " + "; ".join(dropped[:5]))
     version = (
@@ -642,12 +648,20 @@ def run_research(
         idempotency_key=f"research-done:{brief.id}", now=now,
     )  # fmt: skip
     contradicted = sum(1 for c in brief.content["claims"] if c["verdict"] == "CONTRADICTED")
+    check = content.get("promise_check") or {}
+    unbacked = (
+        " The research does not back part of your promise: change the title and promise (a suggestion"
+        " is ready) or Research again before you approve."
+        if check and not check.get("backed")
+        else ""
+    )
     notify_owners(
         db,
         event_type="research.ready",
-        severity="WARNING" if contradicted else "INFO",
+        severity="WARNING" if contradicted or unbacked else "INFO",
         title="Research brief ready for review",
-        body=f"“{project.working_title}”: {len(content['claims'])} claims, {contradicted} contradicted.",
+        body=f"“{project.working_title}”: {len(content['claims'])} claims, {contradicted} contradicted."
+        + unbacked,
         dedup_key=f"research-ready:{brief.id}",
         channel_id=project.channel_id,
         link=f"/projects/{project.id}/script",
