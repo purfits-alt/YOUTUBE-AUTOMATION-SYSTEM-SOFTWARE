@@ -106,6 +106,7 @@ function ProjectPanel({
           {promise.promise_statement}
         </p>
       )}
+      <AutoChanged project={project} />
       {refusal && <RefusalBox refusal={refusal} suggestion={suggestion} onUse={() => setEditing(true)} />}
       {PACKAGING_EDIT_STATES.has(project.state) && (
         <PackagingEditor project={project} suggestion={suggestion} open={editing} setOpen={setEditing} />
@@ -326,6 +327,81 @@ const SUGGESTED = [
   ["thumbnail_text_idea", "thumbnail_text", "thumb"],
   ["promise_statement", "promise_statement", "promise"],
 ] as const;
+
+interface AutoChange {
+  from: { working_title: string; thumbnail_text: string; promise_statement: string };
+  to: { working_title: string; thumbnail_text: string; promise_statement: string };
+  stage: "research" | "script";
+  reason: string;
+}
+
+/** Owner request 2026-12-08: when research or the script could not keep the promise, TubeForge
+ * switches to wording the research backs by itself. Shown here with the old wording and Undo. */
+function AutoChanged({ project }: { project: ProjectOut }) {
+  const toast = useToast();
+  const qc = useQueryClient();
+  const change = (project.packaging_promise as { auto_changed?: AutoChange } | null)?.auto_changed;
+  if (!change || !PACKAGING_EDIT_STATES.has(project.state)) return null;
+  const undo = async () => {
+    try {
+      await call(() =>
+        api.PATCH("/api/v1/projects/{project_id}", {
+          params: { path: { project_id: project.id }, header: { "If-Match": `"${project.version}"` } },
+          body: {
+            working_title: change.from.working_title,
+            packaging_promise: {
+              title_idea: change.from.working_title,
+              thumbnail_text_idea: change.from.thumbnail_text || change.from.working_title.slice(0, 40),
+              promise_statement: change.from.promise_statement,
+            },
+          },
+        }),
+      );
+      toast(t("scriptPage.autoChanged.undone"));
+      await qc.invalidateQueries({ queryKey: ["project", project.id] });
+    } catch (e) {
+      toast(problemText(e), "danger");
+    }
+  };
+  return (
+    <div
+      role="status"
+      data-testid="auto-changed"
+      className="mt-3 space-y-2 rounded-lg border border-warn-text bg-warn-soft p-3 text-sm"
+    >
+      <p className="font-semibold">{t("scriptPage.autoChanged.title")}</p>
+      <p>{t(`scriptPage.autoChanged.${change.stage}`)}</p>
+      <p dir="auto">
+        <span className="font-medium">{t("scriptPage.autoChanged.why")}</span> {change.reason}
+      </p>
+      <table className="w-full text-left">
+        <thead>
+          <tr>
+            <td />
+            <th scope="col">{t("scriptPage.autoChanged.before")}</th>
+            <th scope="col">{t("scriptPage.autoChanged.after")}</th>
+          </tr>
+        </thead>
+        <tbody>
+          {SUGGESTED.map(([, field, key]) => (
+            <tr key={field} className="align-top">
+              <th scope="row" className="pe-2 font-medium">
+                {t(`scriptPage.packaging.${key}`)}
+              </th>
+              <td className="pe-2 text-muted line-through" dir="auto">
+                {change.from[field]}
+              </td>
+              <td dir="auto">{change.to[field]}</td>
+            </tr>
+          ))}
+        </tbody>
+      </table>
+      <Button data-testid="auto-undo" onClick={() => void undo()}>
+        {t("scriptPage.autoChanged.undo")}
+      </Button>
+    </div>
+  );
+}
 
 /** Owner request 2026-12-07: a refused script shows why, in red, with the change the research backs. */
 function RefusalBox({

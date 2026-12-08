@@ -812,6 +812,7 @@ The onboarding **setup kit** (step 2) shows the picked logo, banner and watermar
 - **Research review:** when the brief's `promise_check` says the research does not back the promise (and the title and promise are still the ones checked), the brief card shows a yellow box: what has no fact behind it, the suggested title, thumbnail text and promise, and **Use the suggested title and promise** (opens Change title and promise).
 - **Refused script:** in Script writing, a red box (`role="alert"`) shows the writer's reason, whether something changed since, and the suggestion, with **Change title and promise to the suggestion**.
 - **Suggestions at their boxes:** in Change title and promise, each box (Working title, Thumbnail text, What the viewer will get) has "Suggestion: …" and a **Use** button under it, plus **Use all suggestions**. The Write again box shows "Suggested note: …" with **Use this note** (a general note when there is no suggestion).
+- **Automatic change (owner request 2026-12-08):** when research or the writer switched the title, thumbnail text and promise by itself, a box shows why, a before/now table for the three boxes, and **Undo: put the old title and promise back** (a PATCH with the old wording).
 - **No repeat press:** after a refusal, **Write again** stays disabled until a note is typed or the title, promise or research changed, with the reason under the box.
 
 ## 34. Test plan for the frontend (Phase 2 onward)

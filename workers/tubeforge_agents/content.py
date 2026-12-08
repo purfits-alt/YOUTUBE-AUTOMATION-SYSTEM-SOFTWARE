@@ -29,9 +29,14 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from tubeforge import progress
-from tubeforge.audit import Actor
+from tubeforge.audit import Actor, record
 from tubeforge.content import craft, scripts, similarity
-from tubeforge.content.promise import INSTRUCTION_LIKE, clean_check, current_packaging
+from tubeforge.content.promise import (
+    INSTRUCTION_LIKE,
+    auto_change,
+    clean_check,
+    current_packaging,
+)
 from tubeforge.db.ids import uuid7
 from tubeforge.db.models import (
     Channel,
@@ -400,6 +405,65 @@ def search_terms(title: str) -> list[str]:
     return list(dict.fromkeys(out))
 
 
+def focus_keywords(project: VideoProject, idea: VideoIdea | None, tried: Sequence[str]) -> list[str]:
+    """The topic's key words, one by one, for a second, broader search when the first found too few
+    articles (owner request 2026-12-08): names and content words of the title and angle, the pillar."""
+    text = " ".join(filter(None, [project.working_title, idea.angle if idea else ""]))
+    words = [w for w in _words(text) if w.lower() not in STOPWORDS and len(w) >= 4 and w[0].isalpha()]
+    names = [w for w in words if _brand_like(w) or w[0].isupper()]
+    out = [*names, *(w.lower() for w in words), *([idea.pillar] if idea and idea.pillar else [])]
+    seen = {q.lower() for q in tried}
+    keep: list[str] = []
+    for q in out:
+        if q.lower() not in seen:
+            seen.add(q.lower())
+            keep.append(q)
+    return keep[:6]
+
+
+def _auto_packaging(
+    db: Session, project: VideoProject, suggestion: Any, *, stage: str, reason: str, now: datetime | None
+) -> bool:
+    """Switch the title, thumbnail text and promise to wording the research backs (owner request
+    2026-12-08). The old wording is kept for Undo; the owner is told; at most ``MAX_AUTO_CHANGES``."""
+    at = (now or datetime.now(UTC)).isoformat()
+    changed = auto_change(
+        project.working_title, project.packaging_promise, suggestion, stage=stage, reason=reason, at=at
+    )
+    if changed is None:
+        return False
+    old = project.working_title
+    project.working_title, project.packaging_promise = changed
+    project.version += 1
+    record(
+        db,
+        actor=Actor("AGENT", "A09_RESEARCH" if stage == "research" else "A11_SCRIPTWRITING"),
+        action="project.packaging_auto_changed",
+        entity_type="video_project",
+        entity_id=str(project.id),
+        channel_id=project.channel_id,
+        before=changed[1]["auto_changed"]["from"],
+        after=changed[1]["auto_changed"]["to"],
+        details={"stage": stage, "from_title": old, "to_title": project.working_title},
+    )
+    log.info("content.auto_packaging", project_id=str(project.id), stage=stage)
+    notify_owners(
+        db,
+        event_type="content.packaging_auto_changed",
+        severity="WARNING",
+        title="Title and promise changed to match the research",
+        body=f"“{old}” is now “{project.working_title}”: {reason[:120]}"
+        " Undo it in Script Studio if you prefer the old one.",
+        dedup_key=f"auto-packaging:{project.id}:{changed[1]['auto_changes']}",
+        channel_id=project.channel_id,
+        link=f"/projects/{project.id}/script",
+        entity_type="video_project",
+        entity_id=project.id,
+    )
+    db.flush()
+    return True
+
+
 def _normal(text: str) -> str:
     return re.sub(r"\s+", " ", text).strip().lower()
 
@@ -560,20 +624,26 @@ def run_research(
         first.setdefault(q.lower(), q)  # the same search once, whatever its capitals
     queries = list(first.values())[:MAX_QUERIES]
     progress.report(3, "Choosing search words")
+    topic = " ".join(
+        filter(None, [project.working_title, idea.angle if idea else "", promise.get("promise_statement")])
+    )
     try:
         docs, skipped = collect_articles(
             db,
             fetcher,
             language,
             queries,
-            topic=" ".join(
-                filter(
-                    None,
-                    [project.working_title, idea.angle if idea else "", promise.get("promise_statement")],
-                )
-            ),
+            topic=topic,
             pinned_queries=[q.strip() for q in extra_queries if q.strip()],
         )
+        broader = focus_keywords(project, idea, queries) if len(docs) < MIN_DOCUMENTS else []
+        if broader:
+            # Owner request 2026-12-08: too few articles → search once more with the topic's key words.
+            progress.report(47, "Searching again with the topic's key words")
+            more, more_skipped = collect_articles(db, fetcher, language, broader, topic=topic)
+            known = {d.id for d in docs}
+            docs = [*docs, *(d for d in more if d.id not in known)][:MAX_ARTICLES]
+            skipped += more_skipped
     except SourceUnavailableError as exc:
         raise PipelineError("STOPPED" if exc.code == "STOPPED" else "FAILED", exc.message) from exc
     if len(docs) < MIN_DOCUMENTS:
@@ -609,6 +679,13 @@ def run_research(
     content, dropped = check_brief(
         outcome.data, docs, current_packaging(project.working_title, project.packaging_promise)
     )
+    check = content.get("promise_check") or {}
+    if check and not check.get("backed"):
+        # Owner request 2026-12-08: switch to the wording the research backs before the owner reviews it.
+        missing = "; ".join(check.get("unsupported", []))
+        why = f"the research has no facts for: {missing}." if missing else "the research does not back it."
+        if _auto_packaging(db, project, check.get("suggestion"), stage="research", reason=why, now=now):
+            content["promise_check"] = {**check, "applied": True}
     if not content["claims"]:
         raise PipelineError("FAILED", "The research brief has no usable claims: " + "; ".join(dropped[:5]))
     version = (
@@ -650,7 +727,9 @@ def run_research(
     contradicted = sum(1 for c in brief.content["claims"] if c["verdict"] == "CONTRADICTED")
     check = content.get("promise_check") or {}
     unbacked = (
-        " The research does not back part of your promise: change the title and promise (a suggestion"
+        " The title and promise were changed to what the research backs (Undo in Script Studio)."
+        if check.get("applied")
+        else " The research does not back part of your promise: change the title and promise (a suggestion"
         " is ready) or Research again before you approve."
         if check and not check.get("backed")
         else ""
@@ -773,12 +852,41 @@ def run_script(
             wpm=wpm, recent_phrases=tuple(phrases), claim_ids=claim_ids,
         )  # fmt: skip
 
-    def draft(extra: dict[str, Any]) -> dict[str, Any]:
+    def draft(extra: dict[str, Any], *, auto: bool = True) -> dict[str, Any]:
         out = run_agent(
             db, gateway, A11, {**data, **extra},
             channel_id=project.channel_id, project_id=project.id, idempotent=False, now=now,
         )  # fmt: skip
         if out.data is None:
+            refusal = (out.run.output or {}).get("refusal") or {}
+            suggestion = refusal.get("suggestion") or (brief.content.get("promise_check") or {}).get(
+                "suggestion"
+            )
+            if (
+                auto
+                and out.run.error_class == "REFUSAL"
+                and _auto_packaging(
+                    db,
+                    project,
+                    suggestion,
+                    stage="script",
+                    reason=str(refusal.get("reason") or "the writer refused the old promise."),
+                    now=now,
+                )
+            ):
+                # Owner request 2026-12-08: write once more with the new title and promise and the note.
+                progress.report(30, "Writing again with a title and promise the research backs")
+                promise_now = project.packaging_promise or {}
+                data["title"] = project.working_title
+                data["packaging_promise"] = {
+                    "title_idea": project.working_title,
+                    "thumbnail_text_idea": str(promise_now.get("thumbnail_text_idea") or "")[:40],
+                    "promise_statement": str(promise_now.get("promise_statement") or "")[:200],
+                }
+                note = str((promise_now.get("auto_changed") or {}).get("write_note") or "")
+                notes = "; ".join(filter(None, [str(extra.get("fix_notes") or ""), note]))[:3000]
+                db.commit()  # keep the change (and its notice) even if the second draft fails too
+                return draft({**extra, "fix_notes": notes} if notes else extra, auto=False)
             raise _outcome_error(out)
         # Owner decision 2026-11-27: the owner's own words are optional. Empty [[OWNER: …]] places
         # become suggestions beside the script, so the draft is complete and nothing like "OWNER: …"
