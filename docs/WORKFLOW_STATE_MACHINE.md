@@ -113,7 +113,7 @@ stateDiagram-v2
     RENDERING --> ROUGH_CUT_REVIEW : OWNER goes back to the cut (via ASSEMBLY, preview reused)
     PACKAGING --> QC_AUDIT : thumbnails ≥3 (one chosen), SEO package, captions, made-for-kids and AI-disclosure decisions
     QC_AUDIT --> PACKAGING : OWNER reopens packaging (reopen_packaging) before the audits run
-    QC_AUDIT --> BLOCKED : any critical audit failure
+    QC_AUDIT --> BLOCKED : any audit FAILED (critical finding or score below threshold) and not overridden
     QC_AUDIT --> READY_FOR_APPROVAL : all audits ≥ thresholds
     BLOCKED --> ASSEMBLY : OWNER chooses fix path (or PACKAGING / SCRIPTING)
     BLOCKED --> READY_FOR_APPROVAL : OWNER override with reason (logged)

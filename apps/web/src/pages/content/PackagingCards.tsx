@@ -9,6 +9,47 @@ import { inputCls, problemText } from "../channels/common";
 
 type SeoOut = Schemas["SeoOut"];
 type DisclosureOut = Schemas["DisclosureOut"];
+type AuditOut = Schemas["AuditOut"];
+
+const RESULT_TONE = { PASSED: "ok", WARNING: "warn", FAILED: "danger" } as const;
+
+/** The final checks' results (Phase 11): one row per check, what was found and how to fix it. */
+function Audits({ audits }: { audits: AuditOut[] }) {
+  if (audits.length === 0) return null;
+  return (
+    <section className="space-y-2" data-testid="packaging-audits" aria-label={t("packaging.auditsTitle")}>
+      <p className="font-medium">{t("packaging.auditsTitle")}</p>
+      <ul className="divide-y divide-line">
+        {audits.map((a) => (
+          <li key={a.kind} className="space-y-1 py-2" data-testid={`audit-${a.kind}`}>
+            <div className="flex flex-wrap items-center gap-2">
+              <Badge tone={a.overridden ? "neutral" : RESULT_TONE[a.result]}>
+                {a.overridden ? t("packaging.accepted") : t(`packaging.result.${a.result}`)}
+              </Badge>
+              <span className="font-medium">{t(`packaging.audit.${a.kind}`)}</span>
+              <span className="text-xs text-muted">{t("packaging.score", { n: Math.round(a.score) })}</span>
+            </div>
+            {a.findings.length > 0 && (
+              <ul className="space-y-1 ps-2 text-xs">
+                {a.findings.map((f, i) => (
+                  <li key={`${f.code}-${String(i)}`}>
+                    <span className={f.severity === "CRITICAL" ? "text-danger-text" : "text-warn-text"}>
+                      {f.message}
+                    </span>{" "}
+                    <span className="text-muted">
+                      {f.remediation}
+                      {!f.overridable && f.severity !== "INFO" && ` ${t("packaging.mustFix")}`}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </li>
+        ))}
+      </ul>
+    </section>
+  );
+}
 
 export const REASON_MIN = 10;
 export const OVERRIDE_REASON_MIN = 20;
@@ -235,13 +276,21 @@ export function PackagingChecklist({ projectId }: { projectId: string }) {
             {data.note}
           </p>
         )}
+        <Audits audits={data.audits} />
         <div className="flex flex-wrap items-center gap-3">
           {data.project_state === "PACKAGING" && (
             <Button variant="primary" disabled={!data.can_submit} onClick={() => void act("submit")}>
               {t("packaging.send")}
             </Button>
           )}
-          {data.can_reopen && <Button onClick={() => void act("reopen")}>{t("packaging.reopen")}</Button>}
+          {data.can_reopen && (
+            <Button
+              variant={data.project_state === "BLOCKED" ? "primary" : "secondary"}
+              onClick={() => void act("reopen")}
+            >
+              {data.project_state === "BLOCKED" ? t("packaging.fixIt") : t("packaging.reopen")}
+            </Button>
+          )}
           {data.project_state === "PACKAGING" && (
             <span className="text-xs text-muted">
               {left > 0 ? t("packaging.left", { n: left }) : t("packaging.ready")}

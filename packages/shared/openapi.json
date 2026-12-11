@@ -733,6 +733,44 @@
         "title": "AssetOut",
         "type": "object"
       },
+      "AuditFindingOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "overridable": {
+            "title": "Overridable",
+            "type": "boolean"
+          },
+          "remediation": {
+            "title": "Remediation",
+            "type": "string"
+          },
+          "severity": {
+            "enum": [
+              "INFO",
+              "WARNING",
+              "CRITICAL"
+            ],
+            "title": "Severity",
+            "type": "string"
+          }
+        },
+        "required": [
+          "code",
+          "severity",
+          "message",
+          "remediation",
+          "overridable"
+        ],
+        "title": "AuditFindingOut",
+        "type": "object"
+      },
       "AuditLogOut": {
         "properties": {
           "action": {
@@ -812,6 +850,64 @@
           "row_hash"
         ],
         "title": "AuditLogOut",
+        "type": "object"
+      },
+      "AuditOut": {
+        "properties": {
+          "created_at": {
+            "title": "Created At",
+            "type": "string"
+          },
+          "critical": {
+            "title": "Critical",
+            "type": "boolean"
+          },
+          "findings": {
+            "items": {
+              "$ref": "#/components/schemas/AuditFindingOut"
+            },
+            "title": "Findings",
+            "type": "array"
+          },
+          "kind": {
+            "enum": [
+              "CONTENT",
+              "COPYRIGHT",
+              "POLICY",
+              "QUALITY",
+              "THUMBNAIL"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "overridden": {
+            "title": "Overridden",
+            "type": "boolean"
+          },
+          "result": {
+            "enum": [
+              "PASSED",
+              "WARNING",
+              "FAILED"
+            ],
+            "title": "Result",
+            "type": "string"
+          },
+          "score": {
+            "title": "Score",
+            "type": "number"
+          }
+        },
+        "required": [
+          "kind",
+          "result",
+          "score",
+          "critical",
+          "overridden",
+          "findings",
+          "created_at"
+        ],
+        "title": "AuditOut",
         "type": "object"
       },
       "AuthorizationOut": {
@@ -5482,8 +5578,16 @@
       },
       "PackagingOut": {
         "properties": {
+          "audits": {
+            "description": "The newest report of each final check (Phase 11).",
+            "items": {
+              "$ref": "#/components/schemas/AuditOut"
+            },
+            "title": "Audits",
+            "type": "array"
+          },
           "can_reopen": {
-            "description": "Waiting for the final checks; can go back to packaging.",
+            "description": "Waiting for or blocked by the final checks; can go back to packaging.",
             "title": "Can Reopen",
             "type": "boolean"
           },
@@ -5532,7 +5636,8 @@
           "ready",
           "can_submit",
           "can_reopen",
-          "note"
+          "note",
+          "audits"
         ],
         "title": "PackagingOut",
         "type": "object"

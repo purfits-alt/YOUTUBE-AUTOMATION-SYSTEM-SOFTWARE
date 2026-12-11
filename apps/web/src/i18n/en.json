@@ -2443,6 +2443,23 @@
     "reason": "Why? (required)",
     "reasonCount": "{n} characters, at least {min}.",
     "aiConfirm": "Confirm",
-    "aiSaved": "AI-label decision saved."
+    "aiSaved": "AI-label decision saved.",
+    "auditsTitle": "Final checks",
+    "accepted": "Accepted by you",
+    "result": {
+      "PASSED": "Passed",
+      "WARNING": "Passed with advice",
+      "FAILED": "Failed"
+    },
+    "audit": {
+      "COPYRIGHT": "Copyright (licences, credits, voice consent)",
+      "THUMBNAIL": "Thumbnail",
+      "QUALITY": "Video quality",
+      "CONTENT": "Content",
+      "POLICY": "YouTube policy"
+    },
+    "score": "score {n}",
+    "mustFix": "This must be fixed; it cannot be accepted with a reason.",
+    "fixIt": "Back to packaging to fix it"
   }
 }

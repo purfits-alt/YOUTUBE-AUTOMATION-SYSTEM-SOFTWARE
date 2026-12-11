@@ -50,6 +50,7 @@ TRACKED: dict[str, str] = {
     "content.thumbnails": "Thumbnails",
     "content.seo": "Title & description",
     "content.captions": "Captions",
+    "audit.preupload": "Final checks",
     "content.ideas": "New ideas",
     "research.discover": "Niche discovery",
     "research.blueprint": "Channel blueprint",

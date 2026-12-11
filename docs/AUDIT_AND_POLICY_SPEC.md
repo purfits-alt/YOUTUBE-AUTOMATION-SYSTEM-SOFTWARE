@@ -42,6 +42,8 @@
 | MUSIC_UNKNOWN | Music asset with rights basis unknown | CRITICAL | No |
 | THIRD_PARTY_VIDEO | Asset origin indicates a YouTube download (impossible by design; defensive) | CRITICAL | No |
 
+**As built (Phase 11 step A):** `workers/tubeforge_auditors/a21_copyright.py`. Files checked: the video, narration and music clips of the timeline the final was rendered from, the final file (an external edit's declaration and proof included) and the chosen thumbnail. The credit check looks for the exact attribution text in the newest description. Score and result per §1 with no threshold (copyright is pass/fail by its findings). Every finding names the file, the responsible agent (A13 pictures, A15 narration, A16 music and the final, A18 thumbnail, OWNER, EXTERNAL_EDIT) and the fix.
+
 ### 2.3 YouTube Policy audit (A22) — threshold `min_audit_scores.policy` (default 80)
 | Code | Rule (source) | Severity |
 |---|---|---|
@@ -80,6 +82,8 @@ Checks per VIDEO_PRODUCTION_SPEC §8. Corrupt or unreadable file, missing audio,
 
 ### 2.5 Thumbnail audit (A22/A18 checks) — threshold `min_audit_scores.thumbnail` (default 70)
 Checks per THUMBNAIL_SEO_SPEC §1.3. Wrong size or format → CRITICAL (fix). Misleading → CRITICAL. Low contrast or readability → WARNING.
+
+**As built (Phase 11 step A):** `workers/tubeforge_auditors/thumbnail_audit.py` on the chosen thumbnail's stored checks: none chosen → THUMBNAIL_NOT_CHOSEN and FILE/DIMENSIONS fail → THUMBNAIL_FILE (CRITICAL, fix); FAKE_UI/NUMBERS fail → THUMBNAIL_MISLEADING (CRITICAL, overridable with a reason); any other FAIL or WARN → THUMBNAIL_READABILITY (WARNING). The runner (`preupload.py`, job `audit.preupload`) adds the A23 report of the current final file; any FAILED report not overridden blocks the project (`audit_failed`), and READY_FOR_APPROVAL needs all five kinds (step B adds content and policy).
 
 ## 3. Continuous audits
 | Audit | Agent | Schedule | Checks | Output |
