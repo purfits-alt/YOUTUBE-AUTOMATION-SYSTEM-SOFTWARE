@@ -1651,6 +1651,38 @@ Free-tier check: introduces no paid dependency ✔.
 
 Free-tier check: introduces no paid dependency ✔.
 
+## Phase 10 — Thumbnails & SEO (started 2026-12-11)
+
+**Owner (2026-12-11):** "move forward". Phase 9's builder part is done (its owner part, the benchmark on the owner's PC, is still open), so Phase 10 starts. It is built in steps like Phases 8 and 9.
+
+**Plan:**
+- **A** — thumbnails: A18 concepts, the composer, the checks, page 16 *Thumbnail Creator*.
+- **B** — SEO package and AI-disclosure assessment (A19), page 17.
+- **C** — captions, page 18.
+- **D** — made-for-kids and disclosure decisions (always the owner's), the packaging approval.
+
+### Step A — Thumbnails (THUMBNAIL_SEO_SPEC §1) — built 2026-12-11
+
+- **When:** when a final video passes its quality check (or a warning is accepted, or TubeForge's own final is chosen again), the project reaches PACKAGING and the `content.thumbnails` job (heavy queue) starts by itself.
+- **A18 v1.1** (`ThumbnailDesignAgent`, temperature 0.7): 3–5 concepts from the approved promise, the hook and the scene timings. Code then cleans them (`clean_concepts`):
+  - only the first 5 are used;
+  - text over 6 words, fake buttons or badges ("LIVE", play buttons, "Subscribe"), forbidden promises, numbers that are not in the script or the research, and repeats are dropped;
+  - a still time outside the video becomes the hook time; an owner photo becomes a brand background (owner photos come later); an unknown layout becomes *text left*.
+  - If fewer than 3 remain, or A18 fails, concepts made by code from the promise fill up to 3. Emergency Stop still stops the job.
+- **Composer** (`workers/tubeforge_media/thumbnail/compose.py`):
+  - size: 3840×2160 (Shorts 2160×3840), JPEG quality 90; 1920×1080 when the base would be enlarged more than 2×;
+  - base: the sharpest still near the chosen time of the owner's final (`frames.py`, too dark or too bright stills are skipped), else a brand background;
+  - text: Source Sans Pro Black, white with a dark outline, split over 1–3 lines at the biggest size that fits; a darkening band is added until the contrast is at least 4.5 : 1;
+  - layouts: text left, text right, text in the middle, picture left with text right.
+- **Checks** (`checks.py`): size and aspect, file (≤ 50 MB, JPEG or PNG), contrast, letter height at phone size (168×94, at least 9 px), words (warning over 6), fake buttons, numbers, Shorts safe area. A failed check blocks choosing; a warning does not.
+- **Rights:** every still and thumbnail is stored with a rights record (own render, or OWNER_CREATED for an upload, which needs the ownership box ticked).
+- **API:** `GET /projects/{id}/thumbnails`, `POST …/thumbnails/generate` (a wish for the batch), `POST /projects/{id}/thumbnails` (own upload), `POST /thumbnails/{id}/edit` (same picture, new text or layout → a new variant), `POST /thumbnails/{id}/select` (`content.approve`, one chosen; it is stored on the project).
+- **Database:** migration 0026 adds `thumbnails.batch` and `thumbnails.design` (the concept, layout, base and A18's honesty note).
+- **Page 16 — Thumbnail Creator** (real API): the variants with their checks, a compare view at 320×180 and 168×94 on a light and a dark page, *Make 3 more* with an optional wish, *Change the text*, *Upload my thumbnail*, *Choose this thumbnail*. The Video Studio links to it at packaging. The station *Thumbnail & SEO* on the pipeline page is now built.
+- **Not yet:** Urdu text is not drawn on the picture (the bundled font has no Urdu letters; a warning says so); owner photos; editing in an external app (the Phase 9 hand-off is video only).
+- **Tests:** `tests/unit/test_thumbnail_checks.py` (composer and checks: every layout passes at phone size, fake buttons and numbers are caught, clean_concepts), `tests/integration/test_thumbnails.py` (job from a real FFmpeg final, fallback when A18 fails, edit, upload, select rules, API), web `content.test.tsx` (page 16).
+
+Free-tier check: introduces no paid dependency ✔ (Pillow and FFmpeg, both already used; the font is the bundled SIL OFL font).
 
 
 | Resource | Used |

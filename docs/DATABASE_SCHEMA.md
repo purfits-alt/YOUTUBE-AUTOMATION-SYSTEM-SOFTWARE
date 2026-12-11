@@ -499,7 +499,9 @@ CREATE TABLE thumbnails (
   asset_id uuid NOT NULL REFERENCES media_assets, aspect text NOT NULL CHECK (aspect IN ('16:9','9:16')),
   concept text NOT NULL, overlay_text text NULL,
   checks jsonb NOT NULL,                              -- dimensions, size, contrast, small-size readability score
-  passed_checks boolean NOT NULL, selected boolean NOT NULL DEFAULT false, created_at
+  passed_checks boolean NOT NULL, selected boolean NOT NULL DEFAULT false, created_at,
+  batch int NOT NULL DEFAULT 1,                       -- one Generate press = one batch (Phase 10 step A)
+  design jsonb NOT NULL DEFAULT '{}'                  -- {source AGENT|CODE|OWNER|EDIT, layout, base, frame_time_s, base_asset_id, honesty_check, promise_change, text_box}
 );
 CREATE UNIQUE INDEX ON thumbnails (project_id) WHERE selected;
 

@@ -485,12 +485,14 @@ def after_quality_check(db: Session, render_id: uuid.UUID) -> Outcome:
             idempotency_key=f"render_ok:{job.id}",
         )  # fmt: skip
         project.final_render_job_id = job.id  # the project's video (built-in or external, ADR-0021)
+        queue_packaging(db, project)
         notify_owners(
             db,
             event_type="render.ready",
             severity="INFO",
             title="The final video is ready",
-            body=f"It passed the quality check (score {qc.get('score', '?')}). Packaging is next.",
+            body=f"It passed the quality check (score {qc.get('score', '?')}). TubeForge is making the "
+            "thumbnails now.",
             dedup_key=f"render:{job.id}:ready",
             link=f"/projects/{project.id}/studio",
             channel_id=project.channel_id,
@@ -613,6 +615,7 @@ def override_quality(
     )  # fmt: skip
     job.qc_report = qc
     project.final_render_job_id = job.id
+    queue_packaging(db, project)
     return row
 
 
@@ -625,6 +628,12 @@ def reuse_final(db: Session, project: VideoProject, job: RenderJob) -> None:
         idempotency_key=f"render_ok:{job.id}:{uuid7().hex[-8:]}",
     )  # fmt: skip
     project.final_render_job_id = job.id
+    queue_packaging(db, project)
+
+
+def queue_packaging(db: Session, project: VideoProject) -> None:
+    """At PACKAGING with a (new) final video: make the thumbnails (Phase 10 step A)."""
+    defer_in_transaction(db, "content.thumbnails", queue="heavy", args={"project_id": str(project.id)})
 
 
 def fix_cut(db: Session, project: VideoProject, *, actor: Actor) -> int | None:

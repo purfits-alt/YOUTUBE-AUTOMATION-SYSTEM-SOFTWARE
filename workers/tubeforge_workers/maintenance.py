@@ -304,6 +304,7 @@ def _content_failed(db: Session, kind: str, subject_id: str, link: str, exc: Any
         "preview": "The voice sample could not be made",
         "assembly": "The rough cut could not be assembled",
         "edit": "Your edit could not be made",
+        "thumbnails": "The thumbnails could not be made",
     }
     hint = {
         "research": " — Open the project and press Research again.",
@@ -316,6 +317,7 @@ def _content_failed(db: Session, kind: str, subject_id: str, link: str, exc: Any
         "narration": " — Open the Voiceover Studio: record it yourself or press Make it again.",
         "assembly": " — Open the Video Studio, fix the scene, and press Assemble again.",
         "edit": " — Open the Video Studio and try a clearer instruction, or edit the scene yourself.",
+        "thumbnails": " — Open Thumbnails and press Make thumbnails again, or upload your own.",
     }.get(kind, "")
     reason = exc.message if len(exc.message) + len(hint) <= 300 else exc.message[: 299 - len(hint)] + "…"
     notify_owners(
@@ -448,6 +450,22 @@ def a23_quality_check(render_id: str, project_id: str = "") -> str:
         outcome = run_quality_check(db, data_dir, uuid.UUID(render_id))
     log.info("a23.quality_check", render_id=render_id, state=outcome.state)
     return f"{outcome.state}: {outcome.message}"
+
+
+def content_thumbnails(project_id: str, instruction: str = "") -> str:
+    """content.thumbnails: A18 concepts, checked in code, drawn on frames of the final video (Phase 10 A)."""
+    from tubeforge_agents.discovery import PipelineError
+    from tubeforge_agents.thumbnails import run_thumbnails
+
+    data_dir = get_settings().resolved_data_dir
+    with _tracked("content.thumbnails", project_id=project_id), _research() as (db, gateway, _fetcher):
+        try:
+            result = run_thumbnails(db, gateway, data_dir, uuid.UUID(project_id), instruction=instruction)
+        except PipelineError as exc:
+            db.rollback()
+            return _content_failed(db, "thumbnails", project_id, f"/projects/{project_id}/thumbnails", exc)
+    log.info("content.thumbnails", project_id=project_id, batch=result.batch, variants=len(result.rows))
+    return f"batch {result.batch}: {len(result.rows)} thumbnails ({result.by})"
 
 
 def render_after_qc(render_id: str, project_id: str = "") -> str:

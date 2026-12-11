@@ -441,6 +441,9 @@ The router reads `/auth/me` permissions. Pages the user can't view show a 403 pa
 | **Error state** | Check failures shown per variant. |
 | **Success state** | Selected badge. |
 
+**As built (Phase 10 step A):** real API. Header with the project, its state and the promise text; job progress; *Make thumbnails* card (optional wish, *Make 3 thumbnails* / *Make 3 more*) next to *Upload my thumbnail* (JPEG/PNG ≤ 50 MB, the words on it, and an ownership box that must be ticked); a compare view of the newest batch at 320×180 and 168×94 on a light and a dark page; a card per variant with the picture, layout, base, A18's concept and honesty note, a warning when the text changes the promise, the checks (failures and warnings named, passes counted), *Choose this thumbnail* (disabled when a check failed), *Change the text* (text and layout → a new variant) and *Open full size*. Before packaging the page says why nothing can be made yet. Mobile: the grid becomes one column (no carousel). *Edit with…* in external apps is not built yet (Phase 9's hand-off is video only).
+
+
 ## 17. YouTube SEO Studio
 
 | Item | Specification |

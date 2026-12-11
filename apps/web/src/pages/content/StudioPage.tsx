@@ -313,7 +313,21 @@ export function StudioPage() {
               </Link>
             </span>
           </section>
-          <p className="text-sm text-muted">{t(`studioPage.hint.${hintFor(data.project_state)}`)}</p>
+          <p className="text-sm text-muted">
+            {t(`studioPage.hint.${hintFor(data.project_state)}`)}
+            {data.project_state === "PACKAGING" && (
+              <>
+                {" "}
+                <Link
+                  className="text-accent underline"
+                  to={`/projects/${id}/thumbnails`}
+                  data-testid="to-thumbnails"
+                >
+                  {t("studioPage.toThumbnails")}
+                </Link>
+              </>
+            )}
+          </p>
           {data.job && <JobProgress job={data.job} />}
           {data.problems.length > 0 && (
             <Card title={t("studioPage.problems")}>

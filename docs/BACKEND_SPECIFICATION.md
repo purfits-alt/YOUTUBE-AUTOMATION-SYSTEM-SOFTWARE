@@ -408,6 +408,8 @@ Legend: **Perm** = permission code (OAUTH_SECURITY §3) · 🔁 = `Idempotency-K
 | GET | `/projects/{id}/disclosure` | DisclosureOut (recommended value + reasons) | `content.view` |
 | POST | `/projects/{id}/disclosure/confirm` 🔁 | `{value: bool}` — OWNER confirms | `publish.decide` |
 
+**As built (Phase 10 step A):** `GET /projects/{id}/thumbnails` → `ThumbnailsOut {project_state, format, working_title, thumbnail_text, can_generate, why_not, selected_id, thumbnails[ThumbnailOut], job}`; each `ThumbnailOut` has `batch, aspect, concept, overlay_text, source (AGENT|CODE|OWNER|EDIT), layout, base, frame_time_s, honesty_check, promise_change, checks[{code,status,detail}], passed_checks, selected, image_url, width, height, size_bytes, can_edit`. `POST …/thumbnails/generate` 🔁 takes `{instruction ≤ 300}` (a wish for the batch; count and aspect come from the project) → 202; 409 `NOT_NOW` before packaging or without a final, `EMERGENCY_STOP`. `POST /projects/{id}/thumbnails` 🔁 takes the raw JPEG/PNG body (not multipart, like the voice recordings) with `?confirm_owned=true&overlay_text=` → 201; 422 `CONFIRM_OWNERSHIP`, 413, 415. `POST /thumbnails/{id}/edit` 🔁 `{overlay_text ≤ 40, layout}` → a new variant on the same picture (201). `POST /thumbnails/{id}/select` 🔁 (`content.approve`): 409 when a check failed; only one is chosen, stored as `video_projects.selected_thumbnail_id`. The job is `content.thumbnails` (heavy queue), queued when the project reaches PACKAGING.
+
 ### 4.12 Audits & approvals
 
 | Method | Path | Request → Response | Perm |

@@ -188,6 +188,7 @@ export const PAGES: readonly PageDef[] = [
     path: "/projects/:id/thumbnails",
     group: "create",
     api: "/projects/{id}/thumbnails",
+    real: true,
     columns: ["variant", "text", "checks", "status"],
     actions: ["generate", "uploadOwn", "selectFinal", "editWith"],
     safety: false,

@@ -1078,3 +1078,73 @@ describe("Render Manager (real API, Phase 9 step D)", () => {
     expect(screen.queryByTestId("render-r-proxy")).not.toBeInTheDocument();
   });
 });
+
+describe("Thumbnail Creator (Phase 10 step A)", () => {
+  it("shows the variants with their checks, compares them small, and chooses one", async () => {
+    renderAt("/projects/p-101/thumbnails");
+    const list = await screen.findByTestId("state-success");
+    expect(within(list).getAllByRole("img")).toHaveLength(3);
+    const warned = screen.getByTestId("thumb-th-3");
+    expect(warned).toHaveTextContent("Phone size");
+    expect(warned).toHaveTextContent("8.2 px");
+    expect(screen.getByTestId("thumb-compare")).toHaveTextContent("Dark page");
+    fireEvent.click(
+      within(screen.getByTestId("thumb-th-2")).getByRole("button", { name: "Choose this thumbnail" }),
+    );
+    await waitFor(() => expect(screen.getByTestId("thumb-th-2").closest("li")).toHaveTextContent("✓Chosen"));
+    expect(content.thumbnails.selected_id).toBe("th-2");
+  });
+
+  it("makes a new batch with a wish, and a new variant with my text", async () => {
+    renderAt("/projects/p-101/thumbnails");
+    await screen.findByTestId("state-success");
+    fireEvent.change(screen.getByLabelText("A wish for this batch (optional)"), {
+      target: { value: "show the octopus" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Make 3 more" }));
+    await waitFor(() =>
+      expect(content.thumbRequests).toContainEqual({
+        kind: "generate",
+        body: { instruction: "show the octopus" },
+      }),
+    );
+    const card = screen.getByTestId("thumb-th-1");
+    fireEvent.click(within(card).getByRole("button", { name: "Change the text" }));
+    const form = within(card).getByTestId("edit-th-1");
+    fireEvent.change(within(form).getByLabelText(/Text on the thumbnail/), {
+      target: { value: "Dream colours" },
+    });
+    fireEvent.click(within(form).getByRole("button", { name: "Make this variant" }));
+    await waitFor(() =>
+      expect(content.thumbRequests).toContainEqual({
+        kind: "edit",
+        body: { id: "th-1", overlay_text: "Dream colours", layout: "LEFT_TEXT" },
+      }),
+    );
+  });
+
+  it("uploads my own thumbnail only after I confirm I own it", async () => {
+    renderAt("/projects/p-101/thumbnails");
+    const box = await screen.findByTestId("thumb-upload");
+    const upload = within(box).getByRole("button", { name: "Upload my thumbnail" });
+    const file = new File([new Uint8Array([0xff, 0xd8, 0xff])], "mine.jpg", { type: "image/jpeg" });
+    fireEvent.change(within(box).getByLabelText(/Your own picture/), { target: { files: [file] } });
+    expect(upload).toBeDisabled();
+    fireEvent.click(within(box).getByRole("checkbox"));
+    fireEvent.click(upload);
+    await waitFor(() => expect(content.thumbRequests.some((r) => r.kind === "upload")).toBe(true));
+  });
+
+  it("explains why thumbnails cannot be made before the final video", async () => {
+    content.thumbnails = {
+      ...content.thumbnails,
+      project_state: "SCRIPTING",
+      can_generate: false,
+      why_not: "Thumbnails are made once the final video has passed its quality check (packaging).",
+      thumbnails: [],
+    };
+    renderAt("/projects/p-101/thumbnails");
+    expect(await screen.findByText(/passed its quality check/)).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Make 3 thumbnails" })).not.toBeInTheDocument();
+  });
+});

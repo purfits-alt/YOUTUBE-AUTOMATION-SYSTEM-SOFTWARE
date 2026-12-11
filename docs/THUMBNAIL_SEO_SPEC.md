@@ -38,6 +38,8 @@
 | Competitor imagery | Only owner, procedural or licensed sources (rights record) | Rights OK |
 | Safe areas (Shorts) | Key text within the middle 70 % vertically | Warning |
 
+**As built (Phase 10 step A):** the composer is `workers/tubeforge_media/thumbnail/compose.py` (the darkening band behind the text is strengthened until contrast ≥ 4.5 : 1; the letter height is measured from the font, not from the picture), the checks are `checks.py`, stills come from `frames.py` (edge-variance sharpness, brightness 0.07–0.93). The *Faces*, *Competitor imagery* and *Misleading presentation* rows are covered by the rights record and the code checks for now; the A22 classifier part comes with Phase 11. Known limits: Urdu text is not drawn yet (the bundled font has no Urdu letters; a TEXT_DRAWN warning says so); owner photos map to a procedural background.
+
 ### 1.4 Comparison & selection
 Side-by-side view at full size, 320×180 and 168×94, in light and dark backgrounds. The owner selects one (`thumbnails.selected`). The selection is part of the upload approval hash.
 
