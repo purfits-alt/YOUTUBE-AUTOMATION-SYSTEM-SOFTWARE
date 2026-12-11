@@ -324,6 +324,14 @@ export function StudioPage() {
                   data-testid="to-thumbnails"
                 >
                   {t("studioPage.toThumbnails")}
+                </Link>{" "}
+                ·{" "}
+                <Link
+                  className="text-accent underline"
+                  to={`/projects/${id}/seo`}
+                  data-testid="studio-to-seo"
+                >
+                  {t("studioPage.toSeo")}
                 </Link>
               </>
             )}

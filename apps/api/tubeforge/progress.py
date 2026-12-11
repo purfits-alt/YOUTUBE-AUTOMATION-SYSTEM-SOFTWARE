@@ -48,6 +48,7 @@ TRACKED: dict[str, str] = {
     "render.run": "Video render",
     "a23.quality_check": "Quality check",
     "content.thumbnails": "Thumbnails",
+    "content.seo": "Title & description",
     "content.ideas": "New ideas",
     "research.discover": "Niche discovery",
     "research.blueprint": "Channel blueprint",

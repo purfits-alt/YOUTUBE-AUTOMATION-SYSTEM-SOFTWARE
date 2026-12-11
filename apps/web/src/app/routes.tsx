@@ -27,6 +27,7 @@ import { ScriptStudioPage } from "../pages/content/ScriptStudioPage";
 import { StoryboardPage, VisualsPage } from "../pages/content/StoryboardPages";
 import { RendersPage } from "../pages/content/RendersPage";
 import { StudioPage } from "../pages/content/StudioPage";
+import { SeoPage } from "../pages/content/SeoPage";
 import { ThumbnailsPage } from "../pages/content/ThumbnailsPage";
 import { VoicePage } from "../pages/content/VoicePage";
 import { AuthGate } from "./AuthGate";
@@ -55,6 +56,7 @@ const REAL_PAGES: Record<string, () => React.JSX.Element> = {
   visuals: () => <VisualsPage />,
   voice: () => <VoicePage />,
   thumbnails: () => <ThumbnailsPage />,
+  seo: () => <SeoPage />,
   studio: () => <StudioPage />,
   renders: () => <RendersPage />,
   pipeline: () => <PipelinePage />,

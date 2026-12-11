@@ -464,6 +464,8 @@ The router reads `/auth/me` permissions. Pages the user can't view show a 403 pa
 | **Error state** | Misleading-metadata warning with explanation. |
 | **Success state** | Saved; checks green. |
 
+**As built (Phase 10 step B):** real API. Header with the project, its state and links to the Studio and the thumbnails; job progress; *Write the title and description* / *Write a new version* with an optional wish; the version line (who wrote it: A19, A19 topped up from the promise, made from the promise, or the owner's edit) and the titles A19 wrote that code dropped. Editor: title options with a radio for the chosen one and a character counter (warning over 70), the description with a **byte** counter, tags (comma-separated, counter by the API rule), hashtags (space-separated), chapter rows (m:ss and title; add/remove), *Save as a new version*; a 422 shows each error under its field. Hints: category, playlist, made-for-kids hint (a suggestion only). Disclosure card: TubeForge's advice and each element with its reason and rule. Not yet: the made-for-kids decision and the disclosure confirmation (step D), PlaylistPicker, the live preview, language fields (they come from the channel). Mobile: one column.
+
 ## 18. Caption & Subtitle Manager
 
 | Item | Specification |

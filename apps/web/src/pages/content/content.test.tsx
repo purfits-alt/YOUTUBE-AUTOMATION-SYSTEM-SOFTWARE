@@ -5,6 +5,7 @@ import { App, makeQueryClient } from "../../app/App";
 import { routes } from "../../app/routes";
 import { encodeWav } from "../../lib/wav";
 import { content, voiceProfileMock } from "../../mocks/contentApi";
+import { bytesOf, parseStamp, stamp, tagChars } from "./SeoPage";
 import { resetTestApi, testChannel } from "../../mocks/testApi";
 
 function renderAt(path: string) {
@@ -1146,5 +1147,80 @@ describe("Thumbnail Creator (Phase 10 step A)", () => {
     renderAt("/projects/p-101/thumbnails");
     expect(await screen.findByText(/passed its quality check/)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Make 3 thumbnails" })).not.toBeInTheDocument();
+  });
+});
+
+describe("YouTube SEO Studio (Phase 10 step B)", () => {
+  it("shows the package with counters, what was left out and the AI-label assessment", async () => {
+    renderAt("/projects/p-101/seo");
+    await screen.findByTestId("state-success");
+    expect(screen.getByLabelText("Title 1")).toHaveValue("Why octopuses dream in colour");
+    expect(screen.getByTestId("seo-dropped")).toHaveTextContent("you won't believe");
+    expect(screen.getByTestId("seo-hints")).toHaveTextContent("Science & Technology");
+    const label = screen.getByTestId("seo-disclosure");
+    expect(label).toHaveTextContent("No label needed");
+    expect(label).toHaveTextContent("Narration by a text-to-speech voice");
+    expect(screen.getByLabelText("Chapter 2 time")).toHaveValue("1:10");
+    expect(screen.getByText(/\/ 5000 bytes/)).toBeInTheDocument();
+  });
+
+  it("saves my edit as a new version with the chosen title and chapter times in seconds", async () => {
+    renderAt("/projects/p-101/seo");
+    await screen.findByTestId("state-success");
+    fireEvent.click(screen.getByLabelText("Use title 2"));
+    fireEvent.change(screen.getByLabelText("Chapter 3 title"), { target: { value: "Dreaming?" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save as a new version" }));
+    await waitFor(() => expect(content.seo.package?.version).toBe(2));
+    const saved = content.seoRequests.find((r) => r.kind === "save")?.body as Record<string, unknown>;
+    expect(saved).toMatchObject({
+      base_version: 1,
+      selected_title: "What octopus sleep tells us",
+      tags: ["octopus", "animal sleep", "marine biology", "dreams", "science explained"],
+      hashtags: ["#octopus", "#science"],
+      chapters: [
+        { start_s: 0, title: "A colourful night" },
+        { start_s: 70, title: "What the lab saw" },
+        { start_s: 200, title: "Dreaming?" },
+      ],
+    });
+  });
+
+  it("marks the fields that break a rule", async () => {
+    renderAt("/projects/p-101/seo");
+    await screen.findByTestId("state-success");
+    fireEvent.change(screen.getByLabelText("Chapter 1 time"), { target: { value: "0:05" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save as a new version" }));
+    expect(await screen.findByTestId("issues-chapters")).toHaveTextContent("must start at 0:00");
+    fireEvent.change(screen.getByLabelText("Chapter 1 time"), { target: { value: "soon" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save as a new version" }));
+    expect(await screen.findByText(/minutes:seconds/)).toBeInTheDocument();
+    expect(content.seo.package?.version).toBe(1);
+  });
+
+  it("writes a new version with a wish", async () => {
+    renderAt("/projects/p-101/seo");
+    await screen.findByTestId("state-success");
+    fireEvent.change(screen.getByLabelText("A wish for this version (optional)"), {
+      target: { value: "shorter titles" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Write a new version" }));
+    await waitFor(() =>
+      expect(content.seoRequests).toContainEqual({
+        kind: "generate",
+        body: { instruction: "shorter titles" },
+      }),
+    );
+  });
+});
+
+describe("SEO helpers", () => {
+  it("counts like YouTube", () => {
+    expect(bytesOf("ب".repeat(3))).toBe(6);
+    expect(tagChars(["Foo Baz"])).toBe(9);
+    expect(tagChars(["sleep", "Foo Baz"])).toBe(15);
+    expect(stamp(3725)).toBe("1:02:05");
+    expect(parseStamp("1:05")).toBe(65);
+    expect(parseStamp("1:02:05")).toBe(3725);
+    expect(parseStamp("soon")).toBeNull();
   });
 });

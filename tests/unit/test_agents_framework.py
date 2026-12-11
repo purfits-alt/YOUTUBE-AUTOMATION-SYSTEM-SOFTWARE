@@ -111,6 +111,10 @@ def test_every_system_prompt_spells_out_the_output_schema(code: str) -> None:
         "humour": False,
         "hook_rule": "10–15 seconds",
         "intro_s": 15,
+        "channel_name": "Calm Science",
+        "long": True,
+        "chapter_min_s": 10,
+        "avoid": "No promises.",
     }
     system = render_system(code, "Agent", version, context)
     assert json.dumps(output_schema(code), ensure_ascii=False, separators=(",", ":")) in system

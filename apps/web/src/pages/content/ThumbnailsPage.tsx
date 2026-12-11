@@ -377,9 +377,12 @@ export function ThumbnailsPage() {
             {data.thumbnail_text && (
               <span dir="auto">{t("thumbnailsPage.promise", { text: data.thumbnail_text })}</span>
             )}
-            <span className="ms-auto">
+            <span className="ms-auto flex gap-3">
               <Link className="text-accent underline" to={`/projects/${id}/studio`}>
                 {t("thumbnailsPage.toStudio")}
+              </Link>
+              <Link className="text-accent underline" to={`/projects/${id}/seo`} data-testid="to-seo">
+                {t("thumbnailsPage.toSeo")}
               </Link>
             </span>
           </section>

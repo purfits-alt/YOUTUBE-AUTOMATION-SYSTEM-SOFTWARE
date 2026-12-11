@@ -1952,6 +1952,27 @@
         "title": "ChannelPatch",
         "type": "object"
       },
+      "ChapterIO": {
+        "properties": {
+          "start_s": {
+            "maximum": 86400.0,
+            "minimum": 0.0,
+            "title": "Start S",
+            "type": "integer"
+          },
+          "title": {
+            "maxLength": 200,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start_s",
+          "title"
+        ],
+        "title": "ChapterIO",
+        "type": "object"
+      },
       "CheckOut": {
         "properties": {
           "code": {
@@ -2393,6 +2414,58 @@
           "lines"
         ],
         "title": "DiffOut",
+        "type": "object"
+      },
+      "DisclosureOut": {
+        "properties": {
+          "confirmed_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Confirmed At"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "owner_confirmed_value": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Owner Confirmed Value"
+          },
+          "reasons": {
+            "items": {
+              "$ref": "#/components/schemas/ReasonOut"
+            },
+            "title": "Reasons",
+            "type": "array"
+          },
+          "recommended_value": {
+            "title": "Recommended Value",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "recommended_value",
+          "reasons",
+          "owner_confirmed_value",
+          "confirmed_at",
+          "created_at"
+        ],
+        "title": "DisclosureOut",
         "type": "object"
       },
       "DocumentOut": {
@@ -3552,6 +3625,39 @@
         "title": "IdentityOut",
         "type": "object"
       },
+      "IssueOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "field": {
+            "description": "title, title_options.N, description, tags, hashtags or chapters",
+            "title": "Field",
+            "type": "string"
+          },
+          "level": {
+            "enum": [
+              "ERROR",
+              "WARN"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "field",
+          "level",
+          "code",
+          "message"
+        ],
+        "title": "IssueOut",
+        "type": "object"
+      },
       "JobProgressOut": {
         "properties": {
           "entity_id": {
@@ -3812,6 +3918,24 @@
         "title": "KeywordOut",
         "type": "object"
       },
+      "KidsHintOut": {
+        "properties": {
+          "reason": {
+            "title": "Reason",
+            "type": "string"
+          },
+          "value": {
+            "title": "Value",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "value",
+          "reason"
+        ],
+        "title": "KidsHintOut",
+        "type": "object"
+      },
       "KillSwitchIn": {
         "properties": {
           "reason": {
@@ -3989,6 +4113,52 @@
           "limit_value"
         ],
         "title": "LimitIO",
+        "type": "object"
+      },
+      "LimitsOut": {
+        "properties": {
+          "chapter_min_s": {
+            "default": 10,
+            "title": "Chapter Min S",
+            "type": "integer"
+          },
+          "chapters_min": {
+            "default": 3,
+            "title": "Chapters Min",
+            "type": "integer"
+          },
+          "description_max_bytes": {
+            "default": 5000,
+            "title": "Description Max Bytes",
+            "type": "integer"
+          },
+          "hashtags_good": {
+            "default": 3,
+            "title": "Hashtags Good",
+            "type": "integer"
+          },
+          "hashtags_max": {
+            "default": 15,
+            "title": "Hashtags Max",
+            "type": "integer"
+          },
+          "tags_max_chars": {
+            "default": 500,
+            "title": "Tags Max Chars",
+            "type": "integer"
+          },
+          "title_good": {
+            "default": 70,
+            "title": "Title Good",
+            "type": "integer"
+          },
+          "title_max": {
+            "default": 100,
+            "title": "Title Max",
+            "type": "integer"
+          }
+        },
+        "title": "LimitsOut",
         "type": "object"
       },
       "ListeningCheckIn": {
@@ -4694,6 +4864,164 @@
           "prompt"
         ],
         "title": "OwnerSlotOut",
+        "type": "object"
+      },
+      "PackageOut": {
+        "properties": {
+          "category_hint": {
+            "title": "Category Hint",
+            "type": "string"
+          },
+          "chapters": {
+            "items": {
+              "$ref": "#/components/schemas/ChapterIO"
+            },
+            "title": "Chapters",
+            "type": "array"
+          },
+          "created_at": {
+            "format": "date-time",
+            "title": "Created At",
+            "type": "string"
+          },
+          "created_by_type": {
+            "enum": [
+              "AGENT",
+              "OWNER"
+            ],
+            "title": "Created By Type",
+            "type": "string"
+          },
+          "default_language": {
+            "title": "Default Language",
+            "type": "string"
+          },
+          "description": {
+            "title": "Description",
+            "type": "string"
+          },
+          "description_bytes": {
+            "title": "Description Bytes",
+            "type": "integer"
+          },
+          "dropped": {
+            "description": "What code left out of A19's answer, and why.",
+            "items": {
+              "type": "string"
+            },
+            "title": "Dropped",
+            "type": "array"
+          },
+          "hashtags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Hashtags",
+            "type": "array"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/IssueOut"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "made_by": {
+            "description": "AGENT, AGENT+CODE, CODE (no model answer) or OWNER.",
+            "title": "Made By",
+            "type": "string"
+          },
+          "made_for_kids": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Made For Kids"
+          },
+          "made_for_kids_hint": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/KidsHintOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "playlist_suggestions": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Playlist Suggestions",
+            "type": "array"
+          },
+          "selected_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Title"
+          },
+          "tags": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Tags",
+            "type": "array"
+          },
+          "tags_chars": {
+            "description": "Counted YouTube's way (commas, quotes around tags with spaces).",
+            "title": "Tags Chars",
+            "type": "integer"
+          },
+          "title_options": {
+            "items": {
+              "type": "string"
+            },
+            "title": "Title Options",
+            "type": "array"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "id",
+          "version",
+          "created_by_type",
+          "made_by",
+          "title_options",
+          "selected_title",
+          "description",
+          "description_bytes",
+          "tags",
+          "tags_chars",
+          "hashtags",
+          "chapters",
+          "playlist_suggestions",
+          "category_hint",
+          "made_for_kids_hint",
+          "made_for_kids",
+          "default_language",
+          "issues",
+          "dropped",
+          "created_at"
+        ],
+        "title": "PackageOut",
         "type": "object"
       },
       "PackagingPromise": {
@@ -6167,6 +6495,36 @@
           }
         },
         "title": "ReasonIn",
+        "type": "object"
+      },
+      "ReasonOut": {
+        "properties": {
+          "element": {
+            "title": "Element",
+            "type": "string"
+          },
+          "realistic": {
+            "description": "Realistic synthetic or altered content.",
+            "title": "Realistic",
+            "type": "boolean"
+          },
+          "rule_ref": {
+            "title": "Rule Ref",
+            "type": "string"
+          },
+          "trigger": {
+            "description": "Needs YouTube's altered or synthetic content label.",
+            "title": "Trigger",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "element",
+          "realistic",
+          "trigger",
+          "rule_ref"
+        ],
+        "title": "ReasonOut",
         "type": "object"
       },
       "ReauthIn": {
@@ -7657,6 +8015,183 @@
           "details"
         ],
         "title": "SecurityEventOut",
+        "type": "object"
+      },
+      "SeoIn": {
+        "properties": {
+          "base_version": {
+            "description": "The version you edited; a newer one answers 409.",
+            "minimum": 1.0,
+            "title": "Base Version",
+            "type": "integer"
+          },
+          "chapters": {
+            "default": [],
+            "items": {
+              "$ref": "#/components/schemas/ChapterIO"
+            },
+            "maxItems": 50,
+            "title": "Chapters",
+            "type": "array"
+          },
+          "description": {
+            "maxLength": 6000,
+            "title": "Description",
+            "type": "string"
+          },
+          "hashtags": {
+            "default": [],
+            "items": {
+              "maxLength": 60,
+              "type": "string"
+            },
+            "maxItems": 20,
+            "title": "Hashtags",
+            "type": "array"
+          },
+          "selected_title": {
+            "anyOf": [
+              {
+                "maxLength": 150,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Selected Title"
+          },
+          "tags": {
+            "default": [],
+            "items": {
+              "maxLength": 150,
+              "type": "string"
+            },
+            "maxItems": 60,
+            "title": "Tags",
+            "type": "array"
+          },
+          "title_options": {
+            "items": {
+              "maxLength": 150,
+              "type": "string"
+            },
+            "maxItems": 5,
+            "title": "Title Options",
+            "type": "array"
+          }
+        },
+        "required": [
+          "base_version",
+          "title_options",
+          "description"
+        ],
+        "title": "SeoIn",
+        "type": "object"
+      },
+      "SeoOut": {
+        "properties": {
+          "can_generate": {
+            "title": "Can Generate",
+            "type": "boolean"
+          },
+          "disclosure": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/DisclosureOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "duration_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration S"
+          },
+          "editable": {
+            "title": "Editable",
+            "type": "boolean"
+          },
+          "format": {
+            "title": "Format",
+            "type": "string"
+          },
+          "job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobProgressOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "limits": {
+            "$ref": "#/components/schemas/LimitsOut"
+          },
+          "package": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PackageOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "project_state": {
+            "title": "Project State",
+            "type": "string"
+          },
+          "versions": {
+            "title": "Versions",
+            "type": "integer"
+          },
+          "why_not": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why Not"
+          },
+          "working_title": {
+            "title": "Working Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "project_state",
+          "format",
+          "working_title",
+          "duration_s",
+          "can_generate",
+          "why_not",
+          "editable",
+          "package",
+          "versions",
+          "disclosure",
+          "limits",
+          "job"
+        ],
+        "title": "SeoOut",
         "type": "object"
       },
       "SessionOut": {
@@ -11539,6 +12074,19 @@
           "reason"
         ],
         "title": "OverrideIn",
+        "type": "object"
+      },
+      "tubeforge__api__v1__seo__GenerateIn": {
+        "properties": {
+          "instruction": {
+            "default": "",
+            "description": "A wish for this version.",
+            "maxLength": 300,
+            "title": "Instruction",
+            "type": "string"
+          }
+        },
+        "title": "GenerateIn",
         "type": "object"
       },
       "tubeforge__api__v1__thumbnails__GenerateIn": {
@@ -31553,6 +32101,433 @@
         "summary": "Part Options",
         "tags": [
           "content"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/seo": {
+      "get": {
+        "operationId": "get_seo_api_v1_projects__project_id__seo_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeoOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR (field errors in errors[]) or a bad header"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "State conflict (e.g. IDEMPOTENCY_IN_PROGRESS)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_READY (master key or database missing)"
+          }
+        },
+        "summary": "Get Seo",
+        "tags": [
+          "seo"
+        ]
+      },
+      "put": {
+        "operationId": "save_api_v1_projects__project_id__seo_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SeoIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeoOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR (field errors in errors[]) or a bad header"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_NOW / NOT_ALLOWED / EMERGENCY_STOP"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "SEO_RULES (errors[] names each field) / VALIDATION_ERROR / IDEMPOTENCY_MISMATCH"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_READY (master key or database missing)"
+          }
+        },
+        "summary": "Save",
+        "tags": [
+          "seo"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/seo/generate": {
+      "post": {
+        "operationId": "generate_api_v1_projects__project_id__seo_generate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/tubeforge__api__v1__seo__GenerateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/tubeforge__api__v1__projects__QueuedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR (field errors in errors[]) or a bad header"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_NOW / NOT_ALLOWED / EMERGENCY_STOP"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "SEO_RULES (errors[] names each field) / VALIDATION_ERROR / IDEMPOTENCY_MISMATCH"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_READY (master key or database missing)"
+          }
+        },
+        "summary": "Generate",
+        "tags": [
+          "seo"
         ]
       }
     },

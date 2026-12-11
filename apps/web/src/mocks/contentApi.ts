@@ -492,6 +492,8 @@ interface ContentState {
   narration: NarrationOut;
   narrationRequests: { kind: string; body: unknown }[];
   thumbnails: ThumbnailsOut;
+  seo: SeoOut;
+  seoRequests: { kind: string; body: unknown }[];
   thumbRequests: { kind: string; body: unknown }[];
   commandRequests: { cmd: string; body: unknown }[];
   storyboard: StoryboardOut;
@@ -542,6 +544,62 @@ function thumbMock(n: number, text: string, layout: string, bg: string, extra: P
     width: 3840, height: 2160, size_bytes: 1_240_000, can_edit: true, created_at: NOW, ...extra,
   };
 } // prettier-ignore
+
+type SeoOut = components["schemas"]["SeoOut"];
+type PackageOut = components["schemas"]["PackageOut"];
+
+const SEO_DESCRIPTION = [
+  "Why do octopuses change colour while they sleep? We follow one night in the lab.",
+  "What scientists think it means, and what they still do not know.",
+  "",
+  "Chapters",
+  "0:00 A colourful night",
+  "1:10 What the lab saw",
+  "3:20 Do octopuses dream?",
+  "",
+  "Sources",
+  "- Sleep in Octopus insularis: https://example.org/octopus-sleep",
+  "",
+  "#octopus #science",
+].join("\n");
+
+function seoPackageMock(version = 1, extra: Partial<PackageOut> = {}): PackageOut {
+  return {
+    id: `seo-${String(version)}`, version, created_by_type: "AGENT", made_by: "AGENT",
+    title_options: ["Why octopuses dream in colour", "What octopus sleep tells us", "Do octopuses dream?"],
+    selected_title: null, description: SEO_DESCRIPTION,
+    description_bytes: new TextEncoder().encode(SEO_DESCRIPTION).length,
+    tags: ["octopus", "animal sleep", "marine biology", "dreams", "science explained"], tags_chars: 67,
+    hashtags: ["#octopus", "#science"],
+    chapters: [{ start_s: 0, title: "A colourful night" }, { start_s: 70, title: "What the lab saw" },
+               { start_s: 200, title: "Do octopuses dream?" }],
+    playlist_suggestions: ["Animal minds"], category_hint: "Science & Technology",
+    made_for_kids_hint: { value: false, reason: "Made for curious adults." }, made_for_kids: null,
+    default_language: "en",
+    issues: [{ field: "title", level: "WARN", code: "NOT_CHOSEN", message: "Choose a title before the upload." }],
+    dropped: ["Title 4: Misleading words: “you won't believe”."], created_at: NOW, ...extra,
+  };
+} // prettier-ignore
+
+/** Page 17 sample: version 1 by A19, no label needed (TTS narration and motion graphics). */
+export function seoMock(projectId: string): SeoOut {
+  return {
+    project_id: projectId, project_state: "PACKAGING", format: "LONG", working_title: "Why octopuses dream",
+    duration_s: 470, can_generate: true, why_not: null, editable: true, package: seoPackageMock(), versions: 1,
+    disclosure: {
+      recommended_value: false, owner_confirmed_value: null, confirmed_at: null, created_at: NOW,
+      reasons: [
+        { element: "Narration by a text-to-speech voice", realistic: false, trigger: false,
+          rule_ref: "YouTube Help 14328491: a generic synthetic voice that depicts no real person" },
+        { element: "Motion graphics, charts and on-screen text drawn by TubeForge", realistic: false,
+          trigger: false, rule_ref: "YouTube Help 14328491: clearly unrealistic or animated content" },
+      ],
+    },
+    limits: { title_max: 100, title_good: 70, description_max_bytes: 5000, tags_max_chars: 500,
+              hashtags_good: 3, hashtags_max: 15, chapters_min: 3, chapter_min_s: 10 },
+    job: null,
+  }; // prettier-ignore
+}
 
 /** Page 16 sample: a project at packaging with one batch of three variants. */
 export function thumbnailsMock(projectId: string): ThumbnailsOut {
@@ -683,6 +741,8 @@ function initial(): ContentState {
     narration: narrationMock(PROJECT),
     narrationRequests: [],
     thumbnails: thumbnailsMock(PROJECT),
+    seo: seoMock(PROJECT),
+    seoRequests: [],
     thumbRequests: [],
     commandRequests: [],
     sceneRequests: [],
@@ -1076,6 +1136,46 @@ const STOCK_TERMS = [
 ]; // prettier-ignore
 
 export const contentHandlers: HttpHandler[] = [
+  http.get("/api/v1/projects/:id/seo", () => HttpResponse.json(content.seo)),
+  http.post("/api/v1/projects/:id/seo/generate", async ({ request }) => {
+    content.seoRequests.push({ kind: "generate", body: await request.json() });
+    return HttpResponse.json({ job_id: 32 }, { status: 202 });
+  }),
+  http.put("/api/v1/projects/:id/seo", async ({ request }) => {
+    const body = (await request.json()) as {
+      base_version: number;
+      selected_title: string | null;
+      title_options: string[];
+      description: string;
+      tags: string[];
+      hashtags: string[];
+      chapters: { start_s: number; title: string }[];
+    };
+    content.seoRequests.push({ kind: "save", body });
+    const current = content.seo.package;
+    if (!current) return problem(409, "NOT_ALLOWED", "There is no title and description yet.");
+    if (body.base_version !== current.version)
+      return problem(409, "NOT_ALLOWED", "A newer version was saved.");
+    const errors = [
+      ...(body.selected_title && body.selected_title.length > 100
+        ? [{ field: "title", code: "TOO_LONG", message: `${String(body.selected_title.length)} characters; YouTube allows 100.` }]
+        : []),
+      ...(body.chapters.length > 0 && body.chapters[0]?.start_s !== 0
+        ? [{ field: "chapters", code: "NO_ZERO", message: "The first chapter must start at 0:00." }]
+        : []),
+    ]; // prettier-ignore
+    if (errors.length > 0)
+      return HttpResponse.json(
+        { title: "Fix these first", status: 422, code: "SEO_RULES", detail: errors[0]?.message, errors },
+        { status: 422, headers: { "Content-Type": "application/problem+json" } },
+      );
+    const next = seoPackageMock(current.version + 1, {
+      ...body, created_by_type: "OWNER", made_by: "OWNER", issues: [], dropped: [],
+      description_bytes: new TextEncoder().encode(body.description).length,
+    }); // prettier-ignore
+    content.seo = { ...content.seo, package: next, versions: content.seo.versions + 1 };
+    return HttpResponse.json(content.seo, { status: 201 });
+  }),
   http.get("/api/v1/projects/:id/thumbnails", () => HttpResponse.json(content.thumbnails)),
   http.post("/api/v1/projects/:id/thumbnails/generate", async ({ request }) => {
     content.thumbRequests.push({ kind: "generate", body: await request.json() });

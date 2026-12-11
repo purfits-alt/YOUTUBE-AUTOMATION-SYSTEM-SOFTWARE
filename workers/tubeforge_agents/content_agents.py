@@ -13,6 +13,7 @@ from typing import Any, ClassVar, Literal
 from pydantic import BaseModel, Field
 
 from tubeforge.db.models import Channel
+from tubeforge.research import forbidden
 from tubeforge_agents.base import AgentTask
 from tubeforge_agents.discovery_agents import DOCS, DocIn, FixNotes, Language, _rules_and_fixes
 from tubeforge_agents.prompting import render_user
@@ -538,6 +539,70 @@ class ThumbnailDesignAgent(AgentTask):
         )
 
 
+class SeoInput(BaseModel):
+    language: Language = "en"
+    format: Format
+    title: str = Field(max_length=200)
+    packaging_promise: PackagingPromise
+    duration_s: float = Field(gt=0, le=7200)
+    scenes: list[ThumbSceneIn] = Field(min_length=1, max_length=60)
+    claims: list[BriefClaim] = Field(default_factory=list, max_length=40)
+    instruction: str = Field(default="", max_length=300)  # the owner's wish for this version
+    fix_notes: str = Field(default="", max_length=2000)
+
+
+class YouTubeSeoAgent(AgentTask):
+    """A19 v1.0: titles, description text, tags, hashtags and chapters by scene. Code checks every field
+    (``tubeforge.content.seo``), puts the chapter times from the final video, and adds the sources and
+    credits; the AI-disclosure value is decided in code from the video's files
+    (``tubeforge.content.disclosure``), not by the model."""
+
+    code: ClassVar[str] = "A19_YOUTUBE_SEO"
+    task_type: ClassVar[str] = "script_draft"
+    temperature: ClassVar[float] = 0.5
+    max_output_tokens: ClassVar[int] = 3000
+    input_model: ClassVar[type[BaseModel]] = SeoInput
+
+    def context(self, data: BaseModel, channel: Channel | None) -> dict[str, Any]:
+        assert isinstance(data, SeoInput)
+        return {
+            "channel_name": channel.name if channel else "",
+            "language": data.language,
+            "format": "long-form" if data.format == "LONG" else "Short",
+            "long": data.format == "LONG",
+            "chapter_min_s": 10,
+            "avoid": forbidden.AVOID_TEXT,
+        }
+
+    def user_message(self, data: BaseModel) -> str:
+        assert isinstance(data, SeoInput)
+        fixes = (
+            f"\nYour previous answer was refused: {data.fix_notes}\nAnswer again and fix it."
+            if data.fix_notes
+            else ""
+        )
+        return render_user(
+            "Working title: {{ title | untrusted('title') }}\n"
+            "Approved packaging promise: {{ promise | untrusted('packaging_promise') }}\n"
+            "Video length: {{ duration }} s. Scenes of the final video (position, start, length, words, "
+            "text on screen): {{ scenes | untrusted('scenes') }}\n"
+            "Research claims (the only numbers you may use besides the script's): "
+            "{{ claims | untrusted('brief_claims') }}\n"
+            "{% if instruction %}The owner asks for this version: "
+            "{{ instruction | untrusted('owner_instruction') }}\n"
+            "{% endif %}{{ fixes }}",
+            {
+                "title": data.title,
+                "promise": data.packaging_promise.model_dump_json(),
+                "duration": f"{data.duration_s:.1f}",
+                "scenes": json.dumps([s.model_dump() for s in data.scenes], ensure_ascii=False),
+                "claims": json.dumps([c.model_dump() for c in data.claims], ensure_ascii=False),
+                "instruction": data.instruction,
+                "fixes": fixes,
+            },
+        )
+
+
 A08 = IdeaGenerationAgent()
 A09 = ResearchAgent()
 A10 = FactCheckingAgent()
@@ -547,4 +612,5 @@ A12 = StoryboardAgent()
 A13 = VisualCreativeAgent()
 A17 = VideoEditingAgent()
 A18 = ThumbnailDesignAgent()
+A19 = YouTubeSeoAgent()
 CONTENT_AGENTS: dict[str, AgentTask] = {a.code: a for a in (A08, A09, A10, A11, A12, A13)}

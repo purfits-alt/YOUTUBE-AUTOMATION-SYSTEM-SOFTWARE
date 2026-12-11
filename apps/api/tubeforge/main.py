@@ -41,6 +41,7 @@ from tubeforge.api.v1 import providers as providers_v1
 from tubeforge.api.v1 import renders as renders_v1
 from tubeforge.api.v1 import research as research_v1
 from tubeforge.api.v1 import security as security_v1
+from tubeforge.api.v1 import seo as seo_v1
 from tubeforge.api.v1 import stock as stock_v1
 from tubeforge.api.v1 import storyboards as storyboards_v1
 from tubeforge.api.v1 import system as system_v1
@@ -216,6 +217,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(renders_v1.router, prefix="/api/v1")
     app.include_router(external_edits_v1.router, prefix="/api/v1")
     app.include_router(thumbnails_v1.router, prefix="/api/v1")
+    app.include_router(seo_v1.router, prefix="/api/v1")
     app.include_router(oauth_v1.callback_router)
     # Google clients (tests replace these with mocked transports).
     app.state.google_oauth = GoogleOAuth()
