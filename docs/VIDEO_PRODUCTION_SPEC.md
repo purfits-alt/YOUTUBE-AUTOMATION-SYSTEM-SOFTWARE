@@ -190,6 +190,7 @@ Sources:
   - A/V drift ≤ 80 ms, measured as the gap between where the sound and the picture start and end;
   - Shorts ≤ 180 s and 9:16 or 1:1.
 - **A/V sync per narration onset and caption sync** are measured once captions and word alignment exist (A20, Phase 10). Until then the report carries an INFO finding `CAPTIONS_NOT_CHECKED`.
+- **Caption sync (Phase 10 step C, as built):** captions are made after the final passes its quality check, so A23 still reports `CAPTIONS_NOT_CHECKED`; A20's own sync check measures them instead (`tubeforge/content/captions.py`): FFmpeg `silencedetect` (−35 dB, pauses ≥ 0.25 s) finds where each narration clip speaks; the first caption of each clip must start within 200 ms of the speech onset, and no caption may be shown in silence only. Without FFmpeg the captions follow the clip length and the check says *not measured*. Word-level alignment (an ASR model) is not used: the free local options would add a large download, and timing by the voice's own pauses meets the 200 ms rule at each clip.
 - **The watermark check** applies only to external edits (Phase 10+).
 - **Automatic fix:** when only loudness, true peak or A/V drift is wrong, the final is rendered again with `fix`. The finished scenes are reused, the encoded sound is measured and normalised a second time, and sound and picture are joined again. This happens at most twice per cut. Anything else fails the project, and the owner is told what was found.
 

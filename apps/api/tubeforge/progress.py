@@ -49,6 +49,7 @@ TRACKED: dict[str, str] = {
     "a23.quality_check": "Quality check",
     "content.thumbnails": "Thumbnails",
     "content.seo": "Title & description",
+    "content.captions": "Captions",
     "content.ideas": "New ideas",
     "research.discover": "Niche discovery",
     "research.blueprint": "Channel blueprint",

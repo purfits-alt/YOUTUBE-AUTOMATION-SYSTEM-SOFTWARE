@@ -486,6 +486,8 @@ The router reads `/auth/me` permissions. Pages the user can't view show a 403 pa
 | **Error state** | Sync check failed → highlighted cues. |
 | **Success state** | Saved. |
 
+**As built (Phase 10 step C):** real API. Header with the project and links to Thumbnails and SEO; job progress; *Make captions from the script* / *Make the captions again*. One card per language: the sync badge (in time with the voice / some captions are off / not measured), read-by-you badge (Urdu: *Please read*), *timed on an older final video* when stale, version and who made it, *Download SRT* / *Download VTT*; the list of captions that are off the voice; the cue list (number, start and end as m:ss.mmm, text with RTL for Urdu, *Add after*, *Remove*), with late or broken cues highlighted and their messages under them; *Save as a new version* (also marks them read) and *I have read them*. Not built: the waveform, translations into other languages. Mobile: the cue rows wrap.
+
 ## 19. Render Manager
 
 | Item | Specification |

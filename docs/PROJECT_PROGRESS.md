@@ -1699,6 +1699,24 @@ Free-tier check: introduces no paid dependency ✔ (Pillow and FFmpeg, both alre
 
 Free-tier check: introduces no paid dependency ✔ (A19 runs through the gateway on the owner's free local or free-tier models; no new packages).
 
+### Step C — Captions (A20, VIDEO_PRODUCTION_SPEC §4 and §8, FRONTEND_SPECIFICATION §18) — built 2026-12-11
+
+- **When:** the `content.captions` job (heavy queue, it uses FFmpeg) is queued together with the thumbnails and the SEO package when the project reaches PACKAGING; the owner can make them again.
+- **A20 is deterministic:** the text is each scene's narration exactly as written and spoken, so captions never say something the video does not; no AI model is called.
+- **Splitting** (`apps/api/tubeforge/content/captions.py`): at most 2 lines of 42 characters per caption, breaking after a sentence (also the Urdu ۔ and ؟), then a comma, then between words; two lines are balanced; a tiny caption is joined to the next.
+- **Timing:** FFmpeg `silencedetect` finds where the voice speaks in each narration file (`workers/tubeforge_media/speech.py`); the speech is mapped onto the final video's cut (the clip's start and trim) and each caption gets the share of speech time that its letters have, so pauses in the voice are pauses between captions. Very short captions get a little more time, never over the next one.
+- **Checks:** errors refuse a save (empty, end before start, overlap, past the end, `<`/`>`); warnings are shown (long lines, more than 2 lines, under 0.7 s, over 7 s, more than 20 characters per second).
+- **Sync check:** the first caption of each narration clip must start within 200 ms of the voice; a caption shown only in silence, or a spoken scene without captions, fails. The speech spans are stored with the track, so the owner's edits are re-checked without FFmpeg.
+- **Decision:** no word-level speech recognition (Whisper and similar would add a large download); the voice's own pauses meet the 200 ms rule per clip. Recorded in VIDEO_PRODUCTION_SPEC §8.
+- **Stored** as an SRT file (`CAPTION` asset, rights record: SYSTEM_GENERATED from the owner's script, or OWNER_CREATED after an edit) in `caption_tracks`, one row per language; every new file adds a version and keeps the earlier file ids. Urdu must be read by the owner (*I have read them*).
+- **API:** `GET /projects/{id}/captions`, `POST …/captions/generate`, `PUT /captions/{id}` (new version, marks it read; rule errors → 422 `CAPTION_RULES` per caption), `POST /captions/{id}/review`, `GET /captions/{id}/file?format=srt|vtt`.
+- **Database:** migration 0028 adds `caption_tracks.version`, `render_job_id`, `notes`, `updated_at`.
+- **Page 18 — Caption & Subtitle Manager** (real API): the sync badge and the captions that are off the voice, the cue list editor (times as m:ss.mmm, RTL for Urdu), save, *I have read them*, SRT/VTT downloads. Linked from the SEO page. All project pages are now on the real API.
+- **Not yet:** burning captions into a Short's picture (needs a new render of the final; with step D or Phase 11), translations, uploading them (Phase 12).
+- **Tests:** `tests/unit/test_captions.py` (splitting, timing on speech, checks, sync pass/offset/silence/missing, SRT/VTT round trip with Urdu, the silencedetect log), `tests/integration/test_captions_flow.py` (real FFmpeg on narration files with pauses: captions start with the voice and pass; queued at PACKAGING; owner edit, 422, late caption fails the sync, 409, review, downloads), web `content.test.tsx` (page 18). The visual snapshot of the last mocked project page now shows the Policy Center.
+
+Free-tier check: introduces no paid dependency ✔ (FFmpeg, already used; no model, no new packages).
+
 
 | Resource | Used |
 |---|---|

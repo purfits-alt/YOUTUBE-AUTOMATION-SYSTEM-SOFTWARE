@@ -427,6 +427,13 @@ export function SeoPage() {
               <Link className="text-accent underline" to={`/projects/${id}/thumbnails`}>
                 {t("seoPage.toThumbnails")}
               </Link>
+              <Link
+                className="text-accent underline"
+                to={`/projects/${id}/captions`}
+                data-testid="to-captions"
+              >
+                {t("seoPage.toCaptions")}
+              </Link>
             </span>
           </section>
           {data.job && <JobProgress job={data.job} />}

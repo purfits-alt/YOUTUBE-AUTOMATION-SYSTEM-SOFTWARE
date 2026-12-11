@@ -535,6 +535,10 @@ CREATE TABLE caption_tracks (
   language text NOT NULL, format text NOT NULL CHECK (format IN ('SRT','VTT')),
   asset_id uuid NOT NULL REFERENCES media_assets, method text NOT NULL CHECK (method IN ('SCRIPT_ALIGNED','TRANSCRIBED','OWNER_EDITED')),
   owner_reviewed boolean NOT NULL DEFAULT false, sync_check jsonb NULL, created_at,
+  version integer NOT NULL DEFAULT 1,                -- +1 on every new file (A20 again or the owner's edit)
+  render_job_id uuid NULL,                           -- the final video the captions were timed on
+  notes jsonb NOT NULL DEFAULT '{}',                 -- {segments:[{scene,start_s,end_s,speech}], issues, history:[asset ids]}
+  updated_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (project_id, language)
 );
 ```
