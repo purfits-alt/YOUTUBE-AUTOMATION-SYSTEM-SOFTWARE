@@ -224,6 +224,9 @@ function Compare({ thumbs }: { thumbs: ThumbnailOut[] }) {
         {(["light", "dark"] as const).map((bg) => (
           <div
             key={bg}
+            role="region"
+            tabIndex={0}
+            aria-label={t(`thumbnailsPage.${bg}`)}
             className={`overflow-x-auto rounded-lg p-3 ${bg === "light" ? "bg-white text-black" : "bg-[#0f0f0f] text-white"}`}
           >
             <p className="mb-2 text-xs font-medium">{t(`thumbnailsPage.${bg}`)}</p>
