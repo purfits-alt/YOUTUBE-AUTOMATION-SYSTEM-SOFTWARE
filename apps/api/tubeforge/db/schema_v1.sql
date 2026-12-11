@@ -722,7 +722,10 @@ CREATE TABLE seo_packages (
   misleading_check jsonb NULL,
   content_sha256 char(64) NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
-  UNIQUE (project_id, version)
+  UNIQUE (project_id, version),
+  created_by_type text NOT NULL DEFAULT 'AGENT',
+  created_by_id text NOT NULL DEFAULT '',
+  notes jsonb NOT NULL DEFAULT '{}'
 );
 
 CREATE TABLE disclosure_assessments (

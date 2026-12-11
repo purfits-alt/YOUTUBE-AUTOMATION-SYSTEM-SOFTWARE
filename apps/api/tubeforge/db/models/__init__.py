@@ -665,6 +665,52 @@ class Thumbnail(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
 
 
+class SeoPackage(Base):
+    """One version of a project's title, description, tags, hashtags and chapters (Phase 10 B).
+    Never changed: an owner edit or a new A19 run adds a version."""
+
+    __tablename__ = "seo_packages"
+    id: Mapped[uuid.UUID] = _id()
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("video_projects.id"))
+    channel_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    version: Mapped[int] = mapped_column(Integer)
+    title_options: Mapped[list[str]] = mapped_column(JSONB)
+    selected_title: Mapped[str | None] = mapped_column(Text)
+    description: Mapped[str] = mapped_column(Text)
+    tags: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list)
+    hashtags: Mapped[list[str]] = mapped_column(ARRAY(Text), default=list)
+    chapters: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
+    playlist_suggestions: Mapped[list[str]] = mapped_column(JSONB, default=list)
+    category_id: Mapped[str | None] = mapped_column(Text)
+    default_language: Mapped[str] = mapped_column(Text)
+    default_audio_language: Mapped[str] = mapped_column(Text)
+    made_for_kids: Mapped[bool | None] = mapped_column(Boolean)
+    made_for_kids_decided_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    made_for_kids_decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    misleading_check: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)
+    content_sha256: Mapped[str] = mapped_column(String(64))
+    created_by_type: Mapped[str] = mapped_column(Text, default="AGENT")
+    created_by_id: Mapped[str] = mapped_column(Text, default="")
+    notes: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
+
+
+class DisclosureAssessment(Base):
+    """Whether the video needs YouTube's altered or synthetic content label, and why (Phase 10 B)."""
+
+    __tablename__ = "disclosure_assessments"
+    id: Mapped[uuid.UUID] = _id()
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("video_projects.id"))
+    channel_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    recommended_value: Mapped[bool] = mapped_column(Boolean)
+    reasons: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    owner_confirmed_value: Mapped[bool | None] = mapped_column(Boolean)
+    confirmed_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    agent_run_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
+
+
 class AuditReport(Base):
     """An auditor's verdict on one exact file or text (``subject_sha256``). Append-only."""
 

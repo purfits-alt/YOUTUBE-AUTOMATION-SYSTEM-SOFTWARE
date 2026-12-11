@@ -2010,6 +2010,41 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/seo": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Seo */
+        get: operations["get_seo_api_v1_projects__project_id__seo_get"];
+        /** Save */
+        put: operations["save_api_v1_projects__project_id__seo_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/seo/generate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Generate */
+        post: operations["generate_api_v1_projects__project_id__seo_generate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/stock-fill": {
         parameters: {
             query?: never;
@@ -3838,6 +3873,13 @@ export interface components {
             /** Privacy Policy Url */
             privacy_policy_url?: string | null;
         };
+        /** ChapterIO */
+        ChapterIO: {
+            /** Start S */
+            start_s: number;
+            /** Title */
+            title: string;
+        };
         /** CheckOut */
         CheckOut: {
             /**
@@ -4023,6 +4065,22 @@ export interface components {
             b: number;
             /** Lines */
             lines: string[];
+        };
+        /** DisclosureOut */
+        DisclosureOut: {
+            /** Confirmed At */
+            confirmed_at: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Owner Confirmed Value */
+            owner_confirmed_value: boolean | null;
+            /** Reasons */
+            reasons: components["schemas"]["ReasonOut"][];
+            /** Recommended Value */
+            recommended_value: boolean;
         };
         /** DocumentOut */
         DocumentOut: {
@@ -4416,6 +4474,23 @@ export interface components {
             /** Youtube Channel Id */
             youtube_channel_id: string;
         };
+        /** IssueOut */
+        IssueOut: {
+            /** Code */
+            code: string;
+            /**
+             * Field
+             * @description title, title_options.N, description, tags, hashtags or chapters
+             */
+            field: string;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "ERROR" | "WARN";
+            /** Message */
+            message: string;
+        };
         /** JobProgressOut */
         JobProgressOut: {
             /**
@@ -4506,6 +4581,13 @@ export interface components {
             /** Phrase */
             phrase: string;
         };
+        /** KidsHintOut */
+        KidsHintOut: {
+            /** Reason */
+            reason: string;
+            /** Value */
+            value: boolean;
+        };
         /** KillSwitchIn */
         KillSwitchIn: {
             /** Reason */
@@ -4581,6 +4663,49 @@ export interface components {
              * @enum {string}
              */
             period: "MINUTE" | "DAY" | "MONTH";
+        };
+        /** LimitsOut */
+        LimitsOut: {
+            /**
+             * Chapter Min S
+             * @default 10
+             */
+            chapter_min_s: number;
+            /**
+             * Chapters Min
+             * @default 3
+             */
+            chapters_min: number;
+            /**
+             * Description Max Bytes
+             * @default 5000
+             */
+            description_max_bytes: number;
+            /**
+             * Hashtags Good
+             * @default 3
+             */
+            hashtags_good: number;
+            /**
+             * Hashtags Max
+             * @default 15
+             */
+            hashtags_max: number;
+            /**
+             * Tags Max Chars
+             * @default 500
+             */
+            tags_max_chars: number;
+            /**
+             * Title Good
+             * @default 70
+             */
+            title_good: number;
+            /**
+             * Title Max
+             * @default 100
+             */
+            title_max: number;
         };
         /** ListeningCheckIn */
         ListeningCheckIn: {
@@ -4853,6 +4978,66 @@ export interface components {
              * @description What TubeForge asks you to tell, in your own words.
              */
             prompt: string;
+        };
+        /** PackageOut */
+        PackageOut: {
+            /** Category Hint */
+            category_hint: string;
+            /** Chapters */
+            chapters: components["schemas"]["ChapterIO"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /**
+             * Created By Type
+             * @enum {string}
+             */
+            created_by_type: "AGENT" | "OWNER";
+            /** Default Language */
+            default_language: string;
+            /** Description */
+            description: string;
+            /** Description Bytes */
+            description_bytes: number;
+            /**
+             * Dropped
+             * @description What code left out of A19's answer, and why.
+             */
+            dropped: string[];
+            /** Hashtags */
+            hashtags: string[];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Issues */
+            issues: components["schemas"]["IssueOut"][];
+            /**
+             * Made By
+             * @description AGENT, AGENT+CODE, CODE (no model answer) or OWNER.
+             */
+            made_by: string;
+            /** Made For Kids */
+            made_for_kids: boolean | null;
+            made_for_kids_hint: components["schemas"]["KidsHintOut"] | null;
+            /** Playlist Suggestions */
+            playlist_suggestions: string[];
+            /** Selected Title */
+            selected_title: string | null;
+            /** Tags */
+            tags: string[];
+            /**
+             * Tags Chars
+             * @description Counted YouTube's way (commas, quotes around tags with spaces).
+             */
+            tags_chars: number;
+            /** Title Options */
+            title_options: string[];
+            /** Version */
+            version: number;
         };
         /** PackagingPromise */
         PackagingPromise: {
@@ -5370,6 +5555,23 @@ export interface components {
              * @default
              */
             reason: string;
+        };
+        /** ReasonOut */
+        ReasonOut: {
+            /** Element */
+            element: string;
+            /**
+             * Realistic
+             * @description Realistic synthetic or altered content.
+             */
+            realistic: boolean;
+            /** Rule Ref */
+            rule_ref: string;
+            /**
+             * Trigger
+             * @description Needs YouTube's altered or synthetic content label.
+             */
+            trigger: boolean;
         };
         /** ReauthIn */
         ReauthIn: {
@@ -5919,6 +6121,63 @@ export interface components {
             severity: string;
             /** User Id */
             user_id: string | null;
+        };
+        /** SeoIn */
+        SeoIn: {
+            /**
+             * Base Version
+             * @description The version you edited; a newer one answers 409.
+             */
+            base_version: number;
+            /**
+             * Chapters
+             * @default []
+             */
+            chapters: components["schemas"]["ChapterIO"][];
+            /** Description */
+            description: string;
+            /**
+             * Hashtags
+             * @default []
+             */
+            hashtags: string[];
+            /** Selected Title */
+            selected_title?: string | null;
+            /**
+             * Tags
+             * @default []
+             */
+            tags: string[];
+            /** Title Options */
+            title_options: string[];
+        };
+        /** SeoOut */
+        SeoOut: {
+            /** Can Generate */
+            can_generate: boolean;
+            disclosure: components["schemas"]["DisclosureOut"] | null;
+            /** Duration S */
+            duration_s: number | null;
+            /** Editable */
+            editable: boolean;
+            /** Format */
+            format: string;
+            job: components["schemas"]["JobProgressOut"] | null;
+            limits: components["schemas"]["LimitsOut"];
+            package: components["schemas"]["PackageOut"] | null;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Project State */
+            project_state: string;
+            /** Versions */
+            versions: number;
+            /** Why Not */
+            why_not: string | null;
+            /** Working Title */
+            working_title: string;
         };
         /** SessionOut */
         SessionOut: {
@@ -7447,6 +7706,15 @@ export interface components {
              * @description Why the video is fine as it is.
              */
             reason: string;
+        };
+        /** GenerateIn */
+        tubeforge__api__v1__seo__GenerateIn: {
+            /**
+             * Instruction
+             * @description A wish for this version.
+             * @default
+             */
+            instruction: string;
         };
         /** GenerateIn */
         tubeforge__api__v1__thumbnails__GenerateIn: {
@@ -20155,6 +20423,289 @@ export interface operations {
                 };
             };
             /** @description SCRIPT_INVALID / VALIDATION_ERROR / IDEMPOTENCY_MISMATCH */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_READY (master key or database missing) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_seo_api_v1_projects__project_id__seo_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeoOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR (field errors in errors[]) or a bad header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description State conflict (e.g. IDEMPOTENCY_IN_PROGRESS) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description NOT_READY (master key or database missing) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    save_api_v1_projects__project_id__seo_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SeoIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeoOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR (field errors in errors[]) or a bad header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_NOW / NOT_ALLOWED / EMERGENCY_STOP */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description SEO_RULES (errors[] names each field) / VALIDATION_ERROR / IDEMPOTENCY_MISMATCH */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_READY (master key or database missing) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    generate_api_v1_projects__project_id__seo_generate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["tubeforge__api__v1__seo__GenerateIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["tubeforge__api__v1__projects__QueuedOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR (field errors in errors[]) or a bad header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_NOW / NOT_ALLOWED / EMERGENCY_STOP */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description SEO_RULES (errors[] names each field) / VALIDATION_ERROR / IDEMPOTENCY_MISMATCH */
             422: {
                 headers: {
                     [name: string]: unknown;

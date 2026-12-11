@@ -200,6 +200,7 @@ export const PAGES: readonly PageDef[] = [
     path: "/projects/:id/seo",
     group: "create",
     api: "/projects/{id}/seo",
+    real: true,
     columns: ["start", "chapterTitle"],
     actions: ["generate", "saveVersion", "decideMadeForKids", "confirmDisclosure"],
     safety: false,

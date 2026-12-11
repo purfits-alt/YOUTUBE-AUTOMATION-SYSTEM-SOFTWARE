@@ -516,8 +516,11 @@ CREATE TABLE seo_packages (
   category_id text NULL, default_language text NOT NULL, default_audio_language text NOT NULL,
   made_for_kids boolean NULL,                         -- NULL until OWNER decides; upload refuses NULL
   made_for_kids_decided_by uuid NULL, made_for_kids_decided_at timestamptz NULL,
-  misleading_check jsonb NULL,
-  content_sha256 char(64) NOT NULL, created_at, UNIQUE (project_id, version)
+  misleading_check jsonb NULL,                        -- the rule check of this version: [{field, level ERROR|WARN, code, message}]
+  content_sha256 char(64) NOT NULL, created_at, UNIQUE (project_id, version),
+  created_by_type text NOT NULL DEFAULT 'AGENT',      -- AGENT (A19 + code) or OWNER (an edit) (Phase 10 step B)
+  created_by_id text NOT NULL DEFAULT '',
+  notes jsonb NOT NULL DEFAULT '{}'                   -- {dropped[], category_hint, made_for_kids_hint, duration_s, instruction}
 );
 
 CREATE TABLE disclosure_assessments (                 -- containsSyntheticMedia decision (F4/Y7)

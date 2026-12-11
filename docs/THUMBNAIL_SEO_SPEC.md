@@ -60,6 +60,8 @@ Side-by-side view at full size, 320×180 and 168×94, in light and dark backgrou
 | Synthetic content | `status.containsSyntheticMedia` | Disclosure assessment (§3). Owner confirms. Always sent explicitly. |
 | Privacy / publishAt | `status.privacyStatus`, `status.publishAt` | Chosen in the approval (ADR-0016). `publishAt` ≥ now + 15 min, private only. |
 
+**As built (Phase 10 step B):** the rules are `apps/api/tubeforge/content/seo.py` (ERROR blocks saving, WARN is shown). TubeForge asks A19 for 1–5 titles rather than forcing 3; fewer than 3 is fine because the owner picks one. Category, languages and playlists are hints for now; the owner confirms them with the upload choices (step D). The "about the channel" line is not added yet.
+
 ### 2.2 Honesty / misleading-metadata check (A22 + rules)
 - Every title and thumbnail claim must be supported by the script (claim overlap check). Numbers in the title must appear in the script or brief.
 - A blacklist of deceptive patterns: "(NOT CLICKBAIT)", fake "LIVE", "100% guaranteed", "you won't believe", fake giveaways, impersonating another creator or brand.
@@ -85,6 +87,8 @@ Inputs:
 | External edit with declared "AI realistic content" | **Trigger → true** unless the owner explains otherwise | Declaration |
 
 Output: `recommended_value` + per-element reasons + rule references. The owner confirms or changes it (the change is logged). The confirmed value is sent on upload. If realistic synthetic content is present and the owner sets `false`, the Policy Auditor raises **CRITICAL DISCLOSURE_MISSING** (overridable only with a reason).
+
+**As built (Phase 10 step B):** computed in code, not by A19 (`apps/api/tubeforge/content/disclosure.py`), from the final timeline's clips (video, narration, music, graphics lanes) and the external-edit declaration of the returned final. AI_IMAGE counts as realistic unless its style is clearly non-realistic and it depicts no real person; the owner's own voice clone is realistic but not a trigger. Script flags for real people come with Phase 11 (A22). Stored in `disclosure_assessments`; the owner's confirmation comes with step D.
 
 ## 4. Acceptance tests (Phase 10)
 - Title 101 chars → 422. Description of 5001 bytes (Urdu text with 1700 chars) → 422.

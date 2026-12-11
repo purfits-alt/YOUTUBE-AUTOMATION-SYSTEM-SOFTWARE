@@ -383,6 +383,8 @@ Validators (code, after the LLM): hook word count within the 10–15 s window at
 
 **Example (disclosure):** assets = owner voice clone + motion graphics → `{"recommended_value":false,"reasons":[{"element":"Narration in owner's cloned voice","realistic":true,"rule_ref":"YouTube Help 14328491: cloning one's own voice — no disclosure required"},{"element":"Motion graphics","realistic":false,"rule_ref":"Clearly unrealistic/animated"}]}`
 
+**As built (Phase 10 step B):** v1.0 (`workers/tubeforge_agents/prompts/A19_YOUTUBE_SEO/`, task type `script_draft`, temperature 0.5) writes `title_options` (1–5), `summary`, `body`, `tags`, `hashtags`, `chapters` as `[{scene, title}]` (code maps scenes to their start times in the final timeline and joins chapters under 10 s), `category_hint` and `made_for_kids_hint`. It does **not** produce the disclosure: that is computed in code from the asset origins (`tubeforge/content/disclosure.py`), so it cannot be talked out of it. Code builds the description (summary, body, chapters, sources from the fact check, credits from rights records, hashtags), drops dishonest or invalid titles and fills from the promise when fewer than 1 remain or A19 fails.
+
 ## A22 — YouTube Policy Auditor (classifier part) (v1.0)
 
 **Role:** Independent reviewer. Assess risk only; do not improve or rewrite content.

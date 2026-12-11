@@ -1684,6 +1684,21 @@ Free-tier check: introduces no paid dependency ✔.
 
 Free-tier check: introduces no paid dependency ✔ (Pillow and FFmpeg, both already used; the font is the bundled SIL OFL font).
 
+### Step B — SEO package and AI-disclosure assessment (THUMBNAIL_SEO_SPEC §2–§3) — built 2026-12-11
+
+- **When:** the `content.seo` job (agents queue) is queued together with the thumbnails when the project reaches PACKAGING; the owner can ask for a new version with a wish.
+- **A19 v1.0** (`YouTubeSeoAgent`, temperature 0.5): 1–5 titles, a summary and body, tags, hashtags, chapters by scene, a category hint and a made-for-kids hint. If A19 fails, a package made from the promise is used; Emergency Stop still stops the job.
+- **Rules in code** (`apps/api/tubeforge/content/seo.py`): title ≤ 100 characters and no `<`/`>` (warning over 70, ALL-CAPS words), description ≤ 5000 bytes, tags ≤ 500 characters by the API rule (a tag with a space counts its quotes), hashtags ≤ 15 (warning over 3), chapters from 0:00, at least 3, each at least 10 s, ascending, before the end, long-form only; misleading phrases and numbers that are not in the video are refused.
+- **Description built by code:** summary, body, chapters (mapped from scenes to the final timeline; chapters under 10 s are joined; fewer than 3 → none, with a note), sources (the supported fact-check claims), credits (rights records that need attribution), hashtags. URLs from A19 are removed.
+- **Decision:** the AI-label (`containsSyntheticMedia`) advice is computed **in code** from what is in the final cut, not by A19, so a model cannot argue it away (`apps/api/tubeforge/content/disclosure.py`). Triggers: realistic AI images (unless clearly stylised and no real person), an external edit declared as realistic AI. Not triggers: the owner's own voice clone, TTS, graphics, stock, CC0, owner footage, music. It is advice only; the owner confirms in step D.
+- **API:** `GET /projects/{id}/seo`, `POST …/seo/generate`, `PUT /projects/{id}/seo` (new version; stale version → 409; rule errors → 422 `SEO_RULES` per field).
+- **Database:** migration 0027 adds `seo_packages.created_by_type`, `created_by_id`, `notes`.
+- **Page 17 — YouTube SEO Studio** (real API): titles with counters, description with a byte counter, tags, hashtags, chapters, save as a new version, the hints and the disclosure card. Links from the Studio and the Thumbnail Creator.
+- **Not yet:** the made-for-kids decision, the disclosure confirmation and the packaging approval (step D); captions (step C); localisations.
+- **Tests:** `tests/unit/test_seo_rules.py` (limits incl. Urdu bytes and "Foo Baz" = 9, chapters, description, 15 disclosure fixtures), `tests/integration/test_seo.py` (job with A19, fallback, owner edit and 422/409, API), web `content.test.tsx` (page 17).
+
+Free-tier check: introduces no paid dependency ✔ (A19 runs through the gateway on the owner's free local or free-tier models; no new packages).
+
 
 | Resource | Used |
 |---|---|

@@ -305,6 +305,7 @@ def _content_failed(db: Session, kind: str, subject_id: str, link: str, exc: Any
         "assembly": "The rough cut could not be assembled",
         "edit": "Your edit could not be made",
         "thumbnails": "The thumbnails could not be made",
+        "seo": "The title and description could not be made",
     }
     hint = {
         "research": " — Open the project and press Research again.",
@@ -318,6 +319,7 @@ def _content_failed(db: Session, kind: str, subject_id: str, link: str, exc: Any
         "assembly": " — Open the Video Studio, fix the scene, and press Assemble again.",
         "edit": " — Open the Video Studio and try a clearer instruction, or edit the scene yourself.",
         "thumbnails": " — Open Thumbnails and press Make thumbnails again, or upload your own.",
+        "seo": " — Open SEO and press Write them again.",
     }.get(kind, "")
     reason = exc.message if len(exc.message) + len(hint) <= 300 else exc.message[: 299 - len(hint)] + "…"
     notify_owners(
@@ -466,6 +468,21 @@ def content_thumbnails(project_id: str, instruction: str = "") -> str:
             return _content_failed(db, "thumbnails", project_id, f"/projects/{project_id}/thumbnails", exc)
     log.info("content.thumbnails", project_id=project_id, batch=result.batch, variants=len(result.rows))
     return f"batch {result.batch}: {len(result.rows)} thumbnails ({result.by})"
+
+
+def content_seo(project_id: str, instruction: str = "") -> str:
+    """content.seo: A19 titles and description, checked in code; the AI-disclosure assessment (Phase 10 B)."""
+    from tubeforge_agents.discovery import PipelineError
+    from tubeforge_agents.seo import run_seo
+
+    with _tracked("content.seo", project_id=project_id), _research() as (db, gateway, _fetcher):
+        try:
+            result = run_seo(db, gateway, uuid.UUID(project_id), instruction=instruction)
+        except PipelineError as exc:
+            db.rollback()
+            return _content_failed(db, "seo", project_id, f"/projects/{project_id}/seo", exc)
+    log.info("content.seo", project_id=project_id, version=result.package.version, by=result.by)
+    return f"version {result.package.version} ({result.by})"
 
 
 def render_after_qc(render_id: str, project_id: str = "") -> str:
