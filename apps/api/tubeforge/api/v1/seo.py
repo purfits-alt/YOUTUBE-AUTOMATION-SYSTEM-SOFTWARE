@@ -64,6 +64,7 @@ class DisclosureOut(BaseModel):
     recommended_value: bool
     reasons: list[ReasonOut]
     owner_confirmed_value: bool | None
+    owner_reason: str | None = Field(default=None, description="Why the owner chose this value.")
     confirmed_at: datetime | None
     created_at: datetime
 
@@ -168,6 +169,7 @@ def _disclosure_out(row: DisclosureAssessment | None) -> DisclosureOut | None:
         recommended_value=row.recommended_value,
         reasons=[ReasonOut(**r) for r in row.reasons],
         owner_confirmed_value=row.owner_confirmed_value,
+        owner_reason=row.owner_reason,
         confirmed_at=row.confirmed_at,
         created_at=row.created_at,
     )

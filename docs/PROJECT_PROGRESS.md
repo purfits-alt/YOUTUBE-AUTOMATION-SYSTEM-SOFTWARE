@@ -1717,6 +1717,36 @@ Free-tier check: introduces no paid dependency ✔ (A19 runs through the gateway
 
 Free-tier check: introduces no paid dependency ✔ (FFmpeg, already used; no model, no new packages).
 
+### Step D — The owner's decisions and the packaging checklist (THUMBNAIL_SEO_SPEC §2–§3, WORKFLOW_STATE_MACHINE §5) — built 2026-12-11
+
+- **Made for kids:** the owner's explicit yes or no on the SEO page, stored on the newest SEO version (`seo_packages.made_for_kids`, who and when; the package hash is recomputed). There is no default: the radios start empty and the API refuses a request without a value. A19's hint is only shown.
+- **AI label (`containsSyntheticMedia`):** the owner confirms or changes TubeForge's advice, always with a reason (at least 10 characters; at least 20 to choose *no label* against *label recommended*, and the Policy Auditor checks it again in Phase 11). Stored on the newest assessment (`owner_confirmed_value`, `owner_reason` new in migration 0029). A new SEO run keeps the confirmation when the advice and its reasons are unchanged.
+- **Checklist** (`workers/tubeforge_agents/packaging.py`): 3 thumbnails that passed, one chosen, a title ≤ 100 characters, valid chapters, captions in time with the voice (on the current final video, and read by the owner for Urdu), the made-for-kids decision, the AI-label decision with a reason. Each open item links to the page that fixes it.
+- **Send to the final checks:** `package_ready` (PACKAGING → QC_AUDIT, actor ORCH on the owner's request) with the checklist facts as the guard payload; the guard `package_complete` now also needs a chosen thumbnail and the made-for-kids decision. **Open it again:** new edge QC_AUDIT → PACKAGING (`reopen_packaging`, OWNER) while the final checks have not run; they come with Phase 11.
+- **API:** `POST /projects/{id}/seo/made-for-kids`, `GET /projects/{id}/disclosure`, `POST /projects/{id}/disclosure/confirm` (`publish.decide`); `GET /projects/{id}/packaging`, `POST …/packaging/submit`, `POST …/packaging/reopen` (`content.approve`). Refusals → 409 `NOT_ALLOWED` with the reason. All audited.
+- **Page 17** (real API): the made-for-kids card, the AI-label decision with a reason inside the disclosure card, and the packaging checklist with *Send to the final checks* / *Open it again*. The Studio's hint points to it.
+- **Tests:** `tests/integration/test_packaging.py` (decisions, reason rules, carry-forward, stale/unread captions, submit → QC_AUDIT, reopen, the API with 400/409), `tests/integration/test_orchestrator.py` (guard payload), web `content.test.tsx` (no default, short reason refused, send and reopen).
+
+Free-tier check: introduces no paid dependency ✔ (no new packages or services).
+
+## Phase 10 report — 2026-12-11 (TESTING_AND_QA §7)
+
+1. **Modules implemented**
+   - **A — thumbnails:** A18 concepts, the composer and the checks (size, contrast ≥ 4.5 : 1, phone size, words, no fake buttons or numbers not in the script); Thumbnail Creator: compare small on light and dark, change the text, upload your own, choose one.
+   - **B — title, description, tags, chapters:** A19 with the rules in code (100 characters, 5000 bytes incl. Urdu, 500-character tag rule, chapters); sources, credits and chapters added by code; the AI-label advice worked out in code from what is in the final video; YouTube SEO Studio with versions.
+   - **C — captions:** A20 from your narration, timed on your voice with FFmpeg, the 200 ms sync check; Caption & Subtitle Manager with SRT/VTT.
+   - **D — your decisions:** made for kids (no default), the AI label with a reason, the packaging checklist, *Send to the final checks* and *Open it again*.
+2. **Files created/modified (main):** `apps/api/tubeforge/content/{seo,disclosure,captions}.py`, `api/v1/{thumbnails,seo,captions,packaging}.py`, orchestrator guard and edge; `workers/tubeforge_agents/{thumbnails,seo,captions,packaging}.py`, `workers/tubeforge_media/{thumbnail/*,speech.py}`; web `pages/content/{ThumbnailsPage,SeoPage,CaptionsPage,PackagingCards}.tsx`, mocks and e2e fixtures; docs listed in steps A–D.
+3. **Database changes (all with downgrades):** 0026 thumbnails · 0027 SEO versions · 0028 caption tracks · 0029 the AI-label reason.
+4. **APIs implemented:** thumbnails 5, SEO 3, captions 5, decisions and packaging 6 (see BACKEND_SPECIFICATION §4.10–§4.11 as built).
+5. **Agents:** A18 Thumbnail Designer and A19 YouTube SEO through the Gateway (free providers, then local; code fallbacks when a model fails); A20 Captions is code only. No agent decides made for kids, the AI label, or sends the package.
+6. **Tests executed (Linux, this session):** Python full suite (unit + integration with real FFmpeg) · Vitest 118 · eslint, prettier, tsc, ruff, mypy --strict, traceability green · Playwright desktop and mobile passed for step C; the visual screenshots come from CI.
+7. **Free-tier services used:** none new. FFmpeg and the local models already in use.
+8. **Resource consumption:** thumbnails and captions run on the heavy queue (FFmpeg, a few seconds per video); A18 and A19 one model call each. YouTube quota: 0 (nothing uploaded in this phase).
+9. **Known limitations:** Urdu text is not drawn on thumbnails yet (the font has no Urdu letters; a warning says so); captions are not burned into Shorts yet; no caption translations; the final checks after *Send* are Phase 11, so for now the package waits there and can be opened again.
+10. **Remaining tasks:** yours: the demo below, then reply "approved"; still open from Phase 9: `tubeforge.ps1 benchmark`. Next phase: 11 (copyright, policy and quality auditing).
+11. **Demo script (on your PC):** open a project in packaging › Thumbnail Creator: compare at phone size and choose one › YouTube SEO Studio: choose a title and watch the byte counter, then **Made for kids?** (choose yes or no and save) and **Your decision on the AI label** (choose, write why, Confirm) › Caption Manager: check the badge says in time, and mark them read › back on the SEO page, the **Packaging checklist** shows every item done › **Send to the final checks**, then **Open it again**.
+
 
 | Resource | Used |
 |---|---|

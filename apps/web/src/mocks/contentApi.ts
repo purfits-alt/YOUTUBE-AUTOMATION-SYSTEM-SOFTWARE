@@ -494,6 +494,7 @@ interface ContentState {
   thumbnails: ThumbnailsOut;
   seo: SeoOut;
   seoRequests: { kind: string; body: unknown }[];
+  packagingRequests: { kind: string; body: unknown }[];
   captions: CaptionsOut;
   captionRequests: { kind: string; body: unknown }[];
   thumbRequests: { kind: string; body: unknown }[];
@@ -585,6 +586,7 @@ export function captionsMock(projectId: string): CaptionsOut {
 
 type SeoOut = components["schemas"]["SeoOut"];
 type PackageOut = components["schemas"]["PackageOut"];
+type PackagingOut = components["schemas"]["PackagingOut"];
 
 const SEO_DESCRIPTION = [
   "Why do octopuses change colour while they sleep? We follow one night in the lab.",
@@ -636,6 +638,31 @@ export function seoMock(projectId: string): SeoOut {
     limits: { title_max: 100, title_good: 70, description_max_bytes: 5000, tags_max_chars: 500,
               hashtags_good: 3, hashtags_max: 15, chapters_min: 3, chapter_min_s: 10 },
     job: null,
+  }; // prettier-ignore
+}
+
+/** Page 17 checklist, worked out from the sample SEO state: thumbnails, captions and chapters are done. */
+export function packagingMock(seo: SeoOut): PackagingOut {
+  const base = `/projects/${seo.project_id}`;
+  const pkg = seo.package;
+  const kids = pkg?.made_for_kids ?? null;
+  const ai = seo.disclosure?.owner_confirmed_value ?? null;
+  const title = pkg?.selected_title ?? "";
+  const items: PackagingOut["items"] = [
+    { code: "thumbnails", ok: true, detail: "3 of 3 thumbnails passed their checks.", link: `${base}/thumbnails` },
+    { code: "thumbnail_chosen", ok: true, detail: "Chosen.", link: `${base}/thumbnails` },
+    { code: "title", ok: Boolean(title) && title.length <= 100, detail: title ? `“${title}”` : "Choose one title.", link: `${base}/seo` },
+    { code: "chapters", ok: true, detail: "Chapters are valid.", link: `${base}/seo` },
+    { code: "captions", ok: true, detail: "In time with the voice.", link: `${base}/captions` },
+    { code: "made_for_kids", ok: kids !== null, detail: kids === null ? "Not decided yet." : kids ? "Yes, made for kids." : "No, not made for kids.", link: `${base}/seo` },
+    { code: "ai_label", ok: ai !== null, detail: ai === null ? "Not confirmed yet." : `${ai ? "Label" : "No label"}: ${seo.disclosure?.owner_reason ?? ""}`, link: `${base}/seo` },
+  ]; // prettier-ignore
+  const ready = items.every((i) => i.ok);
+  const state = seo.project_state;
+  return {
+    project_id: seo.project_id, project_state: state, items, ready,
+    can_submit: state === "PACKAGING" && ready, can_reopen: state === "QC_AUDIT",
+    note: state === "QC_AUDIT" ? "Sent to the final checks. They are built in the next phase; until then you can open it again." : null,
   }; // prettier-ignore
 }
 
@@ -781,6 +808,7 @@ function initial(): ContentState {
     thumbnails: thumbnailsMock(PROJECT),
     seo: seoMock(PROJECT),
     seoRequests: [],
+    packagingRequests: [],
     captions: captionsMock(PROJECT),
     captionRequests: [],
     thumbRequests: [],
@@ -1253,6 +1281,50 @@ export const contentHandlers: HttpHandler[] = [
     }); // prettier-ignore
     content.seo = { ...content.seo, package: next, versions: content.seo.versions + 1 };
     return HttpResponse.json(content.seo, { status: 201 });
+  }),
+  http.post("/api/v1/projects/:id/seo/made-for-kids", async ({ request }) => {
+    const body = (await request.json()) as { made_for_kids: boolean };
+    content.packagingRequests.push({ kind: "kids", body });
+    const pkg = content.seo.package;
+    if (!pkg) return problem(409, "NOT_ALLOWED", "Make the title and description first.");
+    content.seo = { ...content.seo, package: { ...pkg, made_for_kids: body.made_for_kids } };
+    return HttpResponse.json(content.seo);
+  }),
+  http.get(
+    "/api/v1/projects/:id/disclosure",
+    () =>
+    HttpResponse.json({
+      project_id: content.seo.project_id, disclosure: content.seo.disclosure,
+      reason_min: 10, override_reason_min: 20,
+    }), // prettier-ignore
+  ),
+  http.post("/api/v1/projects/:id/disclosure/confirm", async ({ request }) => {
+    const body = (await request.json()) as { value: boolean; reason: string };
+    content.packagingRequests.push({ kind: "ai", body });
+    const d = content.seo.disclosure;
+    if (!d) return problem(409, "NOT_ALLOWED", "TubeForge has not checked the video for AI content yet.");
+    if (body.reason.length < (d.recommended_value && !body.value ? 20 : 10))
+      return problem(409, "NOT_ALLOWED", "Write a longer reason.");
+    content.seo = {
+      ...content.seo,
+      disclosure: { ...d, owner_confirmed_value: body.value, owner_reason: body.reason, confirmed_at: NOW },
+    };
+    return HttpResponse.json(content.seo);
+  }),
+  http.get("/api/v1/projects/:id/packaging", () => HttpResponse.json(packagingMock(content.seo))),
+  http.post("/api/v1/projects/:id/packaging/submit", () => {
+    content.packagingRequests.push({ kind: "submit", body: null });
+    if (!packagingMock(content.seo).can_submit)
+      return problem(409, "NOT_ALLOWED", "Finish the open items first.");
+    content.seo = { ...content.seo, project_state: "QC_AUDIT", editable: false };
+    return HttpResponse.json(packagingMock(content.seo));
+  }),
+  http.post("/api/v1/projects/:id/packaging/reopen", () => {
+    content.packagingRequests.push({ kind: "reopen", body: null });
+    if (content.seo.project_state !== "QC_AUDIT")
+      return problem(409, "NOT_ALLOWED", "Nothing to open again.");
+    content.seo = { ...content.seo, project_state: "PACKAGING", editable: true };
+    return HttpResponse.json(packagingMock(content.seo));
   }),
   http.get("/api/v1/projects/:id/thumbnails", () => HttpResponse.json(content.thumbnails)),
   http.post("/api/v1/projects/:id/thumbnails/generate", async ({ request }) => {

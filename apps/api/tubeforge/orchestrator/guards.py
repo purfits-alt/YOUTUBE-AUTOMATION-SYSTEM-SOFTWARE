@@ -385,12 +385,17 @@ def _qc_loops(ctx: GuardContext) -> str | None:
 
 
 @guard(
-    "package_complete", "thumbnails_passing", "title", "chapters_valid", "captions_synced", "synthetic_reason"
-)
+    "package_complete", "thumbnails_passing", "thumbnail_chosen", "title", "chapters_valid",
+    "captions_synced", "made_for_kids", "synthetic_reason",
+)  # fmt: skip
 def _package(ctx: GuardContext) -> str | None:
     problems = []
     if int(_p(ctx, "thumbnails_passing", 0)) < 3:
         problems.append("3 thumbnails")
+    if not _p(ctx, "thumbnail_chosen"):
+        problems.append("a chosen thumbnail")
+    if _p(ctx, "made_for_kids") is None:
+        problems.append("the made-for-kids decision")
     title = str(_p(ctx, "title") or "")
     if not title or len(title) > 100:
         problems.append("a title of at most 100 characters")
