@@ -15,6 +15,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 from tubeforge_agents import packaging as pk
 from tubeforge_agents import seo as seo_jobs
@@ -25,7 +26,7 @@ from tubeforge.api.idempotency import Idempotency
 from tubeforge.api.v1.projects import Approve, View, _audit, _project
 from tubeforge.api.v1.seo import DisclosureOut, SeoOut, _disclosure_out
 from tubeforge.api.v1.seo import _view as seo_view
-from tubeforge.db.models import VideoProject
+from tubeforge.db.models import AuditOverride, AuditReport, MediaAsset, RenderJob, VideoProject
 
 router = APIRouter(tags=["packaging"])
 Decide = Annotated[Principal, Depends(require("publish.decide"))]
@@ -60,28 +61,89 @@ class ChecklistItemOut(BaseModel):
     link: str
 
 
+class AuditFindingOut(BaseModel):
+    code: str
+    severity: Literal["INFO", "WARNING", "CRITICAL"]
+    message: str
+    remediation: str
+    overridable: bool
+
+
+class AuditOut(BaseModel):
+    kind: Literal["CONTENT", "COPYRIGHT", "POLICY", "QUALITY", "THUMBNAIL"]
+    result: Literal["PASSED", "WARNING", "FAILED"]
+    score: float
+    critical: bool
+    overridden: bool
+    findings: list[AuditFindingOut]
+    created_at: str
+
+
 class PackagingOut(BaseModel):
     project_id: uuid.UUID
     project_state: str
     items: list[ChecklistItemOut]
     ready: bool = Field(description="Every item is done.")
     can_submit: bool = Field(description="In packaging and ready.")
-    can_reopen: bool = Field(description="Waiting for the final checks; can go back to packaging.")
+    can_reopen: bool = Field(
+        description="Waiting for or blocked by the final checks; can go back to packaging."
+    )
     note: str | None
+    audits: list[AuditOut] = Field(description="The newest report of each final check (Phase 11).")
+
+
+SHOWN = ("COPYRIGHT", "THUMBNAIL", "QUALITY", "CONTENT", "POLICY")
+
+
+def _audits(db: Session, project: VideoProject) -> list[AuditOut]:
+    """The newest report of each kind; for quality, the one about the current final file."""
+    job = db.get(RenderJob, project.final_render_job_id) if project.final_render_job_id else None
+    final = db.get(MediaAsset, job.output_asset_id) if job and job.output_asset_id else None
+    out: list[AuditOut] = []
+    for kind in SHOWN:
+        q = select(AuditReport).where(AuditReport.project_id == project.id, AuditReport.audit_type == kind)
+        if kind == "QUALITY":
+            q = q.where(AuditReport.subject_sha256 == (final.sha256 if final else ""))
+        row = db.scalars(q.order_by(AuditReport.created_at.desc(), AuditReport.id.desc()).limit(1)).first()
+        if row is None:
+            continue
+        overridden = db.scalar(
+            select(AuditOverride.id).where(AuditOverride.audit_report_id == row.id).limit(1)
+        )
+        out.append(
+            AuditOut(
+                kind=row.audit_type, result=row.result, score=float(row.score), critical=row.critical,
+                overridden=overridden is not None, created_at=row.created_at.isoformat(),
+                findings=[
+                    AuditFindingOut(
+                        code=str(f.get("code")), severity=f.get("severity", "INFO"),
+                        message=str(f.get("message", "")), remediation=str(f.get("remediation", "")),
+                        overridable=bool(f.get("overridable")),
+                    )
+                    for f in row.findings or []
+                ],
+            )
+        )  # fmt: skip
+    return out
 
 
 def _packaging_out(db: Session, project: VideoProject) -> PackagingOut:
     found = pk.checklist(db, project)
     note = None
     if project.state == "QC_AUDIT":
-        note = "Sent to the final checks. They are built in the next phase; until then you can open it again."
-    elif project.state not in ("PACKAGING", "BLOCKED"):
+        note = (
+            "Sent to the final checks. Copyright, thumbnail and quality are checked now; the content and "
+            "policy checks come in the next step. Until then you can open it again."
+        )
+    elif project.state == "BLOCKED":
+        note = "The final checks found problems (below). Open it again, fix them, and send it again."
+    elif project.state not in ("PACKAGING",):
         note = "The checklist is used while the video is being packaged."
     return PackagingOut(
         project_id=project.id, project_state=project.state,
         items=[ChecklistItemOut(code=i.code, ok=i.ok, detail=i.detail, link=i.link) for i in found.items],
         ready=found.ready, can_submit=project.state == "PACKAGING" and found.ready,
-        can_reopen=project.state == "QC_AUDIT", note=note,
+        can_reopen=project.state in ("QC_AUDIT", "BLOCKED"), note=note, audits=_audits(db, project),
     )  # fmt: skip
 
 

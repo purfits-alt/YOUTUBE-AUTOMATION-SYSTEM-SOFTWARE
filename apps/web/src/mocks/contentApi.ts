@@ -622,6 +622,19 @@ function seoPackageMock(version = 1, extra: Partial<PackageOut> = {}): PackageOu
 } // prettier-ignore
 
 /** Page 17 sample: version 1 by A19, no label needed (TTS narration and motion graphics). */
+/** A package blocked by A21: music not cleared for a monetised channel (Phase 11 step A). */
+export const BLOCKED_AUDITS: PackagingOut["audits"] = [
+  { kind: "COPYRIGHT", result: "FAILED", score: 60, critical: true, overridden: false, created_at: NOW,
+    findings: [{ code: "LICENCE_NONCOMMERCIAL", severity: "CRITICAL", overridable: false,
+                 message: "A file is not cleared for commercial use on a monetised channel.",
+                 remediation: "Replace it with a file whose licence allows commercial use." }] },
+  { kind: "THUMBNAIL", result: "WARNING", score: 85, critical: false, overridden: false, created_at: NOW,
+    findings: [{ code: "THUMBNAIL_READABILITY", severity: "WARNING", overridable: true,
+                 message: "Hard to read on a phone (words): 7 words.",
+                 remediation: "Shorten or enlarge the text, or choose another thumbnail." }] },
+  { kind: "QUALITY", result: "PASSED", score: 100, critical: false, overridden: false, created_at: NOW, findings: [] },
+]; // prettier-ignore
+
 export function seoMock(projectId: string): SeoOut {
   return {
     project_id: projectId, project_state: "PACKAGING", format: "LONG", working_title: "Why octopuses dream",
@@ -642,7 +655,7 @@ export function seoMock(projectId: string): SeoOut {
 }
 
 /** Page 17 checklist, worked out from the sample SEO state: thumbnails, captions and chapters are done. */
-export function packagingMock(seo: SeoOut): PackagingOut {
+export function packagingMock(seo: SeoOut, audits: PackagingOut["audits"] = []): PackagingOut {
   const base = `/projects/${seo.project_id}`;
   const pkg = seo.package;
   const kids = pkg?.made_for_kids ?? null;
@@ -661,8 +674,10 @@ export function packagingMock(seo: SeoOut): PackagingOut {
   const state = seo.project_state;
   return {
     project_id: seo.project_id, project_state: state, items, ready,
-    can_submit: state === "PACKAGING" && ready, can_reopen: state === "QC_AUDIT",
-    note: state === "QC_AUDIT" ? "Sent to the final checks. They are built in the next phase; until then you can open it again." : null,
+    can_submit: state === "PACKAGING" && ready, can_reopen: state === "QC_AUDIT" || state === "BLOCKED",
+    note: state === "QC_AUDIT" ? "Sent to the final checks. Until they finish you can open it again."
+      : state === "BLOCKED" ? "The final checks found problems (below). Open it again, fix them, and send it again." : null,
+    audits,
   }; // prettier-ignore
 }
 
@@ -1311,7 +1326,11 @@ export const contentHandlers: HttpHandler[] = [
     };
     return HttpResponse.json(content.seo);
   }),
-  http.get("/api/v1/projects/:id/packaging", () => HttpResponse.json(packagingMock(content.seo))),
+  http.get("/api/v1/projects/:id/packaging", () =>
+    HttpResponse.json(
+      packagingMock(content.seo, content.seo.project_state === "BLOCKED" ? BLOCKED_AUDITS : []),
+    ),
+  ),
   http.post("/api/v1/projects/:id/packaging/submit", () => {
     content.packagingRequests.push({ kind: "submit", body: null });
     if (!packagingMock(content.seo).can_submit)
@@ -1321,7 +1340,7 @@ export const contentHandlers: HttpHandler[] = [
   }),
   http.post("/api/v1/projects/:id/packaging/reopen", () => {
     content.packagingRequests.push({ kind: "reopen", body: null });
-    if (content.seo.project_state !== "QC_AUDIT")
+    if (!["QC_AUDIT", "BLOCKED"].includes(content.seo.project_state))
       return problem(409, "NOT_ALLOWED", "Nothing to open again.");
     content.seo = { ...content.seo, project_state: "PACKAGING", editable: true };
     return HttpResponse.json(packagingMock(content.seo));

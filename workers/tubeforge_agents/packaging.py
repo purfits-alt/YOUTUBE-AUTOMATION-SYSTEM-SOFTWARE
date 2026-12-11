@@ -28,6 +28,7 @@ from tubeforge.content import seo as rules
 from tubeforge.db.models import DisclosureAssessment, SeoPackage, Thumbnail, VideoProject
 from tubeforge.orchestrator import engine
 from tubeforge.orchestrator.machines import MACHINES
+from tubeforge.queue import QUEUE_AGENTS, defer_in_transaction
 from tubeforge_agents import captions as cap_jobs
 from tubeforge_agents import seo as seo_jobs
 
@@ -37,6 +38,7 @@ REASON_MIN = 10
 OVERRIDE_REASON_MIN = 20  # choosing "no label" against TubeForge's "label needed"
 REASON_MAX = 500
 THUMBNAILS_NEEDED = 3
+AUDIT_JOB = "audit.preupload"
 
 
 class NotAllowedError(ValueError):
@@ -200,16 +202,23 @@ def submit(db: Session, project: VideoProject, *, user_id: uuid.UUID) -> Checkli
         )  # fmt: skip
     except engine.TransitionRejected as exc:
         raise NotAllowedError(" ".join(exc.reasons)) from exc
+    # The auditors run by job name only: production code never imports them (AUDIT_AND_POLICY_SPEC §5).
+    defer_in_transaction(
+        db, AUDIT_JOB, queue=QUEUE_AGENTS, args={"project_id": str(project.id)},
+        queueing_lock=f"audit:{project.id}",
+    )  # fmt: skip
     return found
 
 
 def reopen(db: Session, project: VideoProject, *, actor: Actor) -> None:
-    """Back to packaging while the final checks have not started (they come with Phase 11)."""
-    if project.state != "QC_AUDIT":
-        raise NotAllowedError("Only a package waiting for the final checks can be opened again.")
-    try:
-        engine.transition(
-            db, PROJECT, project.id, "reopen_packaging", actor=actor, reason="the owner reopened"
+    """Back to packaging: before the final checks finish (``reopen_packaging``), or to fix what they
+    blocked (``fix_packaging``, BLOCKED → PACKAGING)."""
+    event = {"QC_AUDIT": "reopen_packaging", "BLOCKED": "fix_packaging"}.get(project.state)
+    if event is None:
+        raise NotAllowedError(
+            "Only a package waiting for or blocked by the final checks can be opened again."
         )
+    try:
+        engine.transition(db, PROJECT, project.id, event, actor=actor, reason="the owner reopened")
     except engine.TransitionRejected as exc:
         raise NotAllowedError(" ".join(exc.reasons)) from exc

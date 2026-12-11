@@ -413,10 +413,15 @@ def _audits(ctx: GuardContext) -> list[dict[str, Any]]:
     return audits if isinstance(audits, list) else []
 
 
+def _failed(audit: dict[str, Any]) -> bool:
+    """FAILED (a critical finding, or a score under the channel's threshold) and not accepted by the owner."""
+    return audit.get("status") == "FAILED" and not audit.get("overridden")
+
+
 @guard("critical_audit_failure", "audits")
 def _critical(ctx: GuardContext) -> str | None:
-    bad = [a for a in _audits(ctx) if a.get("status") == "FAILED" and a.get("critical")]
-    return None if bad else "There is no critical audit failure."
+    bad = [a for a in _audits(ctx) if _failed(a)]
+    return None if bad else "No audit failed."
 
 
 @guard("audits_pass_thresholds", "originality_score", "caps_ok")
@@ -426,7 +431,7 @@ def _audits_pass(ctx: GuardContext) -> str | None:
     present = {str(a.get("kind")) for a in audits}
     if not needed <= present:
         return f"Audits missing: {', '.join(sorted(needed - present))}."
-    if any(a.get("status") != "PASSED" for a in audits):
+    if any(_failed(a) or a.get("status") not in ("PASSED", "WARNING", "FAILED") for a in audits):
         return "Not every audit passed."
     rules = ctx.rules()
     minimum = float(rules.min_originality_score) if rules else 70.0

@@ -1260,6 +1260,20 @@ describe("Packaging decisions and checklist (Phase 10 step D)", () => {
     await waitFor(() => expect(content.seo.project_state).toBe("PACKAGING"));
   });
 
+  it("shows what the final checks found and sends a blocked package back to fix it", async () => {
+    content.seo = { ...content.seo, project_state: "BLOCKED" };
+    renderAt("/projects/p-101/seo");
+    const audits = await screen.findByTestId("packaging-audits");
+    expect(within(audits).getByTestId("audit-COPYRIGHT")).toHaveTextContent("Failed");
+    expect(within(audits).getByTestId("audit-COPYRIGHT")).toHaveTextContent(
+      "cannot be accepted with a reason",
+    );
+    expect(within(audits).getByTestId("audit-THUMBNAIL")).toHaveTextContent("Passed with advice");
+    expect(within(audits).getByTestId("audit-QUALITY")).toHaveTextContent("score 100");
+    fireEvent.click(screen.getByRole("button", { name: "Back to packaging to fix it" }));
+    await waitFor(() => expect(content.seo.project_state).toBe("PACKAGING"));
+  });
+
   it("asks for a longer reason to skip the label TubeForge recommends", async () => {
     const d = content.seo.disclosure;
     if (d) content.seo = { ...content.seo, disclosure: { ...d, recommended_value: true } };

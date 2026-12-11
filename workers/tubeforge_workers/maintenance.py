@@ -456,6 +456,16 @@ def a23_quality_check(render_id: str, project_id: str = "") -> str:
     return f"{outcome.state}: {outcome.message}"
 
 
+def audit_preupload(project_id: str) -> str:
+    """audit.preupload: A21 copyright, the thumbnail audit and A23's quality report (Phase 11 step A)."""
+    from tubeforge_auditors.preupload import run
+
+    with _tracked("audit.preupload", project_id=project_id), _deps() as (db, *_):
+        outcome = run(db, uuid.UUID(project_id))
+    log.info("audit.preupload", project_id=project_id, state=outcome.state)
+    return f"{outcome.state}: {outcome.message}"
+
+
 def content_thumbnails(project_id: str, instruction: str = "") -> str:
     """content.thumbnails: A18 concepts, checked in code, drawn on frames of the final video (Phase 10 A)."""
     from tubeforge_agents.discovery import PipelineError

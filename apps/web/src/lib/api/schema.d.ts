@@ -3547,6 +3547,22 @@ export interface components {
             /** Width */
             width: number | null;
         };
+        /** AuditFindingOut */
+        AuditFindingOut: {
+            /** Code */
+            code: string;
+            /** Message */
+            message: string;
+            /** Overridable */
+            overridable: boolean;
+            /** Remediation */
+            remediation: string;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "INFO" | "WARNING" | "CRITICAL";
+        };
         /** AuditLogOut */
         AuditLogOut: {
             /** Action */
@@ -3576,6 +3592,29 @@ export interface components {
             request_id: string | null;
             /** Row Hash */
             row_hash: string;
+        };
+        /** AuditOut */
+        AuditOut: {
+            /** Created At */
+            created_at: string;
+            /** Critical */
+            critical: boolean;
+            /** Findings */
+            findings: components["schemas"]["AuditFindingOut"][];
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "CONTENT" | "COPYRIGHT" | "POLICY" | "QUALITY" | "THUMBNAIL";
+            /** Overridden */
+            overridden: boolean;
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "PASSED" | "WARNING" | "FAILED";
+            /** Score */
+            score: number;
         };
         /** AuthorizationOut */
         AuthorizationOut: {
@@ -5444,8 +5483,13 @@ export interface components {
         /** PackagingOut */
         PackagingOut: {
             /**
+             * Audits
+             * @description The newest report of each final check (Phase 11).
+             */
+            audits: components["schemas"]["AuditOut"][];
+            /**
              * Can Reopen
-             * @description Waiting for the final checks; can go back to packaging.
+             * @description Waiting for or blocked by the final checks; can go back to packaging.
              */
             can_reopen: boolean;
             /**

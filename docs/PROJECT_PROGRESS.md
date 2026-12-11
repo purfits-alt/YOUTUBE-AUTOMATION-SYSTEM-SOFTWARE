@@ -1748,6 +1748,31 @@ Free-tier check: introduces no paid dependency ✔ (no new packages or services)
 11. **Demo script (on your PC):** open a project in packaging › Thumbnail Creator: compare at phone size and choose one › YouTube SEO Studio: choose a title and watch the byte counter, then **Made for kids?** (choose yes or no and save) and **Your decision on the AI label** (choose, write why, Confirm) › Caption Manager: check the badge says in time, and mark them read › back on the SEO page, the **Packaging checklist** shows every item done › **Send to the final checks**, then **Open it again**.
 
 
+## Phase 11 — Copyright, policy & quality auditing (started 2026-12-11)
+
+Plan (IMPLEMENTATION_ROADMAP Phase 11, AUDIT_AND_POLICY_SPEC):
+- **A** — the pre-upload audit runner, A21 Copyright, the thumbnail audit, A23's quality report; BLOCKED and back to packaging.
+- **B** — A22 content and policy audits (rules in code + the classifier through the Gateway), the originality score, publishing caps; READY_FOR_APPROVAL.
+- **C** — the override flow (reason ≥ 20, re-authentication, the never-overridable list) and the Copyright & Policy Center on the real API.
+- **D** — auditor independence: import-lint both ways and the `tf_auditor` database role.
+- **E** — A30 security posture and A31 system audits (continuous).
+- **F** — the Approval Center (upload package view, hash-bound approval) and the "a blocked video cannot be uploaded" tests.
+
+### Step A — Pre-upload audits: copyright, thumbnail, quality (AUDIT_AND_POLICY_SPEC §1, §2.2, §2.4, §2.5, §4) — built 2026-12-11
+
+- **When:** *Send to the final checks* (PACKAGING → QC_AUDIT) queues `audit.preupload` (agents queue) by job name; production code never imports the auditors.
+- **A21 Copyright** (`workers/tubeforge_auditors/a21_copyright.py`, deterministic): every file in the final cut (video, narration and music clips of the timeline the final came from), the final file itself and the chosen thumbnail, against its rights record and the channel: RIGHTS_MISSING, LICENCE_NONCOMMERCIAL, EDITORIAL_ONLY, ATTRIBUTION_MISSING (the credit must be in the description), PAID_PROOF_MISSING (warning), BLOCKED_LIBRARY_ITEM, VOICE_CONSENT_MISSING, TTS_VOICE_LICENCE, MUSIC_UNKNOWN, THIRD_PARTY_VIDEO. Each finding names the file, the responsible agent and the fix.
+- **Thumbnail audit** (`thumbnail_audit.py`): the chosen thumbnail's checks judged again — none chosen or wrong file/size → CRITICAL, fake buttons or numbers not in the video → CRITICAL (misleading), readability → WARNING; channel threshold (default 70).
+- **Quality:** the A23 report of the current final file (Phase 9), with the owner's override if there was one.
+- **Reports** (`report.py`): score 100 − 40 per CRITICAL − 15 per WARNING; FAILED on a CRITICAL or a score under the threshold; the subject is a SHA-256 of what was looked at, so any change re-audits. One `agent_runs` and one `audit_reports` row each.
+- **Decision:** any FAILED audit not accepted by the owner blocks (the guard `critical_audit_failure` now counts a score failure too, as §2 says "all must be PASSED/WARNING or overridden"); `audits_pass_thresholds` accepts WARNING and overridden reports. The owner is told (`audit.failed`). Until the content and policy audits exist (step B) a clean package waits in QC_AUDIT.
+- **Back to fix:** *Back to packaging to fix it* runs `fix_packaging` (BLOCKED → PACKAGING); the decisions can be changed while blocked.
+- **API:** `GET /projects/{id}/packaging` adds `audits[{kind, result, score, critical, overridden, findings[{code, severity, message, remediation, overridable}]}]`; `POST …/packaging/reopen` also works when blocked.
+- **Page 17:** the checklist card shows *Final checks*, one row per check with its findings, fixes and "must be fixed" for never-overridable ones.
+- **Tests:** `tests/unit/test_audit_report.py` (scoring, never-overridable list, both guards), `tests/integration/test_preupload_audits.py` (clean package, non-commercial music + missing credit → BLOCKED and back, clone without consent + misleading thumbnail + no quality check, wrong state, the API), web `content.test.tsx`.
+
+Free-tier check: introduces no paid dependency ✔ (no model, no new packages).
+
 | Resource | Used |
 |---|---|
 | Paid services | None |
