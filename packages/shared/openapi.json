@@ -1461,6 +1461,315 @@
         "title": "CandidateOut",
         "type": "object"
       },
+      "CaptionIssueOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "cue": {
+            "description": "Caption number (1-based); 0 means the whole track.",
+            "title": "Cue",
+            "type": "integer"
+          },
+          "level": {
+            "enum": [
+              "ERROR",
+              "WARN"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          }
+        },
+        "required": [
+          "cue",
+          "level",
+          "code",
+          "message"
+        ],
+        "title": "CaptionIssueOut",
+        "type": "object"
+      },
+      "CaptionLimitsOut": {
+        "properties": {
+          "chars_per_s_max": {
+            "default": 20.0,
+            "title": "Chars Per S Max",
+            "type": "number"
+          },
+          "cue_max_s": {
+            "default": 7.0,
+            "title": "Cue Max S",
+            "type": "number"
+          },
+          "cue_min_s": {
+            "default": 0.7,
+            "title": "Cue Min S",
+            "type": "number"
+          },
+          "line_max": {
+            "default": 42,
+            "title": "Line Max",
+            "type": "integer"
+          },
+          "lines_max": {
+            "default": 2,
+            "title": "Lines Max",
+            "type": "integer"
+          },
+          "sync_tolerance_ms": {
+            "default": 200,
+            "title": "Sync Tolerance Ms",
+            "type": "integer"
+          }
+        },
+        "title": "CaptionLimitsOut",
+        "type": "object"
+      },
+      "CaptionTrackOut": {
+        "properties": {
+          "cues": {
+            "items": {
+              "$ref": "#/components/schemas/CueIO"
+            },
+            "title": "Cues",
+            "type": "array"
+          },
+          "format": {
+            "enum": [
+              "SRT",
+              "VTT"
+            ],
+            "title": "Format",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "issues": {
+            "items": {
+              "$ref": "#/components/schemas/CaptionIssueOut"
+            },
+            "title": "Issues",
+            "type": "array"
+          },
+          "language": {
+            "title": "Language",
+            "type": "string"
+          },
+          "method": {
+            "enum": [
+              "SCRIPT_ALIGNED",
+              "TRANSCRIBED",
+              "OWNER_EDITED"
+            ],
+            "title": "Method",
+            "type": "string"
+          },
+          "needs_review": {
+            "description": "The owner must read this language before upload (Urdu).",
+            "title": "Needs Review",
+            "type": "boolean"
+          },
+          "owner_reviewed": {
+            "title": "Owner Reviewed",
+            "type": "boolean"
+          },
+          "rtl": {
+            "title": "Rtl",
+            "type": "boolean"
+          },
+          "srt_url": {
+            "title": "Srt Url",
+            "type": "string"
+          },
+          "stale": {
+            "description": "Timed on an earlier final video; make them again.",
+            "title": "Stale",
+            "type": "boolean"
+          },
+          "sync": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SyncOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "updated_at": {
+            "format": "date-time",
+            "title": "Updated At",
+            "type": "string"
+          },
+          "version": {
+            "title": "Version",
+            "type": "integer"
+          },
+          "vtt_url": {
+            "title": "Vtt Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "language",
+          "rtl",
+          "format",
+          "method",
+          "version",
+          "owner_reviewed",
+          "needs_review",
+          "stale",
+          "sync",
+          "issues",
+          "cues",
+          "srt_url",
+          "vtt_url",
+          "updated_at"
+        ],
+        "title": "CaptionTrackOut",
+        "type": "object"
+      },
+      "CaptionsGenerateIn": {
+        "properties": {
+          "languages": {
+            "default": [],
+            "description": "Empty or the channel's language; translations are not made yet.",
+            "items": {
+              "type": "string"
+            },
+            "maxItems": 1,
+            "title": "Languages",
+            "type": "array"
+          }
+        },
+        "title": "CaptionsGenerateIn",
+        "type": "object"
+      },
+      "CaptionsIn": {
+        "properties": {
+          "base_version": {
+            "description": "The version you edited; a newer one answers 409.",
+            "minimum": 1.0,
+            "title": "Base Version",
+            "type": "integer"
+          },
+          "cues": {
+            "items": {
+              "$ref": "#/components/schemas/CueIO"
+            },
+            "maxItems": 5000,
+            "title": "Cues",
+            "type": "array"
+          }
+        },
+        "required": [
+          "base_version",
+          "cues"
+        ],
+        "title": "CaptionsIn",
+        "type": "object"
+      },
+      "CaptionsOut": {
+        "properties": {
+          "can_generate": {
+            "title": "Can Generate",
+            "type": "boolean"
+          },
+          "duration_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration S"
+          },
+          "editable": {
+            "title": "Editable",
+            "type": "boolean"
+          },
+          "format": {
+            "title": "Format",
+            "type": "string"
+          },
+          "job": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobProgressOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "language": {
+            "description": "The channel's content language: the captions' language.",
+            "title": "Language",
+            "type": "string"
+          },
+          "limits": {
+            "$ref": "#/components/schemas/CaptionLimitsOut"
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "project_state": {
+            "title": "Project State",
+            "type": "string"
+          },
+          "tracks": {
+            "items": {
+              "$ref": "#/components/schemas/CaptionTrackOut"
+            },
+            "title": "Tracks",
+            "type": "array"
+          },
+          "why_not": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Why Not"
+          },
+          "working_title": {
+            "title": "Working Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "project_state",
+          "format",
+          "working_title",
+          "language",
+          "duration_s",
+          "can_generate",
+          "why_not",
+          "editable",
+          "tracks",
+          "limits",
+          "job"
+        ],
+        "title": "CaptionsOut",
+        "type": "object"
+      },
       "ChainOut": {
         "properties": {
           "checked": {
@@ -2279,6 +2588,34 @@
           "note"
         ],
         "title": "CriterionOut",
+        "type": "object"
+      },
+      "CueIO": {
+        "properties": {
+          "end_s": {
+            "maximum": 86400.0,
+            "minimum": 0.0,
+            "title": "End S",
+            "type": "number"
+          },
+          "start_s": {
+            "maximum": 86400.0,
+            "minimum": 0.0,
+            "title": "Start S",
+            "type": "number"
+          },
+          "text": {
+            "maxLength": 500,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "start_s",
+          "end_s",
+          "text"
+        ],
+        "title": "CueIO",
         "type": "object"
       },
       "DateIn": {
@@ -7425,6 +7762,20 @@
         "title": "ReturnedFileOut",
         "type": "object"
       },
+      "ReviewIn": {
+        "properties": {
+          "base_version": {
+            "minimum": 1.0,
+            "title": "Base Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "base_version"
+        ],
+        "title": "ReviewIn",
+        "type": "object"
+      },
       "RulesIn": {
         "properties": {
           "allowed_topics": {
@@ -9549,6 +9900,95 @@
           "critical_unread"
         ],
         "title": "SummaryOut",
+        "type": "object"
+      },
+      "SyncFailOut": {
+        "properties": {
+          "code": {
+            "description": "OFFSET (too far from the voice), SILENCE (nobody speaks), MISSING.",
+            "title": "Code",
+            "type": "string"
+          },
+          "cue": {
+            "title": "Cue",
+            "type": "integer"
+          },
+          "message": {
+            "title": "Message",
+            "type": "string"
+          },
+          "offset_ms": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Offset Ms"
+          },
+          "scene": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scene"
+          }
+        },
+        "required": [
+          "cue",
+          "scene",
+          "code",
+          "offset_ms",
+          "message"
+        ],
+        "title": "SyncFailOut",
+        "type": "object"
+      },
+      "SyncOut": {
+        "properties": {
+          "checked": {
+            "title": "Checked",
+            "type": "integer"
+          },
+          "failed": {
+            "items": {
+              "$ref": "#/components/schemas/SyncFailOut"
+            },
+            "title": "Failed",
+            "type": "array"
+          },
+          "max_offset_ms": {
+            "title": "Max Offset Ms",
+            "type": "integer"
+          },
+          "status": {
+            "enum": [
+              "PASS",
+              "FAIL",
+              "NOT_MEASURED"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "tolerance_ms": {
+            "title": "Tolerance Ms",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "status",
+          "tolerance_ms",
+          "max_offset_ms",
+          "checked",
+          "failed"
+        ],
+        "title": "SyncOut",
         "type": "object"
       },
       "TakeOut": {
@@ -13411,12 +13851,14 @@
           "200": {
             "content": {
               "application/pdf": {},
+              "application/x-subrip": {},
               "audio/mpeg": {},
               "audio/ogg": {},
               "audio/wav": {},
               "image/jpeg": {},
               "image/png": {},
               "image/webp": {},
+              "text/vtt": {},
               "video/mp4": {},
               "video/quicktime": {},
               "video/webm": {}
@@ -15926,6 +16368,446 @@
         "summary": "Move Calendar Item",
         "tags": [
           "content"
+        ]
+      }
+    },
+    "/api/v1/captions/{caption_id}": {
+      "put": {
+        "operationId": "save_api_v1_captions__caption_id__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "caption_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Caption Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaptionsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptionsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR (field errors in errors[]) or a bad header"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_NOW / NOT_ALLOWED / EMERGENCY_STOP"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "CAPTION_RULES (errors[] names each caption) / VALIDATION_ERROR / IDEMPOTENCY_MISMATCH"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_READY (master key or database missing)"
+          }
+        },
+        "summary": "Save",
+        "tags": [
+          "captions"
+        ]
+      }
+    },
+    "/api/v1/captions/{caption_id}/file": {
+      "get": {
+        "operationId": "download_api_v1_captions__caption_id__file_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "caption_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Caption Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "format",
+            "required": false,
+            "schema": {
+              "default": "srt",
+              "enum": [
+                "srt",
+                "vtt"
+              ],
+              "title": "Format",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/x-subrip": {},
+              "text/vtt": {}
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR (field errors in errors[]) or a bad header"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "State conflict (e.g. IDEMPOTENCY_IN_PROGRESS)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_READY (master key or database missing)"
+          }
+        },
+        "summary": "Download",
+        "tags": [
+          "captions"
+        ]
+      }
+    },
+    "/api/v1/captions/{caption_id}/review": {
+      "post": {
+        "operationId": "review_api_v1_captions__caption_id__review_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "caption_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Caption Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptionsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR (field errors in errors[]) or a bad header"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_NOW / NOT_ALLOWED / EMERGENCY_STOP"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "CAPTION_RULES (errors[] names each caption) / VALIDATION_ERROR / IDEMPOTENCY_MISMATCH"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_READY (master key or database missing)"
+          }
+        },
+        "summary": "Review",
+        "tags": [
+          "captions"
         ]
       }
     },
@@ -28708,6 +29590,287 @@
         "summary": "Edit Project",
         "tags": [
           "content"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/captions": {
+      "get": {
+        "operationId": "get_captions_api_v1_projects__project_id__captions_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CaptionsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR (field errors in errors[]) or a bad header"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "State conflict (e.g. IDEMPOTENCY_IN_PROGRESS)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_READY (master key or database missing)"
+          }
+        },
+        "summary": "Get Captions",
+        "tags": [
+          "captions"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/captions/generate": {
+      "post": {
+        "operationId": "generate_api_v1_projects__project_id__captions_generate_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CaptionsGenerateIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/tubeforge__api__v1__projects__QueuedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR (field errors in errors[]) or a bad header"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_NOW / NOT_ALLOWED / EMERGENCY_STOP"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "CAPTION_RULES (errors[] names each caption) / VALIDATION_ERROR / IDEMPOTENCY_MISMATCH"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_READY (master key or database missing)"
+          }
+        },
+        "summary": "Generate",
+        "tags": [
+          "captions"
         ]
       }
     },

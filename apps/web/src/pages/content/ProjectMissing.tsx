@@ -14,7 +14,7 @@ import type { PageId } from "../types";
 
 type ProjectPage = Extract<
   PageId,
-  "script" | "storyboard" | "visuals" | "voice" | "studio" | "thumbnails" | "seo"
+  "script" | "storyboard" | "visuals" | "voice" | "studio" | "thumbnails" | "seo" | "captions"
 >;
 
 /** The chosen channel's video projects, newest first (cancelled ones left out). */

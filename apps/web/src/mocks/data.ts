@@ -171,7 +171,7 @@ function rowsFor(page: PageDef, count = 4): Row[] {
   });
 }
 
-const PROJECT = {
+export const PROJECT = {
   id: "p-101",
   title: "Why octopuses dream",
   channel: "Calm Science",

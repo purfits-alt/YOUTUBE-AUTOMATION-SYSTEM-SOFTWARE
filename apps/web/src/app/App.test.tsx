@@ -4,7 +4,9 @@ import { describe, expect, it } from "vitest";
 import { setScenario } from "../lib/scenario";
 import { resetTestApi } from "../mocks/testApi";
 import { App, makeQueryClient } from "./App";
+import { ProjectHeader } from "../components/ProjectHeader";
 import { content } from "../mocks/contentApi";
+import { PROJECT } from "../mocks/data";
 import { routes } from "./routes";
 
 function renderAt(path: string) {
@@ -47,9 +49,10 @@ describe("app shell", () => {
     expect(await screen.findByTestId("state-loading")).toBeInTheDocument();
   });
 
-  it("shows the project header on project pages", async () => {
-    renderAt("/projects/p-101/captions"); // a page still on mock data (Phase 10)
-    const header = await screen.findByTestId("project-header");
+  it("shows the shared project header (pages on mock data)", () => {
+    // Every project page is on the real API since Phase 10 step C; the header is still shared.
+    render(<ProjectHeader project={PROJECT} />);
+    const header = screen.getByTestId("project-header");
     expect(header).toHaveTextContent("Why octopuses dream");
     expect(within(header).getByText("SCRIPTING").closest("li")).toHaveAttribute("aria-current", "step");
   });

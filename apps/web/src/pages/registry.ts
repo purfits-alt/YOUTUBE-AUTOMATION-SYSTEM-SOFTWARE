@@ -212,6 +212,7 @@ export const PAGES: readonly PageDef[] = [
     path: "/projects/:id/captions",
     group: "create",
     api: "/projects/{id}/captions",
+    real: true,
     columns: ["language", "method", "reviewed", "syncStatus"],
     actions: ["generate", "save", "markReviewed"],
     safety: false,

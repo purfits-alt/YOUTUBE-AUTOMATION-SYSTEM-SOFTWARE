@@ -711,6 +711,26 @@ class DisclosureAssessment(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
 
 
+class CaptionTrack(Base):
+    """One language's captions for a project (A20, Phase 10 step C): the newest file and its checks."""
+
+    __tablename__ = "caption_tracks"
+    id: Mapped[uuid.UUID] = _id()
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("video_projects.id"))
+    channel_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    language: Mapped[str] = mapped_column(Text)
+    format: Mapped[str] = mapped_column(Text)
+    asset_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("media_assets.id"))
+    method: Mapped[str] = mapped_column(Text)
+    owner_reviewed: Mapped[bool] = mapped_column(Boolean, default=False)
+    sync_check: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    version: Mapped[int] = mapped_column(Integer, default=1)
+    render_job_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    notes: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
+
+
 class AuditReport(Base):
     """An auditor's verdict on one exact file or text (``subject_sha256``). Append-only."""
 

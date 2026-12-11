@@ -492,7 +492,7 @@ def after_quality_check(db: Session, render_id: uuid.UUID) -> Outcome:
             severity="INFO",
             title="The final video is ready",
             body=f"It passed the quality check (score {qc.get('score', '?')}). TubeForge is making the "
-            "thumbnails, title and description now.",
+            "thumbnails, title, description and captions now.",
             dedup_key=f"render:{job.id}:ready",
             link=f"/projects/{project.id}/studio",
             channel_id=project.channel_id,
@@ -632,10 +632,11 @@ def reuse_final(db: Session, project: VideoProject, job: RenderJob) -> None:
 
 
 def queue_packaging(db: Session, project: VideoProject) -> None:
-    """At PACKAGING with a (new) final video: make the thumbnails (Phase 10 step A) and the title,
-    description and AI-disclosure assessment (step B)."""
+    """At PACKAGING with a (new) final video: make the thumbnails (Phase 10 step A), the title,
+    description and AI-disclosure assessment (step B) and the captions (step C)."""
     defer_in_transaction(db, "content.thumbnails", queue="heavy", args={"project_id": str(project.id)})
     defer_in_transaction(db, "content.seo", queue="agents", args={"project_id": str(project.id)})
+    defer_in_transaction(db, "content.captions", queue="heavy", args={"project_id": str(project.id)})
 
 
 def fix_cut(db: Session, project: VideoProject, *, actor: Actor) -> int | None:

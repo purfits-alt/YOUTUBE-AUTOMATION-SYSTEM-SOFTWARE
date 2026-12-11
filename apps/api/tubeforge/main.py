@@ -26,6 +26,7 @@ from tubeforge.api.errors import STANDARD_RESPONSES, install_error_handlers, pro
 from tubeforge.api.v1 import agents as agents_v1
 from tubeforge.api.v1 import assets as assets_v1
 from tubeforge.api.v1 import auth as auth_v1
+from tubeforge.api.v1 import captions as captions_v1
 from tubeforge.api.v1 import channels as channels_v1
 from tubeforge.api.v1 import events as events_v1
 from tubeforge.api.v1 import external_edits as external_edits_v1
@@ -218,6 +219,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(external_edits_v1.router, prefix="/api/v1")
     app.include_router(thumbnails_v1.router, prefix="/api/v1")
     app.include_router(seo_v1.router, prefix="/api/v1")
+    app.include_router(captions_v1.router, prefix="/api/v1")
     app.include_router(oauth_v1.callback_router)
     # Google clients (tests replace these with mocked transports).
     app.state.google_oauth = GoogleOAuth()

@@ -2100,7 +2100,7 @@
       "ROUGH_CUT_REVIEW": "Watch the preview. Change scenes below or tell the editor what to change; when you are happy, press Approve the cut.",
       "RENDERING": "The final video is being rendered and then checked automatically.",
       "FAILED": "The final video did not pass. Read what was found below: accept it with a reason, render it again, or go back to the cut.",
-      "PACKAGING": "The final video is ready. TubeForge is making the thumbnails, the title and the description now.",
+      "PACKAGING": "The final video is ready. TubeForge is making the thumbnails, the title, the description and the captions now.",
       "other": "The cut is made after the voice-over is finished.",
       "EXTERNAL_EDITING": "The video is being edited in another app. When you have exported it, bring it back below; it then gets the same quality check."
     },
@@ -2299,6 +2299,54 @@
     "making": "TubeForge is making the thumbnails. This takes about a minute.",
     "hint": "Newest first. Compare them, then choose one. A failed check cannot be chosen; a warning can."
   },
+  "captionsPage": {
+    "generate": "Make captions from the script",
+    "again": "Make the captions again",
+    "generateHint": "TubeForge writes the captions from your narration and times them on the voice. Your edits are kept as older versions.",
+    "queued": "TubeForge is making the captions.",
+    "making": "TubeForge is making the captions…",
+    "trackTitle": "Captions — {language}",
+    "language": {
+      "en": "English",
+      "ur": "Urdu",
+      "es": "Spanish",
+      "fr": "French",
+      "de": "German"
+    },
+    "sync": {
+      "PASS": "In time with the voice (within {ms} ms)",
+      "FAIL": "Some captions are off the voice",
+      "NOT_MEASURED": "Timing not measured"
+    },
+    "syncFailed": "These captions are more than {ms} ms away from the voice, or shown while nobody speaks:",
+    "notMeasured": "TubeForge could not measure the voice (FFmpeg missing), so the captions follow each scene's length. Check them once.",
+    "reviewed": "Read by you",
+    "notReviewed": "Not read yet",
+    "mustReview": "Please read: required for Urdu",
+    "stale": "Timed on an older final video — make them again",
+    "version": "Version {v} · {by}",
+    "method": {
+      "SCRIPT_ALIGNED": "from the script, timed on the voice",
+      "TRANSCRIBED": "transcribed",
+      "OWNER_EDITED": "your edit"
+    },
+    "downloadSrt": "Download SRT",
+    "downloadVtt": "Download VTT",
+    "rules": "Each caption: at most {lines} lines of {line} characters, times like 0:03.250, no overlaps. The first caption of each scene should start within {ms} ms of the voice.",
+    "cueN": "Caption {n}",
+    "start": "Caption {n} start",
+    "end": "Caption {n} end",
+    "text": "Caption {n} text",
+    "timing": "Timing",
+    "addAfter": "Add after",
+    "remove": "Remove",
+    "save": "Save as a new version",
+    "saveHint": "Saving also marks the captions as read by you.",
+    "saved": "Captions saved.",
+    "markReviewed": "I have read them",
+    "reviewedToast": "Marked as read.",
+    "badTime": "Write the time as m:ss.mmm, for example 0:03.250."
+  },
   "seoPage": {
     "level": {
       "ERROR": "Fix",
@@ -2348,6 +2396,7 @@
       "OWNER": "your edit"
     },
     "toThumbnails": "Open the thumbnails",
+    "toCaptions": "Open the captions",
     "make": "Write the title and description",
     "wish": "A wish for this version (optional)",
     "wishExample": "e.g. mention the survey, shorter titles",

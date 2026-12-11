@@ -79,6 +79,7 @@ def make_blueprint() -> procrastinate.Blueprint:
     bp.task(name="content.edit", queue=QUEUE_AGENTS)(maintenance.content_edit)
     bp.task(name="content.thumbnails", queue=QUEUE_HEAVY)(maintenance.content_thumbnails)
     bp.task(name="content.seo", queue=QUEUE_AGENTS)(maintenance.content_seo)
+    bp.task(name="content.captions", queue=QUEUE_HEAVY)(maintenance.content_captions)
     bp.task(name="external_edit.handoff", queue=QUEUE_MAINTENANCE)(maintenance.external_edit_handoff)
     bp.task(name="media.voice_preview", queue=QUEUE_HEAVY)(maintenance.voice_preview)
     bp.task(name="media.recording", queue=QUEUE_HEAVY)(maintenance.recording)

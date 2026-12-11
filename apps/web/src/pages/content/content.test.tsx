@@ -5,6 +5,7 @@ import { App, makeQueryClient } from "../../app/App";
 import { routes } from "../../app/routes";
 import { encodeWav } from "../../lib/wav";
 import { content, voiceProfileMock } from "../../mocks/contentApi";
+import { cueStamp, parseCueStamp } from "./CaptionsPage";
 import { bytesOf, parseStamp, stamp, tagChars } from "./SeoPage";
 import { resetTestApi, testChannel } from "../../mocks/testApi";
 
@@ -1222,5 +1223,77 @@ describe("SEO helpers", () => {
     expect(parseStamp("1:05")).toBe(65);
     expect(parseStamp("1:02:05")).toBe(3725);
     expect(parseStamp("soon")).toBeNull();
+  });
+});
+
+describe("Caption & Subtitle Manager (Phase 10 step C)", () => {
+  it("shows the captions with the sync check and highlights the late one", async () => {
+    renderAt("/projects/p-101/captions");
+    await screen.findByTestId("state-success");
+    expect(screen.getByText("Captions — English")).toBeInTheDocument();
+    expect(screen.getByText("Some captions are off the voice")).toBeInTheDocument();
+    expect(screen.getByTestId("sync-failed")).toHaveTextContent("420 ms after the voice in scene 3");
+    expect(screen.getByLabelText("Caption 1 start")).toHaveValue("0:00.400");
+    expect(screen.getByTestId("cue-4").className).toContain("border-danger");
+    expect(within(screen.getByTestId("cue-1")).getByText(/Too many words/)).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Download SRT" })).toHaveAttribute(
+      "href",
+      "/api/v1/captions/cap-en/file?format=srt",
+    );
+  });
+
+  it("saves my timing fix as a new version in seconds", async () => {
+    renderAt("/projects/p-101/captions");
+    await screen.findByTestId("state-success");
+    fireEvent.change(screen.getByLabelText("Caption 4 start"), { target: { value: "0:10.900" } });
+    fireEvent.change(screen.getByLabelText("Caption 4 text"), { target: { value: "Here is what we saw." } });
+    fireEvent.click(screen.getByRole("button", { name: "Save as a new version" }));
+    await waitFor(() => expect(content.captions.tracks[0]?.version).toBe(2));
+    const saved = content.captionRequests.find((r) => r.kind === "save")?.body as {
+      base_version: number;
+      cues: { start_s: number; end_s: number; text: string }[];
+    };
+    expect(saved.base_version).toBe(1);
+    expect(saved.cues[3]).toEqual({ start_s: 10.9, end_s: 14.8, text: "Here is what we saw." });
+    expect(await screen.findByText("In time with the voice (within 80 ms)")).toBeInTheDocument();
+    expect(screen.getByText("Read by you")).toBeInTheDocument();
+  });
+
+  it("marks the caption that breaks a rule and refuses a bad time", async () => {
+    renderAt("/projects/p-101/captions");
+    await screen.findByTestId("state-success");
+    fireEvent.change(screen.getByLabelText("Caption 2 start"), { target: { value: "0:02.000" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save as a new version" }));
+    expect(
+      await within(screen.getByTestId("cue-2")).findByText(/starts before the one above/),
+    ).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Caption 2 start"), { target: { value: "soon" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save as a new version" }));
+    expect(await within(screen.getByTestId("cue-2")).findByText(/m:ss.mmm/)).toBeInTheDocument();
+    expect(content.captions.tracks[0]?.version).toBe(1);
+  });
+
+  it("marks them as read and makes them again", async () => {
+    renderAt("/projects/p-101/captions");
+    await screen.findByTestId("state-success");
+    fireEvent.click(screen.getByTestId("mark-reviewed"));
+    await waitFor(() => expect(content.captions.tracks[0]?.owner_reviewed).toBe(true));
+    expect(content.captionRequests).toContainEqual({ kind: "review", body: { base_version: 1 } });
+    fireEvent.click(screen.getByRole("button", { name: "Make the captions again" }));
+    await waitFor(() =>
+      expect(content.captionRequests).toContainEqual({ kind: "generate", body: { languages: [] } }),
+    );
+  });
+});
+
+describe("Caption helpers", () => {
+  it("reads and writes caption times", () => {
+    expect(cueStamp(3.1)).toBe("0:03.100");
+    expect(cueStamp(3725.5)).toBe("1:02:05.500");
+    expect(parseCueStamp("0:03.1")).toBe(3.1);
+    expect(parseCueStamp("1:02:05,500")).toBe(3725.5);
+    expect(parseCueStamp("3.25")).toBe(3.25);
+    expect(parseCueStamp("soon")).toBeNull();
+    expect(parseCueStamp("1::2")).toBeNull();
   });
 });

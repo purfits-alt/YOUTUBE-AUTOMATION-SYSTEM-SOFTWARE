@@ -32,6 +32,8 @@ EXTENSIONS: dict[str, str] = {
     "video/webm": "webm",
     "video/quicktime": "mov",
     "application/pdf": "pdf",
+    "application/x-subrip": "srt",  # captions (A20)
+    "text/vtt": "vtt",
     "application/x-tubeforge-sealed": "sealed",  # encrypted voice samples (ADR-0019); never served
 }
 

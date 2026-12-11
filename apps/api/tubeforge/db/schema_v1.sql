@@ -752,8 +752,13 @@ CREATE TABLE caption_tracks (
   owner_reviewed boolean NOT NULL DEFAULT false,
   sync_check jsonb NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
+  version integer NOT NULL DEFAULT 1,
+  render_job_id uuid NULL,
+  notes jsonb NOT NULL DEFAULT '{}',
+  updated_at timestamptz NOT NULL DEFAULT now(),
   UNIQUE (project_id, language)
 );
+CREATE TRIGGER caption_tracks_updated_at BEFORE UPDATE ON caption_tracks FOR EACH ROW EXECUTE FUNCTION tf_set_updated_at();
 
 CREATE TABLE external_editors (
   code text PRIMARY KEY,

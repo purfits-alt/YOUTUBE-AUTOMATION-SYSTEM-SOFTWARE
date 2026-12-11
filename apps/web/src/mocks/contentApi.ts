@@ -494,6 +494,8 @@ interface ContentState {
   thumbnails: ThumbnailsOut;
   seo: SeoOut;
   seoRequests: { kind: string; body: unknown }[];
+  captions: CaptionsOut;
+  captionRequests: { kind: string; body: unknown }[];
   thumbRequests: { kind: string; body: unknown }[];
   commandRequests: { cmd: string; body: unknown }[];
   storyboard: StoryboardOut;
@@ -542,6 +544,42 @@ function thumbMock(n: number, text: string, layout: string, bg: string, extra: P
     honesty_check: "Scene 2 shows the octopus changing colour while asleep.", promise_change: false,
     checks: THUMB_PASS, passed_checks: true, selected: false, image_url: svg(1920, 1080, bg, text, 150),
     width: 3840, height: 2160, size_bytes: 1_240_000, can_edit: true, created_at: NOW, ...extra,
+  };
+} // prettier-ignore
+
+type CaptionsOut = components["schemas"]["CaptionsOut"];
+type CaptionTrackOut = components["schemas"]["CaptionTrackOut"];
+type CueIO = components["schemas"]["CueIO"];
+
+const CUES: CueIO[] = [
+  { start_s: 0.4, end_s: 3.1, text: "Last night in the lab,\nan octopus changed colour." },
+  { start_s: 3.1, end_s: 6.2, text: "It was fast asleep." },
+  { start_s: 7.0, end_s: 10.5, text: "Scientists think it may have been dreaming." },
+  { start_s: 11.3, end_s: 14.8, text: "Here is what they saw." },
+];
+
+export function captionTrackMock(version = 1, extra: Partial<CaptionTrackOut> = {}): CaptionTrackOut {
+  return {
+    id: "cap-en", language: "en", rtl: false, format: "SRT", method: "SCRIPT_ALIGNED", version,
+    owner_reviewed: false, needs_review: false, stale: false,
+    sync: { status: "FAIL", tolerance_ms: 200, max_offset_ms: 420, checked: 3,
+            failed: [{ cue: 4, scene: 3, code: "OFFSET", offset_ms: 420,
+                       message: "Starts 420 ms after the voice in scene 3." }] },
+    issues: [{ cue: 1, level: "WARN", code: "FAST", message: "Too many words for the time it is shown." }],
+    cues: CUES, srt_url: "/api/v1/captions/cap-en/file?format=srt",
+    vtt_url: "/api/v1/captions/cap-en/file?format=vtt", updated_at: NOW, ...extra,
+  };
+} // prettier-ignore
+
+/** Page 18 sample: English captions made by A20, one caption late against the voice. */
+export function captionsMock(projectId: string): CaptionsOut {
+  return {
+    project_id: projectId, project_state: "PACKAGING", format: "LONG", working_title: "Why octopuses dream",
+    language: "en", duration_s: 470, can_generate: true, why_not: null, editable: true,
+    tracks: [captionTrackMock()],
+    limits: { line_max: 42, lines_max: 2, cue_min_s: 0.7, cue_max_s: 7, chars_per_s_max: 20,
+              sync_tolerance_ms: 200 },
+    job: null,
   };
 } // prettier-ignore
 
@@ -743,6 +781,8 @@ function initial(): ContentState {
     thumbnails: thumbnailsMock(PROJECT),
     seo: seoMock(PROJECT),
     seoRequests: [],
+    captions: captionsMock(PROJECT),
+    captionRequests: [],
     thumbRequests: [],
     commandRequests: [],
     sceneRequests: [],
@@ -1136,6 +1176,44 @@ const STOCK_TERMS = [
 ]; // prettier-ignore
 
 export const contentHandlers: HttpHandler[] = [
+  http.get("/api/v1/projects/:id/captions", () => HttpResponse.json(content.captions)),
+  http.post("/api/v1/projects/:id/captions/generate", async ({ request }) => {
+    content.captionRequests.push({ kind: "generate", body: await request.json() });
+    return HttpResponse.json({ job_id: 33 }, { status: 202 });
+  }),
+  http.put("/api/v1/captions/:cid", async ({ request }) => {
+    const body = (await request.json()) as { base_version: number; cues: CueIO[] };
+    content.captionRequests.push({ kind: "save", body });
+    const current = content.captions.tracks[0];
+    if (!current) return problem(409, "NOT_ALLOWED", "There are no captions yet.");
+    if (body.base_version !== current.version)
+      return problem(409, "NOT_ALLOWED", "A newer version was saved.");
+    const errors = body.cues.flatMap((c, i) => {
+      const prev = body.cues[i - 1];
+      if (c.end_s <= c.start_s) return [{ field: `cue.${String(i + 1)}`, code: "TIMES", message: "The end must come after the start." }];
+      if (prev && c.start_s < prev.end_s)
+        return [{ field: `cue.${String(i + 1)}`, code: "OVERLAP", message: "This caption starts before the one above ends." }];
+      return [];
+    }); // prettier-ignore
+    if (errors.length > 0)
+      return HttpResponse.json(
+        { title: "Fix these first", status: 422, code: "CAPTION_RULES", detail: errors[0]?.message, errors },
+        { status: 422, headers: { "Content-Type": "application/problem+json" } },
+      );
+    const next = captionTrackMock(current.version + 1, {
+      cues: body.cues, method: "OWNER_EDITED", owner_reviewed: true, issues: [],
+      sync: { status: "PASS", tolerance_ms: 200, max_offset_ms: 80, checked: 3, failed: [] },
+    }); // prettier-ignore
+    content.captions = { ...content.captions, tracks: [next] };
+    return HttpResponse.json(content.captions, { status: 201 });
+  }),
+  http.post("/api/v1/captions/:cid/review", async ({ request }) => {
+    content.captionRequests.push({ kind: "review", body: await request.json() });
+    const current = content.captions.tracks[0];
+    if (!current) return problem(409, "NOT_ALLOWED", "There are no captions yet.");
+    content.captions = { ...content.captions, tracks: [{ ...current, owner_reviewed: true }] };
+    return HttpResponse.json(content.captions);
+  }),
   http.get("/api/v1/projects/:id/seo", () => HttpResponse.json(content.seo)),
   http.post("/api/v1/projects/:id/seo/generate", async ({ request }) => {
     content.seoRequests.push({ kind: "generate", body: await request.json() });

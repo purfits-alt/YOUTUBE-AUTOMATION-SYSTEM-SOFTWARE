@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { expect, type Page } from "@playwright/test";
 import {
+  captionsMock,
   narrationMock,
   seoMock,
   storyboardMock,
@@ -46,6 +47,7 @@ const EMPTY_BODIES: Record<string, unknown> = {
   voice: { ...narrationMock("p-101"), scenes: [], missing: 0, total_s: 0 },
   thumbnails: { ...thumbnailsMock("p-101"), thumbnails: [] },
   seo: { ...seoMock("p-101"), package: null, versions: 0, disclosure: null, editable: false },
+  captions: { ...captionsMock("p-101"), tracks: [], editable: false },
   studio: { ...timelineMock("p-101"), project_state: "ASSEMBLY", editable: false, current: null, scenes: [] },
 };
 

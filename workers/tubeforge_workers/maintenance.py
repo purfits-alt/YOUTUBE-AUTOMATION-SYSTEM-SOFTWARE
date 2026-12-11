@@ -306,6 +306,7 @@ def _content_failed(db: Session, kind: str, subject_id: str, link: str, exc: Any
         "edit": "Your edit could not be made",
         "thumbnails": "The thumbnails could not be made",
         "seo": "The title and description could not be made",
+        "captions": "The captions could not be made",
     }
     hint = {
         "research": " — Open the project and press Research again.",
@@ -320,6 +321,7 @@ def _content_failed(db: Session, kind: str, subject_id: str, link: str, exc: Any
         "edit": " — Open the Video Studio and try a clearer instruction, or edit the scene yourself.",
         "thumbnails": " — Open Thumbnails and press Make thumbnails again, or upload your own.",
         "seo": " — Open SEO and press Write them again.",
+        "captions": " — Open Captions and press Make captions again.",
     }.get(kind, "")
     reason = exc.message if len(exc.message) + len(hint) <= 300 else exc.message[: 299 - len(hint)] + "…"
     notify_owners(
@@ -483,6 +485,22 @@ def content_seo(project_id: str, instruction: str = "") -> str:
             return _content_failed(db, "seo", project_id, f"/projects/{project_id}/seo", exc)
     log.info("content.seo", project_id=project_id, version=result.package.version, by=result.by)
     return f"version {result.package.version} ({result.by})"
+
+
+def content_captions(project_id: str) -> str:
+    """content.captions: A20 captions from the script, timed on the voice and sync-checked (Phase 10 C)."""
+    from tubeforge_agents.captions import run_captions
+    from tubeforge_agents.discovery import PipelineError
+
+    data_dir = get_settings().resolved_data_dir
+    with _tracked("content.captions", project_id=project_id), _deps() as (db, *_):
+        try:
+            result = run_captions(db, data_dir, uuid.UUID(project_id))
+        except PipelineError as exc:
+            db.rollback()
+            return _content_failed(db, "captions", project_id, f"/projects/{project_id}/captions", exc)
+    log.info("content.captions", project_id=project_id, cues=len(result.cues), sync=result.sync.status)
+    return f"version {result.track.version}: {len(result.cues)} captions ({result.sync.status})"
 
 
 def render_after_qc(render_id: str, project_id: str = "") -> str:
