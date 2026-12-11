@@ -1,4 +1,13 @@
-import { createContext, useCallback, useContext, useMemo, useRef, useState, type ReactNode } from "react";
+import {
+  createContext,
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import { t } from "../i18n";
 import { Icon } from "./icons";
 
@@ -18,12 +27,25 @@ export function useToast() {
 export function ToastProvider({ children }: { children: ReactNode }) {
   const [toasts, setToasts] = useState<Toast[]>([]);
   const next = useRef(1);
+  const timers = useRef(new Set<number>());
+  // Clear pending timers when the provider goes away, so none fires after the page (or a test) ended.
+  useEffect(() => {
+    const pending = timers.current;
+    return () => {
+      pending.forEach((h) => window.clearTimeout(h));
+      pending.clear();
+    };
+  }, []);
   const dismiss = useCallback((id: number) => setToasts((all) => all.filter((x) => x.id !== id)), []);
   const show = useCallback(
     (message: string, tone: Toast["tone"] = "ok") => {
       const id = next.current++;
       setToasts((all) => [...all, { id, message, tone }]);
-      window.setTimeout(() => dismiss(id), 4000);
+      const handle = window.setTimeout(() => {
+        timers.current.delete(handle);
+        dismiss(id);
+      }, 4000);
+      timers.current.add(handle);
     },
     [dismiss],
   );
