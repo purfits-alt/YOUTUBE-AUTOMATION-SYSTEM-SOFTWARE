@@ -466,6 +466,8 @@ The router reads `/auth/me` permissions. Pages the user can't view show a 403 pa
 
 **As built (Phase 10 step B):** real API. Header with the project, its state and links to the Studio and the thumbnails; job progress; *Write the title and description* / *Write a new version* with an optional wish; the version line (who wrote it: A19, A19 topped up from the promise, made from the promise, or the owner's edit) and the titles A19 wrote that code dropped. Editor: title options with a radio for the chosen one and a character counter (warning over 70), the description with a **byte** counter, tags (comma-separated, counter by the API rule), hashtags (space-separated), chapter rows (m:ss and title; add/remove), *Save as a new version*; a 422 shows each error under its field. Hints: category, playlist, made-for-kids hint (a suggestion only). Disclosure card: TubeForge's advice and each element with its reason and rule. Not yet: the made-for-kids decision and the disclosure confirmation (step D), PlaylistPicker, the live preview, language fields (they come from the channel). Mobile: one column.
 
+**As built (Phase 10 step D):** below the editor: *Made for kids?* with two radios that start empty, A19's hint and *Save my decision*; inside the disclosure card, *Your decision on the AI label* (label / no label), a required reason with a live character count (10, or 20 with a warning when skipping a recommended label) and *Confirm*; the *Packaging checklist* (7 items, each *Done* or *Open* with the detail and a *Fix it* link), *Send to the final checks* (enabled when every item is done) and, after sending, a note and *Open it again*. The Studio's hint in PACKAGING and QC_AUDIT points here.
+
 ## 18. Caption & Subtitle Manager
 
 | Item | Specification |

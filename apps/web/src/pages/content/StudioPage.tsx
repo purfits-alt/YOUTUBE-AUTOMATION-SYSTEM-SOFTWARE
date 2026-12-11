@@ -315,7 +315,7 @@ export function StudioPage() {
           </section>
           <p className="text-sm text-muted">
             {t(`studioPage.hint.${hintFor(data.project_state)}`)}
-            {data.project_state === "PACKAGING" && (
+            {(data.project_state === "PACKAGING" || data.project_state === "QC_AUDIT") && (
               <>
                 {" "}
                 <Link
@@ -397,6 +397,6 @@ export function StudioPage() {
 
 function hintFor(state: string): string {
   if (state === "ASSEMBLY" || state === "ROUGH_CUT_REVIEW") return state;
-  if (["RENDERING", "FAILED", "PACKAGING", "EXTERNAL_EDITING"].includes(state)) return state;
+  if (["RENDERING", "FAILED", "PACKAGING", "QC_AUDIT", "EXTERNAL_EDITING"].includes(state)) return state;
   return "other";
 }

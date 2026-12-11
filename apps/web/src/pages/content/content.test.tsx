@@ -7,6 +7,7 @@ import { encodeWav } from "../../lib/wav";
 import { content, voiceProfileMock } from "../../mocks/contentApi";
 import { cueStamp, parseCueStamp } from "./CaptionsPage";
 import { bytesOf, parseStamp, stamp, tagChars } from "./SeoPage";
+import { reasonNeeded } from "./PackagingCards";
 import { resetTestApi, testChannel } from "../../mocks/testApi";
 
 function renderAt(path: string) {
@@ -1211,6 +1212,66 @@ describe("YouTube SEO Studio (Phase 10 step B)", () => {
         body: { instruction: "shorter titles" },
       }),
     );
+  });
+});
+
+describe("Packaging decisions and checklist (Phase 10 step D)", () => {
+  it("has no made-for-kids default and sends the package once both decisions have a reason", async () => {
+    content.seo = {
+      ...content.seo,
+      package: content.seo.package && {
+        ...content.seo.package,
+        selected_title: "What octopus sleep tells us",
+      },
+    };
+    renderAt("/projects/p-101/seo");
+    await screen.findByTestId("packaging-checklist");
+    const yes = screen.getByLabelText("Yes, it is made for kids");
+    const no = screen.getByLabelText("No, it is not made for kids");
+    expect(yes).not.toBeChecked();
+    expect(no).not.toBeChecked();
+    expect(screen.getByRole("button", { name: "Send to the final checks" })).toBeDisabled();
+    expect(screen.getByTestId("check-made_for_kids")).toHaveTextContent("Open");
+
+    fireEvent.click(no);
+    fireEvent.click(screen.getByRole("button", { name: "Save my decision" }));
+    await waitFor(() => expect(content.seo.package?.made_for_kids).toBe(false));
+
+    fireEvent.click(screen.getByLabelText("No label"));
+    const confirm = screen.getByRole("button", { name: "Confirm" });
+    fireEvent.change(screen.getByLabelText("Why? (required)"), { target: { value: "tts" } });
+    expect(confirm).toBeDisabled();
+    fireEvent.change(screen.getByLabelText("Why? (required)"), {
+      target: { value: "TTS voice and drawn graphics only." },
+    });
+    fireEvent.click(confirm);
+    await waitFor(() => expect(content.seo.disclosure?.owner_confirmed_value).toBe(false));
+    expect(content.packagingRequests).toContainEqual({
+      kind: "ai",
+      body: { value: false, reason: "TTS voice and drawn graphics only." },
+    });
+
+    const send = screen.getByRole("button", { name: "Send to the final checks" });
+    await waitFor(() => expect(send).toBeEnabled());
+    fireEvent.click(send);
+    await waitFor(() => expect(content.seo.project_state).toBe("QC_AUDIT"));
+    expect(await screen.findByTestId("packaging-note")).toHaveTextContent("final checks");
+    fireEvent.click(await screen.findByRole("button", { name: "Open it again" }));
+    await waitFor(() => expect(content.seo.project_state).toBe("PACKAGING"));
+  });
+
+  it("asks for a longer reason to skip the label TubeForge recommends", async () => {
+    const d = content.seo.disclosure;
+    if (d) content.seo = { ...content.seo, disclosure: { ...d, recommended_value: true } };
+    renderAt("/projects/p-101/seo");
+    await screen.findByTestId("disclosure-confirm");
+    fireEvent.click(screen.getByLabelText("No label"));
+    expect(screen.getByTestId("disclosure-against")).toHaveTextContent("at least 20 characters");
+    fireEvent.change(screen.getByLabelText("Why? (required)"), { target: { value: "It is a cartoon." } });
+    expect(screen.getByRole("button", { name: "Confirm" })).toBeDisabled();
+    expect(reasonNeeded(true, false)).toBe(20);
+    expect(reasonNeeded(true, true)).toBe(10);
+    expect(reasonNeeded(false, false)).toBe(10);
   });
 });
 

@@ -1,5 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { type ReactNode, useEffect, useState } from "react";
 import { Link, useParams } from "react-router";
 import { JobProgress } from "../../components/JobProgress";
 import { StateCard } from "../../components/StateCard";
@@ -10,6 +10,7 @@ import { api, call, idempotencyKey, ProblemError, type Schemas } from "../../lib
 import { inputCls, problemText } from "../channels/common";
 import { LoadingSkeleton, PageTitle } from "../PageView";
 import { getPage } from "../registry";
+import { DisclosureConfirm, KidsDecision, PackagingChecklist } from "./PackagingCards";
 import { OtherChannelNote, ProjectProblem, ProjectSwitcher, useRememberProject } from "./ProjectMissing";
 
 type SeoOut = Schemas["SeoOut"];
@@ -100,7 +101,7 @@ function Counter({ value, max, good, unit }: { value: number; max: number; good?
   );
 }
 
-function Disclosure({ data }: { data: DisclosureOut }) {
+function Disclosure({ data, children }: { data: DisclosureOut; children?: ReactNode }) {
   return (
     <Card title={t("seoPage.disclosure")}>
       <div className="space-y-3 text-sm" data-testid="seo-disclosure">
@@ -123,13 +124,14 @@ function Disclosure({ data }: { data: DisclosureOut }) {
             </li>
           ))}
         </ul>
-        <p className="text-xs text-muted">
+        <p className="text-xs text-muted" data-testid="disclosure-status">
           {data.owner_confirmed_value === null || data.owner_confirmed_value === undefined
             ? t("seoPage.confirmLater")
             : t("seoPage.confirmed", {
                 value: data.owner_confirmed_value ? t("seoPage.yes") : t("seoPage.no"),
               })}
         </p>
+        {children}
       </div>
     </Card>
   );
@@ -396,6 +398,7 @@ export function SeoPage() {
   const projectChannel = useRememberProject(id, Boolean(data));
   const pkg = data?.package;
   const running = Boolean(data?.job && ["QUEUED", "RUNNING"].includes(data.job.status));
+  const decidable = data?.project_state === "PACKAGING" || data?.project_state === "BLOCKED";
   return (
     <div className="space-y-4" data-testid="page-seo">
       <PageTitle page={getPage("seo")} />
@@ -472,22 +475,23 @@ export function SeoPage() {
               </ul>
             </div>
           )}
-          {pkg && (pkg.category_hint || pkg.made_for_kids_hint) && (
+          {pkg?.category_hint && (
             <p className="text-sm text-muted" data-testid="seo-hints">
-              {pkg.category_hint && t("seoPage.category", { c: pkg.category_hint })}{" "}
-              {pkg.made_for_kids_hint &&
-                t("seoPage.kidsHint", {
-                  v: pkg.made_for_kids_hint.value ? t("seoPage.yes") : t("seoPage.no"),
-                  why: pkg.made_for_kids_hint.reason,
-                })}
+              {t("seoPage.category", { c: pkg.category_hint })}
             </p>
           )}
-          {data.disclosure && <Disclosure data={data.disclosure} />}
           {pkg ? (
             <Editor data={data} pkg={pkg} onSaved={refresh} />
           ) : (
             <StateCard message={running ? t("seoPage.making") : t("pages.seo.empty")} />
           )}
+          <KidsDecision data={data} decidable={decidable} />
+          {data.disclosure && (
+            <Disclosure data={data.disclosure}>
+              <DisclosureConfirm projectId={id} data={data.disclosure} decidable={decidable} />
+            </Disclosure>
+          )}
+          {pkg && <PackagingChecklist projectId={id} />}
         </>
       )}
     </div>

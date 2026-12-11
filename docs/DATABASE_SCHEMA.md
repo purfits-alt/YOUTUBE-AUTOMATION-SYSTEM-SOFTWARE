@@ -527,6 +527,7 @@ CREATE TABLE disclosure_assessments (                 -- containsSyntheticMedia 
   id uuid PRIMARY KEY, project_id uuid NOT NULL REFERENCES video_projects, channel_id uuid NOT NULL,
   recommended_value boolean NOT NULL, reasons jsonb NOT NULL,   -- [{element, realistic:bool, rule_ref}]
   owner_confirmed_value boolean NULL, confirmed_by uuid NULL, confirmed_at timestamptz NULL,
+  owner_reason text NULL,                            -- why the owner chose this value (required to send the package)
   agent_run_id uuid NULL, created_at
 );
 

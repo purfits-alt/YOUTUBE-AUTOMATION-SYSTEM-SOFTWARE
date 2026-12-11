@@ -239,6 +239,8 @@ PROJECT = Machine(
         # Phase 9 step D: after a failed quality check the owner can go back and edit the cut.
         E("RENDERING", "ASSEMBLY", "fix_cut", [OWNER]),
         E("PACKAGING", "QC_AUDIT", "package_ready", [ORCH], ["package_complete"]),
+        # Phase 10 step D: back to packaging while the final checks (Phase 11) have not run yet.
+        E("QC_AUDIT", "PACKAGING", "reopen_packaging", [OWNER]),
         E("QC_AUDIT", "BLOCKED", "audit_failed", [AUDITOR, ORCH], ["critical_audit_failure"]),
         E("QC_AUDIT", "READY_FOR_APPROVAL", "audits_passed", [AUDITOR, ORCH], ["audits_pass_thresholds"]),
         E("BLOCKED", "ASSEMBLY", "fix_assembly", [OWNER]),

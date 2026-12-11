@@ -737,6 +737,7 @@ CREATE TABLE disclosure_assessments (
   owner_confirmed_value boolean NULL,
   confirmed_by uuid NULL,
   confirmed_at timestamptz NULL,
+  owner_reason text NULL,
   agent_run_id uuid NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );

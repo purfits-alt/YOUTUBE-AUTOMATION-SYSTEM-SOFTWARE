@@ -707,6 +707,7 @@ class DisclosureAssessment(Base):
     owner_confirmed_value: Mapped[bool | None] = mapped_column(Boolean)
     confirmed_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     confirmed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    owner_reason: Mapped[str | None] = mapped_column(Text)  # Phase 10 D: why the owner chose this value
     agent_run_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
 

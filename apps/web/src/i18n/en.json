@@ -2100,7 +2100,8 @@
       "ROUGH_CUT_REVIEW": "Watch the preview. Change scenes below or tell the editor what to change; when you are happy, press Approve the cut.",
       "RENDERING": "The final video is being rendered and then checked automatically.",
       "FAILED": "The final video did not pass. Read what was found below: accept it with a reason, render it again, or go back to the cut.",
-      "PACKAGING": "The final video is ready. TubeForge is making the thumbnails, the title, the description and the captions now.",
+      "PACKAGING": "The final video is ready. TubeForge is making the thumbnails, the title, the description and the captions now. Then decide made-for-kids and the AI label, and send it from the checklist on the title and description page.",
+      "QC_AUDIT": "The package was sent to the final checks. You can open it again from the checklist on the title and description page.",
       "other": "The cut is made after the voice-over is finished.",
       "EXTERNAL_EDITING": "The video is being edited in another app. When you have exported it, bring it back below; it then gets the same quality check."
     },
@@ -2406,5 +2407,42 @@
     "category": "Suggested category: {c}.",
     "kidsHint": "A19 thinks made for kids: {v} ({why}). You decide this before the upload.",
     "making": "TubeForge is writing the title and description. This takes about a minute."
+  },
+  "packaging": {
+    "title": "Packaging checklist",
+    "done": "Done",
+    "open": "Open",
+    "fix": "Fix it",
+    "item": {
+      "thumbnails": "Three thumbnails passed their checks",
+      "thumbnail_chosen": "A thumbnail is chosen",
+      "title": "One title is chosen (up to 100 characters)",
+      "chapters": "Chapters are valid",
+      "captions": "Captions are in time with the voice",
+      "made_for_kids": "Made-for-kids decision",
+      "ai_label": "AI-label decision with a reason"
+    },
+    "send": "Send to the final checks",
+    "reopen": "Open it again",
+    "sent": "Sent to the final checks.",
+    "reopened": "Back in packaging.",
+    "left": "{n} items still open.",
+    "ready": "Everything is done. You can send it.",
+    "kidsTitle": "Made for kids?",
+    "kidsWhy": "YouTube's rule (COPPA): say yes only if the video is made for children. You always decide this yourself; TubeForge never guesses it for you.",
+    "kidsYes": "Yes, it is made for kids",
+    "kidsNo": "No, it is not made for kids",
+    "kidsSave": "Save my decision",
+    "kidsSaved": "Decision saved.",
+    "kidsDecided": "Your decision: {v}.",
+    "notDecided": "Not decided yet.",
+    "aiTitle": "Your decision on the AI label",
+    "aiYes": "Show the label (altered or synthetic content)",
+    "aiNo": "No label",
+    "aiAgainst": "TubeForge found realistic AI content. To choose no label, explain why in at least {n} characters. The Policy Auditor checks this again before the upload.",
+    "reason": "Why? (required)",
+    "reasonCount": "{n} characters, at least {min}.",
+    "aiConfirm": "Confirm",
+    "aiSaved": "AI-label decision saved."
   }
 }

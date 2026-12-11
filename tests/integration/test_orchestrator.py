@@ -455,6 +455,8 @@ GOOD: dict[str, Fix] = {
     "qc_loops_left": lambda c: None,
     "package_complete": _pay(
         thumbnails_passing=3,
+        thumbnail_chosen=True,
+        made_for_kids=False,
         title="A title",
         chapters_valid=True,
         captions_synced=True,

@@ -9,6 +9,7 @@ import {
   content,
   editorsMock,
   narrationMock,
+  packagingMock,
   pipelineOut,
   rendersMock,
   seoMock,
@@ -201,7 +202,10 @@ export const SUCCESS_FIXTURES: Record<string, Record<string, unknown>> = {
   // Three checked variants (Phase 10 step A): no worker renders a final or draws thumbnails in e2e.
   thumbnails: { "/api/v1/projects/p-101/thumbnails": thumbnailsMock("p-101") },
   // A19's package and the AI-label assessment (Phase 10 step B): no worker writes them in e2e.
-  seo: { "/api/v1/projects/p-101/seo": seoMock("p-101") },
+  seo: {
+    "/api/v1/projects/p-101/seo": seoMock("p-101"),
+    "/api/v1/projects/p-101/packaging": packagingMock(seoMock("p-101")),
+  },
   // A20's captions with their sync check (Phase 10 step C): no worker times them in e2e.
   captions: { "/api/v1/projects/p-101/captions": captionsMock("p-101") },
   // One drawn logo with its rights record (Phase 8): the e2e database has no worker to draw it.

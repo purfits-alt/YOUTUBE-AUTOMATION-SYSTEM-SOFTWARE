@@ -487,6 +487,7 @@ def run_seo(
     progress.report(85, "Checking for realistic AI content")
     ai, note = external_declaration(db, render)
     result = dis.assess(files.elements, external_ai=ai, ai_note=note)
+    before = latest_assessment(db, project.id)
     assessment = DisclosureAssessment(
         id=uuid7(),
         project_id=project.id,
@@ -495,6 +496,17 @@ def run_seo(
         reasons=result.reasons_json(),
         agent_run_id=out.run.id,
     )
+    same = (
+        before is not None
+        and before.owner_confirmed_value is not None
+        and before.recommended_value == assessment.recommended_value
+        and before.reasons == assessment.reasons
+    )
+    if same and before is not None:  # nothing in the video changed: the owner's decision still holds
+        assessment.owner_confirmed_value = before.owner_confirmed_value
+        assessment.owner_reason = before.owner_reason
+        assessment.confirmed_by = before.confirmed_by
+        assessment.confirmed_at = before.confirmed_at
     db.add(assessment)
     db.flush()
     notify_owners(

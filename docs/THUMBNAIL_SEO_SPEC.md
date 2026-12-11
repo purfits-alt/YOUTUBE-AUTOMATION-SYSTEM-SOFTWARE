@@ -90,6 +90,8 @@ Output: `recommended_value` + per-element reasons + rule references. The owner c
 
 **As built (Phase 10 step B):** computed in code, not by A19 (`apps/api/tubeforge/content/disclosure.py`), from the final timeline's clips (video, narration, music, graphics lanes) and the external-edit declaration of the returned final. AI_IMAGE counts as realistic unless its style is clearly non-realistic and it depicts no real person; the owner's own voice clone is realistic but not a trigger. Script flags for real people come with Phase 11 (A22). Stored in `disclosure_assessments`; the owner's confirmation comes with step D.
 
+**As built (Phase 10 step D):** the owner confirms or changes the value on the SEO page with a reason (≥ 10 characters; ≥ 20 to choose no label when TubeForge recommends one). The made-for-kids decision is the owner's explicit yes or no on the same page, with no default. The packaging checklist (`workers/tubeforge_agents/packaging.py`) needs both before *Send to the final checks*.
+
 ## 4. Acceptance tests (Phase 10)
 - Title 101 chars → 422. Description of 5001 bytes (Urdu text with 1700 chars) → 422.
 - Tag list where "Foo Baz" counts as 9 chars → the counter matches the API rule.
