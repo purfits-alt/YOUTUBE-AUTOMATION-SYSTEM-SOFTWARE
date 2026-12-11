@@ -696,7 +696,9 @@ CREATE TABLE thumbnails (
   checks jsonb NOT NULL,
   passed_checks boolean NOT NULL,
   selected boolean NOT NULL DEFAULT false,
-  created_at timestamptz NOT NULL DEFAULT now()
+  created_at timestamptz NOT NULL DEFAULT now(),
+  batch int NOT NULL DEFAULT 1,
+  design jsonb NOT NULL DEFAULT '{}'
 );
 
 CREATE TABLE seo_packages (

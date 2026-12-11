@@ -364,6 +364,9 @@ Validators (code, after the LLM): hook word count within the 10–15 s window at
 
 **Output:** `{"concepts":[{"concept":str≤200,"overlay_text":str≤40,"base":"FRAME|OWNER_PHOTO|PROCEDURAL","frame_time_s":number|null,"layout":"LEFT_TEXT|RIGHT_TEXT|CENTER|SPLIT","palette_roles":[str],"honesty_check":str≤200}](3-5)}`
 
+**As built (Phase 10 step A, prompt v1.1):** `workers/tubeforge_agents/prompts/A18_THUMBNAIL_DESIGN/v1.1.md`. Input: title, promise and thumbnail text, hook seconds, language, format and the scenes with their start and end times. Output adds `promise_change: bool` per concept. Code checks every answer (`clean_concepts`): first 5 concepts only; > 6 words, fake UI, forbidden promises, numbers not in the script or research, and repeats are dropped; a frame time outside the video becomes the hook time; OWNER_PHOTO becomes PROCEDURAL for now; an unknown layout becomes LEFT_TEXT. Fewer than 3 left, or A18 failed → concepts made in code from the promise fill up to 3.
+
+
 ## A19 — YouTube SEO & AI-disclosure assessment (v1.0)
 
 **Role:** Produce an honest metadata package and the synthetic-content assessment.

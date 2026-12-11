@@ -465,6 +465,79 @@ class VideoEditingAgent(AgentTask):
         )
 
 
+# ------------------------------------------------------------------------------------------ A18
+class ThumbSceneIn(BaseModel):
+    position: int = Field(ge=1)
+    start_s: float = Field(ge=0)
+    duration_s: float = Field(ge=0)
+    narration: str = Field(default="", max_length=300)
+    on_screen_text: str = Field(default="", max_length=120)
+
+
+class ThumbnailInput(BaseModel):
+    language: Language = "en"
+    format: Format
+    title: str = Field(max_length=200)
+    packaging_promise: PackagingPromise
+    intro: str = Field(default="", max_length=1500)  # what the first 15 s (Shorts 3 s) say
+    duration_s: float = Field(gt=0, le=7200)
+    scenes: list[ThumbSceneIn] = Field(min_length=1, max_length=40)
+    claims: list[BriefClaim] = Field(default_factory=list, max_length=40)
+    instruction: str = Field(default="", max_length=300)  # the owner's wish for this batch
+    fix_notes: str = Field(default="", max_length=2000)
+
+
+class ThumbnailDesignAgent(AgentTask):
+    """A18 v1.1: 3–5 honest thumbnail concepts. It never draws: the composer draws, and code checks the
+    text (≤ 5 words, no fake badges, numbers only from the script or research) and the frame times
+    (``tubeforge_agents.thumbnails``)."""
+
+    code: ClassVar[str] = "A18_THUMBNAIL_DESIGN"
+    task_type: ClassVar[str] = "script_draft"
+    temperature: ClassVar[float] = 0.7
+    max_output_tokens: ClassVar[int] = 3000
+    input_model: ClassVar[type[BaseModel]] = ThumbnailInput
+
+    def context(self, data: BaseModel, channel: Channel | None) -> dict[str, Any]:
+        assert isinstance(data, ThumbnailInput)
+        return {
+            "channel_name": channel.name if channel else "",
+            "language": data.language,
+            "format": "long-form" if data.format == "LONG" else "Short",
+            "intro_s": "15" if data.format == "LONG" else "3",
+        }
+
+    def user_message(self, data: BaseModel) -> str:
+        assert isinstance(data, ThumbnailInput)
+        fixes = (
+            f"\nYour previous answer was refused: {data.fix_notes}\nAnswer again and fix it."
+            if data.fix_notes
+            else ""
+        )
+        return render_user(
+            "Title: {{ title | untrusted('title') }}\n"
+            "Approved packaging promise: {{ promise | untrusted('packaging_promise') }}\n"
+            "What the intro says: {{ intro | untrusted('intro') }}\n"
+            "Video length: {{ duration }} s. Scenes of the final video (position, start, length, words, "
+            "text on screen): {{ scenes | untrusted('scenes') }}\n"
+            "Research claims (the only numbers you may use besides the script's): "
+            "{{ claims | untrusted('brief_claims') }}\n"
+            "{% if instruction %}The owner asks for this batch: "
+            "{{ instruction | untrusted('owner_instruction') }}\n"
+            "{% endif %}{{ fixes }}",
+            {
+                "title": data.title,
+                "promise": data.packaging_promise.model_dump_json(),
+                "intro": data.intro or "(not given)",
+                "duration": f"{data.duration_s:.1f}",
+                "scenes": json.dumps([s.model_dump() for s in data.scenes], ensure_ascii=False),
+                "claims": json.dumps([c.model_dump() for c in data.claims], ensure_ascii=False),
+                "instruction": data.instruction,
+                "fixes": fixes,
+            },
+        )
+
+
 A08 = IdeaGenerationAgent()
 A09 = ResearchAgent()
 A10 = FactCheckingAgent()
@@ -473,4 +546,5 @@ A11_PARTS = OwnerPartAgent()
 A12 = StoryboardAgent()
 A13 = VisualCreativeAgent()
 A17 = VideoEditingAgent()
+A18 = ThumbnailDesignAgent()
 CONTENT_AGENTS: dict[str, AgentTask] = {a.code: a for a in (A08, A09, A10, A11, A12, A13)}

@@ -69,7 +69,7 @@ STATIONS: tuple[Station, ...] = (
     Station("edit", "Video edit", "TUBEFORGE", ("ASSEMBLY",), 9),
     Station("cut_review", "Check the rough cut", "OWNER", ("ROUGH_CUT_REVIEW", "EXTERNAL_EDITING"), 9),
     Station("render", "Render", "TUBEFORGE", ("RENDERING",), 9),
-    Station("package", "Thumbnail & SEO", "TUBEFORGE", ("PACKAGING",), 10),
+    Station("package", "Thumbnail & SEO", "TUBEFORGE", ("PACKAGING",), 10, "content.thumbnails", True, True),
     Station("audit", "Quality & policy checks", "TUBEFORGE", ("QC_AUDIT", "BLOCKED"), 11),
     Station("approval", "Approve publishing", "OWNER", ("READY_FOR_APPROVAL", "APPROVED"), 12),
     Station("upload", "Upload", "TUBEFORGE", ("UPLOADING", "PROCESSING", "SCHEDULED", "PRIVATE_DONE"), 12),

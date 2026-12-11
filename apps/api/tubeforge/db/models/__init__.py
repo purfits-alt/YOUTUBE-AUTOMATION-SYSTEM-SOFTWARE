@@ -309,6 +309,7 @@ class VideoProject(Base):
     music: Mapped[dict[str, Any] | None] = mapped_column(JSONB)  # {asset_id, volume_db}, Phase 8 D
     # The project's final video: the render that passed last or that the owner chose (Phase 9 E).
     final_render_job_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    selected_thumbnail_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))  # Phase 10 A
     originality_score: Mapped[Decimal | None] = mapped_column(Numeric(5, 2))
     inauthentic_risk: Mapped[str | None] = mapped_column(Text)
     youtube_video_id: Mapped[str | None] = mapped_column(Text, unique=True)
@@ -643,6 +644,25 @@ class RenderJob(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
     idempotency_key: Mapped[str] = mapped_column(Text, unique=True)
+
+
+class Thumbnail(Base):
+    """One thumbnail variant of a project, its checks, and whether the owner chose it (Phase 10 A)."""
+
+    __tablename__ = "thumbnails"
+    id: Mapped[uuid.UUID] = _id()
+    project_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("video_projects.id"))
+    channel_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    asset_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("media_assets.id"))
+    aspect: Mapped[str] = mapped_column(Text)
+    concept: Mapped[str] = mapped_column(Text)
+    overlay_text: Mapped[str | None] = mapped_column(Text)
+    checks: Mapped[list[dict[str, Any]]] = mapped_column(JSONB)
+    passed_checks: Mapped[bool] = mapped_column(Boolean)
+    selected: Mapped[bool] = mapped_column(Boolean, default=False)
+    batch: Mapped[int] = mapped_column(Integer, default=1)
+    design: Mapped[dict[str, Any]] = mapped_column(JSONB, default=dict)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
 
 
 class AuditReport(Base):

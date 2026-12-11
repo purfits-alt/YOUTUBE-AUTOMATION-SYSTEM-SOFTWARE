@@ -47,6 +47,7 @@ TRACKED: dict[str, str] = {
     "content.edit": "Your edit instruction",
     "render.run": "Video render",
     "a23.quality_check": "Quality check",
+    "content.thumbnails": "Thumbnails",
     "content.ideas": "New ideas",
     "research.discover": "Niche discovery",
     "research.blueprint": "Channel blueprint",

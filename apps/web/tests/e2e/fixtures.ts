@@ -11,6 +11,7 @@ import {
   pipelineOut,
   rendersMock,
   storyboardMock,
+  thumbnailsMock,
   timelineMock,
   versionSummary,
 } from "../../src/mocks/contentApi";
@@ -195,6 +196,8 @@ export const SUCCESS_FIXTURES: Record<string, Record<string, unknown>> = {
     },
   },
   renders: { "/api/v1/renders": stills() },
+  // Three checked variants (Phase 10 step A): no worker renders a final or draws thumbnails in e2e.
+  thumbnails: { "/api/v1/projects/p-101/thumbnails": thumbnailsMock("p-101") },
   // One drawn logo with its rights record (Phase 8): the e2e database has no worker to draw it.
   assets: {
     "/api/v1/assets": {

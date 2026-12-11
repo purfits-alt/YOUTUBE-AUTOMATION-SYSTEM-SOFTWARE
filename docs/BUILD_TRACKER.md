@@ -23,7 +23,7 @@ Each phase lists its steps and **your part** for that module.
 
 | | |
 |---|---|
-| **Current module** | **Phase 9 — Editing & rendering (started 2026-12-04).** Steps A and B built: the rough cut is assembled automatically and can be edited; TubeForge now renders a preview of every cut, and after you approve the cut it renders the final video (at night for long videos, or Start now). Step C built: every final video is checked automatically (black, frozen or silent stretches, loudness, size, length, Shorts rules); a passed video moves on to packaging, a sound problem is fixed by rendering again. Step D built: the Video Studio and Render Manager pages: watch the preview, change scenes, approve the cut, read the quality report, accept warnings with a reason, or go back to the cut. Step E built: edit in another app (CapCut, Canva, InShot, DaVinci, Kdenlive and others) and bring the video back; it gets the same check. Step F built: a benchmark command; your part is to run it once on your PC. Your part: run `tubeforge.ps1 update` once so setup installs FFmpeg. |
+| **Current module** | **Phase 10 — Thumbnails & SEO (started 2026-12-11).** Step A built: when a final video passes its check, TubeForge makes 3 or more thumbnails by itself from stills of your video and your promise, checks each one (size, contrast, readable on a phone, no fake buttons, no made-up numbers) and shows them on the Thumbnail Creator page, where you compare them small, change a text, upload your own and choose one. Next: the title, description and tags (step B). Still open from Phase 9: your part, run `tubeforge.ps1 benchmark` once and send the table. |
 | Your channel | **Open Node AI**, handle **@OpenNodeAIHQ**, https://www.youtube.com/@OpenNodeAIHQ (created 2026-11-15; name, description and handle set from the setup kit) |
 | Created in TubeForge | yes, from the approved blueprint, as a test channel (private uploads only) |
 | Connected | ✅ 2026-11-15: Google sign-in done; private test upload visible (private) in YouTube Studio |
@@ -157,14 +157,14 @@ Each phase lists its steps and **your part** for that module.
 | Benchmarks on your PC | 🟡 step F (2026-12-06): `tubeforge.ps1 benchmark` times a 2-minute sample preview, final, quality check and voice and scales them to a 10-minute video; first measurement on the build machine (final ≈ 22 min for 10 min of video) · your part: run it once on your PC and send the table ⬜ |
 | Your part: run `tubeforge.ps1 update`, then `tubeforge.ps1 benchmark` (a few minutes), and send the table it prints | ⬜ |
 
-## Phase 10 — Thumbnails & SEO ⬜
+## Phase 10 — Thumbnails & SEO 🟡 (started 2026-12-11)
 | Step | Status |
 |---|---|
-| Thumbnail concepts, composer, checks | ⬜ |
+| Thumbnail concepts, composer, checks | ✅ step A (2026-12-11): made by themselves when the final video passes; A18 designs 3–5 variants on stills of your video, code drops dishonest ones (fake buttons, numbers not in the script, more than 6 words); each is checked (size, contrast, phone size, words); Thumbnail Creator page: compare small on light and dark, change the text, upload your own, choose one |
 | SEO package and AI-disclosure assessment | ⬜ |
 | Captions | ⬜ |
 | Made-for-kids and disclosure decisions (always yours) | ⬜ |
-| Pages wired | ⬜ |
+| Pages wired | 🟡 page 16 Thumbnail Creator (step A) |
 | Your part: none | — |
 
 ## Phase 11 — Copyright, policy & quality auditing ⬜

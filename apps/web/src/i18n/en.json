@@ -2100,11 +2100,12 @@
       "ROUGH_CUT_REVIEW": "Watch the preview. Change scenes below or tell the editor what to change; when you are happy, press Approve the cut.",
       "RENDERING": "The final video is being rendered and then checked automatically.",
       "FAILED": "The final video did not pass. Read what was found below: accept it with a reason, render it again, or go back to the cut.",
-      "PACKAGING": "The final video is ready. Thumbnails and the description come next (Phase 10).",
+      "PACKAGING": "The final video is ready. TubeForge is making the thumbnails now; the description comes next.",
       "other": "The cut is made after the voice-over is finished.",
       "EXTERNAL_EDITING": "The video is being edited in another app. When you have exported it, bring it back below; it then gets the same quality check."
     },
     "problems": "Problems in the cut",
+    "toThumbnails": "Open the thumbnails",
     "finalTitle": "Final video",
     "previewTitle": "Preview",
     "instructionTitle": "Tell the editor what to change",
@@ -2227,5 +2228,73 @@
       "added": "{app} added and turned on.",
       "nameNeeded": "Give the app a name (2 to 60 characters)."
     }
+  },
+  "thumbnailsPage": {
+    "checks": "Checks",
+    "passed": "{n} checks passed",
+    "check": {
+      "DIMENSIONS": "Size",
+      "FILE": "File",
+      "CONTRAST": "Contrast",
+      "SMALL_SIZE": "Phone size",
+      "WORDS": "Words",
+      "FAKE_UI": "Fake buttons",
+      "NUMBERS": "Numbers",
+      "SAFE_AREA": "Shorts area",
+      "TEXT_DRAWN": "Text not drawn"
+    },
+    "source": {
+      "AGENT": "Designed by A18",
+      "CODE": "From your promise",
+      "OWNER": "Your file",
+      "EDIT": "Your text"
+    },
+    "base": {
+      "FRAME": "Still of your video",
+      "PROCEDURAL": "Brand background",
+      "OWNER_PHOTO": "Your photo"
+    },
+    "layouts": {
+      "LEFT_TEXT": "Text left",
+      "RIGHT_TEXT": "Text right",
+      "CENTER": "Text in the middle",
+      "SPLIT": "Picture left, text right"
+    },
+    "text": "Text on the thumbnail (up to 5 words reads best)",
+    "layout": "Layout",
+    "editHint": "TubeForge keeps the same picture and makes a new variant with your text. It is checked again.",
+    "makeVariant": "Make this variant",
+    "edited": "New variant made. It is checked like the others.",
+    "chosen": "Thumbnail chosen.",
+    "isChosen": "Chosen",
+    "noText": "No text",
+    "alt": "Thumbnail: {text}",
+    "at": "still at {s} s",
+    "honesty": "Honest because: {text}",
+    "promiseChange": "This text promises something a little different from the approved promise. Choose it only if the video really delivers it.",
+    "cannotChoose": "A check failed: change the text or choose another variant.",
+    "choose": "Choose this thumbnail",
+    "changeText": "Change the text",
+    "full": "Open full size",
+    "compare": "Compare where viewers see them",
+    "compareHint": "Home page size (320×180) and phone list size (168×94), on a light and a dark page. The words should still read at the small size.",
+    "light": "Light page",
+    "dark": "Dark page",
+    "tooLarge": "The file is larger than 50 MB.",
+    "uploaded": "Your thumbnail was uploaded and checked.",
+    "file": "Your own picture (JPEG or PNG, up to 50 MB)",
+    "itsText": "The words on it (for the checks)",
+    "confirmOwned": "I made this picture myself or own the rights to it.",
+    "upload": "Upload my thumbnail",
+    "queued": "TubeForge is making new thumbnails.",
+    "promise": "Promise text: “{text}”",
+    "toStudio": "Back to the Studio",
+    "make": "Make thumbnails",
+    "wish": "A wish for this batch (optional)",
+    "wishExample": "e.g. show the chart, no numbers",
+    "again": "Make 3 more",
+    "generate": "Make 3 thumbnails",
+    "making": "TubeForge is making the thumbnails. This takes about a minute.",
+    "hint": "Newest first. Compare them, then choose one. A failed check cannot be chosen; a warning can."
   }
 }

@@ -491,6 +491,8 @@ interface ContentState {
   profiles: VoiceProfileOut[];
   narration: NarrationOut;
   narrationRequests: { kind: string; body: unknown }[];
+  thumbnails: ThumbnailsOut;
+  thumbRequests: { kind: string; body: unknown }[];
   commandRequests: { cmd: string; body: unknown }[];
   storyboard: StoryboardOut;
   sceneRequests: { scene: string; template_id: string; params: Record<string, unknown> }[];
@@ -515,6 +517,47 @@ interface ContentState {
   editors: EditorOut[];
   editSessions: EditSessionOut[];
   returned: { file_name: string; declaration: unknown }[];
+}
+
+type ThumbnailsOut = components["schemas"]["ThumbnailsOut"];
+type ThumbnailOut = components["schemas"]["ThumbnailOut"];
+type ThumbCheck = components["schemas"]["CheckOut"];
+
+const THUMB_PASS: ThumbCheck[] = [
+  "DIMENSIONS",
+  "FILE",
+  "CONTRAST",
+  "SMALL_SIZE",
+  "WORDS",
+  "FAKE_UI",
+  "NUMBERS",
+].map((code) => ({ code, status: "PASS", detail: "OK" }));
+
+function thumbMock(n: number, text: string, layout: string, bg: string, extra: Partial<ThumbnailOut> = {}): ThumbnailOut {
+  return {
+    id: `th-${String(n)}`, batch: 1, aspect: "16:9", concept: `Variant ${String(n)}: ${text}`, overlay_text: text,
+    source: "AGENT", layout, base: "FRAME", frame_time_s: 2.5,
+    honesty_check: "Scene 2 shows the octopus changing colour while asleep.", promise_change: false,
+    checks: THUMB_PASS, passed_checks: true, selected: false, image_url: svg(1920, 1080, bg, text, 150),
+    width: 3840, height: 2160, size_bytes: 1_240_000, can_edit: true, created_at: NOW, ...extra,
+  };
+} // prettier-ignore
+
+/** Page 16 sample: a project at packaging with one batch of three variants. */
+export function thumbnailsMock(projectId: string): ThumbnailsOut {
+  return {
+    project_id: projectId, project_state: "PACKAGING", format: "LONG", working_title: "Why octopuses dream",
+    thumbnail_text: "Octopus dreams", can_generate: true, why_not: null, selected_id: null, job: null,
+    thumbnails: [
+      thumbMock(1, "Octopus dreams", "LEFT_TEXT", "#1B1F3B"),
+      thumbMock(2, "Colours in sleep", "SPLIT", "#0E3B43"),
+      thumbMock(3, "Do they dream?", "CENTER", "#3B1B2F", {
+        source: "CODE", base: "PROCEDURAL", frame_time_s: null,
+        checks: [...THUMB_PASS.filter((c) => c.code !== "SMALL_SIZE"),
+          { code: "SMALL_SIZE", status: "WARN", detail: "Letters only 8.2 px tall on a phone list (9 px or more reads well): use fewer words." }],
+      }),
+    ],
+  }; // prettier-ignore
 }
 
 function initial(): ContentState {
@@ -639,6 +682,8 @@ function initial(): ContentState {
     profiles: [],
     narration: narrationMock(PROJECT),
     narrationRequests: [],
+    thumbnails: thumbnailsMock(PROJECT),
+    thumbRequests: [],
     commandRequests: [],
     sceneRequests: [],
     stockReady: true,
@@ -1031,6 +1076,67 @@ const STOCK_TERMS = [
 ]; // prettier-ignore
 
 export const contentHandlers: HttpHandler[] = [
+  http.get("/api/v1/projects/:id/thumbnails", () => HttpResponse.json(content.thumbnails)),
+  http.post("/api/v1/projects/:id/thumbnails/generate", async ({ request }) => {
+    content.thumbRequests.push({ kind: "generate", body: await request.json() });
+    content.thumbnails = {
+      ...content.thumbnails,
+      job: {
+        id: "jp-th",
+        kind: "content.thumbnails",
+        label: "Thumbnails",
+        entity_type: "project",
+        entity_id: content.thumbnails.project_id,
+        project_id: content.thumbnails.project_id,
+        status: "QUEUED",
+        pct: 0,
+        stage: "Waiting for a free worker",
+        eta_s: null,
+        message: null,
+        queued_at: NOW,
+        started_at: null,
+        finished_at: null,
+        updated_at: NOW,
+        link: null,
+      },
+    };
+    return HttpResponse.json({ job_id: 31 }, { status: 202 });
+  }),
+  http.post("/api/v1/projects/:id/thumbnails", ({ request }) => {
+    const q = new URL(request.url).searchParams;
+    if (q.get("confirm_owned") !== "true")
+      return problem(422, "CONFIRM_OWNERSHIP", "Confirm that you made this picture or own the rights.");
+    content.thumbRequests.push({ kind: "upload", body: Object.fromEntries(q.entries()) });
+    const text = q.get("overlay_text") ?? "";
+    const row = thumbMock(90 + content.thumbnails.thumbnails.length, text, "LEFT_TEXT", "#334155", {
+      batch: Math.max(...content.thumbnails.thumbnails.map((x) => x.batch)) + 1,
+      source: "OWNER", base: null, layout: null, frame_time_s: null, can_edit: false, honesty_check: "",
+    }); // prettier-ignore
+    content.thumbnails = { ...content.thumbnails, thumbnails: [row, ...content.thumbnails.thumbnails] };
+    return HttpResponse.json(row, { status: 201 });
+  }),
+  http.post("/api/v1/thumbnails/:tid/edit", async ({ params, request }) => {
+    const body = (await request.json()) as { overlay_text: string; layout: string };
+    content.thumbRequests.push({ kind: "edit", body: { id: params.tid, ...body } });
+    const src = content.thumbnails.thumbnails.find((x) => x.id === params.tid);
+    if (!src) return problem(404, "NOT_FOUND", "No such thumbnail.");
+    const row = { ...src, id: `${src.id}-e${String(content.thumbRequests.length)}`, source: "EDIT",
+      overlay_text: body.overlay_text, layout: body.layout, selected: false,
+      image_url: svg(1920, 1080, "#1B1F3B", body.overlay_text, 150) }; // prettier-ignore
+    content.thumbnails = { ...content.thumbnails, thumbnails: [row, ...content.thumbnails.thumbnails] };
+    return HttpResponse.json(row, { status: 201 });
+  }),
+  http.post("/api/v1/thumbnails/:tid/select", ({ params }) => {
+    const pick = content.thumbnails.thumbnails.find((x) => x.id === params.tid);
+    if (!pick) return problem(404, "NOT_FOUND", "No such thumbnail.");
+    if (!pick.passed_checks) return problem(409, "CHECKS_FAILED", "A check failed.");
+    content.thumbnails = {
+      ...content.thumbnails,
+      selected_id: pick.id,
+      thumbnails: content.thumbnails.thumbnails.map((x) => ({ ...x, selected: x.id === pick.id })),
+    };
+    return HttpResponse.json({ ...pick, selected: true });
+  }),
   http.get("/api/v1/channels/:id/ideas", ({ request }) => {
     const state = new URL(request.url).searchParams.get("state");
     return HttpResponse.json({
