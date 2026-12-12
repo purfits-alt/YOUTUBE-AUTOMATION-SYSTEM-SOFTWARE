@@ -457,11 +457,11 @@ def a23_quality_check(render_id: str, project_id: str = "") -> str:
 
 
 def audit_preupload(project_id: str) -> str:
-    """audit.preupload: A21 copyright, the thumbnail audit and A23's quality report (Phase 11 step A)."""
+    """audit.preupload: the pre-upload audits plus A23's quality report (Phase 11)."""
     from tubeforge_auditors.preupload import run
 
-    with _tracked("audit.preupload", project_id=project_id), _deps() as (db, *_):
-        outcome = run(db, uuid.UUID(project_id))
+    with _tracked("audit.preupload", project_id=project_id), _deps() as (db, box, *_):
+        outcome = run(db, uuid.UUID(project_id), Gateway(box))
     log.info("audit.preupload", project_id=project_id, state=outcome.state)
     return f"{outcome.state}: {outcome.message}"
 

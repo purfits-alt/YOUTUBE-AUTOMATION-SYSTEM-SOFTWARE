@@ -211,13 +211,16 @@ def submit(db: Session, project: VideoProject, *, user_id: uuid.UUID) -> Checkli
 
 
 def reopen(db: Session, project: VideoProject, *, actor: Actor) -> None:
-    """Back to packaging: before the final checks finish (``reopen_packaging``), or to fix what they
-    blocked (``fix_packaging``, BLOCKED → PACKAGING)."""
-    event = {"QC_AUDIT": "reopen_packaging", "BLOCKED": "fix_packaging"}.get(project.state)
+    """Back to packaging: before the final checks finish (``reopen_packaging``), to fix what they
+    blocked (``fix_packaging``, BLOCKED → PACKAGING), or to change a package that passed them
+    (``request_changes``, READY_FOR_APPROVAL → PACKAGING; the checks run again when it is sent)."""
+    event = {
+        "QC_AUDIT": "reopen_packaging",
+        "BLOCKED": "fix_packaging",
+        "READY_FOR_APPROVAL": "request_changes",
+    }.get(project.state)
     if event is None:
-        raise NotAllowedError(
-            "Only a package waiting for or blocked by the final checks can be opened again."
-        )
+        raise NotAllowedError("Only a package in or after the final checks can be opened again.")
     try:
         engine.transition(db, PROJECT, project.id, event, actor=actor, reason="the owner reopened")
     except engine.TransitionRejected as exc:

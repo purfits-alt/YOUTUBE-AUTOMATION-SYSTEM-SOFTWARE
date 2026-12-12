@@ -622,7 +622,7 @@ function seoPackageMock(version = 1, extra: Partial<PackageOut> = {}): PackageOu
 } // prettier-ignore
 
 /** Page 17 sample: version 1 by A19, no label needed (TTS narration and motion graphics). */
-/** A package blocked by A21: music not cleared for a monetised channel (Phase 11 step A). */
+/** A package blocked by A21 (music not cleared for a monetised channel) and by low originality (Phase 11). */
 export const BLOCKED_AUDITS: PackagingOut["audits"] = [
   { kind: "COPYRIGHT", result: "FAILED", score: 60, critical: true, overridden: false, created_at: NOW,
     findings: [{ code: "LICENCE_NONCOMMERCIAL", severity: "CRITICAL", overridable: false,
@@ -633,7 +633,22 @@ export const BLOCKED_AUDITS: PackagingOut["audits"] = [
                  message: "Hard to read on a phone (words): 7 words.",
                  remediation: "Shorten or enlarge the text, or choose another thumbnail." }] },
   { kind: "QUALITY", result: "PASSED", score: 100, critical: false, overridden: false, created_at: NOW, findings: [] },
+  { kind: "CONTENT", result: "FAILED", score: 45, critical: true, overridden: false, created_at: NOW,
+    findings: [
+      { code: "VALUE_ADD_MISSING", severity: "WARNING", overridable: true,
+        message: "The video has nothing of yours in it: no opinion, experience, data, examples or footage.",
+        remediation: "Add your own experience or examples in the Owner parts of Script Studio." },
+      { code: "ORIGINALITY_LOW", severity: "CRITICAL", overridable: true,
+        message: "Originality is 58; this channel needs 70.",
+        remediation: "Add your own input or voice, vary the pictures, or use less stock footage." },
+    ] },
+  { kind: "POLICY", result: "PASSED", score: 100, critical: false, overridden: false, created_at: NOW, findings: [] },
 ]; // prettier-ignore
+
+/** Every final check passed (Phase 11 step B). */
+export const PASSED_AUDITS: PackagingOut["audits"] = (
+  ["COPYRIGHT", "THUMBNAIL", "QUALITY", "CONTENT", "POLICY"] as const
+).map((kind) => ({ kind, result: "PASSED", score: 100, critical: false, overridden: false, created_at: NOW, findings: [] })); // prettier-ignore
 
 export function seoMock(projectId: string): SeoOut {
   return {
@@ -674,10 +689,12 @@ export function packagingMock(seo: SeoOut, audits: PackagingOut["audits"] = []):
   const state = seo.project_state;
   return {
     project_id: seo.project_id, project_state: state, items, ready,
-    can_submit: state === "PACKAGING" && ready, can_reopen: state === "QC_AUDIT" || state === "BLOCKED",
+    can_submit: state === "PACKAGING" && ready,
+    can_reopen: state === "QC_AUDIT" || state === "BLOCKED" || state === "READY_FOR_APPROVAL",
     note: state === "QC_AUDIT" ? "Sent to the final checks. Until they finish you can open it again."
-      : state === "BLOCKED" ? "The final checks found problems (below). Open it again, fix them, and send it again." : null,
-    audits,
+      : state === "BLOCKED" ? "The final checks found problems (below). Open it again, fix them, and send it again."
+      : state === "READY_FOR_APPROVAL" ? "Every final check passed. The video waits for your approval to publish." : null,
+    audits, originality_score: audits.length > 0 ? (state === "BLOCKED" ? 58 : 76) : null, min_originality_score: 70,
   }; // prettier-ignore
 }
 
@@ -1328,7 +1345,14 @@ export const contentHandlers: HttpHandler[] = [
   }),
   http.get("/api/v1/projects/:id/packaging", () =>
     HttpResponse.json(
-      packagingMock(content.seo, content.seo.project_state === "BLOCKED" ? BLOCKED_AUDITS : []),
+      packagingMock(
+        content.seo,
+        content.seo.project_state === "BLOCKED"
+          ? BLOCKED_AUDITS
+          : content.seo.project_state === "READY_FOR_APPROVAL"
+            ? PASSED_AUDITS
+            : [],
+      ),
     ),
   ),
   http.post("/api/v1/projects/:id/packaging/submit", () => {
@@ -1340,7 +1364,7 @@ export const contentHandlers: HttpHandler[] = [
   }),
   http.post("/api/v1/projects/:id/packaging/reopen", () => {
     content.packagingRequests.push({ kind: "reopen", body: null });
-    if (!["QC_AUDIT", "BLOCKED"].includes(content.seo.project_state))
+    if (!["QC_AUDIT", "BLOCKED", "READY_FOR_APPROVAL"].includes(content.seo.project_state))
       return problem(409, "NOT_ALLOWED", "Nothing to open again.");
     content.seo = { ...content.seo, project_state: "PACKAGING", editable: true };
     return HttpResponse.json(packagingMock(content.seo));

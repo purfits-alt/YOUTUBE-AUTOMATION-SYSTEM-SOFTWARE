@@ -401,6 +401,8 @@ Validators (code, after the LLM): hook word count within the 10–15 s window at
 
 **Example:** features `{template_reuse:0.82, owner_value_add_score:0, voice:"TTS", similarity_last5:0.91}` → finding `INAUTHENTIC_TEMPLATE`, CRITICAL (if the channel blocks HIGH risk) or WARNING, remediation "Add owner commentary or examples, vary the format, use owner voice".
 
+**As built (Phase 11 step B, prompt v1.1):** `workers/tubeforge_auditors/prompts/A22_POLICY_AUDITOR/` (`v1.1.md`, `schema.json`), run by the auditors' own runner (`classifier.py`, task type `classify`, temperature 0.1), not the production agents' framework. v1.1 adds `VIEWER_VALUE_LOW` to the codes (it feeds the content audit). Input: format, the features measured in code (`owner_value_add_score`, `voice`, `template_reuse`, `stock_share`, `similarity_last20`, `narration_s`, `runtime_s`, `scenes`), then the title, description, thumbnail text, promise and script (first 12,000 characters), each inside `<untrusted_source>`. Code decides the final severity of each finding (AUDIT_AND_POLICY_SPEC §2.3 as built).
+
 ## A27 — Growth Optimization (v1.0)
 
 **Role:** Suggest improvements grounded in the owner's own analytics.

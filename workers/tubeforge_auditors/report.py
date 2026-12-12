@@ -32,6 +32,8 @@ NOT_OVERRIDABLE = frozenset(
         "VOICE_CONSENT_MISSING", "TTS_VOICE_LICENCE", "MUSIC_UNKNOWN", "THIRD_PARTY_VIDEO",
         "IMPERSONATION", "FILE_CORRUPT", "AUDIO_MISSING", "STREAMS_WRONG", "SHORT_TOO_LONG",
         "SHORT_WRONG_SHAPE", "THUMBNAIL_FILE", "THUMBNAIL_NOT_CHOSEN",
+        # Phase 11 B: fixes, not judgement calls (decide, wait for the cap, run the AI review again)
+        "MADE_FOR_KIDS_UNSET", "CAP_EXCEEDED", "CLASSIFIER_UNAVAILABLE",
     }
 )  # fmt: skip
 DEFAULTS = {"content": 70, "policy": 80, "quality": 75, "thumbnail": 70}

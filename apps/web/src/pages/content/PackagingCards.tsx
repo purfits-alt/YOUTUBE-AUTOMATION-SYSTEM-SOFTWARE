@@ -14,11 +14,27 @@ type AuditOut = Schemas["AuditOut"];
 const RESULT_TONE = { PASSED: "ok", WARNING: "warn", FAILED: "danger" } as const;
 
 /** The final checks' results (Phase 11): one row per check, what was found and how to fix it. */
-function Audits({ audits }: { audits: AuditOut[] }) {
+function Audits({
+  audits,
+  originality,
+  minimum,
+}: {
+  audits: AuditOut[];
+  originality: number | null;
+  minimum: number;
+}) {
   if (audits.length === 0) return null;
   return (
     <section className="space-y-2" data-testid="packaging-audits" aria-label={t("packaging.auditsTitle")}>
       <p className="font-medium">{t("packaging.auditsTitle")}</p>
+      {originality != null && (
+        <p
+          className={`text-sm ${originality < minimum ? "text-danger-text" : "text-muted"}`}
+          data-testid="packaging-originality"
+        >
+          {t("packaging.originality", { n: Math.round(originality), min: Math.round(minimum) })}
+        </p>
+      )}
       <ul className="divide-y divide-line">
         {audits.map((a) => (
           <li key={a.kind} className="space-y-1 py-2" data-testid={`audit-${a.kind}`}>
@@ -276,7 +292,11 @@ export function PackagingChecklist({ projectId }: { projectId: string }) {
             {data.note}
           </p>
         )}
-        <Audits audits={data.audits} />
+        <Audits
+          audits={data.audits}
+          originality={data.originality_score ?? null}
+          minimum={data.min_originality_score ?? 70}
+        />
         <div className="flex flex-wrap items-center gap-3">
           {data.project_state === "PACKAGING" && (
             <Button variant="primary" disabled={!data.can_submit} onClick={() => void act("submit")}>

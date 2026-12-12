@@ -1270,7 +1270,23 @@ describe("Packaging decisions and checklist (Phase 10 step D)", () => {
     );
     expect(within(audits).getByTestId("audit-THUMBNAIL")).toHaveTextContent("Passed with advice");
     expect(within(audits).getByTestId("audit-QUALITY")).toHaveTextContent("score 100");
+    expect(within(audits).getByTestId("audit-CONTENT")).toHaveTextContent("Originality is 58");
+    expect(within(audits).getByTestId("packaging-originality")).toHaveTextContent(
+      "Originality 58 (this channel needs 70)",
+    );
     fireEvent.click(screen.getByRole("button", { name: "Back to packaging to fix it" }));
+    await waitFor(() => expect(content.seo.project_state).toBe("PACKAGING"));
+  });
+
+  it("shows a package that passed every final check and can still be changed", async () => {
+    content.seo = { ...content.seo, project_state: "READY_FOR_APPROVAL" };
+    renderAt("/projects/p-101/seo");
+    const audits = await screen.findByTestId("packaging-audits");
+    expect(within(audits).getAllByText("Passed")).toHaveLength(5);
+    expect(within(audits).getByTestId("audit-POLICY")).toHaveTextContent("YouTube policy");
+    expect(screen.getByTestId("packaging-originality")).toHaveTextContent("Originality 76");
+    expect(screen.getByTestId("packaging-note")).toHaveTextContent("Every final check passed");
+    fireEvent.click(screen.getByRole("button", { name: "Open it again" }));
     await waitFor(() => expect(content.seo.project_state).toBe("PACKAGING"));
   });
 
