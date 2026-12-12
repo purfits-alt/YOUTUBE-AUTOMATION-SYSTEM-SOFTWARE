@@ -1,0 +1,25 @@
+{
+  "type": "object",
+  "required": ["score", "findings"],
+  "additionalProperties": false,
+  "properties": {
+    "score": {"type": "number", "minimum": 0, "maximum": 100},
+    "findings": {
+      "type": "array",
+      "maxItems": 12,
+      "items": {
+        "type": "object",
+        "required": ["code", "severity", "message", "evidence", "affected_component", "remediation"],
+        "additionalProperties": false,
+        "properties": {
+          "code": {"enum": ["INAUTHENTIC_TEMPLATE", "REUSED_CONTENT", "MISLEADING_METADATA", "PROMISE_NOT_DELIVERED", "OPEN_LOOP_UNCLOSED", "FAKE_SUSPENSE", "CG_RISK", "ADVERTISER_RISK", "DISCLOSURE_MISSING", "IMPERSONATION", "VIEWER_VALUE_LOW", "OTHER"]},
+          "severity": {"enum": ["INFO", "WARNING", "CRITICAL"]},
+          "message": {"type": "string", "maxLength": 300},
+          "evidence": {"type": "string", "maxLength": 300},
+          "affected_component": {"enum": ["SCRIPT", "METADATA", "THUMBNAIL", "VIDEO", "CHANNEL"]},
+          "remediation": {"type": "string", "maxLength": 300}
+        }
+      }
+    }
+  }
+}

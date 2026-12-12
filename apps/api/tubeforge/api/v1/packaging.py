@@ -5,7 +5,7 @@
   recommendation and the owner's value with a reason (``publish.decide``).
 - ``GET /projects/{id}/packaging``: what the package still needs, item by item, with a link to fix it.
 - ``POST /projects/{id}/packaging/submit``: send the package to the final checks (PACKAGING → QC_AUDIT).
-- ``POST /projects/{id}/packaging/reopen``: back to packaging while the checks have not run (Phase 11).
+- ``POST /projects/{id}/packaging/reopen``: back to packaging (checks waiting, blocked or passed).
 """
 
 from __future__ import annotations
@@ -26,7 +26,14 @@ from tubeforge.api.idempotency import Idempotency
 from tubeforge.api.v1.projects import Approve, View, _audit, _project
 from tubeforge.api.v1.seo import DisclosureOut, SeoOut, _disclosure_out
 from tubeforge.api.v1.seo import _view as seo_view
-from tubeforge.db.models import AuditOverride, AuditReport, MediaAsset, RenderJob, VideoProject
+from tubeforge.db.models import (
+    AuditOverride,
+    AuditReport,
+    ChannelPublishingRules,
+    MediaAsset,
+    RenderJob,
+    VideoProject,
+)
 
 router = APIRouter(tags=["packaging"])
 Decide = Annotated[Principal, Depends(require("publish.decide"))]
@@ -86,10 +93,14 @@ class PackagingOut(BaseModel):
     ready: bool = Field(description="Every item is done.")
     can_submit: bool = Field(description="In packaging and ready.")
     can_reopen: bool = Field(
-        description="Waiting for or blocked by the final checks; can go back to packaging."
+        description="In, blocked by or past the final checks (not yet approved); can go back to packaging."
     )
     note: str | None
     audits: list[AuditOut] = Field(description="The newest report of each final check (Phase 11).")
+    originality_score: float | None = Field(
+        default=None, description="0–100, measured by the content audit (AUDIT_AND_POLICY_SPEC §2.1)."
+    )
+    min_originality_score: float = Field(default=70.0, description="The channel's minimum.")
 
 
 SHOWN = ("COPYRIGHT", "THUMBNAIL", "QUALITY", "CONTENT", "POLICY")
@@ -129,21 +140,30 @@ def _audits(db: Session, project: VideoProject) -> list[AuditOut]:
 
 def _packaging_out(db: Session, project: VideoProject) -> PackagingOut:
     found = pk.checklist(db, project)
+    rules = db.get(ChannelPublishingRules, project.channel_id)
     note = None
     if project.state == "QC_AUDIT":
         note = (
-            "Sent to the final checks. Copyright, thumbnail and quality are checked now; the content and "
-            "policy checks come in the next step. Until then you can open it again."
+            "Sent to the final checks: copyright, thumbnail, quality, content and YouTube policy (with an "
+            "AI review). This takes a minute; until then you can open it again."
         )
     elif project.state == "BLOCKED":
         note = "The final checks found problems (below). Open it again, fix them, and send it again."
+    elif project.state == "READY_FOR_APPROVAL":
+        note = (
+            "Every final check passed. The video waits for your approval to publish. "
+            "To change something, open it again: the checks run again when you send it."
+        )
     elif project.state not in ("PACKAGING",):
         note = "The checklist is used while the video is being packaged."
     return PackagingOut(
         project_id=project.id, project_state=project.state,
         items=[ChecklistItemOut(code=i.code, ok=i.ok, detail=i.detail, link=i.link) for i in found.items],
         ready=found.ready, can_submit=project.state == "PACKAGING" and found.ready,
-        can_reopen=project.state in ("QC_AUDIT", "BLOCKED"), note=note, audits=_audits(db, project),
+        can_reopen=project.state in ("QC_AUDIT", "BLOCKED", "READY_FOR_APPROVAL"), note=note,
+        audits=_audits(db, project),
+        originality_score=float(project.originality_score) if project.originality_score is not None else None,
+        min_originality_score=float(rules.min_originality_score) if rules else 70.0,
     )  # fmt: skip
 
 

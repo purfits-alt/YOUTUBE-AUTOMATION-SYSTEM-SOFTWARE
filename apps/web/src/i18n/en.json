@@ -2455,9 +2455,10 @@
       "COPYRIGHT": "Copyright (licences, credits, voice consent)",
       "THUMBNAIL": "Thumbnail",
       "QUALITY": "Video quality",
-      "CONTENT": "Content",
-      "POLICY": "YouTube policy"
+      "CONTENT": "Content (facts, your input, originality)",
+      "POLICY": "YouTube policy (templated or reused content, promise, labels, caps, AI review)"
     },
+    "originality": "Originality {n} (this channel needs {min}): your own input and voice, how different it is from your earlier videos, variety of pictures, and how much is stock.",
     "score": "score {n}",
     "mustFix": "This must be fixed; it cannot be accepted with a reason.",
     "fixIt": "Back to packaging to fix it"

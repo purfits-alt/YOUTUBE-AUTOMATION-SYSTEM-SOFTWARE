@@ -143,7 +143,7 @@ def test_owner_decisions_complete_the_checklist_and_send_it_to_the_final_checks(
     db.commit()
     db.refresh(project)
     assert project.state == "PACKAGING"
-    with pytest.raises(pk.NotAllowedError, match="waiting"):
+    with pytest.raises(pk.NotAllowedError, match="in or after the final checks"):
         pk.reopen(db, project, actor=Actor("OWNER", str(user.id)))
 
 

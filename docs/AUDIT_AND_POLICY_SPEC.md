@@ -28,6 +28,8 @@
 
 **Originality score (0–100)** = 30 × owner_value_add_norm + 20 × voice_factor (owner recording 1.0, owner clone 0.8, TTS 0.4) + 20 × (1 − max_similarity_last20) + 15 × visual_variety (1 − template reuse share) + 15 × (1 − stock_runtime_share above the 60 % threshold, scaled).
 
+**As built (Phase 11 step B):** `workers/tubeforge_auditors/a22_content.py` with `measures.py`. Claims: those of the locked script version (all of the project's when no script is locked). Similarity: the locked script against the channel's last 20 other locked scripts. Template reuse in the formula: the share of the video's scenes repeating a drawn template already used earlier in the same video. VIEWER_VALUE_LOW comes from the classifier, at most WARNING. ORIGINALITY_LOW is CRITICAL (overridable with a reason). The score and the risk band (HIGH below 50, or template reuse > 70 %, or no narration; MEDIUM below the minimum; else LOW) are stored on the project.
+
 ### 2.2 Copyright audit (A21) — deterministic
 | Code | Rule | Severity | Overridable |
 |---|---|---|---|
@@ -60,6 +62,8 @@
 | MADE_FOR_KIDS_UNSET | Owner hasn't decided | CRITICAL (fix: decide) |
 | CAP_EXCEEDED | Publishing would exceed channel caps | CRITICAL (fix: reschedule) |
 
+**As built (Phase 11 step B):** `workers/tubeforge_auditors/a22_policy.py`. Code rules: MADE_FOR_KIDS_UNSET; DISCLOSURE_MISSING when the newest assessment recommends the label and the owner said no or did not confirm; MISLEADING_METADATA from the SEO checks' ERROR findings; PROMISE_NOT_DELIVERED and OPEN_LOOP_UNCLOSED from the craft checks on the locked script (`tubeforge.content.craft`; the transcript of the render is left to the classifier); INAUTHENTIC_TEMPLATE when template reuse > 70 %, the video has no narration, or the script is ≥ 0.85 like a recent one with no owner value-add or voice; REUSED_CONTENT when stock exceeds `max_stock_runtime_share` without the owner's voice; CAP_EXCEEDED on the rolling 24 h / 7 days of the channel's uploads of the same format (failed and rejected ones excluded; defaults 1 / 7 / 2 without a rules row). The classifier (`classifier.py`, one call per run, also feeds VIEWER_VALUE_LOW) adds its findings weighed by code: IMPERSONATION always CRITICAL, INAUTHENTIC_TEMPLATE by the blocking rule, FAKE_SUSPENSE / OPEN_LOOP_UNCLOSED / REUSED_CONTENT / ADVERTISER_RISK / DISCLOSURE_MISSING / OTHER at most WARNING; a code already found by the rules is not counted twice. When the classifier cannot run: CLASSIFIER_UNAVAILABLE, CRITICAL. The runner passes `originality_score` and `caps_ok` to `audits_passed`.
+
 ### 2.4 Video quality audit (A23) — threshold `min_audit_scores.quality` (default 75)
 Checks per VIDEO_PRODUCTION_SPEC §8. Corrupt or unreadable file, missing audio, or a Short > 180 s or wrong aspect → CRITICAL (no override). Loudness out of range, black/freeze/silence anomalies, caption drift → WARNING with an auto-fix loop (max 2).
 
@@ -83,7 +87,7 @@ Checks per VIDEO_PRODUCTION_SPEC §8. Corrupt or unreadable file, missing audio,
 ### 2.5 Thumbnail audit (A22/A18 checks) — threshold `min_audit_scores.thumbnail` (default 70)
 Checks per THUMBNAIL_SEO_SPEC §1.3. Wrong size or format → CRITICAL (fix). Misleading → CRITICAL. Low contrast or readability → WARNING.
 
-**As built (Phase 11 step A):** `workers/tubeforge_auditors/thumbnail_audit.py` on the chosen thumbnail's stored checks: none chosen → THUMBNAIL_NOT_CHOSEN and FILE/DIMENSIONS fail → THUMBNAIL_FILE (CRITICAL, fix); FAKE_UI/NUMBERS fail → THUMBNAIL_MISLEADING (CRITICAL, overridable with a reason); any other FAIL or WARN → THUMBNAIL_READABILITY (WARNING). The runner (`preupload.py`, job `audit.preupload`) adds the A23 report of the current final file; any FAILED report not overridden blocks the project (`audit_failed`), and READY_FOR_APPROVAL needs all five kinds (step B adds content and policy).
+**As built (Phase 11 step A):** `workers/tubeforge_auditors/thumbnail_audit.py` on the chosen thumbnail's stored checks: none chosen → THUMBNAIL_NOT_CHOSEN and FILE/DIMENSIONS fail → THUMBNAIL_FILE (CRITICAL, fix); FAKE_UI/NUMBERS fail → THUMBNAIL_MISLEADING (CRITICAL, overridable with a reason); any other FAIL or WARN → THUMBNAIL_READABILITY (WARNING). The runner (`preupload.py`, job `audit.preupload`) adds the A23 report of the current final file; any FAILED report not overridden blocks the project (`audit_failed`), and READY_FOR_APPROVAL needs all five kinds (content and policy since step B).
 
 ## 3. Continuous audits
 | Audit | Agent | Schedule | Checks | Output |
@@ -95,7 +99,7 @@ Checks per THUMBNAIL_SEO_SPEC §1.3. Wrong size or format → CRITICAL (fix). Mi
 ## 4. Blocking & overrides
 - Any CRITICAL finding → project `BLOCKED` (WORKFLOW_STATE_MACHINE §3). The upload client re-checks independently (invariant I-4).
 - **Override:** owner only, reason ≥ 20 chars, re-authentication required, stored in `audit_overrides` (append-only), visible in Copyright & Policy Center and the audit log.
-- **Never overridable:** RIGHTS_MISSING, LICENCE_NONCOMMERCIAL, EDITORIAL_ONLY, VOICE_CONSENT_MISSING, TTS_VOICE_LICENCE, MUSIC_UNKNOWN, THIRD_PARTY_VIDEO, IMPERSONATION, corrupt file, Shorts duration/aspect.
+- **Never overridable:** RIGHTS_MISSING, LICENCE_NONCOMMERCIAL, EDITORIAL_ONLY, VOICE_CONSENT_MISSING, TTS_VOICE_LICENCE, MUSIC_UNKNOWN, THIRD_PARTY_VIDEO, IMPERSONATION, corrupt file, Shorts duration/aspect; since Phase 11 step B also MADE_FOR_KIDS_UNSET (decide), CAP_EXCEEDED (wait or change the cap) and CLASSIFIER_UNAVAILABLE (run the review again) — fixes, not judgement calls.
 - Any change to the audited subject (render, metadata, thumbnail) changes `subject_sha256`, so audits re-run and approvals are invalidated.
 - Thresholds are configurable per channel (Publishing rules) within floors: content ≥ 50, policy ≥ 60, quality ≥ 50, thumbnail ≥ 50.
 

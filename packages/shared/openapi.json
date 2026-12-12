@@ -5587,7 +5587,7 @@
             "type": "array"
           },
           "can_reopen": {
-            "description": "Waiting for or blocked by the final checks; can go back to packaging.",
+            "description": "In, blocked by or past the final checks (not yet approved); can go back to packaging.",
             "title": "Can Reopen",
             "type": "boolean"
           },
@@ -5603,6 +5603,12 @@
             "title": "Items",
             "type": "array"
           },
+          "min_originality_score": {
+            "default": 70.0,
+            "description": "The channel's minimum.",
+            "title": "Min Originality Score",
+            "type": "number"
+          },
           "note": {
             "anyOf": [
               {
@@ -5613,6 +5619,18 @@
               }
             ],
             "title": "Note"
+          },
+          "originality_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "0\u2013100, measured by the content audit (AUDIT_AND_POLICY_SPEC \u00a72.1).",
+            "title": "Originality Score"
           },
           "project_id": {
             "format": "uuid",

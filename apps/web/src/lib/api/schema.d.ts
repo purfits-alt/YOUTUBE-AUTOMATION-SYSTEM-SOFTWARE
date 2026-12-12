@@ -5489,7 +5489,7 @@ export interface components {
             audits: components["schemas"]["AuditOut"][];
             /**
              * Can Reopen
-             * @description Waiting for or blocked by the final checks; can go back to packaging.
+             * @description In, blocked by or past the final checks (not yet approved); can go back to packaging.
              */
             can_reopen: boolean;
             /**
@@ -5499,8 +5499,19 @@ export interface components {
             can_submit: boolean;
             /** Items */
             items: components["schemas"]["ChecklistItemOut"][];
+            /**
+             * Min Originality Score
+             * @description The channel's minimum.
+             * @default 70
+             */
+            min_originality_score: number;
             /** Note */
             note: string | null;
+            /**
+             * Originality Score
+             * @description 0–100, measured by the content audit (AUDIT_AND_POLICY_SPEC §2.1).
+             */
+            originality_score?: number | null;
             /**
              * Project Id
              * Format: uuid
