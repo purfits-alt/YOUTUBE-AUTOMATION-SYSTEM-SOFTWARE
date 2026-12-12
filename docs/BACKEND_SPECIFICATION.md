@@ -432,6 +432,8 @@ Legend: **Perm** = permission code (OAUTH_SECURITY §3) · 🔁 = `Idempotency-K
 
 `UploadChoicesIn` = `{privacy_status: private|unlisted|public (required), publish_at?: datetime, made_for_kids: bool (required), contains_synthetic_media: bool (required), notify_subscribers: bool, playlist_ids?: [], caption_languages?: []}`. The server re-validates against ADR-0016 and the I-1…I-12 invariants.
 
+**As built (Phase 11 step C):** `GET /audits` → `{items[AuditRowOut {id, project_id, project_title, project_state, channel_id, channel_name, audit_type, result, score, critical, overridden, created_at}], next_cursor, summary {blocked, warnings_30d, overrides_30d}}` (filters `result`, `audit_type`, `channel_id`, `critical`; `limit` ≤ 100; newest first). `GET /audit-reports/{id}` → `AuditDetailOut {project_id, project_title, project_state, channel_name, auditor_agent, report: AuditOut, accepted {reason, by, created_at, carried}|null, min_reason}`. `GET /projects/{id}/audits` → `{project_id, project_state, latest[AuditOut], history[AuditOut]}`. `POST /audit-reports/{id}/override` (Idempotency-Key; re-authentication first, else 403 `REAUTH_REQUIRED`; reason < 20 after trimming → 400; refused → 409 `NOT_ALLOWED` with the reason) returns the detail. `AuditOut` adds `id`, `override_reason`, `can_override`, `why_not_override`, `subject_sha256`; findings add `evidence`, `responsible_agent`, `affected_component`. `POST /projects/{id}/audits/run` is not built: sending the package again re-runs the checks.
+
 ### 4.13 Uploads, schedule, quota
 
 | Method | Path | Request → Response | Perm |

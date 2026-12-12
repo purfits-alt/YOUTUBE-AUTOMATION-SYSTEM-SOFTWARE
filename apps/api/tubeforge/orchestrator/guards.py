@@ -435,7 +435,9 @@ def _audits_pass(ctx: GuardContext) -> str | None:
         return "Not every audit passed."
     rules = ctx.rules()
     minimum = float(rules.min_originality_score) if rules else 70.0
-    if float(_p(ctx, "originality_score", 0)) < minimum:
+    # The owner may accept low originality with a reason (the CONTENT report, Phase 11 step C).
+    accepted = any(a.get("kind") == "CONTENT" and a.get("overridden") for a in audits)
+    if not accepted and float(_p(ctx, "originality_score", 0)) < minimum:
         return f"Originality is below {minimum:g}."
     if not _p(ctx, "caps_ok"):
         return "The channel's publishing caps would be exceeded."

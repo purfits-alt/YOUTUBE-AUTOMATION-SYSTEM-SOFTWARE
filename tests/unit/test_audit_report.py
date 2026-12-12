@@ -13,6 +13,7 @@ from tubeforge_auditors.classifier import Review, schema, untrusted
 from tubeforge_auditors.measures import Measures
 from tubeforge_auditors.report import NOT_OVERRIDABLE, Verdict, finding, subject
 
+from tubeforge.content import overrides
 from tubeforge.orchestrator import guards
 
 ALL = ("CONTENT", "COPYRIGHT", "POLICY", "QUALITY", "THUMBNAIL")
@@ -77,6 +78,32 @@ def test_audits_pass_accepts_warnings_and_overrides_but_needs_all_five() -> None
     assert "missing" in str(guards._audits_pass(ctx(ok[:3], originality_score=80, caps_ok=True)))
     ok[0] = {"kind": "CONTENT", "status": "FAILED"}
     assert guards._audits_pass(ctx(ok, originality_score=80, caps_ok=True)) == "Not every audit passed."
+
+
+def test_low_originality_passes_only_when_the_owner_accepted_the_content_check() -> None:
+    audits = [{"kind": k, "status": "PASSED"} for k in ALL]
+    assert "Originality" in str(guards._audits_pass(ctx(audits, originality_score=58, caps_ok=True)))
+    audits[0] = {"kind": "CONTENT", "status": "FAILED", "overridden": True}
+    assert guards._audits_pass(ctx(audits, originality_score=58, caps_ok=True)) is None
+    assert "caps" in str(guards._audits_pass(ctx(audits, originality_score=58, caps_ok=False)))
+
+
+def test_what_can_never_be_accepted() -> None:
+    def report(kind: str, *found: dict[str, Any], result: str = "FAILED") -> Any:
+        return SimpleNamespace(
+            audit_type=kind, result=result, findings=list(found),
+            critical=any(x["severity"] == "CRITICAL" for x in found),
+        )  # fmt: skip
+
+    assert overrides.report_problem(report("CONTENT", f("ORIGINALITY_LOW", "CRITICAL"))) is None
+    assert "IMPERSONATION" in str(overrides.report_problem(report("POLICY", f("IMPERSONATION", "CRITICAL"))))
+    assert "CAP_EXCEEDED" in str(overrides.report_problem(report("POLICY", f("CAP_EXCEEDED", "CRITICAL"))))
+    assert "copyright" in str(
+        overrides.report_problem(report("COPYRIGHT", f("BLOCKED_LIBRARY_ITEM", "CRITICAL")))
+    )
+    assert overrides.report_problem(report("COPYRIGHT", f("PAID_PROOF_MISSING", "WARNING"))) is None
+    assert "quality" in str(overrides.report_problem(report("QUALITY", f("LOUDNESS", "CRITICAL"))))
+    assert "Only a failed" in str(overrides.report_problem(report("THUMBNAIL", result="WARNING")))
 
 
 # --------------------------------------------------------------- Phase 11 step B: originality, AI review

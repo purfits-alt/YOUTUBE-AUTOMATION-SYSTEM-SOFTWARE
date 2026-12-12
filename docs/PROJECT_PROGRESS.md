@@ -1787,6 +1787,17 @@ Free-tier check: introduces no paid dependency ✔ (no model, no new packages).
 
 Free-tier check: introduces no paid dependency ✔ (the classifier uses the existing free provider chain, ending in local Ollama).
 
+### Step C — Override flow and the Copyright & Policy Center (AUDIT_AND_POLICY_SPEC §4, page 29) — built 2026-12-12
+
+- **One rule set** (`apps/api/tubeforge/content/overrides.py`, shared by the API and the auditors): a check can be accepted only by the owner, with a reason of at least 20 characters and recent re-authentication, when the project is BLOCKED, the report is the newest of its kind, FAILED, has no never-overridable finding and is not a COPYRIGHT or QUALITY report with a CRITICAL finding.
+- **Accepting** writes `audit_overrides` and the audit-log entry `audit.overridden`; when nothing failed is left, BLOCKED → READY_FOR_APPROVAL (`override`). The guard `audits_pass_thresholds` accepts a low originality score only when the CONTENT check was accepted.
+- **Carried forward:** when the owner opens the package again and sends it, an acceptance still counts for a new report with the same subject whose problems are all among the accepted ones; anything new needs a new decision.
+- **API:** `GET /audits` (filters, cursor, summary tiles), `GET /audit-reports/{id}`, `GET /projects/{id}/audits` (latest + history), `POST /audit-reports/{id}/override` (`audit.override`, idempotent). `GET …/packaging` audits now carry `id`, `can_override`, `why_not_override`, the evidence and the responsible agent. No separate re-run endpoint: *Send to the final checks* re-runs them.
+- **Page 29** (`/policy`) is real: tiles, filters, table, details with evidence and fix, the reason box (password prompt from the client), policy links. Page 17's final checks link failed checks that can be accepted to it (*Accept with a reason*).
+- **Tests:** `tests/integration/test_audit_overrides.py` (low originality: short reason, no re-auth, idempotency, twice → 409, audit log; must-fix and passed reports refused; two failed checks → two decisions, the list, paging, carried forward after a resend; EDITOR 403), unit tests for the guard and the never-acceptable cases, web `content.test.tsx`, e2e fixtures (routes × states; the policy visual snapshot is retired as the page is real).
+
+Free-tier check: introduces no paid dependency ✔.
+
 | Resource | Used |
 |---|---|
 | Paid services | None |

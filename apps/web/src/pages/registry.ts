@@ -338,6 +338,7 @@ export const PAGES: readonly PageDef[] = [
     num: 29,
     path: "/policy",
     group: "control",
+    real: true,
     api: "/audits",
     columns: ["project", "channel", "auditType", "result", "score", "critical", "date"],
     actions: ["openProject", "rerunAudit", "override"],

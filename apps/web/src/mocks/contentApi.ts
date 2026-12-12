@@ -495,6 +495,7 @@ interface ContentState {
   seo: SeoOut;
   seoRequests: { kind: string; body: unknown }[];
   packagingRequests: { kind: string; body: unknown }[];
+  policyAudits: AuditOut[];
   captions: CaptionsOut;
   captionRequests: { kind: string; body: unknown }[];
   thumbRequests: { kind: string; body: unknown }[];
@@ -622,33 +623,78 @@ function seoPackageMock(version = 1, extra: Partial<PackageOut> = {}): PackageOu
 } // prettier-ignore
 
 /** Page 17 sample: version 1 by A19, no label needed (TTS narration and motion graphics). */
+type AuditOut = components["schemas"]["AuditOut"];
+type FindingOut = AuditOut["findings"][number];
+type AuditKind = AuditOut["kind"];
+const AUDITOR: Record<AuditKind, string> = {
+  COPYRIGHT: "A21_COPYRIGHT_AUDITOR", THUMBNAIL: "A21_COPYRIGHT_AUDITOR", QUALITY: "A23_QUALITY_AUDITOR",
+  CONTENT: "A22_POLICY_AUDITOR", POLICY: "A22_POLICY_AUDITOR",
+}; // prettier-ignore
+
+function finding(
+  f: Pick<FindingOut, "code" | "severity" | "overridable" | "message" | "remediation"> & Partial<FindingOut>,
+): FindingOut {
+  return { evidence: "", responsible_agent: "", affected_component: "", ...f };
+}
+
+function audit(kind: AuditKind, extra: Partial<AuditOut> = {}): AuditOut {
+  return {
+    id: `ar-${kind.toLowerCase()}`, kind, result: "PASSED", score: 100, critical: false, overridden: false,
+    override_reason: null, can_override: false, why_not_override: null, subject_sha256: "", created_at: NOW,
+    findings: [], ...extra,
+  }; // prettier-ignore
+}
+
 /** A package blocked by A21 (music not cleared for a monetised channel) and by low originality (Phase 11). */
 export const BLOCKED_AUDITS: PackagingOut["audits"] = [
-  { kind: "COPYRIGHT", result: "FAILED", score: 60, critical: true, overridden: false, created_at: NOW,
-    findings: [{ code: "LICENCE_NONCOMMERCIAL", severity: "CRITICAL", overridable: false,
+  audit("COPYRIGHT", { result: "FAILED", score: 60, critical: true,
+    why_not_override: "These must be fixed; they cannot be accepted with a reason: LICENCE_NONCOMMERCIAL.",
+    findings: [finding({ code: "LICENCE_NONCOMMERCIAL", severity: "CRITICAL", overridable: false,
                  message: "A file is not cleared for commercial use on a monetised channel.",
-                 remediation: "Replace it with a file whose licence allows commercial use." }] },
-  { kind: "THUMBNAIL", result: "WARNING", score: 85, critical: false, overridden: false, created_at: NOW,
-    findings: [{ code: "THUMBNAIL_READABILITY", severity: "WARNING", overridable: true,
-                 message: "Hard to read on a phone (words): 7 words.",
-                 remediation: "Shorten or enlarge the text, or choose another thumbnail." }] },
-  { kind: "QUALITY", result: "PASSED", score: 100, critical: false, overridden: false, created_at: NOW, findings: [] },
-  { kind: "CONTENT", result: "FAILED", score: 45, critical: true, overridden: false, created_at: NOW,
+                 evidence: "music bed “Night swim” (CC BY-NC 4.0)", responsible_agent: "A12_MUSIC_SELECTOR",
+                 remediation: "Replace it with a file whose licence allows commercial use." })] }),
+  audit("THUMBNAIL", { result: "WARNING", score: 85,
+    findings: [finding({ code: "THUMBNAIL_READABILITY", severity: "WARNING", overridable: true,
+                 message: "Hard to read on a phone (words): 7 words.", responsible_agent: "A16_THUMBNAIL_DESIGNER",
+                 remediation: "Shorten or enlarge the text, or choose another thumbnail." })] }),
+  audit("QUALITY"),
+  audit("CONTENT", { result: "FAILED", score: 45, critical: true, can_override: true,
     findings: [
-      { code: "VALUE_ADD_MISSING", severity: "WARNING", overridable: true,
+      finding({ code: "VALUE_ADD_MISSING", severity: "WARNING", overridable: true,
         message: "The video has nothing of yours in it: no opinion, experience, data, examples or footage.",
-        remediation: "Add your own experience or examples in the Owner parts of Script Studio." },
-      { code: "ORIGINALITY_LOW", severity: "CRITICAL", overridable: true,
-        message: "Originality is 58; this channel needs 70.",
-        remediation: "Add your own input or voice, vary the pictures, or use less stock footage." },
-    ] },
-  { kind: "POLICY", result: "PASSED", score: 100, critical: false, overridden: false, created_at: NOW, findings: [] },
+        responsible_agent: "A07_SCRIPT_WRITER",
+        remediation: "Add your own experience or examples in the Owner parts of Script Studio." }),
+      finding({ code: "ORIGINALITY_LOW", severity: "CRITICAL", overridable: true,
+        message: "Originality is 58; this channel needs 70.", evidence: "stock share 72 %, template reuse 0.4",
+        remediation: "Add your own input or voice, vary the pictures, or use less stock footage." }),
+    ] }),
+  audit("POLICY"),
 ]; // prettier-ignore
 
 /** Every final check passed (Phase 11 step B). */
 export const PASSED_AUDITS: PackagingOut["audits"] = (
   ["COPYRIGHT", "THUMBNAIL", "QUALITY", "CONTENT", "POLICY"] as const
-).map((kind) => ({ kind, result: "PASSED", score: 100, critical: false, overridden: false, created_at: NOW, findings: [] })); // prettier-ignore
+).map((kind) => audit(kind)); // prettier-ignore
+
+type AuditRowOut = components["schemas"]["AuditRowOut"];
+type AuditDetailOut = components["schemas"]["AuditDetailOut"];
+
+/** Page 29 sample (Phase 11 step C): the blocked project's latest checks. */
+export function policyRows(audits: AuditOut[]): AuditRowOut[] {
+  return audits.map((a) => ({
+    id: a.id, project_id: PROJECT, project_title: "Why octopuses dream", project_state: "BLOCKED", channel_id: "ch-1",
+    channel_name: "Deep Sea Notes", audit_type: a.kind, result: a.result, score: a.score, critical: a.critical,
+    overridden: a.overridden, created_at: a.created_at,
+  })); // prettier-ignore
+}
+
+export function policyDetail(a: AuditOut): AuditDetailOut {
+  return {
+    project_id: PROJECT, project_title: "Why octopuses dream", project_state: "BLOCKED",
+    channel_name: "Deep Sea Notes", auditor_agent: AUDITOR[a.kind], report: a, min_reason: 20,
+    accepted: a.override_reason ? { reason: a.override_reason, by: "Owner", created_at: NOW, carried: false } : null,
+  }; // prettier-ignore
+}
 
 export function seoMock(projectId: string): SeoOut {
   return {
@@ -841,6 +887,7 @@ function initial(): ContentState {
     seo: seoMock(PROJECT),
     seoRequests: [],
     packagingRequests: [],
+    policyAudits: BLOCKED_AUDITS,
     captions: captionsMock(PROJECT),
     captionRequests: [],
     thumbRequests: [],
@@ -1368,6 +1415,35 @@ export const contentHandlers: HttpHandler[] = [
       return problem(409, "NOT_ALLOWED", "Nothing to open again.");
     content.seo = { ...content.seo, project_state: "PACKAGING", editable: true };
     return HttpResponse.json(packagingMock(content.seo));
+  }),
+  http.get("/api/v1/audits", ({ request }) => {
+    const q = new URL(request.url).searchParams;
+    const items = policyRows(content.policyAudits).filter(
+      (r) => (!q.get("result") || r.result === q.get("result")) && (!q.get("audit_type") || r.audit_type === q.get("audit_type")),
+    ); // prettier-ignore
+    const overrides = content.policyAudits.filter((a) => a.overridden).length;
+    const blocked = content.policyAudits.some((a) => a.result === "FAILED" && !a.overridden) ? 1 : 0;
+    return HttpResponse.json({
+      items,
+      next_cursor: null,
+      summary: { blocked, warnings_30d: 1, overrides_30d: overrides },
+    });
+  }),
+  http.get("/api/v1/audit-reports/:rid", ({ params }) => {
+    const a = content.policyAudits.find((x) => x.id === params.rid);
+    return a ? HttpResponse.json(policyDetail(a)) : problem(404, "NOT_FOUND", "No such check.");
+  }),
+  http.post("/api/v1/audit-reports/:rid/override", async ({ params, request }) => {
+    const { reason } = (await request.json()) as { reason: string };
+    content.packagingRequests.push({ kind: "override", body: { id: params.rid, reason } });
+    if (reason.trim().length < 20)
+      return problem(400, "VALIDATION_ERROR", "Give a reason of at least 20 characters.");
+    const a = content.policyAudits.find((x) => x.id === params.rid);
+    if (!a?.can_override)
+      return problem(409, "NOT_ALLOWED", a?.why_not_override ?? "This check cannot be accepted.");
+    const next = { ...a, overridden: true, can_override: false, override_reason: reason.trim() };
+    content.policyAudits = content.policyAudits.map((x) => (x.id === a.id ? next : x));
+    return HttpResponse.json(policyDetail(next));
   }),
   http.get("/api/v1/projects/:id/thumbnails", () => HttpResponse.json(content.thumbnails)),
   http.post("/api/v1/projects/:id/thumbnails/generate", async ({ request }) => {

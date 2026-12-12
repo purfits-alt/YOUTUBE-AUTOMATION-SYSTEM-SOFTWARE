@@ -1271,6 +1271,10 @@ describe("Packaging decisions and checklist (Phase 10 step D)", () => {
     expect(within(audits).getByTestId("audit-THUMBNAIL")).toHaveTextContent("Passed with advice");
     expect(within(audits).getByTestId("audit-QUALITY")).toHaveTextContent("score 100");
     expect(within(audits).getByTestId("audit-CONTENT")).toHaveTextContent("Originality is 58");
+    expect(
+      within(within(audits).getByTestId("audit-CONTENT")).getByRole("link", { name: "Accept with a reason" }),
+    ).toHaveAttribute("href", "/policy?report=ar-content");
+    expect(within(within(audits).getByTestId("audit-COPYRIGHT")).queryByRole("link")).toBeNull();
     expect(within(audits).getByTestId("packaging-originality")).toHaveTextContent(
       "Originality 58 (this channel needs 70)",
     );
@@ -1302,6 +1306,62 @@ describe("Packaging decisions and checklist (Phase 10 step D)", () => {
     expect(reasonNeeded(true, false)).toBe(20);
     expect(reasonNeeded(true, true)).toBe(10);
     expect(reasonNeeded(false, false)).toBe(10);
+  });
+});
+
+describe("Copyright & Policy Center (real API, Phase 11 step C)", () => {
+  it("lists every final check, shows a blocked one and accepts it with a reason", async () => {
+    const router = renderAt("/policy");
+    const summary = await screen.findByTestId("policy-summary");
+    expect(summary).toHaveTextContent("1Videos blocked now");
+    expect(screen.getByTestId("audit-row-COPYRIGHT")).toHaveTextContent("Failed");
+    expect(screen.getAllByRole("link", { name: /monetisation policies/ })[0]).toHaveAttribute(
+      "href",
+      "https://support.google.com/youtube/answer/1311392",
+    );
+
+    // A must-fix check explains why it cannot be accepted.
+    fireEvent.click(
+      within(screen.getByTestId("audit-row-COPYRIGHT")).getByRole("button", { name: "Details" }),
+    );
+    await waitFor(() => expect(router.state.location.search).toBe("?report=ar-copyright"));
+    const copyright = await screen.findByTestId("report-detail");
+    expect(copyright).toHaveTextContent("music bed “Night swim”");
+    expect(copyright).toHaveTextContent("Fix it in: A12_MUSIC_SELECTOR");
+    expect(copyright).toHaveTextContent("cannot be accepted with a reason: LICENCE_NONCOMMERCIAL");
+    expect(screen.queryByTestId("override-form")).toBeNull();
+
+    // Low originality can be accepted, with at least 20 characters.
+    fireEvent.click(within(screen.getByTestId("audit-row-CONTENT")).getByRole("button", { name: "Details" }));
+    const form = await screen.findByTestId("override-form");
+    const accept = within(form).getByRole("button", { name: "Accept with this reason" });
+    fireEvent.change(within(form).getByLabelText("Your reason"), { target: { value: "Too short." } });
+    expect(accept).toBeDisabled();
+    fireEvent.change(within(form).getByLabelText("Your reason"), {
+      target: { value: "  This is a commentary series; the stock is licensed and edited by me.  " },
+    });
+    fireEvent.click(accept);
+    expect(await screen.findByTestId("accepted-note")).toHaveTextContent("Accepted by Owner");
+    expect(content.packagingRequests.at(-1)).toEqual({
+      kind: "override",
+      body: {
+        id: "ar-content",
+        reason: "This is a commentary series; the stock is licensed and edited by me.",
+      },
+    });
+    expect(content.policyAudits.find((a) => a.id === "ar-content")?.overridden).toBe(true);
+  });
+
+  it("filters the list and closes the details", async () => {
+    const router = renderAt("/policy?report=ar-content");
+    await screen.findByTestId("report-detail");
+    fireEvent.change(screen.getByLabelText("Result"), { target: { value: "WARNING" } });
+    await waitFor(() => expect(screen.queryByTestId("audit-row-COPYRIGHT")).toBeNull());
+    expect(await screen.findByTestId("audit-row-THUMBNAIL")).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText("Check"), { target: { value: "QUALITY" } });
+    expect(await screen.findByText("No checks match these filters.")).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(router.state.location.search).toBe(""));
   });
 });
 

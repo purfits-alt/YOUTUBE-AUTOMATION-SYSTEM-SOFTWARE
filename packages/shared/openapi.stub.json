@@ -556,37 +556,6 @@
         }
       }
     },
-    "/audits": {
-      "get": {
-        "operationId": "get_policy",
-        "tags": [
-          "control"
-        ],
-        "summary": "Page 29 data (policy)",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PageData"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error (RFC 9457 problem+json)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/shell": {
       "get": {
         "operationId": "get_shell",

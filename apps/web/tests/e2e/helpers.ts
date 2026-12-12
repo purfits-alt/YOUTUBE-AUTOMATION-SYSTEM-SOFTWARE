@@ -48,6 +48,7 @@ const EMPTY_BODIES: Record<string, unknown> = {
   thumbnails: { ...thumbnailsMock("p-101"), thumbnails: [] },
   seo: { ...seoMock("p-101"), package: null, versions: 0, disclosure: null, editable: false },
   captions: { ...captionsMock("p-101"), tracks: [], editable: false },
+  policy: { items: [], next_cursor: null, summary: { blocked: 0, warnings_30d: 0, overrides_30d: 0 } },
   studio: { ...timelineMock("p-101"), project_state: "ASSEMBLY", editable: false, current: null, scenes: [] },
 };
 
