@@ -724,6 +724,8 @@ The onboarding **setup kit** (step 2) shows the picked logo, banner and watermar
 | **Error state** | — |
 | **Success state** | Override recorded (visible in Audit & Security Center). |
 
+**As built (Phase 11 step C):** real API. Three tiles (videos blocked now, checks with advice and acceptances in 30 days); filters for result and check; table with *Details*; the detail card (opened with `?report=<id>`, also from *Accept with a reason* on the SEO page's final checks) lists each finding with evidence, fix and the agent to fix it in, shows an earlier acceptance (also one carried forward), and — only when the check can be accepted — the reason box (counter, enabled at 20 characters); the password prompt comes from the client on `REAUTH_REQUIRED`. When it cannot be accepted, the reason is shown. *Re-run* is *Send to the final checks* on the SEO page. Policy links: monetisation policies (1311392), altered or synthetic content (14328491), Developer Policies.
+
 ## 30. Audit & Security Center
 
 | Item | Specification |

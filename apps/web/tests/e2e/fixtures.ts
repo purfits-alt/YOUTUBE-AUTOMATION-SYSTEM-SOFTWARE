@@ -5,12 +5,14 @@
  * and stateful.spec.ts. Shapes follow packages/shared/openapi.json.
  */
 import {
+  BLOCKED_AUDITS,
   captionsMock,
   content,
   editorsMock,
   narrationMock,
   packagingMock,
   pipelineOut,
+  policyRows,
   rendersMock,
   seoMock,
   storyboardMock,
@@ -199,6 +201,14 @@ export const SUCCESS_FIXTURES: Record<string, Record<string, unknown>> = {
     },
   },
   renders: { "/api/v1/renders": stills() },
+  // The final checks of a blocked video (Phase 11 step C): no auditor runs in e2e.
+  policy: {
+    "/api/v1/audits": {
+      items: policyRows(BLOCKED_AUDITS),
+      next_cursor: null,
+      summary: { blocked: 1, warnings_30d: 1, overrides_30d: 0 },
+    },
+  },
   // Three checked variants (Phase 10 step A): no worker renders a final or draws thumbnails in e2e.
   thumbnails: { "/api/v1/projects/p-101/thumbnails": thumbnailsMock("p-101") },
   // A19's package and the AI-label assessment (Phase 10 step B): no worker writes them in e2e.

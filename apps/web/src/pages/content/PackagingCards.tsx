@@ -44,6 +44,11 @@ function Audits({
               </Badge>
               <span className="font-medium">{t(`packaging.audit.${a.kind}`)}</span>
               <span className="text-xs text-muted">{t("packaging.score", { n: Math.round(a.score) })}</span>
+              {a.can_override && (
+                <Link className="text-xs text-accent underline" to={`/policy?report=${a.id}`}>
+                  {t("packaging.acceptLink")}
+                </Link>
+              )}
             </div>
             {a.findings.length > 0 && (
               <ul className="space-y-1 ps-2 text-xs">

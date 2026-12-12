@@ -15,7 +15,6 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel, Field
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 from tubeforge_agents import packaging as pk
 from tubeforge_agents import seo as seo_jobs
@@ -26,12 +25,10 @@ from tubeforge.api.idempotency import Idempotency
 from tubeforge.api.v1.projects import Approve, View, _audit, _project
 from tubeforge.api.v1.seo import DisclosureOut, SeoOut, _disclosure_out
 from tubeforge.api.v1.seo import _view as seo_view
+from tubeforge.content import overrides
 from tubeforge.db.models import (
-    AuditOverride,
     AuditReport,
     ChannelPublishingRules,
-    MediaAsset,
-    RenderJob,
     VideoProject,
 )
 
@@ -74,16 +71,46 @@ class AuditFindingOut(BaseModel):
     message: str
     remediation: str
     overridable: bool
+    evidence: str = ""
+    responsible_agent: str = ""
+    affected_component: str = ""
 
 
 class AuditOut(BaseModel):
+    id: uuid.UUID
     kind: Literal["CONTENT", "COPYRIGHT", "POLICY", "QUALITY", "THUMBNAIL"]
     result: Literal["PASSED", "WARNING", "FAILED"]
     score: float
     critical: bool
     overridden: bool
+    override_reason: str | None = Field(default=None, description="Why the owner accepted it (Phase 11 C).")
+    can_override: bool = Field(default=False, description="The owner can accept it with a reason now.")
+    why_not_override: str | None = Field(default=None, description="Why it cannot be accepted (failed only).")
     findings: list[AuditFindingOut]
+    subject_sha256: str = ""
     created_at: str
+
+
+def audit_out(db: Session, row: AuditReport, project: VideoProject) -> AuditOut:
+    accepted = overrides.acceptance(db, row)
+    why = overrides.problem(db, row, project) if row.result == "FAILED" and accepted is None else None
+    return AuditOut(
+        id=row.id, kind=row.audit_type, result=row.result, score=float(row.score),
+        critical=row.critical, overridden=accepted is not None,
+        override_reason=accepted.override.reason if accepted else None,
+        can_override=row.result == "FAILED" and accepted is None and why is None, why_not_override=why,
+        findings=[
+            AuditFindingOut(
+                code=str(f.get("code")), severity=f.get("severity", "INFO"),
+                message=str(f.get("message", "")), remediation=str(f.get("remediation", "")),
+                overridable=bool(f.get("overridable")), evidence=str(f.get("evidence", "")),
+                responsible_agent=str(f.get("responsible_agent", "")),
+                affected_component=str(f.get("affected_component", "")),
+            )
+            for f in row.findings or []
+        ],
+        subject_sha256=row.subject_sha256, created_at=row.created_at.isoformat(),
+    )  # fmt: skip
 
 
 class PackagingOut(BaseModel):
@@ -103,39 +130,9 @@ class PackagingOut(BaseModel):
     min_originality_score: float = Field(default=70.0, description="The channel's minimum.")
 
 
-SHOWN = ("COPYRIGHT", "THUMBNAIL", "QUALITY", "CONTENT", "POLICY")
-
-
 def _audits(db: Session, project: VideoProject) -> list[AuditOut]:
     """The newest report of each kind; for quality, the one about the current final file."""
-    job = db.get(RenderJob, project.final_render_job_id) if project.final_render_job_id else None
-    final = db.get(MediaAsset, job.output_asset_id) if job and job.output_asset_id else None
-    out: list[AuditOut] = []
-    for kind in SHOWN:
-        q = select(AuditReport).where(AuditReport.project_id == project.id, AuditReport.audit_type == kind)
-        if kind == "QUALITY":
-            q = q.where(AuditReport.subject_sha256 == (final.sha256 if final else ""))
-        row = db.scalars(q.order_by(AuditReport.created_at.desc(), AuditReport.id.desc()).limit(1)).first()
-        if row is None:
-            continue
-        overridden = db.scalar(
-            select(AuditOverride.id).where(AuditOverride.audit_report_id == row.id).limit(1)
-        )
-        out.append(
-            AuditOut(
-                kind=row.audit_type, result=row.result, score=float(row.score), critical=row.critical,
-                overridden=overridden is not None, created_at=row.created_at.isoformat(),
-                findings=[
-                    AuditFindingOut(
-                        code=str(f.get("code")), severity=f.get("severity", "INFO"),
-                        message=str(f.get("message", "")), remediation=str(f.get("remediation", "")),
-                        overridable=bool(f.get("overridable")),
-                    )
-                    for f in row.findings or []
-                ],
-            )
-        )  # fmt: skip
-    return out
+    return [audit_out(db, row, project) for row in overrides.latest(db, project).values()]
 
 
 def _packaging_out(db: Session, project: VideoProject) -> PackagingOut:

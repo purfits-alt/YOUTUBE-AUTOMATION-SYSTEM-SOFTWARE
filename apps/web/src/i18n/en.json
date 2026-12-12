@@ -518,8 +518,8 @@
     },
     "policy": {
       "title": "Copyright & Policy Center",
-      "purpose": "All audit reports across projects; blocked items; overrides; policy reference.",
-      "empty": "No audits yet.",
+      "purpose": "Every final check across your projects: what was blocked, what you accepted with a reason, and the YouTube rules behind them.",
+      "empty": "No final checks have run yet. A video gets its checks when you send it from packaging.",
       "emptyAction": "Open Render Manager"
     },
     "security": {
@@ -2461,6 +2461,38 @@
     "originality": "Originality {n} (this channel needs {min}): your own input and voice, how different it is from your earlier videos, variety of pictures, and how much is stock.",
     "score": "score {n}",
     "mustFix": "This must be fixed; it cannot be accepted with a reason.",
-    "fixIt": "Back to packaging to fix it"
+    "fixIt": "Back to packaging to fix it",
+    "acceptLink": "Accept with a reason"
+  },
+  "policyPage": {
+    "reports": "Final checks",
+    "filterResult": "Result",
+    "filterKind": "Check",
+    "all": "All",
+    "noMatch": "No checks match these filters.",
+    "details": "Details",
+    "close": "Close",
+    "detailTitle": "Check: {kind}",
+    "noFindings": "Nothing was found.",
+    "evidence": "Evidence: {e}",
+    "agent": "Fix it in: {a}",
+    "acceptedBy": "Accepted by {by} on {when}: “{reason}”",
+    "acceptedCarried": "Accepted earlier by {by} on {when} for the same finding, so it still counts: “{reason}”",
+    "acceptTitle": "Accept this failed check with a reason",
+    "acceptWhy": "Only you can do this. Write at least {n} characters on why it is fine; TubeForge asks for your password again and records your reason in the audit log.",
+    "reason": "Your reason",
+    "accept": "Accept with this reason",
+    "accepted": "Accepted. Your reason is recorded.",
+    "tile": {
+      "blocked": "Videos blocked now",
+      "warnings": "Checks with advice (30 days)",
+      "overrides": "Accepted with a reason (30 days)"
+    },
+    "sources": "YouTube rules behind these checks",
+    "source": {
+      "monetisation": "YouTube channel monetisation policies (reused and inauthentic content)",
+      "synthetic": "Disclosing altered or synthetic content",
+      "developer": "YouTube API Services Developer Policies"
+    }
   }
 }

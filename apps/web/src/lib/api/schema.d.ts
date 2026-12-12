@@ -205,6 +205,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/audit-reports/{report_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Report */
+        get: operations["get_report_api_v1_audit_reports__report_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audit-reports/{report_id}/override": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Override */
+        post: operations["override_api_v1_audit_reports__report_id__override_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/audits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Audits */
+        get: operations["list_audits_api_v1_audits_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/auth/login": {
         parameters: {
             query?: never;
@@ -1732,6 +1783,23 @@ export interface paths {
         head?: never;
         /** Edit Project */
         patch: operations["edit_project_api_v1_projects__project_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/audits": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Project Audits */
+        get: operations["project_audits_api_v1_projects__project_id__audits_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/projects/{project_id}/captions": {
@@ -3547,16 +3615,51 @@ export interface components {
             /** Width */
             width: number | null;
         };
+        /** AuditDetailOut */
+        AuditDetailOut: {
+            accepted: components["schemas"]["OverrideRecordOut"] | null;
+            /** Auditor Agent */
+            auditor_agent: string;
+            /** Channel Name */
+            channel_name: string;
+            /**
+             * Min Reason
+             * @default 20
+             */
+            min_reason: number;
+            /** Project Id */
+            project_id: string | null;
+            /** Project State */
+            project_state: string;
+            /** Project Title */
+            project_title: string;
+            report: components["schemas"]["AuditOut"];
+        };
         /** AuditFindingOut */
         AuditFindingOut: {
+            /**
+             * Affected Component
+             * @default
+             */
+            affected_component: string;
             /** Code */
             code: string;
+            /**
+             * Evidence
+             * @default
+             */
+            evidence: string;
             /** Message */
             message: string;
             /** Overridable */
             overridable: boolean;
             /** Remediation */
             remediation: string;
+            /**
+             * Responsible Agent
+             * @default
+             */
+            responsible_agent: string;
             /**
              * Severity
              * @enum {string}
@@ -3595,12 +3698,23 @@ export interface components {
         };
         /** AuditOut */
         AuditOut: {
+            /**
+             * Can Override
+             * @description The owner can accept it with a reason now.
+             * @default false
+             */
+            can_override: boolean;
             /** Created At */
             created_at: string;
             /** Critical */
             critical: boolean;
             /** Findings */
             findings: components["schemas"]["AuditFindingOut"][];
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
             /**
              * Kind
              * @enum {string}
@@ -3609,12 +3723,89 @@ export interface components {
             /** Overridden */
             overridden: boolean;
             /**
+             * Override Reason
+             * @description Why the owner accepted it (Phase 11 C).
+             */
+            override_reason?: string | null;
+            /**
              * Result
              * @enum {string}
              */
             result: "PASSED" | "WARNING" | "FAILED";
             /** Score */
             score: number;
+            /**
+             * Subject Sha256
+             * @default
+             */
+            subject_sha256: string;
+            /**
+             * Why Not Override
+             * @description Why it cannot be accepted (failed only).
+             */
+            why_not_override?: string | null;
+        };
+        /** AuditPageOut */
+        AuditPageOut: {
+            /** Items */
+            items: components["schemas"]["AuditRowOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+            summary: components["schemas"]["AuditSummaryOut"];
+        };
+        /** AuditRowOut */
+        AuditRowOut: {
+            /**
+             * Audit Type
+             * @enum {string}
+             */
+            audit_type: "CONTENT" | "COPYRIGHT" | "POLICY" | "QUALITY" | "THUMBNAIL";
+            /** Channel Id */
+            channel_id: string | null;
+            /** Channel Name */
+            channel_name: string;
+            /** Created At */
+            created_at: string;
+            /** Critical */
+            critical: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Overridden */
+            overridden: boolean;
+            /** Project Id */
+            project_id: string | null;
+            /** Project State */
+            project_state: string;
+            /** Project Title */
+            project_title: string;
+            /**
+             * Result
+             * @enum {string}
+             */
+            result: "PASSED" | "WARNING" | "FAILED";
+            /** Score */
+            score: number;
+        };
+        /** AuditSummaryOut */
+        AuditSummaryOut: {
+            /**
+             * Blocked
+             * @description Videos blocked by the final checks now.
+             */
+            blocked: number;
+            /**
+             * Overrides 30D
+             * @description Checks the owner accepted with a reason in the last 30 days.
+             */
+            overrides_30d: number;
+            /**
+             * Warnings 30D
+             * @description Reports with advice (WARNING) in the last 30 days.
+             */
+            warnings_30d: number;
         };
         /** AuthorizationOut */
         AuthorizationOut: {
@@ -5402,6 +5593,20 @@ export interface components {
             /** Reason */
             reason: string;
         };
+        /** OverrideRecordOut */
+        OverrideRecordOut: {
+            /** By */
+            by: string;
+            /**
+             * Carried
+             * @description Accepted on an earlier identical report of the same subject.
+             */
+            carried: boolean;
+            /** Created At */
+            created_at: string;
+            /** Reason */
+            reason: string;
+        };
         /** OwnerSlotOut */
         OwnerSlotOut: {
             /**
@@ -5801,6 +6006,20 @@ export interface components {
             weights?: {
                 [key: string]: number;
             } | null;
+        };
+        /** ProjectAuditsOut */
+        ProjectAuditsOut: {
+            /** History */
+            history: components["schemas"]["AuditRowOut"][];
+            /** Latest */
+            latest: components["schemas"]["AuditOut"][];
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** Project State */
+            project_state: string;
         };
         /** ProjectCreate */
         ProjectCreate: {
@@ -8099,6 +8318,14 @@ export interface components {
             /** Job Id */
             job_id: number | null;
         };
+        /** OverrideIn */
+        tubeforge__api__v1__audits__OverrideIn: {
+            /**
+             * Reason
+             * @description Why it is fine (≥ 20).
+             */
+            reason: string;
+        };
         /** CommandIn */
         tubeforge__api__v1__ideas__CommandIn: {
             /** Date */
@@ -9425,6 +9652,290 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Problem"];
                     "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_READY (master key or database missing) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_report_api_v1_audit_reports__report_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditDetailOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR (field errors in errors[]) or a bad header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description State conflict (e.g. IDEMPOTENCY_IN_PROGRESS) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description NOT_READY (master key or database missing) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    override_api_v1_audit_reports__report_id__override_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                report_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["tubeforge__api__v1__audits__OverrideIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditDetailOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR (field errors in errors[]) or a bad header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description REAUTH_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_ALLOWED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description VALIDATION_ERROR / IDEMPOTENCY_MISMATCH */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_READY (master key or database missing) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_audits_api_v1_audits_get: {
+        parameters: {
+            query?: {
+                limit?: number | null;
+                /** @description Pass back next_cursor. */
+                cursor?: string | null;
+                result?: ("PASSED" | "WARNING" | "FAILED") | null;
+                audit_type?: ("CONTENT" | "COPYRIGHT" | "POLICY" | "QUALITY" | "THUMBNAIL") | null;
+                channel_id?: string | null;
+                critical?: boolean | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditPageOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR (field errors in errors[]) or a bad header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description State conflict (e.g. IDEMPOTENCY_IN_PROGRESS) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
             /** @description NOT_READY (master key or database missing) */
@@ -19193,6 +19704,97 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Problem"];
                     "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_READY (master key or database missing) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    project_audits_api_v1_projects__project_id__audits_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectAuditsOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR (field errors in errors[]) or a bad header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description State conflict (e.g. IDEMPOTENCY_IN_PROGRESS) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
             /** @description NOT_READY (master key or database missing) */

@@ -21,11 +21,11 @@ from datetime import UTC, datetime
 from decimal import Decimal
 from typing import Any
 
-from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from tubeforge.audit import Actor
-from tubeforge.db.models import AuditOverride, AuditReport, MediaAsset, RenderJob, VideoProject
+from tubeforge.content import overrides
+from tubeforge.db.models import AuditReport, MediaAsset, RenderJob, VideoProject
 from tubeforge.gateway.core import Gateway
 from tubeforge.notifications import notify_owners
 from tubeforge.orchestrator import engine
@@ -48,19 +48,9 @@ class Outcome:
 
 
 def entry(db: Session, report: AuditReport) -> dict[str, Any]:
-    """What the guards read for one report: its kind, result and whether the owner accepted it."""
-    overridden = db.scalar(
-        select(AuditOverride.id).where(AuditOverride.audit_report_id == report.id).limit(1)
-    )
-    return {
-        "kind": report.audit_type,
-        "status": report.result,
-        "critical": report.critical,
-        "score": float(report.score),
-        "report_id": str(report.id),
-        "subject_sha256": report.subject_sha256,
-        "overridden": overridden is not None,
-    }
+    """What the guards read for one report: its kind, result and whether the owner accepted it (an
+    acceptance of an identical earlier report counts, Phase 11 step C)."""
+    return overrides.entry(db, report)
 
 
 def _quality(db: Session, project: VideoProject) -> dict[str, Any]:
