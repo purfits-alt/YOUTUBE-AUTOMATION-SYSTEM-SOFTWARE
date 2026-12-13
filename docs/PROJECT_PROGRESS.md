@@ -1798,6 +1798,8 @@ Free-tier check: introduces no paid dependency ✔ (the classifier uses the exis
 
 Free-tier check: introduces no paid dependency ✔.
 
+**Fix (owner report 2026-12-13):** `tubeforge.ps1 update` stopped TubeForge before downloading, so a moment without internet ("Could not resolve host: github.com") left it off. It now downloads first (3 tries, 10 s apart) and stops TubeForge only once the new version is on the PC; if the download fails nothing is changed and TubeForge keeps running. Test: `tests/unit/test_windows_script.py`.
+
 | Resource | Used |
 |---|---|
 | Paid services | None |
