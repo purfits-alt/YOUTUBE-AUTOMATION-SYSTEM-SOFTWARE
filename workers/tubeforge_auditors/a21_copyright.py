@@ -88,10 +88,12 @@ def used_files(db: Session, project: VideoProject) -> tuple[list[Used], RenderJo
         for index, role in lanes.items():
             clips = tracks[index].get("clips", []) if index < len(tracks) else []
             for clip in clips:
-                try:
-                    out.append(Used(uuid.UUID(str(clip["asset_id"])), role))
-                except (KeyError, ValueError):
-                    continue
+                shots = (clip.get("shots") or []) if index == 0 else []  # gap G7: a scene's extra pictures
+                for item in [clip, *shots]:
+                    try:
+                        out.append(Used(uuid.UUID(str(item["asset_id"])), role))
+                    except (KeyError, ValueError, TypeError):
+                        continue
         if job.output_asset_id is not None:
             out.append(Used(job.output_asset_id, "final"))
     if project.selected_thumbnail_id is not None:

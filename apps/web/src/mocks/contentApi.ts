@@ -1120,6 +1120,7 @@ export function timelineMock(projectId: string): TimelineOut {
     kind,
     start_s: start,
     duration_s: dur,
+    shots: Math.max(1, Math.round(dur / 5)),
     transition: position === 1 ? "cut" : "fade",
     motion: kind === "picture" ? "zoom_in" : "none",
     overlay_text: position === 1 ? "THEY DREAM?" : "",
@@ -1141,7 +1142,7 @@ export function timelineMock(projectId: string): TimelineOut {
       content_sha256: "0".repeat(64),
       created_at: NOW,
     },
-    timeline: {},
+    timeline: { tracks: [{}, {}, {}, {}, { burn_in: true }] },
     scenes: [
       scene(1, "video", "Octopuses sleep, and sometimes their colours flicker.", 0, 9.5),
       scene(2, "picture", "Scientists filmed it in the lab.", 9.5, 10),
@@ -1729,13 +1730,25 @@ export const contentHandlers: HttpHandler[] = [
     HttpResponse.json({ ...content.timeline, project_id: String(params.id) }),
   ),
   http.post("/api/v1/projects/:id/timeline/edits", async ({ request }) => {
-    const body = (await request.json()) as { base_version: number };
+    const body = (await request.json()) as {
+      base_version: number;
+      ops: { op: string; burn_in?: boolean }[];
+    };
     if (body.base_version !== content.timeline.current?.version)
       return problem(409, "VERSION_CONFLICT", "The cut changed meanwhile. Reload it first.");
     content.timelineEdits.push({ kind: "edits", body });
     const cur = content.timeline.current;
-    if (cur) content.timeline = { ...content.timeline, current: { ...cur, version: cur.version + 1 } };
+    const caps = body.ops.find((o) => o.op === "set_captions");
+    const timeline = caps
+      ? { tracks: [{}, {}, {}, {}, { burn_in: Boolean(caps.burn_in) }] }
+      : content.timeline.timeline;
+    if (cur)
+      content.timeline = { ...content.timeline, timeline, current: { ...cur, version: cur.version + 1 } };
     return HttpResponse.json(content.timeline, { status: 201 });
+  }),
+  http.post("/api/v1/projects/:id/timeline/shots", async ({ request }) => {
+    content.timelineEdits.push({ kind: "shots", body: await request.json() });
+    return HttpResponse.json({ job_id: 32 }, { status: 202 });
   }),
   http.post("/api/v1/projects/:id/timeline/instruction", async ({ request }) => {
     content.timelineEdits.push({ kind: "instruction", body: await request.json() });
@@ -1920,7 +1933,11 @@ export const contentHandlers: HttpHandler[] = [
         { status: 202 },
       );
     }
-    if (params.cmd === "choose-fix-path" || params.cmd === "request-cut-changes") {
+    if (
+      params.cmd === "choose-fix-path" ||
+      params.cmd === "request-cut-changes" ||
+      params.cmd === "reopen-cut"
+    ) {
       content.project = {
         ...content.project,
         state: "ROUGH_CUT_REVIEW",

@@ -7,6 +7,15 @@ transitions (a cut into the first scene, a quick wipe into pattern interrupts, a
 elsewhere; Shorts cut) and a caption overlay on moving clips. Every asset must have a rights record
 allowed for the channel, or the cut is refused. The same inputs always give the same timeline.
 
+**Shots (gap G7, owner request 2026-12-13: "put images according to scene length").** A scene is
+shown as several shots, about one every 5 s (2.2 s in a Short), changing where a sentence starts
+when one is near. The shots come from the scene's extra stock pictures and clips
+(``template_params["shots"]``, filled by the stock-first job); a photo scene with too few gets new
+framings of its own picture. Text and chart pictures stay one shot (their text must stay readable).
+Every picture moves, and the moves take turns, so the video flows like one continuous camera.
+Captions are drawn on the picture (``captions.burn_in``) unless the channel speaks a right-to-left
+language; the owner can turn them off in the Video Studio.
+
 **A17 (hybrid):** turns the owner's plain-language instruction ("trim the intro", "a slower zoom on
 scene 4") into the fixed edit operations of :mod:`tubeforge.content.timeline`. The model only
 proposes operations; code checks and applies them, and the result is a new timeline version.
@@ -15,8 +24,10 @@ proposes operations; code checks and applies them, and the result is a new timel
 from __future__ import annotations
 
 import uuid
+from collections.abc import Callable
 from dataclasses import dataclass
 from datetime import datetime
+from pathlib import Path
 from typing import Any, Literal, cast
 
 from sqlalchemy.orm import Session
@@ -27,6 +38,7 @@ from tubeforge.db.models import Channel, MediaAsset, Scene, TimelineVersion, Vid
 from tubeforge.gateway.core import Gateway
 from tubeforge_agents.discovery import PipelineError
 from tubeforge_agents.narration import _current_scenes, selected_take, text_sha
+from tubeforge_agents.storyboard import _language, _split
 
 ASSEMBLY_STATES = {"ASSEMBLY"}
 EDIT_STATES = {"ASSEMBLY", "ROUGH_CUT_REVIEW"}
@@ -35,6 +47,54 @@ STILL_TEMPLATES = {"screen_recording_frame"}  # stays still: a screen must stay 
 A16 = ("AGENT", "A16_VIDEO_PRODUCTION")
 MUSIC_FADE_IN_S = 1.0
 MUSIC_FADE_OUT_S = 2.0
+#: Seconds per shot: the aim, the shortest and the longest (long-form, Short).
+SHOT_S = {"LONG": (5.0, 3.0, 7.5), "SHORT": (2.2, 1.4, 3.5)}
+SNAP_S = {"LONG": 1.5, "SHORT": 0.6}  # move a change this far to meet the start of a sentence
+RTL = {"ur", "ar", "fa", "he", "ps", "sd"}  # captions stay a caption track (no font for them yet)
+
+
+def shot_times(
+    narration: str, *, speech_from_s: float, speech_s: float, length_s: float, fmt: str
+) -> list[float]:
+    """Where the picture changes inside a scene (seconds into the scene clip), deterministic.
+
+    The scene is split into equal parts of about the aim length; each change moves to the nearest
+    sentence start (by the share of words spoken before it) when one is close enough."""
+    aim, shortest, _longest = SHOT_S.get(fmt, SHOT_S["LONG"])
+    count = max(1, round(length_s / aim))
+    if count == 1:
+        return []
+    sents = _split(narration)
+    words = [len(x.split()) for x in sents]
+    total = max(1, sum(words))
+    starts: list[float] = []
+    before = 0
+    for w in words[:-1]:
+        before += w
+        starts.append(round(speech_from_s + speech_s * before / total, 3))
+    times: list[float] = []
+    last = 0.0
+    for k in range(1, count):
+        ideal = length_s * k / count
+        near = min(starts, key=lambda t: abs(t - ideal), default=None)
+        t = near if near is not None and abs(near - ideal) <= SNAP_S.get(fmt, 1.5) else ideal
+        if t - last >= shortest and length_s - t >= shortest:
+            times.append(round(t, 3))
+            last = t
+    return times
+
+
+def _extra(db: Session, scene: Scene) -> list[MediaAsset]:
+    """The scene's extra stock pictures and clips, in order (gap G7)."""
+    out: list[MediaAsset] = []
+    for raw in (scene.template_params or {}).get("shots", []) or []:
+        try:
+            asset = db.get(MediaAsset, uuid.UUID(str(raw.get("asset_id") if isinstance(raw, dict) else raw)))
+        except ValueError:
+            continue
+        if asset is not None and asset.deleted_at is None and asset.kind in ("IMAGE", "VIDEO_CLIP"):
+            out.append(asset)
+    return out
 
 
 def _transition(scene: Scene, fmt: str) -> tlm.TransitionIn:
@@ -63,12 +123,20 @@ def build(db: Session, project: VideoProject) -> tlm.Timeline:
     if not scenes:
         raise PipelineError("FAILED", "There is no storyboard to assemble yet.")
     fmt = cast(Literal["LONG", "SHORT"], project.format)
+    channel = db.get_one(Channel, project.channel_id)
     tl = tlm.empty(fmt, fps=int((project.render_profile or {}).get("fps", 30)))
     video: list[tlm.VideoClip] = []
     narration: list[tlm.AudioClip] = []
     overlay: list[tlm.GraphicClip] = []
     missing: list[int] = []
-    photo_turn = 0
+    turn = 0  # every moving picture takes the next move, so the camera never stops or repeats
+
+    def move(gentle: bool = False) -> list[tlm.Effect]:
+        nonlocal turn
+        effects = tlm.ken_burns(tlm.MOTIONS[turn % len(tlm.MOTIONS)], gentle=gentle)
+        turn += 1
+        return effects
+
     for scene in scenes:
         sid = str(scene.id)
         take = selected_take(db, project.id, text_sha(scene.narration))
@@ -89,6 +157,7 @@ def build(db: Session, project: VideoProject) -> tlm.Timeline:
             )
         )
         clip = _media(db, scene)
+        photo = clip is None and scene.template_id in PHOTO_TEMPLATES
         if clip is not None:
             src = float(clip.duration_s or length)
             video.append(
@@ -100,6 +169,17 @@ def build(db: Session, project: VideoProject) -> tlm.Timeline:
                     duration_s=length,
                     fill="loop" if src < length - tlm.EPS else "none",
                     transition_in=trans,
+                    shots=scene_shots(
+                        db,
+                        scene,
+                        own=None,
+                        moving=True,
+                        trans_s=trans.duration_s,
+                        speech_s=speech_s,
+                        length_s=length,
+                        fmt=fmt,
+                        move=move,
+                    ),
                 )
             )
             caption = str((scene.template_params or {}).get("caption") or scene.on_screen_text or "").strip()
@@ -116,9 +196,8 @@ def build(db: Session, project: VideoProject) -> tlm.Timeline:
             continue
         if scene.template_id in STILL_TEMPLATES:
             effects: list[tlm.Effect] = []
-        elif scene.template_id in PHOTO_TEMPLATES:
-            effects = tlm.ken_burns(tlm.MOTIONS[photo_turn % len(tlm.MOTIONS)])
-            photo_turn += 1
+        elif photo:
+            effects = move()
         else:
             effects = tlm.ken_burns("zoom_in", gentle=True)
         video.append(
@@ -131,6 +210,17 @@ def build(db: Session, project: VideoProject) -> tlm.Timeline:
                 duration_s=length,
                 effects=effects,
                 transition_in=trans,
+                shots=scene_shots(
+                    db,
+                    scene,
+                    own=scene.visual_asset_id if photo else None,
+                    moving=False,
+                    trans_s=trans.duration_s,
+                    speech_s=speech_s,
+                    length_s=length,
+                    fmt=fmt,
+                    move=move,
+                ),
             )
         )
     if missing:
@@ -160,7 +250,7 @@ def build(db: Session, project: VideoProject) -> tlm.Timeline:
         tl.overlay.model_copy(update={"clips": overlay}),
         tl.narration.model_copy(update={"clips": narration}),
         tl.music.model_copy(update={"clips": music}),
-        tl.captions,
+        tl.captions.model_copy(update={"burn_in": _language(channel) not in RTL}),
     )
     built = tlm.relayout(tl.model_copy(update={"tracks": tracks}))
     if built.music.clips:  # loop the bed to the end, and never past its own length per loop
@@ -173,6 +263,49 @@ def build(db: Session, project: VideoProject) -> tlm.Timeline:
     return built.model_copy(
         update={"meta": tlm.Meta(made_by="A16", note="Auto-assembled from the storyboard")}
     )
+
+
+def scene_shots(
+    db: Session,
+    scene: Scene,
+    *,
+    own: uuid.UUID | None,
+    moving: bool,
+    trans_s: float,
+    speech_s: float,
+    length_s: float,
+    fmt: str,
+    move: Callable[[], list[tlm.Effect]],
+) -> list[tlm.Shot]:
+    """The shots of one scene clip (gap G7). ``own`` is the scene's photo when it may be framed
+    anew; ``moving`` means the scene shows a video clip. A text or chart picture without extra
+    pictures stays one shot, so its words stay readable."""
+    extra = _extra(db, scene)
+    changes = shot_times(
+        scene.narration, speech_from_s=trans_s + tlm.LEAD_S, speech_s=speech_s, length_s=length_s, fmt=fmt
+    )
+    if own is None or moving:
+        changes = changes[: len(extra)]
+    return _shots(changes, extra, own, move)
+
+
+def _shots(
+    changes: list[float],
+    extra: list[MediaAsset],
+    own: uuid.UUID | None,
+    move: Callable[[], list[tlm.Effect]],
+) -> list[tlm.Shot]:
+    """A shot at each change: the next extra picture or clip, else (photo scenes only) a new
+    framing of the scene's own picture."""
+    out: list[tlm.Shot] = []
+    for n, at in enumerate(changes):
+        if n < len(extra):
+            asset = extra[n]
+            still = asset.kind == "IMAGE"
+            out.append(tlm.Shot(asset_id=asset.id, at_s=at, still=still, effects=move() if still else []))
+        elif own is not None:
+            out.append(tlm.Shot(asset_id=own, at_s=at, effects=move()))
+    return out
 
 
 def _refuse(problems: list[tlm.Problem]) -> None:
@@ -241,6 +374,78 @@ def edit(
 
     request_proxy(db, project)
     return saved
+
+
+@dataclass
+class ShotsResult:
+    version: TimelineVersion
+    created: bool
+    fetched: int  # new stock pictures and clips
+    shots: int  # shots in the cut
+
+
+def add_shots(
+    db: Session,
+    box: Any,
+    data_dir: Path,
+    project: VideoProject,
+    *,
+    by: tuple[str, str],
+    http_for: Any = None,
+) -> ShotsResult:
+    """The Video Studio's *More pictures for long scenes* (gap G7): fetch the extra free stock
+    pictures the scenes still need (when a stock source is on), give every scene of the CURRENT cut
+    its shots (the owner's edits are kept) and draw the captions on the picture. A new version and
+    a new preview."""
+    if project.state not in EDIT_STATES:
+        raise tlm.EditError(f"The cut cannot be changed while the project is {project.state}.")
+    last = tlm.latest(db, project.id)
+    if last is None:
+        raise tlm.EditError("There is no cut yet. Assemble the video first.")
+    scenes = _current_scenes(db, project)
+    fetched = 0
+    if box is not None:
+        from tubeforge_agents.stock_media import fill_more_shots
+
+        fetched = fill_more_shots(db, box, data_dir, project, scenes, http_for=http_for)
+    tl = tlm.parse(last.timeline)
+    fmt = tl.format
+    narr = {c.scene_id: c for c in tl.narration.clips}
+    by_id = {str(s.id): s for s in scenes}
+    turn = 0
+
+    def move() -> list[tlm.Effect]:
+        nonlocal turn
+        effects = tlm.ken_burns(tlm.MOTIONS[turn % len(tlm.MOTIONS)])
+        turn += 1
+        return effects
+
+    clips = []
+    for c in tl.video.clips:
+        scene, speech = by_id.get(c.scene_id or ""), narr.get(c.scene_id)
+        if scene is None or speech is None:
+            clips.append(c)
+            continue
+        photo = c.still and scene.template_id in PHOTO_TEMPLATES and c.asset_id == scene.visual_asset_id
+        shots = scene_shots(
+            db, scene, own=c.asset_id if photo else None, moving=not c.still,
+            trans_s=c.transition_in.duration_s, speech_s=speech.duration_s, length_s=c.duration_s,
+            fmt=fmt, move=move,
+        )  # fmt: skip
+        clips.append(c.model_copy(update={"shots": shots}))
+    channel = db.get_one(Channel, project.channel_id)
+    tracks = list(tl.tracks)
+    tracks[0] = tl.video.model_copy(update={"clips": clips})
+    tracks[4] = tl.captions.model_copy(update={"burn_in": _language(channel) not in RTL})
+    tl = tlm.relayout(tl.model_copy(update={"tracks": tuple(tracks)}))
+    _refuse(tlm.check(db, tl, channel))
+    tl = tl.model_copy(update={"meta": tlm.Meta(made_by=by[1], note="More pictures for long scenes")})
+    saved, created = tlm.save(db, project, tl, by=by)
+    if created:
+        from tubeforge_agents.rendering import request_proxy  # a preview of the new cut
+
+        request_proxy(db, project)
+    return ShotsResult(saved, created, fetched, sum(len(tlm.shot_spans(c)) for c in clips))
 
 
 def scene_texts(db: Session, project: VideoProject) -> dict[str, str]:

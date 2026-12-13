@@ -9,6 +9,12 @@ Two ways in:
   Charts with research numbers stay charts (their numbers must come from the brief). Each item is
   used once per video. A scene that gets nothing keeps its drawn picture, with the reason.
 
+**Shots (gap G7, owner request 2026-12-13).** A long scene needs more than one picture:
+:func:`fill_shots` adds extra free stock clips and photos to each scene, about one per 5 s of its
+speech (2.2 s in a Short), searched with the words of the sentences each one will play under, then
+with the scene's own search words. They are kept in ``template_params["shots"]`` and A16 shows them
+in turn. Charts and the owner's own media are left alone.
+
 Every item is read again from the provider's API by its id (the download address never comes from a
 browser), that one file is downloaded, checked like the owner's own files (type, size, safe
 decoding), stored with its rights record (licence, credit, source page, item id), and the scene is
@@ -88,8 +94,80 @@ STOP = set(
         "screen",
         "on-screen",
         "title",
+        "because",
+        "when",
+        "what",
+        "which",
+        "while",
+        "then",
+        "than",
+        "they",
+        "them",
+        "there",
+        "here",
+        "have",
+        "has",
+        "had",
+        "can",
+        "could",
+        "will",
+        "would",
+        "should",
+        "just",
+        "more",
+        "most",
+        "very",
+        "also",
+        "even",
+        "only",
+        "much",
+        "many",
+        "some",
+        "every",
+        "each",
+        "after",
+        "before",
+        "during",
+        "not",
+        "no",
+        "do",
+        "does",
+        "did",
+        "been",
+        "being",
+        "how",
+        "why",
+        "who",
+        "if",
+        "so",
+        "but",
+        "all",
+        "one",
+        "two",
+        "get",
+        "gets",
+        "make",
+        "makes",
+        "like",
+        "really",
+        "actually",
+        "something",
+        "thing",
+        "things",
+        "people",
+        "time",
+        "way",
+        "you're",
+        "it's",
+        "that's",
+        "don't",
     ]
 )
+#: Seconds of a scene per shot (long-form, Short); kept in step with A16 (``assembly.SHOT_S``).
+SHOT_AIM_S = {"LONG": 5.0, "SHORT": 2.2}
+SCENE_PADDING_S = 0.8  # transition, lead and tail around a scene's speech
+MAX_EXTRA = 12  # extra pictures per scene at most
+SHOTS_CHOSEN_BY = "TubeForge (more pictures for long scenes, owner request 2026-12-13)"
 
 
 def _check_project(db: Session, scene: Scene) -> VideoProject:
@@ -213,12 +291,43 @@ def search_terms(scene: Scene) -> list[str]:
     return [" ".join(words[:4])] if len(words) >= 1 else []
 
 
+def keywords(text: str, limit: int = 3) -> str:
+    """The first few meaningful words of a sentence, as a stock search."""
+    words = [w for w in re.findall(r"[A-Za-z][A-Za-z'-]+", text) if w.lower() not in STOP and len(w) > 2]
+    return " ".join(words[:limit])
+
+
+def extra_needed(scene: Scene, fmt: str) -> int:
+    """How many extra pictures a scene needs so it changes about every 5 s (2.2 s in a Short)."""
+    seconds = float(scene.duration_s or 0) + SCENE_PADDING_S
+    return max(0, min(MAX_EXTRA, round(seconds / SHOT_AIM_S.get(fmt, 5.0)) - 1))
+
+
+def beat_terms(scene: Scene, fmt: str) -> list[str]:
+    """For each extra picture, search words from the sentences it plays under."""
+    from tubeforge_agents.storyboard import _split
+
+    need = extra_needed(scene, fmt)
+    sents = _split(scene.narration or "")
+    if need == 0:
+        return []
+    out = []
+    for k in range(1, need + 1):  # extra k covers the (k+1)-th of need+1 equal parts of the scene
+        a, b = (
+            len(sents) * k // (need + 1),
+            max(len(sents) * (k + 1) // (need + 1), len(sents) * k // (need + 1) + 1),
+        )
+        out.append(keywords(" ".join(sents[a:b])))
+    return out
+
+
 @dataclass
 class FillResult:
     videos: int = 0
     photos: int = 0
     kept: int = 0
     notes: dict[int, str] = field(default_factory=dict)  # scene position → why it kept its drawing
+    shots: int = 0  # extra pictures and clips added to long scenes (gap G7)
 
 
 def fill_scenes(
@@ -244,6 +353,11 @@ def fill_scenes(
         (str(s.template_params.get("_stock_provider")), str(s.template_params.get("_stock_id")))
         for s in scenes
         if s.template_params and s.template_params.get("_stock_id")
+    } | {
+        (str(shot.get("provider")), str(shot.get("id")))
+        for s in scenes
+        for shot in (s.template_params or {}).get("shots") or []
+        if isinstance(shot, dict) and shot.get("id")
     }
     clients: dict[str, stock.StockHttp] = {}
 
@@ -276,6 +390,13 @@ def fill_scenes(
             else:
                 result.kept += 1
                 result.notes[scene.position] = why
+        for i, scene in enumerate(scenes):
+            progress.report(
+                90 + 9 * i // max(len(scenes), 1), f"More pictures for long scenes ({i + 1} of {len(scenes)})"
+            )
+            if scene.template_id in KEEP_DRAWN or scene.treatment == "OWNER_MEDIA":
+                continue
+            result.shots += fill_shots(db, data_dir, project, scene, providers, client, look, used)
     finally:
         for c in clients.values():
             c.close()
@@ -335,3 +456,114 @@ def _fill_one(
                 except (FetchBlockedError, SceneEditError, MediaError) as exc:
                     why = str(exc)
     return None, why
+
+
+def fill_shots(
+    db: Session,
+    data_dir: Path,
+    project: VideoProject,
+    scene: Scene,
+    providers: list[tuple[stock.Provider, str]],
+    client: Callable[[stock.Provider], stock.StockHttp],
+    look: stock.Look,
+    used: set[tuple[str, str]],
+) -> int:
+    """Add the extra stock pictures and clips a long scene still needs (gap G7). Returns how many."""
+    from tubeforge_media.scene_media import MediaError
+
+    params = dict(scene.template_params or {})
+    shots = list(params.get("shots") or [])
+    terms = beat_terms(scene, project.format)
+    added = 0
+    blocked: set[str] = set()  # providers that cannot help now (rate limit, key)
+    for k in range(len(shots), len(terms)):
+        tries = [t for t in [terms[k], *search_terms(scene)] if t]
+        kinds: tuple[stock.Kind, ...] = ("video", "photo") if k % 2 == 0 else ("photo", "video")
+        found = False
+        for kind in kinds:
+            for provider, key in providers:
+                if found or kind not in provider.kinds or provider.name in blocked:
+                    continue
+                http = client(provider)
+                for term in tries:
+                    try:
+                        page, _cached = stock.search(db, http, provider, key, kind, term, 1, look)
+                        pick = next((x for x in page["items"] if (provider.name, x["id"]) not in used), None)
+                        if pick is None:
+                            continue
+                        item = stock.item(db, http, provider, key, kind, pick["id"])
+                        if not item.download_url:
+                            continue
+                        with db.begin_nested():
+                            asset, _thumb = store_item(
+                                db, data_dir, project, scene, provider, http, item,
+                                chosen_by=SHOTS_CHOSEN_BY,
+                                created_by=("SYSTEM", "tubeforge_agents.stock_media"), key=key,
+                            )  # fmt: skip
+                        used.add((provider.name, item.id))
+                        shots.append(
+                            {"asset_id": str(asset.id), "kind": kind, "provider": provider.name,
+                             "id": item.id, "search": term}
+                        )  # fmt: skip
+                        added += 1
+                        found = True
+                        break
+                    except stock.StockError as exc:
+                        if exc.code in ("RATE_LIMITED", "STOCK_KEY"):
+                            blocked.add(provider.name)
+                            break
+                    except (FetchBlockedError, SceneEditError, MediaError):
+                        continue
+        if not found:
+            break  # nothing more to find now; A16 frames the scene's own picture anew instead
+    if added:
+        params["shots"] = shots
+        scene.template_params = params
+    return added
+
+
+def fill_more_shots(
+    db: Session,
+    box: SecretBox,
+    data_dir: Path,
+    project: VideoProject,
+    scenes: list[Scene],
+    *,
+    http_for: Callable[[stock.Provider], stock.StockHttp] | None = None,
+) -> int:
+    """Only the extra pictures for long scenes (the Video Studio's *More pictures*), gap G7."""
+    providers = ready_providers(db, box)
+    if not providers:
+        return 0
+    look = stock.Look(orientation="portrait" if project.format == "SHORT" else "landscape", quality=True)
+    used: set[tuple[str, str]] = {
+        (str(p.get("_stock_provider")), str(p.get("_stock_id")))
+        for s in scenes
+        if (p := s.template_params or {}).get("_stock_id")
+    } | {
+        (str(shot.get("provider")), str(shot.get("id")))
+        for s in scenes
+        for shot in (s.template_params or {}).get("shots") or []
+        if isinstance(shot, dict) and shot.get("id")
+    }
+    clients: dict[str, stock.StockHttp] = {}
+
+    def client(p: stock.Provider) -> stock.StockHttp:
+        if p.name not in clients:
+            clients[p.name] = http_for(p) if http_for else stock.StockHttp(p.hosts)
+        return clients[p.name]
+
+    added = 0
+    try:
+        for i, scene in enumerate(scenes):
+            progress.report(
+                10 + 70 * i // max(len(scenes), 1), f"Pictures for scene {i + 1} of {len(scenes)}"
+            )
+            if scene.template_id in KEEP_DRAWN or scene.treatment == "OWNER_MEDIA":
+                continue
+            added += fill_shots(db, data_dir, project, scene, providers, client, look, used)
+    finally:
+        for c in clients.values():
+            c.close()
+    db.flush()
+    return added

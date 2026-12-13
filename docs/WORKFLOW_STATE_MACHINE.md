@@ -113,6 +113,7 @@ stateDiagram-v2
     RENDERING --> ROUGH_CUT_REVIEW : OWNER goes back to the cut (via ASSEMBLY, preview reused)
     PACKAGING --> QC_AUDIT : thumbnails ≥3 (one chosen), SEO package, captions, made-for-kids and AI-disclosure decisions
     QC_AUDIT --> PACKAGING : OWNER reopens packaging (reopen_packaging) before the audits run
+    PACKAGING --> ASSEMBLY : OWNER goes back to the cut (reopen_cut, ADR-0041)
     QC_AUDIT --> BLOCKED : any audit FAILED (critical finding or score below threshold) and not overridden
     QC_AUDIT --> READY_FOR_APPROVAL : all audits ≥ thresholds
     BLOCKED --> ASSEMBLY : OWNER chooses fix path (or PACKAGING / SCRIPTING)
@@ -146,6 +147,7 @@ Universal: any non-terminal state → `PAUSED` | `CANCELLED` | `FAILED`.
 | RENDERING → PACKAGING | QC: duration matches the timeline (±0.1 s), required streams present, resolution and fps as configured, integrated loudness within ±1 LU of target, no black or frozen segment > 2 s (unless intended), no silence gap > 3 s (unless intended). | ORCH |
 | PACKAGING → QC_AUDIT | ≥ 3 thumbnails pass technical checks and one of them is chosen. SEO: title ≤ 100 chars, chapters validated against the final duration. Captions synced. The owner's explicit `made_for_kids` decision. `containsSyntheticMedia` decision + reason present (Phase 10 step D: the owner presses *Send to the final checks*; ORCH runs the transition with the checklist facts). | ORCH |
 | QC_AUDIT → PACKAGING | Owner reopens the package (`reopen_packaging`) to change it before the audits have run (Phase 10 step D). | OWNER |
+| PACKAGING → ASSEMBLY | Owner goes back to the cut (`reopen_cut`, gap G7) to change pictures or captions; a new proxy is made, then the cut is approved again and the final rendered again. | OWNER |
 | QC_AUDIT → READY_FOR_APPROVAL | All audit reports PASSED (content, copyright, policy, quality, thumbnail). Originality score ≥ threshold. Channel publishing caps would not be exceeded. | AUDITORS |
 | BLOCKED → READY_FOR_APPROVAL | OWNER override with a written reason (≥ 20 chars). **Not available** for copyright-critical failures (missing rights record) — those must be fixed. | OWNER |
 | READY_FOR_APPROVAL → APPROVED | Owner selected: thumbnail, final title, `privacyStatus` (explicit), `selfDeclaredMadeForKids` (explicit), `containsSyntheticMedia` (confirmed), publish time (optional). If Private-only mode is ON, privacy must be `private` and no `publishAt`. Approval record stores a hash of the exact metadata + render + thumbnail. | OWNER [S][F] |

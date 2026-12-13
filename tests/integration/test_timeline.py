@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import uuid
 from collections.abc import Iterator
 from pathlib import Path
@@ -107,7 +108,7 @@ def test_auto_assemble_is_deterministic_and_complete(db: Session, env: Env, tmp_
     (bed,) = tl.music.clips
     assert bed.duck_under == "narration" and bed.duck_db == -10 and bed.gain_db == -18 and bed.fill == "loop"
     assert bed.duration_s == tl.duration_s == pytest.approx(s3.start_s + s3.duration_s)
-    assert tl.captions.burn_in is False and tl.meta.made_by == "A16"
+    assert tl.captions.burn_in is True and tl.meta.made_by == "A16"  # captions drawn (gap G7)
     assert tlm.check(db, tl, db.get_one(Channel, project.channel_id)) == []
     again = assembly.run_assembly(db, project.id)  # same inputs → same cut, no new version
     assert not again.created and again.version.id == first.version.id
@@ -239,3 +240,119 @@ def test_a17_turns_an_instruction_into_checked_edits(
         assembly.run_instruction(db, gw, project.id, 2, "Pan scene 2", user_id=str(env.owner.id))
     db.rollback()
     assert tlm.latest(db, project.id).version == 2  # type: ignore[union-attr]
+
+
+def test_long_scenes_get_a_shot_every_few_seconds(db: Session, env: Env, tmp_path: Path) -> None:
+    """Gap G7 (owner, 2026-12-13): a 6.5-minute video had 16 pictures; long scenes now change
+    picture about every 5 s, from the scene's extra stock pictures, else new framings of its photo."""
+    project, scenes = ready(db, tmp_path)
+    s1, s2, s3 = scenes
+    for s in (s1, s3):  # 24 s of speech each
+        take = db.scalar(select(NarrationSegment).where(NarrationSegment.scene_id == s.id))
+        assert take is not None
+        db.get_one(MediaAsset, take.audio_asset_id).duration_s = 24.0
+    s1.template_id = "ken_burns_photo"  # a photo with no extra pictures: new framings of it
+    photos = [
+        _asset(db, tmp_path, project, "IMAGE", "image/jpeg", f"x{n}", width=1920, height=1080)
+        for n in range(2)
+    ]
+    s2.template_params = {**(s2.template_params or {}), "shots": [{"asset_id": str(photos[0].id)}]}
+    s3.template_id = "kinetic_title"  # a text picture without extras stays one picture
+    db.commit()
+    tl = tlm.parse(assembly.run_assembly(db, project.id).version.timeline)
+    db.commit()
+    c1, c2, c3 = tl.video.clips
+    spans = tlm.shot_spans(c1)
+    assert len(spans) == round(c1.duration_s / 5.0) == 5
+    assert {sp.asset_id for sp in spans} == {s1.visual_asset_id}  # the same photo, framed anew
+    assert all(3.0 - 1e-6 <= sp.to_s - sp.from_s <= 7.5 for sp in spans)
+    moves = [sp.effects[0].motion for sp in spans]
+    assert all(a != b for a, b in itertools.pairwise(moves))  # the camera never repeats a move
+    # the 4-s stock clip scene is short: one change at most, to its extra photo
+    assert [s.asset_id for s in c2.shots] in ([], [photos[0].id])
+    assert len(tlm.shot_spans(c3)) == 1 and c3.effects[0].gentle
+    assert {a for _c, a in tlm.video_files(tl)} >= {s1.visual_asset_id, s3.visual_asset_id}
+    assert tlm.check(db, tl, db.get_one(Channel, project.channel_id)) == []
+
+
+def test_extra_pictures_need_rights_and_urdu_keeps_captions_off_the_picture(
+    db: Session, env: Env, tmp_path: Path
+) -> None:
+    project, scenes = ready(db, tmp_path)
+    s1 = scenes[0]
+    take = db.scalar(select(NarrationSegment).where(NarrationSegment.scene_id == s1.id))
+    assert take is not None
+    db.get_one(MediaAsset, take.audio_asset_id).duration_s = 20.0
+    extra = _asset(db, tmp_path, project, "IMAGE", "image/jpeg", "x", width=1920, height=1080)
+    s1.template_params = {"shots": [{"asset_id": str(extra.id)}]}
+    db.delete(db.get_one(AssetRights, extra.id))
+    db.commit()
+    with pytest.raises(PipelineError, match="rights"):
+        assembly.run_assembly(db, project.id)
+    db.rollback()
+    db.get_one(Channel, project.channel_id).content_language = "ur"
+    s1.template_params = {}
+    db.commit()
+    tl = tlm.parse(assembly.run_assembly(db, project.id).version.timeline)
+    assert tl.captions.burn_in is False  # no font for Urdu on the picture yet: YouTube's caption track only
+    off = tlm.apply_ops(tl, tlm.parse_ops([{"op": "set_captions", "burn_in": True}]))
+    assert off.captions.burn_in is True
+
+
+def test_more_pictures_for_an_existing_cut_and_back_to_the_cut_from_packaging(
+    api: tuple[TestClient, dict[str, str]], db: Session, env: Env, tmp_path: Path
+) -> None:
+    """Gap G7: a cut made before shots existed gets them (the owner's edits kept), with captions on
+    the picture; a video already in packaging can go back to the cut first."""
+    client, h = api
+    project, scenes = ready(db, tmp_path)
+    s1 = scenes[0]
+    s1.template_id = "ken_burns_photo"
+    take = db.scalar(select(NarrationSegment).where(NarrationSegment.scene_id == s1.id))
+    assert take is not None
+    db.get_one(MediaAsset, take.audio_asset_id).duration_s = 20.0
+    db.commit()
+    old = assembly.build(db, project)  # as an older TubeForge made it: one picture, no drawn captions
+    plain = [c.model_copy(update={"shots": []}) for c in old.video.clips]
+    lanes = list(old.tracks)
+    lanes[0] = old.video.model_copy(update={"clips": plain})
+    lanes[4] = old.captions.model_copy(update={"burn_in": False})
+    tlm.save(db, project, old.model_copy(update={"tracks": tuple(lanes)}), by=("AGENT", "A16"))
+    v = assembly.edit(
+        db, project, 1, [{"op": "set_transition", "clip_id": "s3", "type": "fade", "duration_s": 0.5}],
+        by=("USER", str(env.owner.id)),
+    )[0]  # fmt: skip
+    project.state = "PACKAGING"
+    db.commit()
+
+    url = f"/api/v1/projects/{project.id}"
+    idem = {**h, "Idempotency-Key": str(uuid.uuid4())}
+    shown = client.get(url, headers=h).json()
+    assert "reopen-cut" in shown["allowed_commands"]
+    assert (
+        client.post(f"{url}/timeline/shots", json={"base_version": v.version}, headers=idem).status_code
+        == 409
+    )
+    back = client.post(f"{url}/commands/reopen-cut", headers={**h, "Idempotency-Key": str(uuid.uuid4())})
+    assert back.status_code in (200, 202), back.text
+    db.refresh(project)
+    assert project.state in ("ASSEMBLY", "ROUGH_CUT_REVIEW")
+    asked = client.post(
+        f"{url}/timeline/shots",
+        json={"base_version": v.version},
+        headers={**h, "Idempotency-Key": str(uuid.uuid4())},
+    )
+    assert asked.status_code == 202, asked.text
+    (args,) = jobs(env, "content.shots")
+    assert args == {"project_id": str(project.id), "user_id": str(env.owner.id)}
+
+    db.refresh(project)
+    result = assembly.add_shots(db, None, tmp_path, project, by=("USER", str(env.owner.id)))
+    db.commit()
+    tl = tlm.parse(result.version.timeline)
+    assert result.created and result.version.version == v.version + 1 and result.fetched == 0
+    assert len(tlm.shot_spans(tl.video.clips[0])) == 4  # 20 s of speech: about one picture per 5 s
+    assert tl.video.clips[2].transition_in.type == "fade"  # the owner's edit is kept
+    assert tl.captions.burn_in is True
+    view = client.get(f"{url}/timeline", headers=h).json()
+    assert view["scenes"][0]["shots"] == 4 and view["current"]["note"] == "More pictures for long scenes"

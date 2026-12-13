@@ -2502,6 +2502,27 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/timeline/shots": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Post Shots
+         * @description More pictures for long scenes, and captions on the picture (gap G7) — a job: free stock
+         *     pictures for the scenes that still need them, then a new version of the current cut.
+         */
+        post: operations["post_shots_api_v1_projects__project_id__timeline_shots_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/projects/{project_id}/timeline/versions": {
         parameters: {
             query?: never;
@@ -8014,10 +8035,20 @@ export interface components {
             overlay_text: string;
             /** Position */
             position: number;
+            /**
+             * Shots
+             * @description How many pictures or clips the scene shows in turn (gap G7).
+             */
+            shots: number;
             /** Start S */
             start_s: number;
             /** Transition */
             transition: string;
+        };
+        /** TimelineShotsIn */
+        TimelineShotsIn: {
+            /** Base Version */
+            base_version: number;
         };
         /** TimelineVersionOut */
         TimelineVersionOut: {
@@ -20714,7 +20745,7 @@ export interface operations {
             header?: never;
             path: {
                 project_id: string;
-                cmd: "start" | "retry-research" | "retry-script" | "retry-storyboard" | "retry-visuals" | "retry-voice" | "retry-assembly" | "finish-narration" | "reopen-script" | "approve-research" | "request-research-changes" | "approve-script" | "request-script-changes" | "redo-research" | "approve-cut" | "request-cut-changes" | "retry" | "pause" | "resume" | "cancel" | "choose-fix-path";
+                cmd: "start" | "retry-research" | "retry-script" | "retry-storyboard" | "retry-visuals" | "retry-voice" | "retry-assembly" | "finish-narration" | "reopen-script" | "approve-research" | "request-research-changes" | "approve-script" | "request-script-changes" | "redo-research" | "approve-cut" | "request-cut-changes" | "retry" | "pause" | "resume" | "cancel" | "choose-fix-path" | "reopen-cut";
             };
             cookie?: never;
         };
@@ -24440,6 +24471,112 @@ export interface operations {
         requestBody: {
             content: {
                 "application/json": components["schemas"]["TimelineInstructionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["tubeforge__api__v1__projects__QueuedOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR (field errors in errors[]) or a bad header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_EDITABLE / NO_TIMELINE */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description VERSION_CONFLICT: the cut changed meanwhile */
+            412: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description EDIT_INVALID / VALIDATION_ERROR / IDEMPOTENCY_MISMATCH */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_READY (master key or database missing) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    post_shots_api_v1_projects__project_id__timeline_shots_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TimelineShotsIn"];
             };
         };
         responses: {

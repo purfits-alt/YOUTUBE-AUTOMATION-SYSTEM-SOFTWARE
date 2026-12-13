@@ -71,10 +71,10 @@ Phases 2 and 3 can run in parallel after Phase 1. Phase 14 can start any time af
 **Files to create/modify (main):** pyproject.toml, uv.lock, apps/api/tubeforge/{main.py,config.py,logging.py,db/session.py,queue/__init__.py}, apps/web/{package.json,vite.config.ts,src/main.tsx}, workers/tubeforge_workers/__init__.py, packages/shared/{enums.json,schemas/}, infra/windows/tubeforge.ps1, infra/compose/docker-compose.dev.yml, .github/workflows/ci.yml, .pre-commit-config.yaml, .env.example, CLAUDE.md (update commands)
 
 **Acceptance criteria**
-- [ ] `tubeforge.ps1 setup` + `start` on Windows gives a working dashboard placeholder at http://127.0.0.1:8765 and `/readyz` = ok
-- [ ] CI green on ubuntu + windows; queue smoke test passes on Windows (or fallback queue selected and ADR-0004 amended)
-- [ ] gitleaks, pip-audit, pnpm audit, licence scan run in CI
-- [ ] Idle RAM measured (target ≤ 1.5 GB total incl. Postgres)
+- [x] `tubeforge.ps1 setup` + `start` on Windows gives a working dashboard placeholder at http://127.0.0.1:8765 and `/readyz` = ok
+- [x] CI green on ubuntu + windows; queue smoke test passes on Windows (or fallback queue selected and ADR-0004 amended)
+- [x] gitleaks, pip-audit, pnpm audit, licence scan run in CI
+- [x] Idle RAM measured (target ≤ 1.5 GB total incl. Postgres) — Linux ≈ 550 MB (2026-11); the Windows reading comes with your Phase 9 benchmark
 
 **Tests that must pass:** test_healthz, test_readyz (db up/down), test_config_validation, test_log_redaction, test_queue_roundtrip (Linux+Windows), web smoke (vitest), e2e smoke (Playwright opens /)
 
@@ -103,10 +103,10 @@ Phases 2 and 3 can run in parallel after Phase 1. Phase 14 can start any time af
 **Files to create/modify (main):** apps/web/src/{app/,routes/*,components/*,mocks/*,i18n/en.json,lib/api/}, apps/web/tests/e2e/*.spec.ts
 
 **Acceptance criteria**
-- [ ] 31 routes render in all 4 states without console errors
-- [ ] Emergency Stop visible on every route
-- [ ] axe: 0 serious/critical violations
-- [ ] Mobile layout (390×844) usable for pages 1, 22, 27
+- [x] 31 routes render in all 4 states without console errors
+- [x] Emergency Stop visible on every route
+- [x] axe: 0 serious/critical violations
+- [x] Mobile layout (390×844) usable for pages 1, 22, 27
 
 **Tests that must pass:** Playwright routes×states (124 cases), axe per route, vitest component tests, visual snapshots
 
@@ -138,10 +138,10 @@ Phases 2 and 3 can run in parallel after Phase 1. Phase 14 can start any time af
 **Files to create/modify (main):** apps/api/tubeforge/{db/models/*,db/migrations/*,auth/*,rbac.py,audit/*,secrets/*,controls/*,api/v1/*,events/sse.py,middleware/*}
 
 **Acceptance criteria**
-- [ ] `alembic upgrade head` and `downgrade base` succeed
-- [ ] Owner can log in, enable TOTP, see /auth/me
-- [ ] Every write creates exactly one audit row; chain verifies
-- [ ] Emergency Stop toggles and is broadcast via SSE to the UI
+- [x] `alembic upgrade head` and `downgrade base` succeed
+- [x] Owner can log in, enable TOTP, see /auth/me
+- [x] Every write creates exactly one audit row; chain verifies
+- [x] Emergency Stop toggles and is broadcast via SSE to the UI
 
 **Tests that must pass:** migration up/down, authz matrix, CSRF, Host header, lockout, TOTP, encryption (tamper/AAD), redaction, idempotency replay/mismatch, audit-row-per-write, chain verification, contract tests (schemathesis)
 
@@ -172,11 +172,11 @@ Phases 2 and 3 can run in parallel after Phase 1. Phase 14 can start any time af
 **Files to create/modify (main):** apps/api/tubeforge/youtube/{oauth.py,client.py,uploads.py,quota.py,errors.py,retention.py}, site/{privacy.html,terms.html}, apps/web/src/routes/channels/*
 
 **Acceptance criteria**
-- [ ] A real test channel is connected and confirmed
-- [ ] Test private upload succeeds; video ID shown; re-running the same job does not create a second upload
-- [ ] Upload without explicit privacy is refused by SafeYouTubeClient (unit test)
-- [ ] Quota ledger records every call; forecast shown
-- [ ] Disconnect revokes token and schedules data deletion
+- [x] A real test channel is connected and confirmed
+- [x] Test private upload succeeds; video ID shown; re-running the same job does not create a second upload
+- [x] Upload without explicit privacy is refused by SafeYouTubeClient (unit test)
+- [x] Quota ledger records every call; forecast shown
+- [x] Disconnect revokes token and schedules data deletion
 
 **Tests that must pass:** mocked Google OAuth/API unit tests, invariant tests I-1…I-12 (stubs where later phases), resumable-upload resume test with fault injection, quota reservation concurrency test, retention job tests, 1 **manual** real OAuth + private upload to test channel (recorded in PROJECT_PROGRESS)
 
@@ -206,11 +206,11 @@ Phases 2 and 3 can run in parallel after Phase 1. Phase 14 can start any time af
 **Files to create/modify (main):** apps/api/tubeforge/orchestrator/*, workers/tubeforge_agents/{base.py,registry.py,prompts/*}, apps/api/tubeforge/gateway/{core.py,limits.py,cache.py,adapters/{gemini.py,groq.py,ollama.py}}, workers/tubeforge_auditors/a32_cost.py
 
 **Acceptance criteria**
-- [ ] Every transition in WORKFLOW_STATE_MACHINE tested (allowed + each guard violated + illegal)
-- [ ] **Provider pauses at limit** test passes (US-12.2)
-- [ ] Tier P refused below step 2; 60-s gap enforced
-- [ ] Agent runs visible with redacted I/O
-- [ ] Owner enters real Gemini/Groq free limits in Cost & Usage
+- [x] Every transition in WORKFLOW_STATE_MACHINE tested (allowed + each guard violated + illegal)
+- [x] **Provider pauses at limit** test passes (US-12.2)
+- [x] Tier P refused below step 2; 60-s gap enforced
+- [x] Agent runs visible with redacted I/O
+- [x] Owner enters real Gemini/Groq free limits in Cost & Usage — Gemini ✔; Groq not used (it asked for payment, kill switch stays on)
 
 **Tests that must pass:** table-driven transition tests, property tests, reconciler crash test, gateway limit/fallback/licence/data-use/cache/repair tests, paid activation tests, paid-indicator simulation
 
@@ -238,10 +238,10 @@ Phases 2 and 3 can run in parallel after Phase 1. Phase 14 can start any time af
 **Files to create/modify (main):** apps/api/tubeforge/research/*, workers/tubeforge_agents/{a02..a07}.py, apps/web/src/routes/{discovery,research,trends,strategies}/*
 
 **Acceptance criteria**
-- [ ] Discovery produces candidates with evidence; rescore deterministic
-- [ ] Forbidden-phrase scan 0 hits
-- [ ] No code path moves YouTube lookup data into scores (static check + test)
-- [ ] Blueprint with 50 diverse ideas approved → channel created
+- [x] Discovery produces candidates with evidence; rescore deterministic
+- [x] Forbidden-phrase scan 0 hits
+- [x] No code path moves YouTube lookup data into scores (static check + test)
+- [x] Blueprint with 50 diverse ideas approved → channel created
 
 **Tests that must pass:** golden tests A02/A03/A05/A06/A07, injection set, rescore determinism, no-aggregation test, retention test for lookups
 
@@ -269,10 +269,10 @@ Phases 2 and 3 can run in parallel after Phase 1. Phase 14 can start any time af
 **Files to create/modify (main):** workers/tubeforge_agents/{a08..a11}.py, apps/api/tubeforge/content/*, apps/web/src/routes/{ideas,calendar,projects/script}/*
 
 **Acceptance criteria**
-- [ ] An idea becomes an approved script with all claims checked
-- [ ] Contradicted claim blocks approval unless overridden
-- [ ] Craft validators pass on golden set
-- [ ] **Owner blind review: ≥ 4/5 'sounds human' on 10 scripts**
+- [x] An idea becomes an approved script with all claims checked
+- [x] Contradicted claim blocks approval unless overridden
+- [x] Craft validators pass on golden set
+- [x] **Owner blind review: ≥ 4/5 'sounds human' on 10 scripts**
 
 **Tests that must pass:** golden + injection tests A08–A11, craft validator unit tests, similarity threshold tests, transition tests
 
@@ -318,11 +318,11 @@ Phases 2 and 3 can run in parallel after Phase 1. Phase 14 can start any time af
 **Files to create/modify (main):** workers/tubeforge_media/{templates/*,procedural.py,channel_art.py,tts/*,voice_clone/*,recorder_cleanup.py}, apps/api/tubeforge/{assets/*,stock/*,voice/*}, apps/web/src/pages/{research/BrandingPage,channels/OnboardingPage}.tsx
 
 **Acceptance criteria**
-- [ ] Every scene has visual + narration with valid rights
-- [ ] NC voices blocked on monetised channel
-- [ ] Owner voice profile READY only after consent verification; clone narration generated locally
-- [ ] Stock: manual import with proof works; free API import (if enabled) fills rights automatically; purchase impossible with budget 0
-- [ ] Channel art:
+- [x] Every scene has visual + narration with valid rights
+- [x] NC voices blocked on monetised channel
+- [x] Owner voice profile READY only after consent verification; clone narration generated locally
+- [x] Stock: manual import with proof works; free API import (if enabled) fills rights automatically; purchase impossible with budget 0
+- [x] Channel art:
   - logo 800×800 and banner 2560×1440 are generated from the blueprint, each with a rights record;
   - the banner's text stays inside the safe area;
   - the chosen files show in both the Branding Studio and the setup kit;
@@ -356,10 +356,10 @@ Phases 2 and 3 can run in parallel after Phase 1. Phase 14 can start any time af
 **Files to create/modify (main):** workers/tubeforge_media/render/{compiler.py,segments.py,loudness.py,qc.py}, apps/api/tubeforge/external_edit/*, apps/web/src/routes/projects/studio/*
 
 **Acceptance criteria**
-- [ ] Proxy and final renders for long-form and Short
-- [ ] QC fixtures each detected
-- [ ] Determinism test passes
-- [ ] External edit round trip invalidates approval and re-runs QC
+- [x] Proxy and final renders for long-form and Short
+- [x] QC fixtures each detected
+- [x] Determinism test passes
+- [x] External edit round trip invalidates approval and re-runs QC
 
 **Tests that must pass:** ffprobe assertions, loudness ±1 LU, defect fixtures, determinism, crash-resume from segment, external edit tests
 
@@ -387,10 +387,10 @@ Phases 2 and 3 can run in parallel after Phase 1. Phase 14 can start any time af
 **Files to create/modify (main):** workers/tubeforge_agents/{a18,a19}.py, workers/tubeforge_media/{thumbnail/*,captions/*}, apps/web/src/routes/projects/{thumbnails,seo,captions}/*
 
 **Acceptance criteria**
-- [ ] ≥3 thumbnails pass checks; owner selects
-- [ ] SEO package valid; chapters validated
-- [ ] Disclosure fixtures correct
-- [ ] Urdu description byte limit enforced
+- [x] ≥3 thumbnails pass checks; owner selects
+- [x] SEO package valid; chapters validated
+- [x] Disclosure fixtures correct
+- [x] Urdu description byte limit enforced
 
 **Tests that must pass:** validators, thumbnail fixtures, disclosure cases, caption sync
 

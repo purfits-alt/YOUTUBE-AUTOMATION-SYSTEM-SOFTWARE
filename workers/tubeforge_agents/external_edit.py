@@ -296,6 +296,11 @@ def launch(editor: ExternalEditor, folder: Path) -> bool:
     return started
 
 
+@dataclass(frozen=True)
+class _File:
+    asset_id: uuid.UUID
+
+
 def _copy(data_dir: Path, asset: MediaAsset, dest: Path) -> None:
     src = blob_path(data_dir, asset.sha256, asset.mime_type)
     dest.parent.mkdir(parents=True, exist_ok=True)
@@ -335,7 +340,7 @@ def prepare_handoff(
     if version is not None:
         tl = tlm.parse(version.timeline)
         lanes: list[tuple[str, str, list[Any]]] = [
-            ("scenes", "scene", list(tl.video.clips)),
+            ("scenes", "scene", [_File(a) for _clip, a in tlm.video_files(tl)]),  # with extra shots
             ("narration", "narration", list(tl.narration.clips)),
             ("music", "music", list(tl.music.clips)),
         ]

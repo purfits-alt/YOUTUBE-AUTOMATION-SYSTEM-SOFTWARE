@@ -170,3 +170,16 @@ def test_the_classifier_reads_scripts_as_untrusted_data() -> None:
         "VIEWER_VALUE_LOW"
         in spec["oneOf"][0]["properties"]["findings"]["items"]["properties"]["code"]["enum"]
     )
+
+
+def test_stock_share_counts_each_shot_for_the_time_it_is_on_screen() -> None:
+    """Gap G7: a scene's extra shots count for the seconds they are shown, not the whole scene."""
+    from tubeforge_auditors.measures import _shown
+
+    clip = {
+        "asset_id": "own",
+        "duration_s": 20.0,
+        "shots": [{"asset_id": "stock1", "at_s": 5.0}, {"asset_id": "stock2", "at_s": 12.0}, {"at_s": "x"}],
+    }
+    assert _shown(clip) == [("own", 5.0), ("stock1", 7.0), ("stock2", 8.0)]
+    assert _shown({"asset_id": "only", "duration_s": 4}) == [("only", 4.0)]

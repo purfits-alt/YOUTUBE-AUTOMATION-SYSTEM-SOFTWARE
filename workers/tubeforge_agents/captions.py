@@ -14,7 +14,8 @@ runs (:func:`run_captions`) next to the thumbnails and the SEO package. A20 is d
 
 The owner's edits (:func:`save_track`) are checked the same way against the speech measured here, so
 the API never needs FFmpeg. Nothing is sent to YouTube here (captions are uploaded in Phase 12).
-Burning captions into a Short's picture needs a new render and comes later.
+Captions drawn on the picture (gap G7) are timed the same way by the renderer
+(:func:`timeline_segments`); this track is the one YouTube shows under its CC button.
 """
 
 from __future__ import annotations
@@ -94,7 +95,19 @@ def segments_of(
     version = db.get(TimelineVersion, render.timeline_version_id)
     if version is None:
         return []
-    tl = tlm.parse(version.timeline)
+    return timeline_segments(db, data_dir, tlm.parse(version.timeline), tools=tools, runner=runner)
+
+
+def timeline_segments(
+    db: Session,
+    data_dir: Path,
+    tl: tlm.Timeline,
+    *,
+    tools: fft.Ffmpeg | None,
+    runner: fft.Runner | None = None,
+) -> list[cap.Segment]:
+    """Every narration clip of a cut with its scene's text and where the voice speaks (also used by
+    the renderer to draw the captions on the picture, gap G7)."""
     position = {c.scene_id: n for n, c in enumerate(tl.video.clips, start=1) if c.scene_id}
     out: list[cap.Segment] = []
     for clip in tl.narration.clips:

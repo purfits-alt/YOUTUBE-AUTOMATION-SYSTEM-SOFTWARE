@@ -364,6 +364,48 @@
       "title": "Meta",
       "type": "object"
     },
+    "Shot": {
+      "additionalProperties": false,
+      "description": "Another picture or clip of the same scene, shown from ``at_s`` seconds into the scene clip.",
+      "properties": {
+        "asset_id": {
+          "format": "uuid",
+          "title": "Asset Id",
+          "type": "string"
+        },
+        "at_s": {
+          "exclusiveMinimum": 0,
+          "maximum": 600,
+          "title": "At S",
+          "type": "number"
+        },
+        "still": {
+          "default": true,
+          "title": "Still",
+          "type": "boolean"
+        },
+        "in_s": {
+          "default": 0.0,
+          "minimum": 0,
+          "title": "In S",
+          "type": "number"
+        },
+        "effects": {
+          "items": {
+            "$ref": "#/$defs/Effect"
+          },
+          "maxItems": 3,
+          "title": "Effects",
+          "type": "array"
+        }
+      },
+      "required": [
+        "asset_id",
+        "at_s"
+      ],
+      "title": "Shot",
+      "type": "object"
+    },
     "TransitionIn": {
       "additionalProperties": false,
       "properties": {
@@ -463,6 +505,14 @@
         },
         "transition_in": {
           "$ref": "#/$defs/TransitionIn"
+        },
+        "shots": {
+          "items": {
+            "$ref": "#/$defs/Shot"
+          },
+          "maxItems": 60,
+          "title": "Shots",
+          "type": "array"
         }
       },
       "required": [

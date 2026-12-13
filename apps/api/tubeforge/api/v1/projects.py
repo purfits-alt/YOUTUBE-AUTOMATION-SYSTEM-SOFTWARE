@@ -73,6 +73,7 @@ SCRIPT_EDIT_STATES = {"SCRIPTING", "SCRIPT_REVIEW"}
 Command = Literal[
     "start", "retry-research", "retry-script", "retry-storyboard", "retry-visuals", "retry-voice", "retry-assembly", "finish-narration", "reopen-script", "approve-research", "request-research-changes", "approve-script", "request-script-changes", "redo-research",
     "approve-cut", "request-cut-changes", "retry", "pause", "resume", "cancel", "choose-fix-path",
+    "reopen-cut",
 ]  # fmt: skip
 LATER: set[str] = set()
 # Which command the owner can use in which state (the engine still decides).
@@ -88,6 +89,7 @@ COMMANDS_BY_STATE: dict[str, list[str]] = {
     "ASSEMBLY": ["retry-assembly", "pause", "cancel"],
     "ROUGH_CUT_REVIEW": ["approve-cut", "request-cut-changes", "pause", "cancel"],
     "RENDERING": ["choose-fix-path", "pause", "cancel"],
+    "PACKAGING": ["reopen-cut", "cancel"],  # gap G7: back to the cut (a new final follows)
     "PAUSED": ["resume", "cancel"],
     "FAILED": ["retry", "cancel"],
 }
@@ -743,8 +745,8 @@ def project_command(
     idem = Idempotency(db, request, p.user.id, {"cmd": cmd, **body.model_dump(mode="json")})
     if (replayed := idem.replay()) is not None:
         return replayed
-    if cmd == "choose-fix-path":
-        return _fix_path(db, project_id, request, response, p, idem)
+    if cmd in ("choose-fix-path", "reopen-cut"):
+        return _fix_path(db, project_id, request, response, p, idem, reopen=cmd == "reopen-cut")
     project = _project(db, project_id, lock=True)
     if cmd in RETRY:
         # The job found too little, was refused or stopped: run it again. No state change: the
@@ -869,15 +871,23 @@ def project_command(
 
 
 def _fix_path(
-    db: Session, project_id: uuid.UUID, request: Request, response: Response, p: Any, idem: Idempotency
+    db: Session,
+    project_id: uuid.UUID,
+    request: Request,
+    response: Response,
+    p: Any,
+    idem: Idempotency,
+    *,
+    reopen: bool = False,
 ) -> CommandOut:
-    """After a failed final: back to editing the cut (a new preview is made; you approve it again)."""
-    from tubeforge_agents.rendering import NotAllowedError, fix_cut
+    """After a failed final, or from packaging (``reopen``): back to editing the cut (its preview is
+    shown again; you approve the cut again and a new final follows)."""
+    from tubeforge_agents.rendering import NotAllowedError, fix_cut, reopen_cut
 
     project = _project(db, project_id, lock=True)
     before = project.state
     try:
-        proxy = fix_cut(db, project, actor=p.actor)
+        proxy = (reopen_cut if reopen else fix_cut)(db, project, actor=p.actor)
     except NotAllowedError as exc:
         db.rollback()
         raise ProblemError(409, "INVALID_TRANSITION", "Not now", str(exc)) from exc
@@ -886,7 +896,8 @@ def _fix_path(
         raise rejected(exc) from exc
     db.flush()
     db.refresh(project)
-    _audit(request, db, p, "project.choose-fix-path", project, from_state=before, to_state=project.state)
+    name = "project.reopen-cut" if reopen else "project.choose-fix-path"
+    _audit(request, db, p, name, project, from_state=before, to_state=project.state)
     out = CommandOut(project=project_out(db, project), transition_id=None, job_ids=[proxy] if proxy else [])
     response.status_code = 202 if proxy else 200
     idem.store(response.status_code, out.model_dump(mode="json"))

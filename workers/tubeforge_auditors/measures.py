@@ -107,6 +107,22 @@ def _seconds(clip: dict[str, Any]) -> float:
         return 0.0
 
 
+def _shown(clip: dict[str, Any]) -> list[tuple[str, float]]:
+    """(asset id, seconds on screen) for a scene clip and each of its shots (gap G7)."""
+    length = _seconds(clip)
+    marks: list[tuple[str, float]] = [(str(clip.get("asset_id")), 0.0)]
+    for shot in clip.get("shots") or []:
+        try:
+            at = float(shot.get("at_s", 0))
+        except (TypeError, ValueError, AttributeError):
+            continue
+        if 0 < at < length:
+            marks.append((str(shot.get("asset_id")), at))
+    marks.sort(key=lambda m: m[1])
+    ends = [m[1] for m in marks[1:]] + [length]
+    return [(a, max(0.0, end - at)) for (a, at), end in zip(marks, ends, strict=True)]
+
+
 def _voice(narration: list[dict[str, Any]], assets: dict[str, MediaAsset]) -> tuple[str, float, float]:
     by_origin: dict[str, float] = {}
     for clip in narration:
@@ -161,12 +177,13 @@ def measure(db: Session, project: VideoProject) -> Measures:
     version = db.get(TimelineVersion, job.timeline_version_id) if job else None
     timeline = (version.timeline or {}) if version else {}
     picture, narration = _clips(timeline, 0), _clips(timeline, 2)
-    assets = _assets(db, picture + narration)
+    shown = [part for c in picture for part in _shown(c)]
+    assets = _assets(db, [{"asset_id": a} for a, _s in shown] + narration)
     runtime = sum(_seconds(c) for c in picture)
     stock = sum(
-        _seconds(c)
-        for c in picture
-        if (a := assets.get(str(c.get("asset_id")))) is not None and a.origin in STOCK_ORIGINS
+        seconds
+        for asset_id, seconds in shown
+        if (a := assets.get(str(asset_id))) is not None and a.origin in STOCK_ORIGINS
     )
     voice, factor, spoken = _voice(narration, assets)
     reuse, scenes = _template_reuse(db, project.id)

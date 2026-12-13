@@ -131,7 +131,7 @@ def cut_files(db: Session, render: RenderJob) -> CutFiles:
         return CutFiles([], [])
     tl = tlm.parse(version.timeline)
     lanes: list[tuple[str, uuid.UUID]] = [
-        *(("video", c.asset_id) for c in tl.video.clips),
+        *(("video", a) for _clip, a in tlm.video_files(tl)),  # with each scene's extra shots
         *(("narration", c.asset_id) for c in tl.narration.clips),
         *(("music", c.asset_id) for c in tl.music.clips),
     ]
