@@ -378,3 +378,141 @@ def test_filter_graph_file_option_per_ffmpeg_version(tmp_path: Path) -> None:
     ):
         t = tools.Ffmpeg("ffmpeg", "ffprobe", major)
         assert tools.script_args(t, graph) == [option, str(graph)]
+
+
+# ------------------------------------------------------------- gap G7: shots and drawn captions
+def _frame(t: tools.Ffmpeg, video: Path, at: float, out: Path) -> Image.Image:
+    subprocess.run(  # noqa: S603
+        [
+            t.ffmpeg,
+            "-y",
+            "-loglevel",
+            "error",
+            "-ss",
+            f"{at:.3f}",
+            "-i",
+            str(video),
+            "-frames:v",
+            "1",
+            str(out),
+        ],
+        check=True,
+    )
+    return Image.open(out).convert("RGB")
+
+
+def _with_shots(
+    media: dict[str, Path], fmt: str = "LONG"
+) -> tuple[tlm.Timeline, dict[uuid.UUID, compiler.Source]]:
+    """Scene 1 (red, ~2.3 s) gets a green picture from 0.9 s and the test clip from 1.6 s."""
+    tl, sources = cut(media, fmt)
+    green = uuid.uuid5(uuid.NAMESPACE_URL, "p1")
+    clip_id = uuid.uuid5(uuid.NAMESPACE_URL, "clip")
+    sources = {**sources, green: compiler.Source(media["p1"])}
+    first = tl.video.clips[0].model_copy(
+        update={
+            "effects": [],
+            "shots": [
+                tlm.Shot(asset_id=green, at_s=0.9),
+                tlm.Shot(asset_id=clip_id, at_s=1.6, still=False),
+            ],
+        }
+    )
+    return tl.model_copy(
+        update={
+            "tracks": (tl.video.model_copy(update={"clips": [first, *tl.video.clips[1:]]}), *tl.tracks[1:])
+        }
+    ), sources
+
+
+def test_a_long_scene_shows_each_of_its_shots_in_turn(media: dict[str, Path], tmp_path: Path) -> None:
+    tl, sources = _with_shots(media)
+    t = tools.require()
+    out = compiler.render(
+        tl, sources, BRAND, small("PROXY"), t, tmp_path / "w", tmp_path / "o.mp4", run=tools.run
+    )
+    assert tools.probe_duration(t, out.path) == pytest.approx(tl.duration_s, abs=0.1)
+    red = _frame(t, out.path, 0.3, tmp_path / "a.png").getpixel((160, 90))
+    green = _frame(t, out.path, 1.35, tmp_path / "b.png").getpixel((160, 90))
+    assert isinstance(red, tuple) and isinstance(green, tuple)
+    assert red[0] > 150 and red[1] < 100  # the scene's own picture
+    assert green[1] > 120 and green[0] < 100  # then the second shot
+    # a changed shot renders that scene again (and the next one, which dissolves out of it); scene 3 is kept
+    moved = tl.video.clips[0].model_copy(
+        update={"shots": [tlm.Shot(asset_id=tl.video.clips[0].shots[0].asset_id, at_s=1.0)]}
+    )
+    again = Counting()
+    changed = tl.model_copy(
+        update={
+            "tracks": (tl.video.model_copy(update={"clips": [moved, *tl.video.clips[1:]]}), *tl.tracks[1:])
+        }
+    )
+    compiler.render(
+        changed, sources, BRAND, small("PROXY"), t, tmp_path / "w", tmp_path / "o2.mp4", run=again
+    )
+    assert again.segments == ["seg_00000.mp4", "seg_00001.mp4"]
+
+
+def test_shots_work_in_shorts_and_every_file_is_listed(media: dict[str, Path], tmp_path: Path) -> None:
+    tl, sources = _with_shots(media, "SHORT")
+    t = tools.require()
+    out = compiler.render(
+        tl, sources, BRAND, small("PROXY", "SHORT"), t, tmp_path / "w", tmp_path / "o.mp4", run=tools.run
+    )
+    assert tools.probe_duration(t, out.path) == pytest.approx(tl.duration_s, abs=0.1)
+    assert compiler.asset_ids(tl) == set(sources)  # the shots' files are read (and rights-checked)
+    with pytest.raises(tools.RenderError, match="not available"):
+        missing = {k: v for k, v in sources.items() if k != uuid.uuid5(uuid.NAMESPACE_URL, "p1")}
+        compiler.render(
+            tl, missing, BRAND, small("PROXY", "SHORT"), t, tmp_path / "x", tmp_path / "x.mp4", run=tools.run
+        )
+
+
+def test_captions_are_drawn_low_on_the_picture(media: dict[str, Path], tmp_path: Path) -> None:
+    tl, sources = cut(media)
+    t = tools.require()
+    plain = compiler.render(
+        tl, sources, BRAND, small("PROXY"), t, tmp_path / "a", tmp_path / "a.mp4", run=tools.run
+    )
+    words = [compiler.Caption(0.2, 1.6, "Late meals\nkeep you awake")]
+    drawn = compiler.render(
+        tl,
+        sources,
+        BRAND,
+        small("PROXY"),
+        t,
+        tmp_path / "b",
+        tmp_path / "b.mp4",
+        run=tools.run,
+        captions=words,
+    )
+    a = _frame(t, plain.path, 1.0, tmp_path / "a.png")
+    b = _frame(t, drawn.path, 1.0, tmp_path / "b.png")
+    bottom = (40, 120, 280, 170)
+    top = (40, 5, 280, 60)
+    diff_bottom = sum(
+        abs(x - y) for x, y in zip(a.crop(bottom).tobytes(), b.crop(bottom).tobytes(), strict=True)
+    )
+    diff_top = sum(abs(x - y) for x, y in zip(a.crop(top).tobytes(), b.crop(top).tobytes(), strict=True))
+    assert diff_bottom > 5 * diff_top + 1000  # the caption is at the bottom; the top is untouched
+    # after the caption ends the picture is the same again
+    c, d = _frame(t, plain.path, 2.1, tmp_path / "c.png"), _frame(t, drawn.path, 2.1, tmp_path / "d.png")
+    assert (
+        sum(abs(x - y) for x, y in zip(c.crop(bottom).tobytes(), d.crop(bottom).tobytes(), strict=True))
+        < diff_bottom / 20
+    )
+
+
+def test_caption_and_on_screen_text_drawings(tmp_path: Path) -> None:
+    cap = compiler.draw_caption("Late meals\nkeep you awake", (640, 360), tmp_path / "c.png")
+    with Image.open(cap) as im:
+        alpha = im.getchannel("A")
+        assert alpha.crop((0, 0, 640, 200)).getbbox() is None  # nothing in the upper part
+        assert alpha.crop((0, 200, 640, 360)).getbbox() is not None
+    top = tlm.GraphicClip(
+        id="t", template_id="lower_third", params={"text": "Dawn", "at": "top"}, duration_s=2
+    )
+    with Image.open(compiler.draw_overlay(top, BRAND, (640, 360), tmp_path / "t.png")) as im:
+        alpha = im.getchannel("A")
+        assert alpha.crop((0, 0, 640, 120)).getbbox() is not None
+        assert alpha.crop((0, 240, 640, 360)).getbbox() is None

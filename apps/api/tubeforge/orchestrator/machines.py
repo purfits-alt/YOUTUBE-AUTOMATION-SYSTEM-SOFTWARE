@@ -239,6 +239,9 @@ PROJECT = Machine(
         # Phase 9 step D: after a failed quality check the owner can go back and edit the cut.
         E("RENDERING", "ASSEMBLY", "fix_cut", [OWNER]),
         E("PACKAGING", "QC_AUDIT", "package_ready", [ORCH], ["package_complete"]),
+        # Gap G7 (2026-12-13): the owner can go back from packaging and change the cut (a new final
+        # and new packaging follow; an open approval request is closed).
+        E("PACKAGING", "ASSEMBLY", "reopen_cut", [OWNER]),
         # Phase 10 step D: back to packaging while the final checks (Phase 11) have not run yet.
         E("QC_AUDIT", "PACKAGING", "reopen_packaging", [OWNER]),
         E("QC_AUDIT", "BLOCKED", "audit_failed", [AUDITOR, ORCH], ["critical_audit_failure"]),

@@ -1859,3 +1859,21 @@ Free-tier check: introduces no paid dependency ✔.
 | Free-tier APIs | None called yet (research used public web pages only) |
 | Idle RAM (Phase 1, Linux) | ≈ 550 MB total (API + 2 workers + PostgreSQL) |
 | YouTube API quota | 0 units |
+
+## Review of Phases 1–11 and gap G7 — 2026-12-13
+
+**Owner request:** check all 11 phases before Phase 12; long scenes show one picture (a 6.5-minute video had 16 pictures), captions are not on the video, the cuts should flow like one natural shot.
+
+**Review:** each acceptance item of Phases 1–10 in IMPLEMENTATION_ROADMAP maps to a passing test or a finished owner step (ticked there; the Windows idle-RAM reading comes with the Phase 9 benchmark; Groq stays off because it asked for payment). Phase 11 is built and waits for "approved". Found on the way: a finished video in PACKAGING had no way back to the cut — added `reopen_cut`.
+
+**Plan / built (ADR-0041):**
+1. Timeline v1 `VideoClip.shots` (a picture or clip shown from `at_s`), trims, file lists and rights checks cover shots.
+2. Renderer: shots joined by a 0.35 s dissolve; captions drawn bottom-centre (Shorts higher); lower thirds to the top while captions are on; compiler version 3.
+3. A16: a picture about every 5 s (Shorts 2.2 s), changes at sentence starts, moves never repeat between neighbours; captions on by default except right-to-left languages.
+4. Stock: extra pictures searched with that part of the narration, one use per video, each with its rights record; new framings of the scene's photo when no stock source is on.
+5. A21 and the stock-share measure count every shot.
+6. Job `content.shots` + `POST /projects/{id}/timeline/shots`; project command `reopen-cut`; Video Studio: pictures per scene, *More pictures for long scenes*, *Show captions on the video*, *Back to the cut* in packaging.
+
+**Tests:** `test_render_compiler` (shots shown in turn, Shorts, captions low on the picture), `test_timeline_model` (shot times, trims), `test_timeline` (long scenes get shots, rights needed, Urdu captions off the picture, existing cut + back from packaging), `test_stock_first` (extra stock pictures per sentence), `test_audit_report` (stock share per shot), web `content.test.tsx`.
+
+Free-tier check: introduces no paid dependency ✔.

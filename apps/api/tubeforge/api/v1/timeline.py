@@ -43,7 +43,7 @@ WRITE: dict[int | str, dict[str, Any]] = {
     412: problem_doc("VERSION_CONFLICT: the cut changed meanwhile"),
     422: problem_doc("EDIT_INVALID / VALIDATION_ERROR / IDEMPOTENCY_MISMATCH"),
 }
-JOBS = ("content.assemble", "content.edit")
+JOBS = ("content.assemble", "content.edit", "content.shots")
 
 
 class TimelineProblemOut(BaseModel):
@@ -58,6 +58,7 @@ class TimelineSceneOut(BaseModel):
     start_s: float
     duration_s: float
     kind: str = Field(description="picture (a still with a slow move) or video (a moving clip).")
+    shots: int = Field(description="How many pictures or clips the scene shows in turn (gap G7).")
     transition: str
     motion: str
     narration_s: float
@@ -92,6 +93,10 @@ class TimelineEditsIn(BaseModel):
     base_version: Annotated[int, Field(ge=1)]
     ops: list[dict[str, Any]] = Field(min_length=1, max_length=50, description="Edit operations (see A17).")
     note: str = Field(default="", max_length=300)
+
+
+class TimelineShotsIn(BaseModel):
+    base_version: Annotated[int, Field(ge=1)]
 
 
 class TimelineInstructionIn(BaseModel):
@@ -225,6 +230,27 @@ def post_instruction(
               "instruction": body.instruction.strip(), "user_id": str(p.user.id)},
     )  # fmt: skip
     _audit(request, db, p, "timeline.instruction", project, version=body.base_version)
+    out = QueuedOut(job_id=job)
+    idem.store(202, out.model_dump(mode="json"))
+    db.commit()
+    return out
+
+
+@router.post(
+    "/projects/{project_id}/timeline/shots", response_model=QueuedOut, status_code=202, responses=WRITE
+)
+def post_shots(project_id: uuid.UUID, body: TimelineShotsIn, request: Request, db: Db, p: Edit) -> Any:
+    """More pictures for long scenes, and captions on the picture (gap G7) — a job: free stock
+    pictures for the scenes that still need them, then a new version of the current cut."""
+    idem = Idempotency(db, request, p.user.id, {"project": str(project_id), **body.model_dump(mode="json")})
+    if (replayed := idem.replay()) is not None:
+        return replayed
+    project = _ready(db, project_id, body.base_version)
+    _back_to_assembly(db, project, request, p)
+    job = defer_in_transaction(
+        db, "content.shots", queue="heavy", args={"project_id": str(project.id), "user_id": str(p.user.id)}
+    )
+    _audit(request, db, p, "timeline.shots", project, version=body.base_version)
     out = QueuedOut(job_id=job)
     idem.store(202, out.model_dump(mode="json"))
     db.commit()

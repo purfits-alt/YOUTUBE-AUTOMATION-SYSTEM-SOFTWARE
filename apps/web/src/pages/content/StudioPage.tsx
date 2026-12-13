@@ -18,8 +18,20 @@ const TRANSITIONS = ["cut", "fade", "dissolve", "wipeleft", "slideleft"] as cons
 const MOTIONS = ["none", "zoom_in", "zoom_out", "pan_left", "pan_right"] as const;
 type Transition = (typeof TRANSITIONS)[number];
 type Motion = (typeof MOTIONS)[number];
-type ProjectCommand = "approve-cut" | "request-cut-changes" | "retry" | "choose-fix-path";
-const SHOWN: ProjectCommand[] = ["approve-cut", "request-cut-changes", "retry", "choose-fix-path"];
+type ProjectCommand = "approve-cut" | "request-cut-changes" | "retry" | "choose-fix-path" | "reopen-cut";
+const SHOWN: ProjectCommand[] = [
+  "approve-cut",
+  "request-cut-changes",
+  "retry",
+  "choose-fix-path",
+  "reopen-cut",
+];
+
+/** Captions drawn on the picture? (lane 4 of the Timeline JSON, gap G7) */
+function burnedIn(timeline: TimelineOut["timeline"]): boolean {
+  const tracks = (timeline?.tracks ?? []) as { burn_in?: boolean }[];
+  return Boolean(tracks[4]?.burn_in);
+}
 
 function secs(s: number): string {
   return `${s.toFixed(1)} s`;
@@ -82,6 +94,9 @@ function SceneRow({
       actions={
         <span className="flex gap-2 text-xs text-muted">
           <Badge tone="neutral">{t(`studioPage.kind.${scene.kind}`)}</Badge>
+          {scene.shots > 1 && (
+            <span data-testid={`${id}-shots`}>{t("studioPage.shots", { n: String(scene.shots) })}</span>
+          )}
           {secs(scene.duration_s)}
         </span>
       }
@@ -250,6 +265,42 @@ export function StudioPage() {
       toast(problemText(e), "danger");
     }
   };
+  const shots = async () => {
+    if (!timeline.data?.current) return;
+    try {
+      await call(() =>
+        api.POST("/api/v1/projects/{project_id}/timeline/shots", {
+          params: { path: { project_id: id } },
+          headers: { "Idempotency-Key": idempotencyKey() },
+          body: { base_version: timeline.data.current?.version ?? 1 },
+        }),
+      );
+      toast(t("studioPage.shotsQueued"));
+      refresh();
+    } catch (e) {
+      toast(problemText(e), "danger");
+    }
+  };
+  const captions = async (burnIn: boolean) => {
+    if (!timeline.data?.current) return;
+    try {
+      await call(() =>
+        api.POST("/api/v1/projects/{project_id}/timeline/edits", {
+          params: { path: { project_id: id } },
+          headers: { "Idempotency-Key": idempotencyKey() },
+          body: {
+            base_version: timeline.data.current?.version ?? 1,
+            ops: [{ op: "set_captions", burn_in: burnIn }],
+            note: t(burnIn ? "studioPage.captionsOnNote" : "studioPage.captionsOffNote"),
+          },
+        }),
+      );
+      toast(t("studioPage.saved"));
+      refresh();
+    } catch (e) {
+      toast(problemText(e), "danger");
+    }
+  };
   const data = timeline.data;
   const projectChannel = useRememberProject(id, Boolean(data));
   const allowed = (project.data?.allowed_commands ?? []) as string[];
@@ -374,6 +425,22 @@ export function StudioPage() {
           ) : (
             <>
               {data.editable && <Instruction data={data} onChanged={refresh} />}
+              {data.editable && data.current && (
+                <Card title={t("studioPage.lookTitle")}>
+                  <p className="text-sm text-muted">{t("studioPage.lookIntro")}</p>
+                  <div className="mt-3 flex flex-wrap items-center gap-4 text-sm">
+                    <Button onClick={() => void shots()}>{t("studioPage.moreShots")}</Button>
+                    <label className="flex items-center gap-2">
+                      <input
+                        type="checkbox"
+                        checked={burnedIn(data.timeline)}
+                        onChange={(e) => void captions(e.target.checked)}
+                      />
+                      {t("studioPage.captionsOn")}
+                    </label>
+                  </div>
+                </Card>
+              )}
               <ol className="space-y-3" data-testid="state-success">
                 {data.scenes.map((s) => (
                   <li key={s.clip_id} data-testid={`studio-scene-${String(s.position)}`}>

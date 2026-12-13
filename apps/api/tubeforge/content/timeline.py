@@ -2,7 +2,14 @@
 
 One timeline describes a whole cut: a video lane with one clip per scene, the narration lane, an
 optional overlay lane (text drawn by TubeForge), the music bed (ducked under the narration) and the
-captions placeholder (A20, Phase 10). The renderer (step B) turns it into FFmpeg work.
+captions lane (A20, Phase 10; ``burn_in`` draws them on the picture). The renderer (step B) turns it
+into FFmpeg work.
+
+- **Shots (gap G7, owner request 2026-12-13).** A scene clip may hold more pictures or clips
+  (``shots``) that take over at ``at_s`` seconds into the scene, so a long scene never shows one
+  picture for half a minute. The edits still work per scene; :func:`shot_spans` says what shows
+  when, and :func:`video_files` lists every file of the video lane, shots included (rights, credits,
+  the copyright check and the renderer all read it).
 
 - **Layout is computed, never typed.** Scene clips sit back to back; a transition overlaps the end
   of the previous clip. Each scene's narration starts after its transition plus a short lead, and the
@@ -82,6 +89,16 @@ class Effect(_Strict):
     model_config = ConfigDict(extra="forbid", populate_by_name=True)
 
 
+class Shot(_Strict):
+    """Another picture or clip of the same scene, shown from ``at_s`` seconds into the scene clip."""
+
+    asset_id: uuid.UUID
+    at_s: Annotated[float, Field(gt=0, le=600)]
+    still: bool = True
+    in_s: Annotated[float, Field(ge=0)] = 0.0
+    effects: list[Effect] = Field(default_factory=list, max_length=3)
+
+
 class VideoClip(_Strict):
     id: Annotated[str, Field(min_length=1, max_length=40)]
     scene_id: str | None = None
@@ -94,6 +111,14 @@ class VideoClip(_Strict):
     fill: Literal["loop", "none"] = "none"  # a clip shorter than its scene loops
     effects: list[Effect] = Field(default_factory=list, max_length=3)
     transition_in: TransitionIn = Field(default_factory=TransitionIn)
+    shots: list[Shot] = Field(default_factory=list, max_length=60)
+
+    @field_validator("shots")
+    @classmethod
+    def _shots_in_order(cls, v: list[Shot]) -> list[Shot]:
+        if any(b.at_s <= a.at_s for a, b in itertools.pairwise(v)):
+            raise ValueError("shots must start one after another")
+        return v
 
 
 class GraphicClip(_Strict):
@@ -224,6 +249,40 @@ def ken_burns(motion: Motion, *, gentle: bool = False) -> list[Effect]:
     if gentle:  # text pictures: a slow drift in, never a pan that could crop text
         start, end = {"x": 0.5, "y": 0.5, "zoom": 1.0}, {"x": 0.5, "y": 0.5, "zoom": 1.0 + GENTLE}
     return [Effect(motion=motion, gentle=gentle, **{"from": dict(start)}, to=dict(end))]
+
+
+@dataclass(frozen=True)
+class ShotSpan:
+    """What a scene clip shows from ``from_s`` to ``to_s`` (seconds into the clip)."""
+
+    asset_id: uuid.UUID
+    still: bool
+    in_s: float
+    effects: tuple[Effect, ...]
+    from_s: float
+    to_s: float
+
+
+MIN_SHOT_S = 0.5  # a shot that would last less than this (after a trim) is not shown
+
+
+def shot_spans(clip: VideoClip) -> list[ShotSpan]:
+    """The clip's own picture or clip, then each shot, cut to the clip's length."""
+    spans: list[ShotSpan] = []
+    marks = [(clip.asset_id, clip.still, clip.in_s, tuple(clip.effects), 0.0)] + [
+        (s.asset_id, s.still, s.in_s, tuple(s.effects), s.at_s)
+        for s in clip.shots
+        if s.at_s <= clip.duration_s - MIN_SHOT_S
+    ]
+    for n, (asset, still, in_s, effects, start) in enumerate(marks):
+        end = marks[n + 1][4] if n + 1 < len(marks) else clip.duration_s
+        spans.append(ShotSpan(asset, still, in_s, effects, _r(start), _r(end)))
+    return spans
+
+
+def video_files(tl: Timeline) -> list[tuple[str, uuid.UUID]]:
+    """Every file of the video lane as (clip id, asset id): each scene clip and its shots."""
+    return [(c.id, a) for c in tl.video.clips for a in [c.asset_id, *(s.asset_id for s in c.shots)]]
 
 
 # ------------------------------------------------------------------------------------------ layout
@@ -369,8 +428,9 @@ KIND_FOR = {"video": {"IMAGE", "VIDEO_CLIP"}, "narration": {"AUDIO_NARRATION"}, 
 def check_assets(db: Session, tl: Timeline, channel: Channel) -> list[Problem]:
     """Every asset exists, has rights allowed for this channel, and the ranges fit inside it."""
     problems: list[Problem] = []
-    clips: list[tuple[str, VideoClip | AudioClip]] = [
+    clips: list[tuple[str, VideoClip | AudioClip | Shot]] = [
         *(("video", c) for c in tl.video.clips),
+        *(("video", s) for c in tl.video.clips for s in c.shots),
         *(("narration", c) for c in tl.narration.clips),
         *(("music", c) for c in tl.music.clips),
     ]
@@ -381,8 +441,28 @@ def check_assets(db: Session, tl: Timeline, channel: Channel) -> list[Problem]:
         if ids
         else {}
     )
-    for lane, c in clips:
-        a = assets.get(c.asset_id)
+    owner = {id(s): c.id for c in tl.video.clips for s in c.shots}
+    for lane, item in clips:
+        a = assets.get(item.asset_id)
+        if isinstance(item, Shot):  # a problem with a shot is reported on its scene clip
+            if a is None or a.deleted_at is not None or a.quarantined:
+                problems.append(Problem("ASSET_MISSING", "A picture in a scene is missing.", owner[id(item)]))
+                continue
+            r = rights.get(a.id)
+            if a.kind not in KIND_FOR[lane]:
+                problems.append(Problem("WRONG_KIND", f"A {a.kind} file cannot be a shot.", owner[id(item)]))
+            if r is None:
+                problems.append(Problem("RIGHTS_MISSING", "A file has no rights record.", owner[id(item)]))
+            elif channel.is_monetised and (r.editorial_only or not r.commercial_use_allowed):
+                problems.append(
+                    Problem(
+                        "RIGHTS_NOT_COMMERCIAL",
+                        "A file is not cleared for a monetised channel.",
+                        owner[id(item)],
+                    )
+                )
+            continue
+        c = item
         if a is None or a.deleted_at is not None or a.quarantined:
             problems.append(Problem("ASSET_MISSING", "A file in the timeline is missing.", c.id))
             continue
@@ -462,6 +542,13 @@ class SetMusic(_Strict):
     duck_db: Annotated[float, Field(ge=-30, le=0)] | None = None
 
 
+class SetCaptions(_Strict):
+    """Draw the captions on the picture, or leave them to YouTube's caption button only."""
+
+    op: Literal["set_captions"]
+    burn_in: bool
+
+
 class SetOverlayText(_Strict):
     op: Literal["set_overlay_text"]
     clip_id: str  # the scene clip
@@ -470,7 +557,7 @@ class SetOverlayText(_Strict):
 
 Op = Annotated[
     SetDuration | TrimTail | SetSourceIn | RemoveScene | MoveScene | SetTransition | SetMotion | SetGain
-    | SetMusic | SetOverlayText,
+    | SetMusic | SetOverlayText | SetCaptions,
     Field(discriminator="op"),
 ]  # fmt: skip
 
@@ -507,6 +594,10 @@ def _swap(tl: Timeline, lane: int, clips: list[Any]) -> Timeline:
 
 def _apply(tl: Timeline, op: Op) -> Timeline:
     narr = {c.scene_id: c for c in tl.narration.clips}
+    if isinstance(op, SetCaptions):
+        tracks = list(tl.tracks)
+        tracks[4] = tl.captions.model_copy(update={"burn_in": op.burn_in})
+        return tl.model_copy(update={"tracks": tuple(tracks)})
     if isinstance(op, SetMusic):
         if not tl.music.clips:
             raise EditError("This video has no music to change.")
@@ -604,6 +695,7 @@ def summary(tl: Timeline, scene_text: dict[str, str] | None = None) -> list[dict
         out.append({
             "clip_id": c.id, "position": pos, "start_s": c.start_s, "duration_s": c.duration_s,
             "kind": "picture" if c.still else "video", "transition": c.transition_in.type,
+            "shots": len(shot_spans(c)),
             "motion": c.effects[0].motion if c.effects else "none",
             "narration_s": n.duration_s if n else 0.0, "narration_clip_id": n.id if n else None,
             "overlay_text": text.get(c.scene_id, ""),

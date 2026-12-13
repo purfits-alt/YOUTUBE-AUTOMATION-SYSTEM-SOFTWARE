@@ -6,6 +6,7 @@ from __future__ import annotations
 import json
 import uuid
 from collections.abc import Iterator
+from decimal import Decimal
 from pathlib import Path
 from typing import Any
 
@@ -14,7 +15,7 @@ import pytest
 from fastapi.testclient import TestClient
 from sqlalchemy import create_engine
 from sqlalchemy.orm import Session
-from tubeforge_agents.stock_media import fill_scenes, search_terms
+from tubeforge_agents.stock_media import beat_terms, extra_needed, fill_scenes, keywords, search_terms
 
 from tests.integration.conftest import Env
 from tests.integration.test_agents_providers_api import path
@@ -165,6 +166,43 @@ def test_stock_first_gives_videos_then_photos_and_keeps_charts_drawn(
     assert fill_scenes(db, box, data_dir, project, all_scenes).videos == 0 and len(pexels.requests) == asked
 
 
+def test_long_scenes_get_extra_stock_pictures_for_their_sentences(
+    owner_client: tuple[TestClient, dict[str, str]], pexels: FakePexels, db: Session
+) -> None:
+    """Gap G7: about one extra picture per 5 s of a scene, searched with the words it plays under."""
+    client, _h = owner_client
+    box = client.app.state.secret_box  # type: ignore[attr-defined]
+    data_dir: Path = client.app.state.settings.resolved_data_dir  # type: ignore[attr-defined]
+    project, scenes = project_with_storyboard(db)
+    long = scenes[0]
+    long.duration_s = Decimal("24.0")
+    long.narration = (
+        "Late dinners keep your stomach busy at night. Digestion raises your core temperature. "
+        "A warm body falls asleep more slowly. Deep sleep gets shorter and lighter. "
+        "Muscles repair less during the night. Morning energy drops as a result."
+    )
+    db.commit()
+    _connect(db, box)
+    result = fill_scenes(db, box, data_dir, project, [long])  # the fake site has 3 clips and 3 photos
+    db.commit()
+    first = db.get_one(Scene, long.id)
+    shots = first.template_params["shots"]
+    assert extra_needed(first, "LONG") == 4 and result.shots >= 4 and len(shots) == 4
+    assert [s["kind"] for s in shots[:2]] == ["video", "photo"]  # clips and photos take turns
+    picked = [(s["provider"], s["id"]) for s in shots]
+    assert len(set(picked)) == 4 and ("pexels", first.template_params["_stock_id"]) not in picked  # once each
+    for s in shots:
+        asset = db.get_one(MediaAsset, uuid.UUID(s["asset_id"]))
+        rights = db.get_one(AssetRights, asset.id)
+        assert asset.origin == "STOCK_FREE_API" and rights.attribution_text and rights.commercial_use_allowed
+        assert rights.lineage["scene_id"] == str(first.id)
+    queries = [r.url.params.get("query") for r in pexels.requests if r.url.path.endswith("/search")]
+    assert any(q.startswith("Digestion raises") or q.startswith("warm body") for q in queries)
+    # run again: nothing more is fetched for a scene that already has its pictures
+    asked = len(pexels.requests)
+    assert fill_scenes(db, box, data_dir, project, [long]).shots == 0 and len(pexels.requests) == asked
+
+
 def test_search_words_come_from_the_plan_or_the_visual_idea() -> None:
     scene = Scene(template_params={"_stock_search_terms": ["misty forest"]}, visual_instruction="x")
     assert search_terms(scene) == ["misty forest"]
@@ -172,6 +210,10 @@ def test_search_words_come_from_the_plan_or_the_visual_idea() -> None:
         template_params={}, visual_instruction="Show a close up of the chef plating dessert at night"
     )
     assert search_terms(scene) == ["chef plating dessert night"]
+    assert keywords("Because the body has to digest a heavy dinner late at night.") == "body digest heavy"
+    short = Scene(narration="One. Two.", duration_s=Decimal("3.0"))
+    assert extra_needed(short, "LONG") == 0 and beat_terms(short, "LONG") == []
+    assert extra_needed(short, "SHORT") == 1  # a Short changes picture about every 2 s
 
 
 def test_connect_saves_the_key_switches_on_and_tests_it(

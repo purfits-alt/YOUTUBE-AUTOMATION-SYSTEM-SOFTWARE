@@ -970,6 +970,35 @@ describe("Video Studio (real API, Phase 9 step D)", () => {
     expect(content.project.state).toBe("PACKAGING");
   });
 
+  it("shows pictures per scene, asks for more pictures and turns captions off (gap G7)", async () => {
+    content.project = {
+      ...content.project,
+      state: "ROUGH_CUT_REVIEW",
+      allowed_commands: ["approve-cut", "request-cut-changes", "pause", "cancel"],
+    };
+    renderAt("/projects/p-101/studio");
+    expect(await screen.findByTestId("scene-3-shots")).toHaveTextContent("2 pictures");
+    fireEvent.click(screen.getByRole("button", { name: "More pictures for long scenes" }));
+    expect(await screen.findByText(/Finding more pictures/)).toBeInTheDocument();
+    expect(content.timelineEdits[0]).toEqual({ kind: "shots", body: { base_version: 2 } });
+    const toggle = screen.getByLabelText("Show captions on the video");
+    expect(toggle).toBeChecked();
+    fireEvent.click(toggle);
+    await waitFor(() => expect(content.timelineEdits).toHaveLength(2));
+    const edit = content.timelineEdits[1]?.body as { ops: unknown[] };
+    expect(edit.ops).toEqual([{ op: "set_captions", burn_in: false }]);
+    await waitFor(() => expect(screen.getByLabelText("Show captions on the video")).not.toBeChecked());
+  });
+
+  it("goes back to the cut from packaging", async () => {
+    content.project = { ...content.project, state: "PACKAGING", allowed_commands: ["reopen-cut", "cancel"] };
+    content.timeline = { ...content.timeline, project_state: "PACKAGING", editable: false };
+    renderAt("/projects/p-101/studio");
+    fireEvent.click(await screen.findByRole("button", { name: "Back to the cut" }));
+    expect(await screen.findByText(/the final video is made again/)).toBeInTheDocument();
+    expect(content.commandRequests.at(-1)?.cmd).toBe("reopen-cut");
+  });
+
   it("goes back to the cut from a failed final", async () => {
     content.project = {
       ...content.project,

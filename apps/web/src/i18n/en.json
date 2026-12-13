@@ -2105,13 +2105,15 @@
       "approve-cut": "Approve the cut",
       "request-cut-changes": "Ask for changes to the cut",
       "retry": "Render the final again",
-      "choose-fix-path": "Back to the cut"
+      "choose-fix-path": "Back to the cut",
+      "reopen-cut": "Back to the cut"
     },
     "done": {
       "approve-cut": "Cut approved. The final video is queued.",
       "request-cut-changes": "Back to editing the cut.",
       "retry": "The final video is queued again.",
-      "choose-fix-path": "Back to the cut. Edit it, then approve it again."
+      "choose-fix-path": "Back to the cut. Edit it, then approve it again.",
+      "reopen-cut": "Back to the cut. Change it, then approve it again; the final video is made again."
     },
     "hint": {
       "ASSEMBLY": "TubeForge is putting the cut together. When the preview is ready you can review it here.",
@@ -2156,7 +2158,15 @@
     "text": "On-screen text",
     "saveScene": "Save this scene",
     "saved": "Saved as a new cut. A new preview is being rendered.",
-    "sceneNote": "Scene {n} changed in the Video Studio"
+    "sceneNote": "Scene {n} changed in the Video Studio",
+    "shots": "{n} pictures",
+    "lookTitle": "Pictures and captions",
+    "lookIntro": "Long scenes show a new picture every few seconds, changing where a sentence starts, so the video flows like one continuous shot. Captions are drawn on the picture (not for right-to-left languages).",
+    "moreShots": "More pictures for long scenes",
+    "shotsQueued": "Finding more pictures for the long scenes. A new cut and preview follow.",
+    "captionsOn": "Show captions on the video",
+    "captionsOnNote": "Captions drawn on the picture",
+    "captionsOffNote": "Captions left to YouTube's caption button"
   },
   "externalEdit": {
     "title": "Edit in another app",

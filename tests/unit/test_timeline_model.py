@@ -142,3 +142,45 @@ def test_the_shared_json_schema_is_current() -> None:
     assert json.loads(path.read_text(encoding="utf-8")) == expected, (
         "Run: uv run python tools/gen_timeline_schema.py"
     )
+
+
+def test_shot_times_aim_for_five_seconds_and_meet_sentence_starts() -> None:
+    from tubeforge_agents.assembly import shot_times
+
+    text = " ".join(f"Sentence number {n} has exactly seven words here." for n in range(8))
+    times = shot_times(text, speech_from_s=0.3, speech_s=24.0, length_s=25.1, fmt="LONG")
+    assert len(times) == 4  # 5 shots of about 5 s
+    starts = [round(0.3 + 24.0 * k / 8, 3) for k in range(1, 8)]
+    assert all(t in starts for t in times)  # each change is where a sentence starts
+    assert all(b - a >= 3.0 for a, b in zip([0.0, *times], [*times, 25.1], strict=True))
+    assert shot_times(text, speech_from_s=0.3, speech_s=4.0, length_s=4.8, fmt="LONG") == []
+    short = shot_times(text, speech_from_s=0.0, speech_s=9.0, length_s=9.5, fmt="SHORT")
+    assert len(short) == 3 and all(b - a >= 1.4 for a, b in zip([0.0, *short], [*short, 9.5], strict=True))
+    one_sentence = shot_times(
+        "No full stop at all " * 20, speech_from_s=0.3, speech_s=20.0, length_s=21, fmt="LONG"
+    )
+    assert len(one_sentence) == 3  # no sentence starts nearby: the changes stay evenly spread
+    assert shot_times(text, speech_from_s=0.3, speech_s=24.0, length_s=25.1, fmt="LONG") == times
+
+
+def test_shot_spans_follow_trims_and_list_every_file() -> None:
+    a, b, c = (uuid.uuid4() for _ in range(3))
+    clip = tlm.VideoClip(
+        id="s1", asset_id=a, still=True, out_s=12, duration_s=12,
+        shots=[tlm.Shot(asset_id=b, at_s=4.0), tlm.Shot(asset_id=c, at_s=8.0, still=False)],
+    )  # fmt: skip
+    assert [(s.asset_id, s.from_s, s.to_s) for s in tlm.shot_spans(clip)] == [
+        (a, 0, 4),
+        (b, 4, 8),
+        (c, 8, 12),
+    ]
+    trimmed = clip.model_copy(update={"duration_s": 8.3})
+    assert [s.to_s for s in tlm.shot_spans(trimmed)] == [4.0, 8.3]  # a shot left with < 0.5 s is dropped
+    with pytest.raises(ValueError, match="one after another"):
+        tlm.VideoClip(
+            id="s",
+            asset_id=a,
+            out_s=5,
+            duration_s=5,
+            shots=[tlm.Shot(asset_id=b, at_s=3), tlm.Shot(asset_id=c, at_s=2)],
+        )

@@ -566,6 +566,28 @@ def external_edit_watch(timestamp: int) -> int:
         return watch_returns(db)
 
 
+def content_shots(project_id: str, user_id: str) -> str:
+    """content.shots: more pictures for long scenes and captions on the picture (gap G7)."""
+    from tubeforge_agents.assembly import add_shots
+    from tubeforge_agents.discovery import PipelineError
+
+    from tubeforge.content import timeline as tlm
+    from tubeforge.db.models import VideoProject
+
+    data_dir = get_settings().resolved_data_dir
+    with _tracked("content.shots", project_id=project_id), _deps() as (db, box, *_):
+        project = db.get_one(VideoProject, uuid.UUID(project_id), with_for_update=True)
+        try:
+            result = add_shots(db, box, data_dir, project, by=("USER", user_id))
+        except (tlm.EditError, PipelineError) as exc:
+            db.rollback()
+            progress.finish("FAILED", getattr(exc, "message", None) or str(exc))
+            return "refused"
+        db.commit()
+    log.info("content.shots", project_id=project_id, version=result.version.version, fetched=result.fetched)
+    return f"timeline v{result.version.version}: {result.shots} shots, {result.fetched} new stock items"
+
+
 def content_edit(project_id: str, base_version: int, instruction: str, user_id: str) -> str:
     """content.edit: A17 turns the owner's instruction into checked edit operations (a new version)."""
     from tubeforge_agents.assembly import run_instruction

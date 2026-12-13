@@ -257,6 +257,20 @@ def _rights(db: Session, tl: tlm.Timeline, version: TimelineVersion) -> Rights:
     )
 
 
+def drawn_captions(
+    db: Session, data_dir: Path, tl: tlm.Timeline, t: tools.Ffmpeg, runner: tools.Runner
+) -> list[compiler.Caption]:
+    """The captions drawn on the picture (gap G7): the scenes' narration, timed on the voice."""
+    from tubeforge.content import captions as cap
+    from tubeforge_agents.captions import timeline_segments
+
+    segments = timeline_segments(db, data_dir, tl, tools=t, runner=runner)
+    return [
+        compiler.Caption(c.start_s, round(c.end_s - c.start_s, 3), c.text)
+        for c in cap.build(segments, duration_s=tl.duration_s)
+    ]
+
+
 def basic_check(t: tools.Ffmpeg, path: Path, expected_s: float, width: int, height: int) -> dict[str, Any]:
     """Technical check of a rendered file (duration, streams, size); the full QC is A23 (step C)."""
     info = tools.probe(t, path)
@@ -397,9 +411,10 @@ def run_render(
             progress.report(min(90, 5 + int(80 * done / max(1, total))), f"Scene {done} of {total} rendered")
 
         progress.report(5, "Preparing the pictures")
+        words = drawn_captions(db, data_dir, tl, t, runner) if tl.captions.burn_in else []
         result = compiler.render(
             tl, sources, channel_brand(db, channel), preset, t, work, out, run=runner, progress=step,
-            fix=bool(job.preset.get("fix")),
+            fix=bool(job.preset.get("fix")), captions=words,
         )  # fmt: skip
         db.refresh(job, with_for_update=True)
         if job.state == "CANCELLED":
@@ -637,6 +652,21 @@ def queue_packaging(db: Session, project: VideoProject) -> None:
     defer_in_transaction(db, "content.thumbnails", queue="heavy", args={"project_id": str(project.id)})
     defer_in_transaction(db, "content.seo", queue="agents", args={"project_id": str(project.id)})
     defer_in_transaction(db, "content.captions", queue="heavy", args={"project_id": str(project.id)})
+
+
+def reopen_cut(db: Session, project: VideoProject, *, actor: Actor) -> int | None:
+    """From packaging back to the cut (gap G7): the cut can be changed again; its preview is shown
+    for review (rendered again when it is missing). A new final and new packaging follow."""
+    if project.state != "PACKAGING":
+        raise NotAllowedError("Going back to the cut is possible while the video is in packaging.")
+    engine.transition(db, PROJECT, project.id, "reopen_cut", actor=actor, reason="change the cut")
+    version = tlm.latest(db, project.id)
+    if version is None:
+        return None
+    proxy, queued = request_render(db, project, "PROXY", version=version)
+    if queued is None and proxy.state == "SUCCEEDED":
+        _proxy_ready(db, proxy, version, again=True)
+    return queued
 
 
 def fix_cut(db: Session, project: VideoProject, *, actor: Actor) -> int | None:
