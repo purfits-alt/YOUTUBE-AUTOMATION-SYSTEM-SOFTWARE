@@ -47,6 +47,7 @@ from tubeforge.db.models import (
 from tubeforge.orchestrator import engine
 from tubeforge.orchestrator.machines import MACHINES
 from tubeforge.queue import defer_in_transaction
+from tubeforge_auditors.role import save_report
 
 CODE = "A23_QUALITY_AUDITOR"
 AUDITOR = Actor("SYSTEM", "a23_quality")
@@ -454,8 +455,7 @@ def run_quality_check(
         auditor_agent=CODE,
         agent_run_id=run.id,
     )
-    db.add(report)
-    db.flush()
+    save_report(db, report)
     qc = {**verdict.qc, "audit_report_id": str(report.id)}
     job.qc_report = qc
     if verdict.passed:

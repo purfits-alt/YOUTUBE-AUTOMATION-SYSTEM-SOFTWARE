@@ -189,6 +189,65 @@ function Write-Config {
     Write-Check 'Config' 'OK' "created $ConfigFile"
 }
 
+$PsqlSuper = @('-w', '-h', '127.0.0.1', '-p', '5432', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1')
+$SqlAuditorRole = "DO `$`$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'tf_auditor') THEN CREATE ROLE tf_auditor NOLOGIN; END IF; END `$`$;"
+
+function Connect-PostgresSuperuser([string]$psql) {
+    # Leaves the superuser password in $env:PGPASSWORD for the caller, which removes it in `finally`.
+    # -w = never let psql prompt by itself: a failed login must stop here with a clear
+    # message, not fall through to a second prompt or write a pgpass entry for a role
+    # that was never created.
+    $superPassword = $null
+    if ($NonInteractive) {
+        $superPassword = $env:TUBEFORGE_PG_SUPERUSER_PASSWORD
+        if (-not $superPassword) { throw 'TUBEFORGE_PG_SUPERUSER_PASSWORD is required with -NonInteractive' }
+        $env:PGPASSWORD = $superPassword
+        & $psql @PsqlSuper -tA -c 'SELECT 1' | Out-Null
+        if ($LASTEXITCODE -ne 0) { Remove-Item Env:\PGPASSWORD -ErrorAction SilentlyContinue; throw 'PostgreSQL login as "postgres" failed.' }
+    } else {
+        for ($attempt = 1; $attempt -le 3; $attempt++) {
+            $secure = Read-Host 'PostgreSQL "postgres" superuser password (the one you chose in the PostgreSQL installer; typing is hidden)' -AsSecureString
+            $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
+            try { $candidate = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) }
+            finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+            if (-not $candidate) { Write-Check 'Database login' 'WARN' 'empty password - type it, then press Enter'; continue }
+            $env:PGPASSWORD = $candidate
+            & $psql @PsqlSuper -tA -c 'SELECT 1' | Out-Null
+            if ($LASTEXITCODE -eq 0) { $superPassword = $candidate; break }
+            Remove-Item Env:\PGPASSWORD -ErrorAction SilentlyContinue
+            Write-Check 'Database login' 'WARN' "password not accepted (attempt $attempt of 3)"
+        }
+        $candidate = $null
+        if (-not $superPassword) { throw 'Could not log in to PostgreSQL as "postgres". Nothing was changed. Check the password and run setup again.' }
+    }
+    $superPassword = $null
+}
+
+function Initialize-AuditorRole([string]$psql) {
+    # Phase 11 step D (AUDIT_AND_POLICY_SPEC §5.2): only the role tf_auditor may write audit
+    # reports; the app's login role is a member and switches to it for that insert alone.
+    # Installs from before Phase 11 lack it: create it once with the superuser.
+    # A query that cannot fail when the role is missing (stderr from a native command would stop
+    # Windows PowerShell 5.1 under ErrorActionPreference Stop).
+    $sqlMember = "SELECT EXISTS (SELECT 1 FROM pg_auth_members m JOIN pg_roles r ON r.oid = m.roleid JOIN pg_roles u ON u.oid = m.member WHERE r.rolname = 'tf_auditor' AND u.rolname = 'tubeforge')"
+    $member = & $psql -w -h 127.0.0.1 -p 5432 -U tubeforge -d tubeforge -tA -c $sqlMember
+    if ($LASTEXITCODE -eq 0 -and "$member".Trim() -eq 't') {
+        Write-Check 'Auditor role' 'OK' 'tf_auditor ready'
+        return
+    }
+    Write-Check 'Auditor role' 'INFO' 'one-time step: the final checks get their own database role (needs the "postgres" password once)'
+    try {
+        Connect-PostgresSuperuser $psql
+        & $psql @PsqlSuper -q -c $SqlAuditorRole | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw 'creating the tf_auditor role failed' }
+        & $psql @PsqlSuper -q -c 'GRANT tf_auditor TO tubeforge' | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw 'granting the tf_auditor role failed' }
+    } finally {
+        Remove-Item Env:\PGPASSWORD -ErrorAction SilentlyContinue
+    }
+    Write-Check 'Auditor role' 'OK' 'tf_auditor created'
+}
+
 function Initialize-Database {
     $psql = Find-Psql
     if (-not $psql) { throw 'PostgreSQL client (psql) not found. Install PostgreSQL 16 first.' }
@@ -202,53 +261,30 @@ function Initialize-Database {
     if (Test-Path -LiteralPath $pgpass) { $existing = Get-Content -LiteralPath $pgpass -Raw }
     if ($existing -match '(?m)^127\.0\.0\.1:5432:tubeforge:tubeforge:') {
         Write-Check 'Database login' 'OK' 'pgpass entry exists'
+        Initialize-AuditorRole $psql
         return
     }
 
-    # -w = never let psql prompt by itself: a failed login must stop here with a clear
-    # message, not fall through to a second prompt or write a pgpass entry for a role
-    # that was never created.
-    $psqlSuper = @('-w', '-h', '127.0.0.1', '-p', '5432', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1')
-    $superPassword = $null
-    if ($NonInteractive) {
-        $superPassword = $env:TUBEFORGE_PG_SUPERUSER_PASSWORD
-        if (-not $superPassword) { throw 'TUBEFORGE_PG_SUPERUSER_PASSWORD is required with -NonInteractive' }
-        $env:PGPASSWORD = $superPassword
-        & $psql @psqlSuper -tA -c 'SELECT 1' | Out-Null
-        if ($LASTEXITCODE -ne 0) { Remove-Item Env:\PGPASSWORD -ErrorAction SilentlyContinue; throw 'PostgreSQL login as "postgres" failed.' }
-    } else {
-        for ($attempt = 1; $attempt -le 3; $attempt++) {
-            $secure = Read-Host 'PostgreSQL "postgres" superuser password (the one you chose in the PostgreSQL installer; typing is hidden)' -AsSecureString
-            $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
-            try { $candidate = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) }
-            finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
-            if (-not $candidate) { Write-Check 'Database login' 'WARN' 'empty password - type it, then press Enter'; continue }
-            $env:PGPASSWORD = $candidate
-            & $psql @psqlSuper -tA -c 'SELECT 1' | Out-Null
-            if ($LASTEXITCODE -eq 0) { $superPassword = $candidate; break }
-            Remove-Item Env:\PGPASSWORD -ErrorAction SilentlyContinue
-            Write-Check 'Database login' 'WARN' "password not accepted (attempt $attempt of 3)"
-        }
-        $candidate = $null
-        if (-not $superPassword) { throw 'Could not log in to PostgreSQL as "postgres". Nothing was changed. Check the password and run setup again.' }
-    }
-
+    Connect-PostgresSuperuser $psql
     $rolePassword = New-RandomSecret
     try {
         $sqlRole = "DO `$`$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'tubeforge') THEN CREATE ROLE tubeforge LOGIN; END IF; END `$`$;"
-        & $psql @psqlSuper -q -c $sqlRole | Out-Null
+        & $psql @PsqlSuper -q -c $sqlRole | Out-Null
         if ($LASTEXITCODE -ne 0) { throw 'creating the tubeforge role failed' }
-        & $psql @psqlSuper -q -c ("ALTER ROLE tubeforge PASSWORD '{0}'" -f $rolePassword) | Out-Null
+        & $psql @PsqlSuper -q -c ("ALTER ROLE tubeforge PASSWORD '{0}'" -f $rolePassword) | Out-Null
         if ($LASTEXITCODE -ne 0) { throw 'setting the tubeforge role password failed' }
-        $exists = & $psql @psqlSuper -tA -c "SELECT 1 FROM pg_database WHERE datname = 'tubeforge'"
+        $exists = & $psql @PsqlSuper -tA -c "SELECT 1 FROM pg_database WHERE datname = 'tubeforge'"
         if ($LASTEXITCODE -ne 0) { throw 'checking for the tubeforge database failed' }
         if (-not $exists) {
-            & $psql @psqlSuper -q -c 'CREATE DATABASE tubeforge OWNER tubeforge' | Out-Null
+            & $psql @PsqlSuper -q -c 'CREATE DATABASE tubeforge OWNER tubeforge' | Out-Null
             if ($LASTEXITCODE -ne 0) { throw 'creating the tubeforge database failed' }
         }
+        & $psql @PsqlSuper -q -c $SqlAuditorRole | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw 'creating the tf_auditor role failed' }
+        & $psql @PsqlSuper -q -c 'GRANT tf_auditor TO tubeforge' | Out-Null
+        if ($LASTEXITCODE -ne 0) { throw 'granting the tf_auditor role failed' }
     } finally {
         Remove-Item Env:\PGPASSWORD -ErrorAction SilentlyContinue
-        $superPassword = $null
     }
     Add-Content -LiteralPath $pgpass -Value ("127.0.0.1:5432:tubeforge:tubeforge:{0}" -f $rolePassword) -Encoding ASCII
     Write-Check 'Database' 'OK' "role and database 'tubeforge' ready; password stored in $pgpass"

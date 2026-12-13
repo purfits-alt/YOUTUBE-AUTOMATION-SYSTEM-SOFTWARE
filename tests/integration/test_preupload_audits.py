@@ -11,10 +11,12 @@ from decimal import Decimal
 from pathlib import Path
 
 import pytest
-from sqlalchemy import create_engine, select
+from sqlalchemy import create_engine, select, text
+from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 from tubeforge_agents import packaging as pk
 from tubeforge_auditors import a21_copyright, preupload
+from tubeforge_auditors.role import save_report
 
 from tests.integration.conftest import Env, login
 from tests.integration.test_content import ScriptedModel
@@ -92,7 +94,7 @@ def quality_report(db: Session, project: VideoProject, result: str = "PASSED") -
         subject_sha256=asset.sha256, result=result, critical=result == "FAILED",
         score=Decimal(100 if result == "PASSED" else 60), findings=[], auditor_agent="A23_QUALITY_AUDITOR",
     )  # fmt: skip
-    db.add(row)
+    save_report(db, row)
     db.commit()
     return row
 
@@ -475,3 +477,65 @@ def test_a_passed_package_shows_its_originality_and_can_still_be_changed(
         back = client.post(f"{base}/reopen", headers=idem(h))
         assert back.status_code == 200, back.text
         assert back.json()["project_state"] == "PACKAGING"
+
+
+def test_only_the_auditor_role_can_write_a_report(env: Env, db: Session, gw: Gateway, tmp_path: Path) -> None:
+    """Phase 11 step D (AUDIT_AND_POLICY_SPEC §5.2): the database refuses verdicts from anyone else."""
+    project = with_seo(db, gw, tmp_path / "data")
+
+    def verdict() -> AuditReport:
+        return AuditReport(
+            id=uuid7(), project_id=project.id, channel_id=project.channel_id, audit_type="POLICY",
+            subject_sha256="0" * 64, result="PASSED", critical=False, score=Decimal(100), findings=[],
+            auditor_agent="A22_POLICY_AUDITOR",
+        )  # fmt: skip
+
+    # The application's own role (here even a superuser) cannot insert one, through the ORM or SQL.
+    db.add(verdict())
+    with pytest.raises(DBAPIError, match="written only by the auditors"):
+        db.flush()
+    db.rollback()
+    with pytest.raises(DBAPIError, match="written only by the auditors"):
+        env.sql(
+            "INSERT INTO audit_reports (id, project_id, channel_id, audit_type, subject_sha256, result,"
+            " score, findings, auditor_agent)"
+            " VALUES (:id, :p, :c, 'POLICY', :h, 'PASSED', 100, '[]', 'FAKE')",
+            id=uuid7(), p=project.id, c=project.channel_id, h="0" * 64,
+        )  # fmt: skip
+
+    # The auditors switch to tf_auditor for the insert alone; pending rows go in first as the app role.
+    me = db.scalar(text("SELECT current_user"))
+    db.add(
+        Notification(
+            id=uuid7(),
+            user_id=_user(db),
+            event_type="role.test",
+            severity="INFO",
+            title="t",
+            body="b",
+            dedup_key="role-1",
+        )
+    )
+    row = save_report(db, verdict())
+    assert db.scalar(text("SELECT current_user")) == me
+    db.add(
+        Notification(
+            id=uuid7(),
+            user_id=_user(db),
+            event_type="role.test",
+            severity="INFO",
+            title="t2",
+            body="b",
+            dedup_key="role-2",
+        )
+    )
+    db.commit()
+    assert db.get(AuditReport, row.id) is not None
+    assert db.scalar(text("SELECT count(*) FROM notifications WHERE event_type = 'role.test'")) == 2
+
+    # The role can add verdicts and nothing else.
+    privileges = env.sql(
+        "SELECT table_name, privilege_type FROM information_schema.role_table_grants"
+        " WHERE grantee = 'tf_auditor' ORDER BY 1, 2"
+    )
+    assert privileges == [("audit_reports", "INSERT"), ("audit_reports", "SELECT")]
