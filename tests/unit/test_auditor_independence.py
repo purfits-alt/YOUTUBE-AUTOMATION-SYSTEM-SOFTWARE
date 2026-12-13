@@ -45,7 +45,7 @@ def references(path: Path) -> set[str]:
 
 
 def _offenders(forbidden: str, *dirs: Path) -> list[str]:
-    return [str(p.relative_to(ROOT)) for p in _files(*dirs) if forbidden in references(p)]
+    return [p.relative_to(ROOT).as_posix() for p in _files(*dirs) if forbidden in references(p)]
 
 
 def test_production_agents_import_nothing_from_the_auditors() -> None:
@@ -68,7 +68,7 @@ def test_only_the_job_runner_starts_auditors() -> None:
 
 def test_only_the_auditor_package_switches_to_the_auditor_role() -> None:
     hits = [
-        str(p.relative_to(ROOT))
+        p.relative_to(ROOT).as_posix()
         for p in _files(API, AGENTS, AUDITORS, MEDIA, WORKERS)
         if "tf_auditor" in p.read_text(encoding="utf-8")
     ]
