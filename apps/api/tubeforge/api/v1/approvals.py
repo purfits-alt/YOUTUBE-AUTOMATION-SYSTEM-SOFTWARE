@@ -107,6 +107,7 @@ class UploadChoicesOut(BaseModel):
     made_for_kids: bool
     contains_synthetic_media: bool
     notify_subscribers: bool
+    playlist_id: str | None = None
 
 
 class ApprovalDetailOut(BaseModel):
@@ -129,6 +130,9 @@ class UploadChoicesIn(BaseModel):
     made_for_kids: bool
     contains_synthetic_media: bool
     notify_subscribers: bool = False
+    playlist_id: str | None = Field(
+        default=None, pattern=r"^[A-Za-z0-9_-]{2,64}$", description="Add the video to this own playlist."
+    )
 
 
 class ApprovalDecisionIn(BaseModel):
@@ -316,6 +320,8 @@ def decide(
             comment=comment,
         )  # fmt: skip
         chosen = choices.model_dump(mode="json")
+        # Stored before the transition: entering APPROVED starts the upload with these choices.
+        row.payload = {**row.payload, "upload_choices": chosen}
         try:
             engine.transition(
                 db, PROJECT, project.id, "approve_publish", actor=p.actor,
@@ -330,7 +336,6 @@ def decide(
             db.rollback()
             raise rejected(exc) from exc
         db.refresh(row)
-        row.payload = {**row.payload, "upload_choices": chosen}
     else:
         approvals.decide(
             db, row.id, body.decision, actor=p.actor, actor_user_id=p.user.id,

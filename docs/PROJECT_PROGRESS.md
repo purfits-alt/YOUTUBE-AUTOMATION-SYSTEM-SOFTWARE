@@ -1877,3 +1877,28 @@ Free-tier check: introduces no paid dependency ✔.
 **Tests:** `test_render_compiler` (shots shown in turn, Shorts, captions low on the picture), `test_timeline_model` (shot times, trims), `test_timeline` (long scenes get shots, rights needed, Urdu captions off the picture, existing cut + back from packaging), `test_stock_first` (extra stock pictures per sentence), `test_audit_report` (stock share per shot), web `content.test.tsx`.
 
 Free-tier check: introduces no paid dependency ✔.
+
+## Phase 12 — Upload & scheduling (started 2026-12-13, after the owner's "approved" of Phases 10 and 11)
+
+**Plan (IMPLEMENTATION_ROADMAP Phase 12, ADR-0042):**
+- **A — upload jobs from the approval:** approval → preflight I-1…I-12 → Upload Job → `yt.upload`; refusal leaves the project APPROVED, *Upload now* (`start-upload`) tries again; body only from the approved package (`youtube/metadata.py`); duplicate guard G4 (uploads playlist, title ± 2 h ± 1 s) or a new session.
+- **B — after the upload:** one `yt.after_upload` job: thumbnail (Shorts after processing), captions (≤ 20 MiB, force-ssl or WAITING_CONSENT), the chosen playlist, processing poll (30 s → 10 min, ≤ 6 h); *Try the steps again*.
+- **C — scheduling and tracking:** private + `publishAt` ≥ now + 15 min only; *Move* in the Publishing Scheduler (`videos.update`, password again); publication check every 3 h → PUBLISHED.
+- **D — Private-only switch, mode guards, FULLY-AUTO rules:** already built in Phase 4 (3 private test uploads before Private-only can go off, `MIN_TEST_UPLOADS_FOR_PUBLIC`; rules acceptance by hash; tests in `test_channels_and_upload`, `test_orchestrator`). Re-checked, nothing to add.
+- **E — compliance-audit package:** optional, only for a quota extension; not needed in v1 (one video a day fits the free quota). Not built.
+
+## Phase 12 report — 2026-12-13 (TESTING_AND_QA §7)
+
+1. **Modules implemented:** A–C above; D re-checked; E not needed.
+2. **Files created/modified (main):** `apps/api/tubeforge/youtube/{metadata,uploads,publishing}.py`, `orchestrator/{engine,machines,reconciler}.py`, `api/v1/{uploads,channels,approvals,projects}.py`, `workers/tubeforge_workers/{maintenance,tasks}.py`; web `pages/content/PublishingPages.tsx` (Upload Manager, Publishing Scheduler), Approval Center playlist choice, Studio *Upload now*; mocks, tests, docs (YOUTUBE_API_INTEGRATION Y5/Y6 and §6, WORKFLOW_STATE_MACHINE, BACKEND §4.13, FRONTEND §20–§22, THUMBNAIL_SEO_SPEC), ADR-0042.
+3. **Database changes (with downgrades):** 0031 adds the `playlists.list` cost (1 unit, Google's quota calculator) to the quota method costs.
+4. **APIs implemented:** `POST /uploads/{id}/retry-steps`, `GET /schedule`, `POST /uploads/{id}/reschedule`, `GET /channels/{id}/playlists`, project command `start-upload`; `UploadJobOut` gains the steps.
+5. **Agents:** none new. No agent can start, change or publish an upload: the owner's approval starts it, and every call goes through SafeYouTubeClient.
+6. **Tests executed (Linux, this session):** Python full suite (unit + integration, incl. `test_publishing`: approve → upload → thumbnail/captions/playlist → scheduled → moved → published; kill switch and Private-only hold it; crash mid-transfer resumes and an expired session adopts the video already there; no copy → starts over; captions wait for permission; rejected processing fails the project; `test_youtube_metadata`: implicit privacy impossible) · Vitest · eslint, prettier, tsc, ruff, mypy --strict, traceability, pre-commit; Playwright in CI (visual baseline moved from Uploads to Growth, which is still on preview data).
+7. **Free-tier services used:** the YouTube Data API within the default 10,000 units a day.
+8. **Resource consumption:** per video about 1,600 (upload) + 50 (thumbnail) + 400 per caption track + 50 (playlist) + a few 1-unit polls; the 3-hourly publication check is 1 unit per 50 videos. The upload streams the file in 8 MiB pieces (no full copy in memory).
+9. **Known limitations:** the real upload is proved only by your demo (the one real-upload acceptance item); no Cancel during the transfer (Emergency Stop and the kill switches stop it at the next checkpoint); the Scheduler is a list (no week/month view or caps indicator yet); the quota strip stays on Channels.
+10. **Remaining tasks:** yours: the demo below, then reply "approved"; still open from Phase 9: `tubeforge.ps1 benchmark`. Next phase: 13 (analytics).
+11. **Demo script (on your PC, test channel only):** finish a test-channel video through the final checks › **Approval Center**: Private, *Publish at* tomorrow 18:00, made for kids, AI label, a playlist if you have one › **Approve** (password) › **Upload Manager**: watch the progress, then the thumbnail / captions / playlist badges (if Captions says *needs your permission*: Channels › renew the connection › *Try the steps again*) › **Open in YouTube Studio**: the video is Private and scheduled › **Publishing Scheduler**: *Move* it 30 minutes later and see the time change in YouTube Studio › after three private test uploads, Channels › Private-only off (only when you want public videos).
+
+Free-tier check: introduces no paid dependency ✔.

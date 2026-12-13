@@ -25,7 +25,16 @@ export function seed(): { channelId: string } {
 }
 
 /** Real pages whose main endpoint returns a plain array (not a cursor page). */
-const ARRAY_PAGES = new Set(["agents", "usage", "discovery", "trends", "lookup", "script", "renders"]);
+const ARRAY_PAGES = new Set([
+  "agents",
+  "usage",
+  "discovery",
+  "trends",
+  "lookup",
+  "script",
+  "renders",
+  "schedule",
+]);
 
 /** Real pages whose main endpoint returns an object of its own shape. */
 const EMPTY_BODIES: Record<string, unknown> = {

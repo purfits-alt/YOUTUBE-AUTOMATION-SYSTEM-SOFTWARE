@@ -44,6 +44,7 @@ A30_CRON = "10 2 * * *"
 A31_CRON = "20 * * * *"
 RESEARCH_PURGE_CRON = "50 * * * *"
 PROGRESS_PURGE_CRON = "40 3 * * *"
+PUBLICATIONS_CRON = "25 */3 * * *"  # Phase 12 step C: every 3 hours, 1 unit per 50 videos
 TREND_SCAN_CRON = "0 1 * * *"  # 06:00 PKT (UTC+5), CHANNEL_DISCOVERY_SPEC §5
 
 log = get_logger("tubeforge.jobs")
@@ -72,6 +73,15 @@ def _run[T](name: str, fn: Callable[[Session, SecretBox, oauth.GoogleOAuth, Safe
 def token_health(timestamp: int) -> dict[str, Any]:
     """mnt.token_health: refresh every active YouTube token; warn before Testing-mode expiry."""
     return asdict(_run("mnt.token_health", lambda db, box, g, _y: oauth.token_health(db, box, g)))
+
+
+def track_publications(timestamp: int) -> dict[str, Any]:
+    """yt.track_publications: scheduled and private videos that went public → PUBLISHED (§6 step 8)."""
+    from tubeforge.youtube import publishing
+
+    return asdict(
+        _run("yt.track_publications", lambda db, box, g, y: publishing.track_publications(db, box, g, y))
+    )
 
 
 def reauthorize_check(timestamp: int) -> dict[str, Any]:
@@ -837,9 +847,23 @@ def content_part_options(version_id: str, marker: str) -> str:
 
 
 def upload(upload_job_id: str) -> str:
-    """yt.upload: run or resume one upload job (Phase 4: private test uploads only)."""
+    """yt.upload: run or resume one upload job (test uploads; approved videos since Phase 12 step A)."""
+    data_dir = get_settings().resolved_data_dir
     with _deps() as (db, box, google, youtube):
-        job = uploads.run_upload_job(db, box, google, youtube, uuid.UUID(upload_job_id))
+        job = uploads.run_upload_job(db, box, google, youtube, uuid.UUID(upload_job_id), data_dir=data_dir)
         state = job.state
     log.info("yt.upload", upload_job_id=upload_job_id, state=state)
     return state
+
+
+def after_upload(upload_job_id: str) -> str:
+    """yt.after_upload: thumbnail, captions, playlist and the processing check (Phase 12 step B)."""
+    from tubeforge.youtube import publishing
+
+    data_dir = get_settings().resolved_data_dir
+    with _deps() as (db, box, google, youtube):
+        out = publishing.run_after_upload(
+            db, box, google, youtube, uuid.UUID(upload_job_id), data_dir=data_dir
+        )
+    log.info("yt.after_upload", upload_job_id=upload_job_id, state=out.state)
+    return out.state

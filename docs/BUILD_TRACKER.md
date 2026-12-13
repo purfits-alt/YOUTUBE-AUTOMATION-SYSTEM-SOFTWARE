@@ -23,7 +23,7 @@ Each phase lists its steps and **your part** for that module.
 
 | | |
 |---|---|
-| **Current module** | **Phases 10 and 11 built, waiting for your demo and "approved".** Phase 10: thumbnails, title and description, captions, made for kids and the AI label. Phase 11: the final checks (copyright, content, policy, thumbnail, quality, security, system) and the Approval Center; a blocked video cannot be uploaded by any path. **Review of Phases 1–11 (2026-12-13):** every acceptance item of Phases 1–10 is met (ticked in the roadmap); one gap found and fixed: **G7** (more pictures for long scenes, captions on the video, back to the cut from packaging). Next: Phase 12 (upload and scheduling) after your "approved". Still open from Phase 9: your part, run `tubeforge.ps1 benchmark` once and send the table. |
+| **Current module** | **Phase 12 (upload and scheduling) built, waiting for your demo and "approved".** Approving a video now uploads it on its own (private, unlisted, public or scheduled exactly as you chose), then sets the thumbnail, captions and playlist and waits for YouTube to finish. New pages: **Upload Manager** and **Publishing Scheduler** (move a scheduled time). Gap G4 (duplicate guard) closed. Phases 10 and 11 approved 2026-12-13. Still open from Phase 9: your part, run `tubeforge.ps1 benchmark` once and send the table. |
 | Your channel | **Open Node AI**, handle **@OpenNodeAIHQ**, https://www.youtube.com/@OpenNodeAIHQ (created 2026-11-15; name, description and handle set from the setup kit) |
 | Created in TubeForge | yes, from the approved blueprint, as a test channel (private uploads only) |
 | Connected | ✅ 2026-11-15: Google sign-in done; private test upload visible (private) in YouTube Studio |
@@ -35,7 +35,7 @@ Each phase lists its steps and **your part** for that module.
 | G1 | Real YouTube connection and one private test upload for Open Node AI | Phase 4 | ✅ built (onboarding, OAuth, setup kit, privacy pages) | Onboarding steps 3–10: phone verification; Google Cloud project (no billing); YouTube Data API v3; consent screen (Testing, yourself as test user); Desktop OAuth client pasted into TubeForge; privacy page on `tubeforge.semrs.com/app-privacy.html`; **Connect with Google**; **private test upload**. Then tell me the result. | ✅ 2026-11-15 |
 | G2 | Confirm Wikimedia's terms on the Research sources panel | Phase 6 | ✅ built | Open **Terms**, read them, press **I checked the terms** | ✅ 2026-11-15 |
 | G3 | Check the similarity model's scores | Phase 7 step A | ✅ built (`fetch-models`, `similarity-check`) | Run `uv run tubeforge-admin similarity-check` once after `setup` and send me the output | ✅ 2026-11-15: model2vec installed; limits calibrated (ADR-0029) |
-| G4 | Duplicate-upload guard after an expired upload session | Phase 4 → moved | deferred to Phase 12 (task 1, "duplicate guard via uploads playlist") | none | ⬜ (Phase 12) |
+| G4 | Duplicate-upload guard after an expired upload session | Phase 4 → moved | built in Phase 12 step A (uploads playlist; same title, ± 2 h, ± 1 s → adopt; else a new session) | none | ✅ |
 | G5 | Friendlier password prompt in `setup` | Phase 1 | deferred to the Phase 15 installer | none | ⬜ (Phase 15) |
 | G6 | Add a contact to research requests (Wikimedia asks for one) | Phase 6 | ✅ built (`research_contact`) | Optional: add `research_contact = "..."` to `config\tubeforge.toml` | ⬜ optional |
 | G7 | Long scenes held one picture; no captions on the video (owner, 2026-12-13) | Phase 9 | ✅ built (ADR-0041): a picture about every 5 s changing at sentence starts, captions drawn on the picture, *More pictures for long scenes* and *Back to the cut* in the Video Studio | Optional: turn on free stock sources (Settings › Providers) for real extra pictures; press *More pictures for long scenes* on your existing project | 🟡 waiting for your check |
@@ -158,7 +158,7 @@ Each phase lists its steps and **your part** for that module.
 | Benchmarks on your PC | 🟡 step F (2026-12-06): `tubeforge.ps1 benchmark` times a 2-minute sample preview, final, quality check and voice and scales them to a 10-minute video; first measurement on the build machine (final ≈ 22 min for 10 min of video) · your part: run it once on your PC and send the table ⬜ |
 | Your part: run `tubeforge.ps1 update`, then `tubeforge.ps1 benchmark` (a few minutes), and send the table it prints | ⬜ |
 
-## Phase 10 — Thumbnails & SEO 🟡 (built 2026-12-11; waiting for your OK)
+## Phase 10 — Thumbnails & SEO ✅ (built 2026-12-11; approved 2026-12-13)
 | Step | Status |
 |---|---|
 | Thumbnail concepts, composer, checks | ✅ step A (2026-12-11): made by themselves when the final video passes; A18 designs 3–5 variants on stills of your video, code drops dishonest ones (fake buttons, numbers not in the script, more than 6 words); each is checked (size, contrast, phone size, words); Thumbnail Creator page: compare small on light and dark, change the text, upload your own, choose one |
@@ -168,7 +168,7 @@ Each phase lists its steps and **your part** for that module.
 | Pages wired | ✅ page 16 Thumbnail Creator (step A) · page 17 YouTube SEO Studio (step B, decisions and checklist in step D) · page 18 Caption & Subtitle Manager (step C) |
 | Your part: none | — |
 
-## Phase 11 — Copyright, policy & quality auditing 🟡 built 2026-12-13, waiting for your demo and "approved"
+## Phase 11 — Copyright, policy & quality auditing ✅ built and approved 2026-12-13
 | Step | Status |
 |---|---|
 | Copyright, policy and quality auditors; originality score | ✅ step A (2026-12-11): when you send the package, the copyright check looks at every file in the final video, the music and voice licences, the credits in the description and your voice consent; the thumbnail check and the video quality check join it; anything that fails blocks the video and tells you what to fix, with *Back to packaging to fix it*. Step B (2026-12-12): the content check (facts, your own input, repeats of your earlier videos, the originality score) and the YouTube policy check (templated or reused content, the promise in the intro, made for kids, the AI label, misleading text, your publishing caps, and an AI review) join them; when all five pass, the video is ready for your approval |
@@ -178,15 +178,15 @@ Each phase lists its steps and **your part** for that module.
 | Copyright & Policy Center, Approval Center | ✅ step C (2026-12-12): Copyright & Policy Center (page 29) on the real API — every final check, what blocks a video, what you accepted, the details of each finding and the YouTube rules behind them · step F (2026-12-13): Approval Center (page 22) — when every check passes, the video waits there with its final file, thumbnail, title and description; you choose privacy, made for kids and the AI label yourself and approve with your password, or send it back with a note; if anything changes after the request or after you approve, it must be approved again, and a blocked video can never reach YouTube (tested on every path) |
 | Your part: none | — |
 
-## Phase 12 — Upload & scheduling ⬜
+## Phase 12 — Upload & scheduling 🟡 built 2026-12-13, waiting for your demo and "approved"
 | Step | Status |
 |---|---|
-| Full upload safety rules; upload jobs; duplicate guard (G4) | ⬜ |
-| Thumbnail, captions, playlists after upload | ⬜ |
-| Scheduling (private + publish time ≥ now + 15 min) | ⬜ |
-| Private-only switch, mode guards | ⬜ |
-| Quota-extension audit package (optional) | ⬜ |
-| Your part: none | — |
+| Full upload safety rules; upload jobs; duplicate guard (G4) | ✅ |
+| Thumbnail, captions, playlists after upload | ✅ |
+| Scheduling (private + publish time ≥ now + 15 min) | ✅ |
+| Private-only switch, mode guards | ✅ (built in Phase 4, re-checked) |
+| Quota-extension audit package (optional) | — not needed in v1 |
+| Your part: the demo (one real private + scheduled upload to the test channel) | ⬜ |
 
 ## Phase 13 — Analytics & optimisation ⬜
 | Step | Status |

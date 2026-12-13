@@ -51,6 +51,16 @@ EXPECTATIONS: list[Expectation] = [
         lambda job: f"upload-channel:{job.channel_id}",
         lambda job: f"upload-job:{job.id}",
     ),
+    # Phase 12 step B: an uploaded video still needs its thumbnail, captions, playlist or processing check.
+    Expectation(
+        UploadJob,
+        ("UPLOADED", "SETTING_THUMBNAIL", "SETTING_CAPTIONS", "SETTING_PLAYLIST", "POLLING_PROCESSING"),
+        "yt.after_upload",
+        QUEUE_YOUTUBE,
+        "upload_job_id",
+        lambda job: None,
+        lambda job: f"after-upload:{job.id}",
+    ),
 ]
 
 

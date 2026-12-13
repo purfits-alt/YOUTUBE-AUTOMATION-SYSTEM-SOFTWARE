@@ -60,7 +60,8 @@ Approve = Annotated[Principal, Depends(require("content.approve"))]
 WRITE: dict[int | str, dict[str, Any]] = {
     409: problem_doc(
         "GUARD_FAILED / INVALID_TRANSITION / ACTOR_NOT_ALLOWED / EMERGENCY_STOP / NOT_AVAILABLE_YET / "
-        "NOT_EDITABLE / NO_BRIEF / NO_SCRIPT / FACT_CHECK_PENDING / USE_IDEA_APPROVE"
+        "NOT_EDITABLE / NO_BRIEF / NO_SCRIPT / FACT_CHECK_PENDING / USE_IDEA_APPROVE / REFUSED_* / "
+        "WAITING_QUOTA (start-upload)"
     ),
     412: problem_doc("VERSION_CONFLICT: changed elsewhere"),
     422: problem_doc("SCRIPT_INVALID / VALIDATION_ERROR / IDEMPOTENCY_MISMATCH"),
@@ -73,7 +74,7 @@ SCRIPT_EDIT_STATES = {"SCRIPTING", "SCRIPT_REVIEW"}
 Command = Literal[
     "start", "retry-research", "retry-script", "retry-storyboard", "retry-visuals", "retry-voice", "retry-assembly", "finish-narration", "reopen-script", "approve-research", "request-research-changes", "approve-script", "request-script-changes", "redo-research",
     "approve-cut", "request-cut-changes", "retry", "pause", "resume", "cancel", "choose-fix-path",
-    "reopen-cut",
+    "reopen-cut", "start-upload",
 ]  # fmt: skip
 LATER: set[str] = set()
 # Which command the owner can use in which state (the engine still decides).
@@ -90,6 +91,7 @@ COMMANDS_BY_STATE: dict[str, list[str]] = {
     "ROUGH_CUT_REVIEW": ["approve-cut", "request-cut-changes", "pause", "cancel"],
     "RENDERING": ["choose-fix-path", "pause", "cancel"],
     "PACKAGING": ["reopen-cut", "cancel"],  # gap G7: back to the cut (a new final follows)
+    "APPROVED": ["start-upload", "cancel"],  # Phase 12 A: again, after a safety check held it back
     "PAUSED": ["resume", "cancel"],
     "FAILED": ["retry", "cancel"],
 }
@@ -747,6 +749,8 @@ def project_command(
         return replayed
     if cmd in ("choose-fix-path", "reopen-cut"):
         return _fix_path(db, project_id, request, response, p, idem, reopen=cmd == "reopen-cut")
+    if cmd == "start-upload":
+        return _start_upload(db, project_id, request, response, p, idem)
     project = _project(db, project_id, lock=True)
     if cmd in RETRY:
         # The job found too little, was refused or stopped: run it again. No state change: the
@@ -901,6 +905,37 @@ def _fix_path(
     out = CommandOut(project=project_out(db, project), transition_id=None, job_ids=[proxy] if proxy else [])
     response.status_code = 202 if proxy else 200
     idem.store(response.status_code, out.model_dump(mode="json"))
+    db.commit()
+    return out
+
+
+def _start_upload(
+    db: Session, project_id: uuid.UUID, request: Request, response: Response, p: Any, idem: Idempotency
+) -> CommandOut:
+    """Start the upload of an approved video again (Phase 12 step A), e.g. after the quota reset or a kill
+    switch was turned off. The same safety checks run; a refusal is recorded and explained."""
+    from tubeforge.youtube.client import PreflightRefused
+    from tubeforge.youtube.uploads import queue_upload
+
+    if not p.has("upload.execute"):
+        raise ProblemError(403, "FORBIDDEN", "Not allowed", "You may not start uploads.")
+    project = _project(db, project_id, lock=True)
+    if project.state != "APPROVED":
+        raise ProblemError(409, "INVALID_TRANSITION", "Not now", "Only an approved video can be uploaded.")
+    try:
+        job = queue_upload(db, project, actor=p.actor)
+    except PreflightRefused as exc:
+        db.commit()  # the refusal stays recorded (audit log, security event, notification)
+        raise ProblemError(409, exc.code, "Not now", exc.message) from exc
+    except TransitionRejected as exc:
+        db.rollback()
+        raise rejected(exc) from exc
+    db.flush()
+    db.refresh(project)
+    _audit(request, db, p, "project.start-upload", project, upload_job_id=str(job.id))
+    out = CommandOut(project=project_out(db, project), transition_id=None, job_ids=[])
+    response.status_code = 202
+    idem.store(202, out.model_dump(mode="json"))
     db.commit()
     return out
 

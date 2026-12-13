@@ -6,12 +6,12 @@ import { routes } from "../app/routes";
 
 describe("pages still on preview data", () => {
   it("say plainly that a button did nothing yet", async () => {
-    const router = createMemoryRouter(routes, { initialEntries: ["/schedule"] });
+    const router = createMemoryRouter(routes, { initialEntries: ["/growth"] });
     render(<App router={router} queryClient={makeQueryClient()} />);
-    fireEvent.click(await screen.findByRole("button", { name: "Reschedule" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Accept" }));
     expect(
       await screen.findByText(
-        "Reschedule: preview only — this page is built in a later phase, so nothing was done.",
+        "Accept: preview only — this page is built in a later phase, so nothing was done.",
       ),
     ).toBeInTheDocument();
   });

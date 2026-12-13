@@ -547,6 +547,7 @@ export const testApiHandlers: HttpHandler[] = [
       id: "up-1",
       channel_id: String(params.id),
       project_id: "p-1",
+      project_title: "TubeForge test upload",
       state: "PREFLIGHT",
       privacy_status: "private",
       made_for_kids: false,
@@ -559,6 +560,8 @@ export const testApiHandlers: HttpHandler[] = [
       error_detail: null,
       created_at: "2026-11-08T00:00:00Z",
       updated_at: "2026-11-08T00:00:00Z",
+      steps: [],
+      can_retry_steps: false,
     };
     return HttpResponse.json(state.upload, { status: 202 });
   }),

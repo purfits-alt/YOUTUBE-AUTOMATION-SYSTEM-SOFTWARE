@@ -524,6 +524,49 @@ interface ContentState {
   editors: EditorOut[];
   editSessions: EditSessionOut[];
   returned: { file_name: string; declaration: unknown }[];
+  uploads: UploadJobOut[];
+  schedule: ScheduleRowOut[];
+  uploadRequests: { kind: string; id: string; body: unknown }[];
+}
+
+type UploadJobOut = components["schemas"]["UploadJobOut"];
+type ScheduleRowOut = components["schemas"]["ScheduleRowOut"];
+
+/** Upload Manager / Publishing Scheduler sample (Phase 12): one video still waiting for the captions
+ * permission, one scheduled and complete. */
+export function uploadsMock(): UploadJobOut[] {
+  const base = {
+    channel_id: CHANNEL, privacy_status: "private", made_for_kids: false, contains_synthetic_media: false,
+    is_test: false, bytes_total: 48_000_000, bytes_confirmed: 48_000_000, error_class: null,
+    error_detail: null, created_at: NOW, updated_at: NOW,
+  } as const; // prettier-ignore
+  return [
+    {
+      ...base, id: "u-2", project_id: PROJECT, project_title: "Why octopuses dream", state: "COMPLETED",
+      publish_at: "2026-12-20T13:00:00Z", youtube_video_id: "vid-9", processing_status: "succeeded",
+      steps: [
+        { name: "thumbnail", state: "DONE", error: null },
+        { name: "captions", state: "WAITING_CONSENT", error: "YouTube needs your permission to add captions" },
+        { name: "playlist", state: "SKIPPED", error: "no playlist was chosen" },
+      ],
+      can_retry_steps: true,
+    },
+    {
+      ...base, id: "u-1", project_id: "p-test", project_title: "TubeForge test upload (private)", state: "COMPLETED",
+      publish_at: null, youtube_video_id: "vid-1", processing_status: "uploaded", is_test: true,
+      bytes_total: 11861, bytes_confirmed: 11861, steps: [], can_retry_steps: false,
+    },
+  ]; // prettier-ignore
+}
+
+export function scheduleMock(): ScheduleRowOut[] {
+  return [
+    {
+      upload_id: "u-2", project_id: PROJECT, channel_id: CHANNEL, title: "Why octopuses dream",
+      project_state: "SCHEDULED", privacy_status: "private", publish_at: "2026-12-20T13:00:00Z",
+      youtube_video_id: "vid-9", upload_state: "COMPLETED", can_reschedule: true,
+    },
+  ]; // prettier-ignore
 }
 
 type ThumbnailsOut = components["schemas"]["ThumbnailsOut"];
@@ -1038,6 +1081,9 @@ function initial(): ContentState {
     editors: editorsMock(),
     editSessions: [],
     returned: [],
+    uploads: uploadsMock(),
+    schedule: scheduleMock(),
+    uploadRequests: [],
   };
 }
 
@@ -1309,6 +1355,39 @@ const STOCK_TERMS = [
 ]; // prettier-ignore
 
 export const contentHandlers: HttpHandler[] = [
+  http.get("/api/v1/uploads", () => HttpResponse.json({ items: content.uploads, next_cursor: null })),
+  http.post("/api/v1/uploads/:id/retry-steps", ({ params }) => {
+    content.uploadRequests.push({ kind: "retry", id: String(params.id), body: null });
+    content.uploads = content.uploads.map((u) =>
+      u.id === params.id
+        ? {
+            ...u,
+            can_retry_steps: false,
+            steps: (u.steps ?? []).map((st) =>
+              st.state === "WAITING_CONSENT" ? { ...st, state: "RETRY" } : st,
+            ),
+          }
+        : u,
+    );
+    return HttpResponse.json(
+      content.uploads.find((u) => u.id === params.id),
+      { status: 202 },
+    );
+  }),
+  http.get("/api/v1/schedule", () => HttpResponse.json(content.schedule)),
+  http.post("/api/v1/uploads/:id/reschedule", async ({ params, request }) => {
+    const body = (await request.json()) as { publish_at: string };
+    content.uploadRequests.push({ kind: "reschedule", id: String(params.id), body });
+    if (new Date(body.publish_at).getTime() < Date.now() + 15 * 60 * 1000)
+      return problem(409, "REFUSED_SCHEDULE", "The new time must be at least 15 minutes ahead.");
+    content.schedule = content.schedule.map((r) =>
+      r.upload_id === params.id ? { ...r, publish_at: body.publish_at } : r,
+    );
+    return HttpResponse.json(content.schedule.find((r) => r.upload_id === params.id));
+  }),
+  http.get("/api/v1/channels/:id/playlists", () =>
+    HttpResponse.json([{ id: "PLsleep", title: "Sleep science", privacy_status: "public", item_count: 4 }]),
+  ),
   http.get("/api/v1/projects/:id/captions", () => HttpResponse.json(content.captions)),
   http.post("/api/v1/projects/:id/captions/generate", async ({ request }) => {
     content.captionRequests.push({ kind: "generate", body: await request.json() });

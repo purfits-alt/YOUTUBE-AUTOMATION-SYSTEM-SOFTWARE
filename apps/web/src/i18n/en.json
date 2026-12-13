@@ -2106,14 +2106,16 @@
       "request-cut-changes": "Ask for changes to the cut",
       "retry": "Render the final again",
       "choose-fix-path": "Back to the cut",
-      "reopen-cut": "Back to the cut"
+      "reopen-cut": "Back to the cut",
+      "start-upload": "Upload now"
     },
     "done": {
       "approve-cut": "Cut approved. The final video is queued.",
       "request-cut-changes": "Back to editing the cut.",
       "retry": "The final video is queued again.",
       "choose-fix-path": "Back to the cut. Edit it, then approve it again.",
-      "reopen-cut": "Back to the cut. Change it, then approve it again; the final video is made again."
+      "reopen-cut": "Back to the cut. Change it, then approve it again; the final video is made again.",
+      "start-upload": "The upload has started. Follow it in the Upload Manager."
     },
     "hint": {
       "ASSEMBLY": "TubeForge is putting the cut together. When the preview is ready you can review it here.",
@@ -2566,6 +2568,62 @@
     "notScheduled": "not scheduled",
     "openToDecide": "Open it to decide",
     "showDecided": "Show decided and expired too",
-    "queue": "Waiting ({n})"
+    "queue": "Waiting ({n})",
+    "playlist": "Add to a playlist (optional)",
+    "noPlaylist": "No playlist"
+  },
+  "uploadsPage": {
+    "hint": "Each approved video uploads here on its own. After the upload, TubeForge sets the thumbnail, adds the captions and the playlist, and waits for YouTube to finish processing.",
+    "testUpload": "Test upload (private)",
+    "untitled": "Untitled video",
+    "summary": "{privacy} · {when}",
+    "progress": "Upload progress",
+    "percent": "{n}% sent",
+    "after": "Uploaded. Finishing the steps after the upload…",
+    "steps": "Steps after the upload",
+    "step": {
+      "thumbnail": "Thumbnail",
+      "captions": "Captions",
+      "playlist": "Playlist"
+    },
+    "stepState": {
+      "DONE": "done",
+      "SKIPPED": "skipped",
+      "LATER": "after processing",
+      "TODO": "waiting",
+      "RUNNING": "running",
+      "RETRY": "will try again",
+      "FAILED": "failed",
+      "WAITING_CONSENT": "needs your permission"
+    },
+    "consent": "YouTube needs your permission to add captions and playlists. Renew the channel connection, then press “Try the steps again”.",
+    "toChannels": "Open Channels",
+    "openStudio": "Open in YouTube Studio",
+    "openProject": "Open the project",
+    "retry": "Try the steps again",
+    "retried": "The steps will run again.",
+    "state": {
+      "PREFLIGHT": "Checking",
+      "SESSION_STARTED": "Starting",
+      "TRANSFERRING": "Uploading",
+      "RESUMING": "Resuming",
+      "WAITING_QUOTA": "Waiting for quota",
+      "UPLOADED": "Uploaded",
+      "SETTING_THUMBNAIL": "Setting the thumbnail",
+      "SETTING_CAPTIONS": "Adding captions",
+      "SETTING_PLAYLIST": "Adding to the playlist",
+      "POLLING_PROCESSING": "YouTube is processing",
+      "COMPLETED": "Done",
+      "FAILED": "Failed",
+      "REJECTED": "Refused",
+      "PROCESSING_FAILED": "YouTube could not process it",
+      "CANCELLED": "Cancelled"
+    }
+  },
+  "schedulePage": {
+    "hint": "Scheduled videos stay private until their time, then YouTube makes them public. You can move a time while it is still at least 15 minutes away.",
+    "newTime": "New time (your computer's time zone)",
+    "move": "Move",
+    "moved": "The new time is saved on YouTube."
   }
 }

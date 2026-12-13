@@ -531,6 +531,8 @@ The router reads `/auth/me` permissions. Pages the user can't view show a 403 pa
 | **Error state** | Preflight refusal shown with invariant code (e.g. IMPLICIT_PRIVACY) and fix link. |
 | **Success state** | Completed with video link. |
 
+**As built (Phase 12):** one card per upload (newest first): title (or “Test upload (private)”), privacy and publish time, a progress bar while sending, then a badge per step after the upload (Thumbnail / Captions / Playlist: done, skipped, after processing, needs your permission, failed) with the reason on hover, a hint and a link to Channels when YouTube needs the captions/playlist permission, **Try the steps again**, **Open in YouTube Studio** and **Open the project**. The list refreshes every 4 s while an upload is moving. The quota strip and Cancel are not built (quota is on Channels; an upload cannot be stopped halfway — Emergency Stop and the kill switches stop it at the next checkpoint).
+
 ## 21. Publishing Scheduler
 
 | Item | Specification |
@@ -550,6 +552,8 @@ The router reads `/auth/me` permissions. Pages the user can't view show a 403 pa
 | **Loading state** | Skeleton. |
 | **Error state** | Private-only ON → scheduling disabled with explanation. |
 | **Success state** | Rescheduled toast. |
+
+**As built (Phase 12):** a list of scheduled, private and published videos (soonest first) with the project state, privacy and time; a scheduled video has a **New time** field (the computer's time zone) and **Move**, which asks for the password again (re-authentication instead of a new approval, ADR-0042) and calls `POST /uploads/{id}/reschedule`. The week/month timeline and the caps indicator are not built yet.
 
 ## 22. Owner Approval Center
 
@@ -571,6 +575,7 @@ The router reads `/auth/me` permissions. Pages the user can't view show a 403 pa
 | **Error state** | APPROVAL_STALE → 'Content changed since this request — reload'. |
 | **Success state** | Decision recorded; next item auto-selected. |
 | **As built (Phase 11 step F)** | Real API. Queue on the left (waiting; *Show decided and expired too*), review on the right: the final video, the chosen thumbnail, title, description, the package's made-for-kids and AI-label decisions, a badge per final check, and the decision bar — privacy (Private pre-selected; others disabled in private-only mode), *Publish at* (private only, ≥ 15 min), made for kids (nothing pre-selected), AI label (pre-filled from the package), notify subscribers, comment. *Approve* asks for the password (client prompt on `REAUTH_REQUIRED`); *Request changes* and *Reject* need a comment. A stale package shows a warning and no decision bar. Cuts link to their own page. Diff since the last approval is not built yet. |
+| **As built (Phase 12)** | The decision bar adds an optional *Add to a playlist* list (the channel's playlists from `GET /channels/{id}/playlists`; hidden when YouTube cannot be asked). Approving starts the upload on its own; the Studio shows **Upload now** when a refused upload can start again. |
 
 ## 23. Analytics Dashboard
 

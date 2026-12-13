@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 // Visual snapshots of key pages (roadmap Phase 2). Update with: pnpm -C apps/web e2e --update-snapshots
 const KEY_PAGES = [
   ["overview", "/"],
-  ["uploads", "/uploads"], // Discovery (Phase 6), Script Studio, Calendar (Phase 7), Storyboard (Phase 8), Studio and Renders (Phase 9), Thumbnails, SEO and Captions (Phase 10), Policy and Approvals (Phase 11) are real now
+  ["growth", "/growth"], // still on preview data; Uploads and Schedule are real since Phase 12
 ] as const;
 
 for (const scheme of ["light", "dark"] as const) {

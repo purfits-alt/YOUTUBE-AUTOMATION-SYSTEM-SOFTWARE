@@ -12,7 +12,7 @@
 | Aspect ratio | 16:9 | 9:16 | Help 72431 |
 | Recommended resolution | **3840 × 2160** | **2160 × 3840** | Help 72431 |
 | Minimum | width ≥ 640 px | height ≥ 640 px | Help 72431 |
-| API file limit | ≤ **50 MB**, JPEG or PNG | same (Shorts via API after processing completes, `shortsAspectRatio`) | thumbnails.set, revision history Sep/Nov 2026 |
+| API file limit | ≤ **50 MB**, JPEG or PNG | same (Shorts via API with the same call, after processing completes; no `shortsAspectRatio` parameter, re-checked 2026-12-13) | thumbnails.set, revision history Sep/Nov 2026 |
 | TubeForge export | JPEG quality 90, sRGB, 3840×2160 (falls back to 1920×1080 if the source is smaller; never upscales beyond 2× source) | 2160×3840 | — |
 | Channel requirement | Channel must be verified for custom thumbnails | same | Help 72431 |
 

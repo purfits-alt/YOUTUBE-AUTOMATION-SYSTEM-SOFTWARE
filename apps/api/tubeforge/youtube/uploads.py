@@ -1,4 +1,9 @@
-"""Resumable upload engine (YOUTUBE_API_INTEGRATION §6) and the Phase 4 private test upload.
+"""Resumable upload engine (YOUTUBE_API_INTEGRATION §6): the Phase 4 private test upload and, since
+Phase 12 step A, the real upload of an approved video.
+
+A real upload starts when the owner approves the package (the project enters APPROVED): the
+orchestrator runs the safety checks I-1…I-12, creates the job with the owner's explicit choices and
+queues it. The body sent to YouTube is built only from the approved package (``metadata.py``).
 
 Protocol (Google resumable uploads, ADR-0026):
 1. ``POST /upload/youtube/v3/videos?uploadType=resumable&part=snippet,status`` with the metadata →
@@ -15,6 +20,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 import time
 import uuid
 from collections.abc import Callable
@@ -27,6 +33,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from tubeforge import channel_lifecycle as lifecycle
+from tubeforge.assets import blob_path
 from tubeforge.audit import SYSTEM, Actor, record, security_event
 from tubeforge.content import upload_package
 from tubeforge.db.ids import uuid7
@@ -34,17 +41,29 @@ from tubeforge.db.models import (
     ApprovalRequest,
     AssetRights,
     Channel,
+    KillSwitch,
     MediaAsset,
     QuotaReservation,
+    SeoPackage,
+    SystemSettings,
     UploadJob,
     VideoProject,
 )
 from tubeforge.notifications import notify_owners
 from tubeforge.orchestrator import controls, engine
 from tubeforge.orchestrator.machines import PROJECT, UPLOAD
+from tubeforge.queue import QUEUE_YOUTUBE, defer_in_transaction
 from tubeforge.secrets import SecretBox, aad
-from tubeforge.youtube import oauth, quota
-from tubeforge.youtube.client import UPLOAD_BASE, CallContext, SafeYouTubeClient, UploadIntent, preflight
+from tubeforge.youtube import metadata, oauth, quota
+from tubeforge.youtube.client import (
+    API_BASE,
+    UPLOAD_BASE,
+    CallContext,
+    PreflightRefused,
+    SafeYouTubeClient,
+    UploadIntent,
+    preflight,
+)
 from tubeforge.youtube.errors import ErrorClass, YouTubeApiError
 
 CHUNK_SIZE = 8 * 1024 * 1024
@@ -54,6 +73,11 @@ TEST_CLIP = Path(__file__).parent / "assets" / "test_clip.mp4"
 TEST_TITLE = "TubeForge test upload (private)"
 TEST_DESCRIPTION = "Private 5-second connection test made by TubeForge. Safe to delete."
 FINAL_STATES = ("COMPLETED", "FAILED", "REJECTED", "PROCESSING_FAILED")
+#: Duplicate guard (§6 step 2): how far around the lost session a candidate may have been published,
+#: how close its length must be, and how many of the newest uploads are read (one page, 1 unit).
+DUPLICATE_WINDOW = timedelta(hours=2)
+DUPLICATE_DURATION_S = 1.0
+DUPLICATE_PAGE = 25
 
 
 def sha256_file(path: Path) -> str:
@@ -81,14 +105,20 @@ class ResumableUploader:
     def __init__(self, youtube: SafeYouTubeClient) -> None:
         self.youtube = youtube
 
-    def start_session(self, ctx: CallContext, metadata: dict[str, Any], size: int, mime: str) -> str:
+    def start_session(
+        self, ctx: CallContext, body: dict[str, Any], size: int, mime: str, *, notify: bool = False
+    ) -> str:
         resp = self.youtube.request(
             ctx,
             "videos.insert",
             "POST",
             f"{UPLOAD_BASE}/videos",
-            params={"uploadType": "resumable", "part": "snippet,status"},
-            json=metadata,
+            params={
+                "uploadType": "resumable",
+                "part": "snippet,status",
+                "notifySubscribers": "true" if notify else "false",
+            },
+            json=body,
             headers={"X-Upload-Content-Length": str(size), "X-Upload-Content-Type": mime},
         )
         location = resp.headers.get("Location")
@@ -276,17 +306,247 @@ def create_test_upload(
     return job
 
 
-# ------------------------------------------------------------------------------------- runner
-def _metadata(job: UploadJob, project: VideoProject) -> dict[str, Any]:
-    # ADR-0016: the three status fields are always sent explicitly, from the approved job row.
-    return {
-        "snippet": {"title": project.working_title, "description": TEST_DESCRIPTION, "categoryId": "22"},
-        "status": {
-            "privacyStatus": job.privacy_status,
-            "selfDeclaredMadeForKids": job.made_for_kids,
-            "containsSyntheticMedia": job.contains_synthetic_media,
+# ------------------------------------------------------------------------------- real uploads
+def approved_request(db: Session, project: VideoProject) -> ApprovalRequest | None:
+    """The owner's newest APPROVED upload-package decision for this project."""
+    return db.scalars(
+        select(ApprovalRequest)
+        .where(
+            ApprovalRequest.subject_type == upload_package.SUBJECT,
+            ApprovalRequest.subject_id == project.id,
+            ApprovalRequest.state == "APPROVED",
+        )
+        .order_by(ApprovalRequest.decided_at.desc().nulls_last())
+        .limit(1)
+    ).first()
+
+
+def _publish_at(choices: dict[str, Any]) -> datetime | None:
+    raw = choices.get("publish_at")
+    if not raw:
+        return None
+    moment = datetime.fromisoformat(str(raw).replace("Z", "+00:00"))
+    return moment if moment.tzinfo else moment.replace(tzinfo=UTC)
+
+
+def queue_upload(
+    db: Session, project: VideoProject, *, actor: Actor, now: datetime | None = None
+) -> UploadJob:
+    """An approved video goes to YouTube (Phase 12 step A): safety checks I-1…I-12, the job with the owner's
+    explicit choices, project APPROVED → UPLOADING, and the transfer queued (one upload per channel at a
+    time). Raises PreflightRefused (recorded and notified by the checks); the project then stays APPROVED.
+    Calling it again for the same file returns the job that already exists (I-11)."""
+    now = now or datetime.now(UTC)
+    approval = approved_request(db, project)
+    if approval is None:
+        raise PreflightRefused("REFUSED_APPROVAL", "This video has not been approved by the owner.")
+    choices = dict(approval.payload.get("upload_choices") or {})
+    values = upload_package.contents(db, project)
+    final = db.get(MediaAsset, uuid.UUID(values["final_asset_id"])) if values["final_asset_id"] else None
+    if final is None:
+        raise PreflightRefused("REFUSED_AUDIT", "The final video file is missing.")
+    channel = db.get_one(Channel, project.channel_id)
+    job_id = uuid7()
+    publish_at = _publish_at(choices)
+    cleared = preflight(
+        db,
+        UploadIntent(
+            channel_id=channel.id,
+            project_id=project.id,
+            file_sha256=final.sha256,
+            approval_request_id=approval.id,
+            subject_sha256=approval.subject_sha256,
+            format=project.format,
+            privacy_status=choices.get("privacy_status"),
+            made_for_kids=choices.get("made_for_kids"),
+            contains_synthetic_media=choices.get("contains_synthetic_media"),
+            publish_at=publish_at,
+            previously_published=bool(project.youtube_video_id),
+            job_id=str(job_id),
+        ),
+        gcp_project=_gcp_project(db, channel),
+        now=now,
+        actor=actor,
+    )
+    if cleared.existing is not None:
+        return cleared.existing
+    job = UploadJob(
+        id=job_id,
+        project_id=project.id,
+        channel_id=channel.id,
+        approval_request_id=approval.id,
+        file_asset_id=final.id,
+        file_sha256=final.sha256,
+        state="PREFLIGHT",
+        privacy_status=str(choices["privacy_status"]),
+        publish_at=publish_at,
+        made_for_kids=bool(choices["made_for_kids"]),
+        contains_synthetic_media=bool(choices["contains_synthetic_media"]),
+        bytes_total=final.size_bytes,
+        is_test=False,
+        steps={
+            "seo_package_id": values["seo_package_id"],
+            "thumbnail_id": values["thumbnail_id"],
+            "package_sha256": approval.subject_sha256,
+            "notify_subscribers": bool(choices.get("notify_subscribers")),
+            "playlist_id": choices.get("playlist_id"),
         },
-    }
+        created_at=now,
+    )
+    db.add(job)
+    db.flush()
+    engine.transition(
+        db,
+        PROJECT,
+        project.id,
+        "start_upload",
+        actor=Actor("ORCH", "orchestrator"),
+        payload={
+            "approval_request_id": str(approval.id),
+            "current_package_sha256": upload_package.package_sha256(db, project),
+            "privacy_status": job.privacy_status,
+            "publish_at": publish_at.isoformat() if publish_at else None,
+        },
+    )
+    defer_in_transaction(
+        db,
+        "yt.upload",
+        queue=QUEUE_YOUTUBE,
+        args={"upload_job_id": str(job.id)},
+        queueing_lock=f"upload-job:{job.id}",
+        lock=f"upload-channel:{channel.id}",
+    )
+    record(
+        db,
+        actor=actor,
+        action="upload.queued",
+        entity_type="upload_job",
+        entity_id=str(job.id),
+        channel_id=channel.id,
+        details={
+            "project_id": str(project.id),
+            "privacy": job.privacy_status,
+            "publish_at": publish_at.isoformat() if publish_at else None,
+            "bytes": job.bytes_total,
+        },
+    )
+    db.flush()
+    return job
+
+
+def start_after_approval(db: Session, project: VideoProject) -> UploadJob | None:
+    """on_enter(APPROVED): start the upload. A refusal is already recorded and notified by the checks;
+    the video stays APPROVED and the owner can press *Start the upload* again once it is fixed."""
+    if project.is_test:
+        return None
+    try:
+        return queue_upload(db, project, actor=Actor("ORCH", "orchestrator"))
+    except PreflightRefused as exc:
+        if exc.code == "WAITING_QUOTA":  # not recorded by the checks themselves
+            notify_owners(
+                db,
+                event_type="upload.waiting_quota",
+                severity="INFO",
+                title="Upload waits for YouTube quota",
+                body=f"{exc.message} Press Start the upload in the Upload Manager then.",
+                dedup_key=f"upload.waiting_quota:{project.id}",
+                channel_id=project.channel_id,
+                link="/uploads",
+                entity_type="video_project",
+                entity_id=project.id,
+            )
+        return None
+
+
+def file_for(data_dir: Path, db: Session, job: UploadJob) -> Path:
+    """Where the approved final video lies (content-addressed blob store)."""
+    asset = db.get_one(MediaAsset, job.file_asset_id)
+    return blob_path(data_dir, asset.sha256, asset.mime_type)
+
+
+# ----------------------------------------------------------------------------- duplicate guard
+_ISO_DURATION = re.compile(r"P(?:(\d+)D)?(?:T(?:(\d+)H)?(?:(\d+)M)?(?:(\d+(?:\.\d+)?)S)?)?$")
+
+
+def iso_seconds(text: str) -> float | None:
+    """``PT6M30S`` → 390.0 (YouTube's contentDetails.duration)."""
+    m = _ISO_DURATION.match(text or "")
+    if not m or text in ("P", "PT"):
+        return None
+    d, h, mi, sec = m.groups()
+    return int(d or 0) * 86400 + int(h or 0) * 3600 + int(mi or 0) * 60 + float(sec or 0)
+
+
+def _when(text: str | None) -> datetime | None:
+    if not text:
+        return None
+    return datetime.fromisoformat(text.replace("Z", "+00:00"))
+
+
+def find_duplicate(
+    db: Session, youtube: SafeYouTubeClient, ctx: CallContext, job: UploadJob, project: VideoProject
+) -> dict[str, Any] | None:
+    """§6 step 2 (gap G4): after a session expired before a video ID came back, look among the channel's
+    newest uploads (uploads playlist, not search) for this very upload: same title, published within
+    ±2 h of the session, same length (±1 s). Returns the video resource to adopt, or None. ~3 units."""
+    channel = db.get_one(Channel, job.channel_id)
+    if not channel.youtube_channel_id:
+        raise YouTubeApiError(ErrorClass.INVALID_REQUEST, None, None, "the channel's YouTube ID is unknown")
+    found = youtube.request(
+        ctx, "channels.list", "GET", f"{API_BASE}/channels",
+        params={"part": "contentDetails", "id": channel.youtube_channel_id},
+    ).json().get("items") or []  # fmt: skip
+    uploads_list = ((found[0].get("contentDetails") or {}).get("relatedPlaylists") or {}).get("uploads")
+    if not uploads_list:
+        return None
+    items = youtube.request(
+        ctx, "playlistItems.list", "GET", f"{API_BASE}/playlistItems",
+        params={"part": "snippet,contentDetails", "playlistId": uploads_list, "maxResults": DUPLICATE_PAGE},
+    ).json().get("items") or []  # fmt: skip
+    title = _title_sent(db, job, project)
+    started = job.session_started_at or job.created_at
+    ids: list[str] = []
+    for item in items:
+        snippet = item.get("snippet") or {}
+        when = _when((item.get("contentDetails") or {}).get("videoPublishedAt") or snippet.get("publishedAt"))
+        vid = (snippet.get("resourceId") or {}).get("videoId") or (item.get("contentDetails") or {}).get(
+            "videoId"
+        )
+        if vid and snippet.get("title") == title and when and abs(when - started) <= DUPLICATE_WINDOW:
+            ids.append(str(vid))
+    if not ids:
+        return None
+    asset = db.get_one(MediaAsset, job.file_asset_id)
+    length = float(asset.duration_s) if asset.duration_s is not None else None
+    videos = youtube.request(
+        ctx, "videos.list", "GET", f"{API_BASE}/videos",
+        params={"part": "contentDetails,status", "id": ",".join(ids)},
+    ).json().get("items") or []  # fmt: skip
+    for video in videos:
+        seconds = iso_seconds(str((video.get("contentDetails") or {}).get("duration") or ""))
+        if length is None or (seconds is not None and abs(seconds - length) <= DUPLICATE_DURATION_S):
+            return dict(video)
+    return None
+
+
+# ------------------------------------------------------------------------------------- runner
+def _metadata(db: Session, job: UploadJob, project: VideoProject) -> dict[str, Any]:
+    """ADR-0016: the three status fields are always sent explicitly, from the approved job row.
+    A real upload takes its title, description, tags and languages from the approved SEO package."""
+    if job.is_test:
+        return {
+            "snippet": {"title": project.working_title, "description": TEST_DESCRIPTION, "categoryId": "22"},
+            "status": metadata.status_body(job),
+        }
+    seo_id = (job.steps or {}).get("seo_package_id")
+    seo = db.get(SeoPackage, uuid.UUID(str(seo_id))) if seo_id else None
+    if seo is None:
+        raise metadata.MetadataError("the approved title and description are missing")
+    return metadata.video_body(job, seo)
+
+
+def _title_sent(db: Session, job: UploadJob, project: VideoProject) -> str:
+    return str(_metadata(db, job, project)["snippet"]["title"])
 
 
 def _seal_uri(box: SecretBox, job: UploadJob, uri: str) -> None:
@@ -312,10 +572,27 @@ def _move(db: Session, job: UploadJob, to_state: str, event: str | None = None) 
         engine.move(db, UPLOAD, job, to_state, actor=SYSTEM, event_hint=event)
 
 
+def _publishing_stopped(db: Session, job: UploadJob) -> str | None:
+    """A public, unlisted or scheduled upload also stops for a publishing kill switch (I-2)."""
+    if job.privacy_status == "private" and job.publish_at is None:
+        return None
+    settings = db.get(SystemSettings, 1, populate_existing=True)
+    if settings is not None and settings.publishing_kill_switch:
+        return "KILL_SWITCH_PUBLISHING"
+    hit = db.scalar(
+        select(KillSwitch.id).where(
+            KillSwitch.active.is_(True),
+            KillSwitch.scope == "PUBLISHING_CHANNEL",
+            KillSwitch.target_id == str(job.channel_id),
+        )
+    )
+    return None if hit is None else "KILL_SWITCH_PUBLISHING_CHANNEL"
+
+
 def _stopped(db: Session, job: UploadJob) -> bool:
     """Checkpoint: Emergency Stop / channel kill switch → stop here; the reconciler resumes later."""
     db.commit()
-    reason = controls.stop_reason(db, channel_id=job.channel_id)
+    reason = controls.stop_reason(db, channel_id=job.channel_id) or _publishing_stopped(db, job)
     if reason is None:
         return False
     record(
@@ -373,46 +650,87 @@ def _fail(
     return job
 
 
-def _finish(db: Session, job: UploadJob, video: dict[str, Any]) -> UploadJob:
+def _finish(db: Session, job: UploadJob, video: dict[str, Any], *, adopted: bool = False) -> UploadJob:
     video_id = str(video["id"])
     job.youtube_video_id = video_id
     job.processing_status = (video.get("status") or {}).get("uploadStatus")
     job.bytes_confirmed = job.bytes_total
     job.session_uri_enc = None
+    if adopted:
+        job.steps = {**(job.steps or {}), "adopted_after_expired_session": True}
     _move(db, job, "UPLOADED")
-    _move(db, job, "COMPLETED")  # a test upload has no thumbnail/caption/playlist steps
     project = db.get_one(VideoProject, job.project_id)
     project.youtube_video_id = video_id
     engine.transition(db, PROJECT, project.id, "video_id_received", actor=SYSTEM)
-    engine.transition(db, PROJECT, project.id, "processed_private", actor=SYSTEM)
     channel = db.get_one(Channel, job.channel_id)
     if job.is_test:
+        _move(db, job, "COMPLETED")  # a test upload has no thumbnail/caption/playlist steps
+        engine.transition(db, PROJECT, project.id, "processed_private", actor=SYSTEM)
         channel.successful_private_test_uploads += 1
         lifecycle.mark_step(db, channel.id, "TEST_UPLOAD")
         lifecycle.maybe_activate(db, channel, actor=SYSTEM)
+    else:
+        # Thumbnail, captions, playlist and the processing check follow as their own job (step B).
+        defer_in_transaction(
+            db,
+            "yt.after_upload",
+            queue=QUEUE_YOUTUBE,
+            args={"upload_job_id": str(job.id)},
+            queueing_lock=f"after-upload:{job.id}",
+            lock=f"upload-channel:{channel.id}",
+        )
     record(
         db,
         actor=SYSTEM,
-        action="upload.completed",
+        action="upload.completed" if job.is_test else "upload.transferred",
         entity_type="upload_job",
         entity_id=str(job.id),
         channel_id=channel.id,
-        details={"youtube_video_id": video_id, "privacy": job.privacy_status, "is_test": job.is_test},
+        details={
+            "youtube_video_id": video_id,
+            "privacy": job.privacy_status,
+            "is_test": job.is_test,
+            "adopted": adopted,
+        },
     )
     notify_owners(
         db,
         event_type="upload.completed",
         severity="INFO",
-        title="Private test upload done" if job.is_test else "Upload done",
-        body=f"Video {video_id} is on YouTube as {job.privacy_status}. Check it in YouTube Studio.",
+        title="Private test upload done" if job.is_test else "Video uploaded",
+        body=(
+            f"Video {video_id} is on YouTube as {job.privacy_status}. Check it in YouTube Studio."
+            if job.is_test
+            else f"Video {video_id} is on YouTube ({job.privacy_status}). TubeForge now sets the thumbnail, "
+            "the captions and the playlist."
+        ),
         dedup_key=f"upload.completed:{job.id}",
         channel_id=channel.id,
-        link=f"/channels/{channel.id}",
+        link=f"/channels/{channel.id}" if job.is_test else "/uploads",
         entity_type="upload_job",
         entity_id=job.id,
     )
     db.commit()
     return job
+
+
+def _new_session(
+    db: Session, uploader: ResumableUploader, ctx: CallContext, job: UploadJob, body: dict[str, Any]
+) -> str:
+    """A second ``videos.insert`` after an expired session (no duplicate found): it needs its own quota."""
+    try:
+        ctx.reservation = quota.reserve(
+            db, project=ctx.gcp_project, method="videos.insert", purpose="upload", job_id=str(job.id)
+        )
+    except quota.QuotaExhausted as exc:
+        raise YouTubeApiError(ErrorClass.QUOTA_EXCEEDED, None, None, "no upload quota left today") from exc
+    return uploader.start_session(ctx, body, job.bytes_total, "video/mp4", notify=_notify(job))
+
+
+def _notify(job: UploadJob) -> bool:
+    """notifySubscribers: the owner's choice, and only for a video that goes public at once (§6 step 3)."""
+    wanted = bool((job.steps or {}).get("notify_subscribers", True))
+    return wanted and job.privacy_status == "public" and job.publish_at is None
 
 
 def run_upload_job(
@@ -423,6 +741,7 @@ def run_upload_job(
     job_id: uuid.UUID,
     *,
     file_path: Path | None = None,
+    data_dir: Path | None = None,
     chunk_size: int = CHUNK_SIZE,
     sleep: Callable[[float], None] = time.sleep,
     max_resumes: int = MAX_RESUMES,
@@ -431,12 +750,19 @@ def run_upload_job(
     if chunk_size % CHUNK_ALIGN:
         raise ValueError("chunk size must be a multiple of 256 KiB")
     job = db.get_one(UploadJob, job_id, with_for_update=True)
-    if job.state in FINAL_STATES:
+    if job.state in FINAL_STATES or job.youtube_video_id is not None:
         db.commit()
         return job
-    path = file_path or TEST_CLIP
-    if not job.is_test and file_path is None:
-        return _fail(db, job, "POLICY", "only test uploads are enabled in this version")
+    if file_path is not None:
+        path = file_path
+    elif job.is_test:
+        path = TEST_CLIP
+    elif data_dir is not None:
+        path = file_for(data_dir, db, job)
+    else:
+        return _fail(db, job, ErrorClass.INVALID_REQUEST, "the data folder is not known")
+    if not path.is_file():
+        return _fail(db, job, ErrorClass.INVALID_REQUEST, "the approved video file is missing")
     if sha256_file(path) != job.file_sha256 or path.stat().st_size != job.bytes_total:
         return _fail(db, job, ErrorClass.INVALID_REQUEST, "the file changed after approval")
     channel = db.get_one(Channel, job.channel_id)
@@ -453,6 +779,10 @@ def run_upload_job(
         security_event(db, "YOUTUBE_PREFLIGHT_REFUSED", "WARNING", channel_id=job.channel_id,
                        details={"code": "REFUSED_AUDIT", "upload_job_id": str(job.id)})  # fmt: skip
         return _fail(db, job, "POLICY", why, fail_project=False)
+    try:
+        body = _metadata(db, job, project)
+    except metadata.MetadataError as exc:
+        return _fail(db, job, ErrorClass.INVALID_REQUEST, str(exc))
     uploader = ResumableUploader(youtube)
     if _stopped(db, job):
         return job
@@ -472,7 +802,7 @@ def run_upload_job(
 
     if job.session_uri_enc is None:
         try:
-            uri = uploader.start_session(ctx, _metadata(job, project), job.bytes_total, "video/mp4")
+            uri = uploader.start_session(ctx, body, job.bytes_total, "video/mp4", notify=_notify(job))
         except YouTubeApiError as exc:
             return _fail(db, job, exc.error_class, exc.detail)
         _seal_uri(box, job, uri)
@@ -486,15 +816,30 @@ def run_upload_job(
         try:
             status = uploader.query_offset(ctx, uri, job.bytes_total)
         except YouTubeApiError as exc:
-            if exc.status in (404, 410):
-                # The session expired. A duplicate guard via the uploads playlist arrives with real
-                # uploads (Phase 10); a test upload simply fails and the owner can run a new one.
-                return _fail(db, job, ErrorClass.TRANSIENT, "upload session expired")
-            return _fail(db, job, exc.error_class, exc.detail)
-        if status.video is not None:
-            return _finish(db, job, status.video)
-        job.bytes_confirmed = status.offset
-        db.commit()
+            if exc.status not in (404, 410):
+                return _fail(db, job, exc.error_class, exc.detail)
+            # The session expired before a video ID came back. The upload may have finished anyway:
+            # adopt it if it is on the channel, otherwise start again from the first byte (gap G4).
+            try:
+                same = find_duplicate(db, youtube, ctx, job, project)
+                if same is not None:
+                    return _finish(db, job, same, adopted=True)
+                uri = _new_session(db, uploader, ctx, job, body)
+            except YouTubeApiError as again:
+                return _fail(db, job, again.error_class, again.detail)
+            _seal_uri(box, job, uri)
+            job.session_started_at = datetime.now(UTC)
+            job.bytes_confirmed = 0
+            _move(db, job, "SESSION_STARTED", "new_session")
+            record(db, actor=SYSTEM, action="upload.new_session", entity_type="upload_job",
+                   entity_id=str(job.id), channel_id=job.channel_id,
+                   details={"reason": "session expired, no copy found on the channel"})  # fmt: skip
+            db.commit()
+        else:
+            if status.video is not None:
+                return _finish(db, job, status.video)
+            job.bytes_confirmed = status.offset
+            db.commit()
 
     resumes = 0
     with path.open("rb") as f:
