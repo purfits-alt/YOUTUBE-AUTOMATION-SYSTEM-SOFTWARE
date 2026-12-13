@@ -40,4 +40,5 @@
 | [ADR-0037](ADR-0037-more-free-stock-sources.md) | More free stock: Unsplash (photos, free key), Wikimedia Commons, NASA and Openverse (no key); only commercial-OK licences (PD, CC0, CC BY with credit); Coverr not built (unclear terms); Pexels keys paused | Accepted |
 | [ADR-0038](ADR-0038-ffmpeg-rendering-and-install.md) | FFmpeg rendering: one segment per scene (resumable), exact music ducking, two-pass loudness; FFmpeg 7.1.1 installed by setup (pinned, sha256-checked) | Accepted |
 | [ADR-0039](ADR-0039-a23-quality-check.md) | A23 quality check: one FFmpeg measuring pass; intended stills/pauses excluded; true peak +0.5 dB tolerance; auditor only judges, production acts; sound fixes re-render in RENDERING (max 2) | Accepted |
+| [ADR-0040](ADR-0040-auditor-role-optional.md) | The auditors' database role `tf_auditor` is used when it exists; otherwise a transaction marker only the auditor package sets; setup never stops on the role | Accepted |
 | [ADR-0031](ADR-0031-live-pipeline-progress.md) | Live pipeline progress: `job_progress` table written by workers, `GET /pipeline` polled by the web; stations, % done, next station; Write again | Accepted |
