@@ -172,7 +172,7 @@ function Review({ id, onDone }: { id: string; onDone: () => void }) {
     queryFn: () =>
       call(() => api.GET("/api/v1/approvals/{approval_id}", { params: { path: { approval_id: id } } })),
   });
-  if (detail.isPending) return <LoadingSkeleton />;
+  if (detail.isPending) return <LoadingSkeleton testId="approval-loading" />;
   if (detail.isError) return <ProblemDisplay problem={asProblem(detail.error)} />;
   const d = detail.data;
   const pkg = d.package;
