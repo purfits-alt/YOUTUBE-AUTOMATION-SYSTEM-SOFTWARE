@@ -556,6 +556,23 @@ function Invoke-Update {
         throw "$AppDir was not installed with git, so it cannot update itself. Rename that folder and run get-tubeforge.ps1 again."
     }
     Write-Check 'Installed version' 'INFO' (Get-AppVersion)
+    # Download first, while TubeForge keeps running (owner report 2026-12-13: a short internet
+    # drop stopped TubeForge and left it off). Three tries, 10 s apart; TubeForge is only
+    # stopped once the new version is on this PC.
+    $fetched = $false
+    foreach ($try in 1..3) {
+        & git -C $AppDir fetch origin $Branch
+        if ($LASTEXITCODE -eq 0) { $fetched = $true; break }
+        if ($try -lt 3) {
+            Write-Check 'Download' 'WARN' "try $try of 3 failed (no connection to github.com?) - trying again in 10 seconds"
+            Start-Sleep -Seconds 10
+        }
+    }
+    if (-not $fetched) {
+        Write-Check 'Download' 'FAIL' 'could not reach github.com - nothing was changed, TubeForge was not stopped'
+        throw 'Could not download the update. Check that this PC is online (open https://github.com in the browser), then run update again.'
+    }
+    Write-Check 'Download' 'OK' 'newest version downloaded'
     $wasRunning = @($Processes | Where-Object { Get-RunningProcess $_.Name }).Count -gt 0
     if ($wasRunning) {
         Write-Check 'TubeForge' 'INFO' 'running - stopping it for the update'
@@ -563,8 +580,6 @@ function Invoke-Update {
         Start-Sleep -Seconds 2
     }
     $before = [string](& git -C $AppDir rev-parse HEAD)
-    & git -C $AppDir fetch origin $Branch
-    if ($LASTEXITCODE -ne 0) { throw 'Could not download the update (git fetch failed). Check the internet connection and try again.' }
     # Files changed inside the app folder (by hand or by a tool) would stop git from updating.
     # Put them aside safely instead of failing; they can be brought back with "git stash pop".
     $changed = @(& git -C $AppDir status --porcelain --untracked-files=no)

@@ -31,3 +31,13 @@ def test_status_and_update_say_whether_the_web_pages_are_current() -> None:
     update = _function("Invoke-Update")
     assert "Get-DashboardVersion" in update and "still the old version" in update
     assert "Build-Dashboard" in _function("Invoke-Setup")
+
+
+def test_update_downloads_before_it_stops_tubeforge() -> None:
+    # Owner report 2026-12-13: no internet for a moment → update stopped TubeForge and left it off.
+    update = _function("Invoke-Update")
+    fetch, stop = update.index("fetch origin $Branch"), update.index("Invoke-Stop")
+    assert fetch < stop, "TubeForge must keep running until the download worked"
+    assert "foreach ($try in 1..3)" in update and "Start-Sleep -Seconds 10" in update
+    assert update.count("fetch origin") == 1
+    assert "TubeForge was not stopped" in update
