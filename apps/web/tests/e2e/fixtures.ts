@@ -5,6 +5,7 @@
  * and stateful.spec.ts. Shapes follow packages/shared/openapi.json.
  */
 import {
+  approvalMock,
   BLOCKED_AUDITS,
   captionsMock,
   content,
@@ -201,6 +202,11 @@ export const SUCCESS_FIXTURES: Record<string, Record<string, unknown>> = {
     },
   },
   renders: { "/api/v1/renders": stills() },
+  // A package waiting for the owner (Phase 11 step F): no auditor passes one in e2e.
+  approvals: {
+    "/api/v1/approvals": { items: [approvalMock().approval], next_cursor: null, pending: 1 },
+    "/api/v1/approvals/ap-1": approvalMock(),
+  },
   // The final checks of a blocked video (Phase 11 step C): no auditor runs in e2e.
   policy: {
     "/api/v1/audits": {

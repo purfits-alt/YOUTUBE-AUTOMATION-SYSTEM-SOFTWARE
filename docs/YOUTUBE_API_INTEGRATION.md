@@ -73,7 +73,7 @@ Library: **httpx** against the documented REST endpoints (ADR-0026; the Google c
 | I-1 | `system_settings.emergency_stop = false` | `REFUSED_EMERGENCY_STOP` |
 | I-2 | No active kill switch for the channel. For public or scheduled actions, also no publishing kill switch (global or channel). | `REFUSED_KILL_SWITCH` |
 | I-3 | Channel state ∈ {CONNECTED (test uploads only), ACTIVE}. Token healthy. | `REFUSED_CHANNEL_STATE` |
-| I-4 | For non-test uploads: latest audit reports for the current `subject_sha256` are all PASSED or WARNING, or every FAILED one has an `audit_overrides` row. Copyright-critical failures cannot be overridden. | `REFUSED_AUDIT` |
+| I-4 | For non-test uploads: latest audit reports for the current `subject_sha256` are all PASSED or WARNING, or every FAILED one has an `audit_overrides` row. Copyright-critical failures cannot be overridden. **As built (Phase 11 step F):** also the project is APPROVED/UPLOADING and its package is exactly the approved one; a test intent is accepted only for a TubeForge test project. The upload runner checks the same again before any byte is sent (a refused job fails, the project keeps its state). | `REFUSED_AUDIT` |
 | I-5 | Approval request APPROVED, `subject_sha256` == hash(render file sha + SEO package sha + thumbnail sha + upload choices) | `REFUSED_APPROVAL` |
 | I-6 | `privacyStatus`, `selfDeclaredMadeForKids` and `containsSyntheticMedia` all explicitly present (non-null) in the request body | `REFUSED_IMPLICIT_FIELD` |
 | I-7 | Private-only mode ON ⇒ `privacyStatus = private` and no `publishAt` | `REFUSED_PRIVATE_ONLY` |

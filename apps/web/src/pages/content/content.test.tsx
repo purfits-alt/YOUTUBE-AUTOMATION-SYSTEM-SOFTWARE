@@ -1448,3 +1448,31 @@ describe("Caption helpers", () => {
     expect(parseCueStamp("1::2")).toBeNull();
   });
 });
+
+describe("Owner Approval Center (real API, Phase 11 step F)", () => {
+  it("shows the package and approves it only with every choice made", async () => {
+    renderAt("/approvals");
+    const review = await screen.findByTestId("approval-review");
+    expect(review).toHaveTextContent("How deep is the ocean, really? I measured it");
+    expect(within(screen.getByTestId("approval-audits")).getAllByText(/Passed/)).toHaveLength(5);
+    const approve = screen.getByTestId("approve");
+    expect(approve).toBeDisabled(); // made for kids has no default
+    const kids = screen.getByRole("group", { name: "Made for kids?" });
+    fireEvent.click(within(kids).getByLabelText("No"));
+    expect(approve).toBeEnabled();
+    fireEvent.click(approve);
+    await waitFor(() => expect(content.approvals[0]?.approval.state).toBe("APPROVED"));
+    expect(content.approvals[0]?.choices?.privacy_status).toBe("private");
+    expect(await screen.findByText(/All caught up/)).toBeInTheDocument();
+  });
+
+  it("needs a comment to request changes", async () => {
+    renderAt("/approvals");
+    fireEvent.click(await screen.findByTestId("request-changes"));
+    expect(await screen.findByText("Write what to change or why first.")).toBeInTheDocument();
+    expect(content.approvals[0]?.approval.state).toBe("PENDING");
+    fireEvent.change(screen.getByLabelText(/Comment/), { target: { value: "Shorter title, please." } });
+    fireEvent.click(screen.getByTestId("request-changes"));
+    await waitFor(() => expect(content.approvals[0]?.approval.state).toBe("CHANGES_REQUESTED"));
+  });
+});

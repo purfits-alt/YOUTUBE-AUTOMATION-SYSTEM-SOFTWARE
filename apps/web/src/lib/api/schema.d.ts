@@ -111,6 +111,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/approvals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Approvals */
+        get: operations["list_approvals_api_v1_approvals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approvals/{approval_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Approval */
+        get: operations["get_approval_api_v1_approvals__approval_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/approvals/{approval_id}/decision": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Decide */
+        post: operations["decide_api_v1_approvals__approval_id__decision_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/assets": {
         parameters: {
             query?: never;
@@ -3553,6 +3604,112 @@ export interface components {
             severity: "WARNING" | "CRITICAL";
             /** Subject */
             subject: string;
+        };
+        /** ApprovalDecisionIn */
+        ApprovalDecisionIn: {
+            /** Comment */
+            comment?: string | null;
+            /**
+             * Decision
+             * @enum {string}
+             */
+            decision: "APPROVE" | "REQUEST_CHANGES" | "REJECT";
+            /** Subject Sha256 */
+            subject_sha256: string;
+            upload_choices?: components["schemas"]["UploadChoicesIn"] | null;
+        };
+        /** ApprovalDetailOut */
+        ApprovalDetailOut: {
+            approval: components["schemas"]["ApprovalRowOut"];
+            /** Audits */
+            audits: components["schemas"]["AuditOut"][];
+            /** Can Decide */
+            can_decide: boolean;
+            /** @description What the owner chose when approving. */
+            choices?: components["schemas"]["UploadChoicesOut"] | null;
+            /**
+             * Decide Href
+             * @description Where other subjects (a cut) are decided.
+             */
+            decide_href: string | null;
+            /** @description For an upload package: what would go to YouTube. */
+            package: components["schemas"]["UploadPackageOut"] | null;
+            /**
+             * Private Only
+             * @description The channel allows private uploads only, never scheduled.
+             */
+            private_only: boolean;
+            /** Project State */
+            project_state: string | null;
+            /**
+             * Stale
+             * @description The package changed since this request; reload for the new one.
+             */
+            stale: boolean;
+            /**
+             * Subject Sha256
+             * @description Send it back with the decision.
+             */
+            subject_sha256: string;
+            /**
+             * Why Not
+             * @description Why the owner cannot decide here now.
+             */
+            why_not: string | null;
+        };
+        /** ApprovalPageOut */
+        ApprovalPageOut: {
+            /** Items */
+            items: components["schemas"]["ApprovalRowOut"][];
+            /** Next Cursor */
+            next_cursor: string | null;
+            /**
+             * Pending
+             * @description Requests waiting for a decision (all subjects).
+             */
+            pending: number;
+        };
+        /** ApprovalRowOut */
+        ApprovalRowOut: {
+            /** Channel Id */
+            channel_id: string | null;
+            /** Channel Name */
+            channel_name: string;
+            /** Comment */
+            comment: string | null;
+            /** Decided At */
+            decided_at: string | null;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /**
+             * Requested At
+             * Format: date-time
+             */
+            requested_at: string;
+            /**
+             * State
+             * @enum {string}
+             */
+            state: "PENDING" | "APPROVED" | "CHANGES_REQUESTED" | "REJECTED" | "EXPIRED" | "INVALIDATED";
+            /**
+             * Subject Id
+             * Format: uuid
+             */
+            subject_id: string;
+            /** Subject Label */
+            subject_label: string;
+            /** Subject Type */
+            subject_type: string;
+            /** Title */
+            title: string;
         };
         /** ApproveIn */
         ApproveIn: {
@@ -7966,6 +8123,41 @@ export interface components {
             /** Topic */
             topic: string;
         };
+        /** UploadChoicesIn */
+        UploadChoicesIn: {
+            /** Contains Synthetic Media */
+            contains_synthetic_media: boolean;
+            /** Made For Kids */
+            made_for_kids: boolean;
+            /**
+             * Notify Subscribers
+             * @default false
+             */
+            notify_subscribers: boolean;
+            /**
+             * Privacy Status
+             * @enum {string}
+             */
+            privacy_status: "private" | "unlisted" | "public";
+            /** Publish At */
+            publish_at?: string | null;
+        };
+        /** UploadChoicesOut */
+        UploadChoicesOut: {
+            /** Contains Synthetic Media */
+            contains_synthetic_media: boolean;
+            /** Made For Kids */
+            made_for_kids: boolean;
+            /** Notify Subscribers */
+            notify_subscribers: boolean;
+            /**
+             * Privacy Status
+             * @enum {string}
+             */
+            privacy_status: "private" | "unlisted" | "public";
+            /** Publish At */
+            publish_at: string | null;
+        };
         /** UploadJobOut */
         UploadJobOut: {
             /** Bytes Confirmed */
@@ -8013,6 +8205,33 @@ export interface components {
             updated_at: string;
             /** Youtube Video Id */
             youtube_video_id: string | null;
+        };
+        /** UploadPackageOut */
+        UploadPackageOut: {
+            /** Contains Synthetic Media */
+            contains_synthetic_media: boolean | null;
+            /** Description */
+            description: string;
+            /** Duration S */
+            duration_s: number | null;
+            /** Final Asset Id */
+            final_asset_id: string | null;
+            /** Final Url */
+            final_url: string | null;
+            /** Format */
+            format: string;
+            /** Made For Kids */
+            made_for_kids: boolean | null;
+            /** Synthetic Reason */
+            synthetic_reason: string;
+            /** Tags */
+            tags: string[];
+            /** Thumbnail Id */
+            thumbnail_id: string | null;
+            /** Thumbnail Url */
+            thumbnail_url: string | null;
+            /** Title */
+            title: string;
         };
         /** UsageLine */
         UsageLine: {
@@ -9273,6 +9492,289 @@ export interface operations {
             };
             /** @description IF_MATCH_REQUIRED */
             428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_READY (master key or database missing) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    list_approvals_api_v1_approvals_get: {
+        parameters: {
+            query?: {
+                limit?: number | null;
+                /** @description Pass back next_cursor. */
+                cursor?: string | null;
+                state?: ("PENDING" | "APPROVED" | "CHANGES_REQUESTED" | "REJECTED" | "EXPIRED" | "INVALIDATED") | "ALL";
+                subject_type?: string | null;
+                channel_id?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalPageOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR (field errors in errors[]) or a bad header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description State conflict (e.g. IDEMPOTENCY_IN_PROGRESS) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description NOT_READY (master key or database missing) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_approval_api_v1_approvals__approval_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                approval_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalDetailOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR (field errors in errors[]) or a bad header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description State conflict (e.g. IDEMPOTENCY_IN_PROGRESS) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description NOT_READY (master key or database missing) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    decide_api_v1_approvals__approval_id__decision_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                approval_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApprovalDecisionIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApprovalDetailOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description REAUTH_REQUIRED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_ALLOWED / NOT_PENDING / INVALID_TRANSITION / GUARD_FAILED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description APPROVAL_STALE / IDEMPOTENCY_MISMATCH */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };

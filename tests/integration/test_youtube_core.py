@@ -220,8 +220,8 @@ def test_i8_schedule_rules(db: Session, intent: UploadIntent, monkeypatch: pytes
 
     _past_test_only_checks(db, intent)
     # The test-upload privacy rule comes first; check I-8's own logic through a non-test intent
-    # with I-4 temporarily satisfied (auditors are Phase 9).
-    monkeypatch.setattr(c, "_audits_pass", lambda *_: True)
+    # with I-4 (audits and approval) temporarily satisfied.
+    monkeypatch.setattr(c, "_release_problem", lambda *_: None)
     soon = replace(intent, is_test=False, publish_at=NOW + timedelta(minutes=5))
     db.get_one(Channel, intent.channel_id).state = "ACTIVE"
     assert refused(db, soon) == "REFUSED_SCHEDULE"
@@ -237,7 +237,7 @@ def test_i9_publishing_caps(db: Session, intent: UploadIntent, monkeypatch: pyte
     import tubeforge.youtube.client as c
 
     _past_test_only_checks(db, intent)
-    monkeypatch.setattr(c, "_audits_pass", lambda *_: True)
+    monkeypatch.setattr(c, "_release_problem", lambda *_: None)
     db.get_one(Channel, intent.channel_id).state = "ACTIVE"
     real = replace(intent, is_test=False)
     _add_job(db, intent, sha="a" * 64, is_test=False, created_at=NOW - timedelta(hours=1))

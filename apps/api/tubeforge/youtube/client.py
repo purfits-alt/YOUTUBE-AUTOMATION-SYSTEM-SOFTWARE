@@ -126,9 +126,18 @@ def _uploads_since(db: Session, channel_id: uuid.UUID, since: datetime, fmt: str
     return int(db.scalar(q) or 0)
 
 
-def _audits_pass(db: Session, intent: UploadIntent) -> bool:
-    """I-4. Phase 9 reads audit_reports/audit_overrides for ``intent.subject_sha256``; until then, no."""
-    return False
+def _release_problem(db: Session, intent: UploadIntent) -> str | None:
+    """I-4/I-5 for a real upload (Phase 11 step F): the project is approved, every final check passed or
+    was accepted, and the package is exactly the approved one. Test uploads only go with test projects."""
+    from tubeforge.content import upload_package
+
+    project = db.get(VideoProject, intent.project_id)
+    if project is None or project.channel_id != intent.channel_id:
+        return "The video does not belong to this channel."
+    if project.is_test != intent.is_test:
+        return "Only a TubeForge test project can be sent as a test upload."
+    approval = db.get(ApprovalRequest, intent.approval_request_id)
+    return upload_package.release_problem(db, project, approval)
 
 
 def preflight(
@@ -179,9 +188,10 @@ def preflight(
     if connection is None or connection.status != "ACTIVE":
         raise refuse("REFUSED_CHANNEL_STATE", "The YouTube connection needs to be renewed.")
 
-    # I-4 audits — auditors arrive in Phase 9, so only test uploads pass for now.
-    if not intent.is_test and not _audits_pass(db, intent):
-        raise refuse("REFUSED_AUDIT", "Quality and copyright audits are not available yet (Phase 9).")
+    # I-4 audits: every final check passed or was accepted, the video is approved (Phase 11 step F)
+    why = _release_problem(db, intent)
+    if why is not None:
+        raise refuse("REFUSED_AUDIT", why)
 
     # I-5 approval bound to exactly this content
     approval = db.get(ApprovalRequest, intent.approval_request_id)

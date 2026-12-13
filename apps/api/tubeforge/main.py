@@ -24,6 +24,7 @@ from starlette.types import Scope
 
 from tubeforge.api.errors import STANDARD_RESPONSES, install_error_handlers, problem_response
 from tubeforge.api.v1 import agents as agents_v1
+from tubeforge.api.v1 import approvals as approvals_v1
 from tubeforge.api.v1 import assets as assets_v1
 from tubeforge.api.v1 import audits as audits_v1
 from tubeforge.api.v1 import auth as auth_v1
@@ -224,6 +225,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(captions_v1.router, prefix="/api/v1")
     app.include_router(packaging_v1.router, prefix="/api/v1")
     app.include_router(audits_v1.router, prefix="/api/v1")
+    app.include_router(approvals_v1.router, prefix="/api/v1")
     app.include_router(oauth_v1.callback_router)
     # Google clients (tests replace these with mocked transports).
     app.state.google_oauth = GoogleOAuth()

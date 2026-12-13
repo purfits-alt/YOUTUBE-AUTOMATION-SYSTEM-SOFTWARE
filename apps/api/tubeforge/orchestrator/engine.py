@@ -23,6 +23,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from tubeforge.audit import SYSTEM as SYSTEM_ACTOR
 from tubeforge.audit import Actor, record, security_event
 from tubeforge.db.ids import uuid7
 from tubeforge.db.models import Channel, SystemSettings, WorkflowTransition
@@ -103,7 +104,33 @@ def _notify_project(severity: str, title: str) -> Effect:
 
 on_enter("video_project", "FAILED")(_notify_project("WARNING", "A project needs you"))
 on_enter("video_project", "BLOCKED")(_notify_project("WARNING", "A project is blocked by an audit"))
-on_enter("video_project", "READY_FOR_APPROVAL")(_notify_project("INFO", "A video is ready for your approval"))
+
+
+@on_enter("video_project", "READY_FOR_APPROVAL")
+def _ask_for_approval(
+    db: Session, machine: Machine, entity: Any, result: TransitionResult, actor: Actor
+) -> None:
+    """Every check passed (or was accepted): ask the owner to approve exactly this package (Phase 11 F).
+    The approval request carries the notification (link: the Approval Center)."""
+    from tubeforge.content import upload_package
+
+    upload_package.request_approval(db, entity, actor=Actor(ORCH, "approvals"))
+
+
+def _close_open_approval(
+    db: Session, machine: Machine, entity: Any, result: TransitionResult, actor: Actor
+) -> None:
+    """The package went back for changes or the project ended: its open approval request expires."""
+    from tubeforge.content import upload_package
+    from tubeforge.orchestrator.machines import APPROVAL
+
+    row = upload_package.open_request(db, entity)
+    if row is not None:
+        transition(db, APPROVAL, row.id, "expire", actor=SYSTEM_ACTOR, reason=f"project is {result.to_state}")
+
+
+for _state in ("PACKAGING", "BLOCKED", "CANCELLED"):
+    on_enter("video_project", _state)(_close_open_approval)
 
 
 # -------------------------------------------------------------------------------------- engine

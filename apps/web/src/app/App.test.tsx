@@ -27,8 +27,8 @@ describe("app shell", () => {
 
   it("shows the empty state", async () => {
     setScenario("empty");
-    renderAt("/approvals");
-    expect(await screen.findByTestId("state-empty")).toHaveTextContent("All caught up");
+    renderAt("/schedule");
+    expect(await screen.findByTestId("state-empty")).toHaveTextContent("Nothing is scheduled.");
   });
 
   it("shows problem+json errors with code and request id, and retries", async () => {

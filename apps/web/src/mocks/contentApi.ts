@@ -496,6 +496,7 @@ interface ContentState {
   seoRequests: { kind: string; body: unknown }[];
   packagingRequests: { kind: string; body: unknown }[];
   policyAudits: AuditOut[];
+  approvals: ApprovalDetailOut[];
   captions: CaptionsOut;
   captionRequests: { kind: string; body: unknown }[];
   thumbRequests: { kind: string; body: unknown }[];
@@ -696,6 +697,29 @@ export function policyDetail(a: AuditOut): AuditDetailOut {
   }; // prettier-ignore
 }
 
+type ApprovalDetailOut = components["schemas"]["ApprovalDetailOut"];
+
+/** Page 22 sample (Phase 11 step F): a package that passed every final check, waiting for the owner. */
+export function approvalMock(): ApprovalDetailOut {
+  return {
+    approval: {
+      id: "ap-1", subject_type: "UPLOAD_PACKAGE", subject_label: "Publish to YouTube", subject_id: "p-102",
+      title: "How deep is the ocean, really?", channel_id: "ch-1", channel_name: "Deep Sea Notes",
+      state: "PENDING", requested_at: NOW, expires_at: "2026-11-30T06:00:00Z", decided_at: null, comment: null,
+    },
+    subject_sha256: "a".repeat(64), project_state: "READY_FOR_APPROVAL",
+    package: {
+      format: "LONG", title: "How deep is the ocean, really? I measured it with my own data",
+      description: "Three trenches, one map I drew myself, and the numbers behind them.\n\n0:00 Intro\n1:10 The trenches",
+      tags: ["ocean", "science"], final_asset_id: null, final_url: null, duration_s: 486, thumbnail_id: null,
+      thumbnail_url: null, made_for_kids: false, contains_synthetic_media: false,
+      synthetic_reason: "Narration is my own voice; pictures are drawn.",
+    },
+    audits: (["COPYRIGHT", "THUMBNAIL", "QUALITY", "CONTENT", "POLICY"] as const).map((k) => audit(k)),
+    stale: false, can_decide: true, why_not: null, decide_href: null, private_only: false, choices: null,
+  }; // prettier-ignore
+}
+
 export function seoMock(projectId: string): SeoOut {
   return {
     project_id: projectId, project_state: "PACKAGING", format: "LONG", working_title: "Why octopuses dream",
@@ -888,6 +912,7 @@ function initial(): ContentState {
     seoRequests: [],
     packagingRequests: [],
     policyAudits: BLOCKED_AUDITS,
+    approvals: [approvalMock()],
     captions: captionsMock(PROJECT),
     captionRequests: [],
     thumbRequests: [],
@@ -1415,6 +1440,37 @@ export const contentHandlers: HttpHandler[] = [
       return problem(409, "NOT_ALLOWED", "Nothing to open again.");
     content.seo = { ...content.seo, project_state: "PACKAGING", editable: true };
     return HttpResponse.json(packagingMock(content.seo));
+  }),
+  http.get("/api/v1/approvals", ({ request }) => {
+    const all = new URL(request.url).searchParams.get("state") === "ALL";
+    const rows = content.approvals.filter((a) => all || a.approval.state === "PENDING");
+    const pending = content.approvals.filter((a) => a.approval.state === "PENDING").length;
+    return HttpResponse.json({ items: rows.map((a) => a.approval), next_cursor: null, pending });
+  }),
+  http.get("/api/v1/approvals/:aid", ({ params }) => {
+    const a = content.approvals.find((x) => x.approval.id === params.aid);
+    return a ? HttpResponse.json(a) : problem(404, "NOT_FOUND", "No such approval request.");
+  }),
+  http.post("/api/v1/approvals/:aid/decision", async ({ params, request }) => {
+    const a = content.approvals.find((x) => x.approval.id === params.aid);
+    if (!a) return problem(404, "NOT_FOUND", "No such approval request.");
+    if (a.approval.state !== "PENDING") return problem(409, "NOT_PENDING", "Already decided.");
+    const body = (await request.json()) as components["schemas"]["ApprovalDecisionIn"];
+    if (body.decision === "APPROVE" && body.upload_choices?.made_for_kids !== a.package?.made_for_kids)
+      return problem(409, "NOT_ALLOWED", "Made for kids differs from the package; change it in packaging.");
+    const state = { APPROVE: "APPROVED", REQUEST_CHANGES: "CHANGES_REQUESTED", REJECT: "REJECTED" } as const;
+    const next: ApprovalDetailOut = {
+      ...a,
+      approval: { ...a.approval, state: state[body.decision], decided_at: NOW, comment: body.comment ?? null },
+      project_state: body.decision === "APPROVE" ? "APPROVED" : "PACKAGING",
+      can_decide: false,
+      choices: body.upload_choices
+        ? { ...body.upload_choices, publish_at: body.upload_choices.publish_at ?? null,
+            notify_subscribers: body.upload_choices.notify_subscribers ?? false }
+        : null,
+    }; // prettier-ignore
+    content.approvals = content.approvals.map((x) => (x.approval.id === a.approval.id ? next : x));
+    return HttpResponse.json(next);
   }),
   http.get("/api/v1/audits", ({ request }) => {
     const q = new URL(request.url).searchParams;

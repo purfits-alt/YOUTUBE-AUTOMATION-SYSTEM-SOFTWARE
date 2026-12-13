@@ -570,6 +570,7 @@ The router reads `/auth/me` permissions. Pages the user can't view show a 403 pa
 | **Loading state** | Skeleton. |
 | **Error state** | APPROVAL_STALE → 'Content changed since this request — reload'. |
 | **Success state** | Decision recorded; next item auto-selected. |
+| **As built (Phase 11 step F)** | Real API. Queue on the left (waiting; *Show decided and expired too*), review on the right: the final video, the chosen thumbnail, title, description, the package's made-for-kids and AI-label decisions, a badge per final check, and the decision bar — privacy (Private pre-selected; others disabled in private-only mode), *Publish at* (private only, ≥ 15 min), made for kids (nothing pre-selected), AI label (pre-filled from the package), notify subscribers, comment. *Approve* asks for the password (client prompt on `REAUTH_REQUIRED`); *Request changes* and *Reject* need a comment. A stale package shows a warning and no decision bar. Cuts link to their own page. Diff since the last approval is not built yet. |
 
 ## 23. Analytics Dashboard
 

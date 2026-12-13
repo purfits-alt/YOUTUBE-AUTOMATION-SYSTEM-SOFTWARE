@@ -418,9 +418,9 @@ Phases 2 and 3 can run in parallel after Phase 1. Phase 14 can start any time af
 **Files to create/modify (main):** workers/tubeforge_auditors/*, apps/api/tubeforge/audits/*, apps/web/src/routes/{policy,approvals}/*
 
 **Acceptance criteria**
-- [ ] **A blocked video cannot be uploaded through any path** (test)
-- [ ] Override recorded and visible
-- [ ] F3 fixtures flagged
+- [x] **A blocked video cannot be uploaded through any path** (test)
+- [x] Override recorded and visible
+- [x] F3 fixtures flagged
 
 **Tests that must pass:** per-code fixtures, blocked-upload test, override tests, independence import-lint
 
