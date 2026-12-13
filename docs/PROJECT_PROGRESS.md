@@ -1808,6 +1808,7 @@ Free-tier check: introduces no paid dependency ✔.
 - **Windows:** `setup` creates `tf_auditor` and grants it with the superuser on a new install; on an existing install `Initialize-AuditorRole` checks membership (a query that cannot fail) and asks for the "postgres" password once if it is missing. CI's Windows job creates it the same way.
 - **Tests:** the role refuses the app's own inserts (ORM and SQL), `save_report` works and puts the role back, pending rows still go in as the app role, the role's grants are exactly SELECT + INSERT on `audit_reports`; checked by hand that a non-superuser login without the role gets the "run setup" message and that a granted one migrates up and down.
 - **Not built:** `tf_readonly` (nothing needs it yet).
+- **Fix (owner report 2026-12-13, ADR-0040):** the update asked for the "postgres" password, it was not accepted, and setup stopped before the migrations, leaving TubeForge off. Now the role is preferred, not required: migration 0030 carries on without it; `tf_auditor_ready()` tells whether it is usable; without it the auditors mark their insert with `tubeforge.writer = auditor`, which the trigger accepts only then; `Initialize-AuditorRole` runs after the migrations and never stops setup (Enter skips, a wrong password warns). Tests: the marker path, the marker ignored while the role is ready, the Windows script checks; checked by hand with a login that is not a member (migrates, not ready, ready after the grant, downgrades).
 
 Free-tier check: introduces no paid dependency ✔.
 

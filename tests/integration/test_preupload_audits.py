@@ -16,7 +16,7 @@ from sqlalchemy.exc import DBAPIError
 from sqlalchemy.orm import Session
 from tubeforge_agents import packaging as pk
 from tubeforge_auditors import a21_copyright, preupload
-from tubeforge_auditors.role import save_report
+from tubeforge_auditors.role import role_ready, save_report
 
 from tests.integration.conftest import Env, login
 from tests.integration.test_content import ScriptedModel
@@ -539,3 +539,38 @@ def test_only_the_auditor_role_can_write_a_report(env: Env, db: Session, gw: Gat
         " WHERE grantee = 'tf_auditor' ORDER BY 1, 2"
     )
     assert privileges == [("audit_reports", "INSERT"), ("audit_reports", "SELECT")]
+
+
+def test_without_the_role_the_auditors_marker_is_accepted_and_nothing_else(
+    env: Env, db: Session, gw: Gateway, tmp_path: Path
+) -> None:
+    """ADR-0040: on a PC where tf_auditor could not be created, the reports still go in through the
+    auditors' switch (a transaction marker), and the database still refuses everyone else."""
+    project = with_seo(db, gw, tmp_path / "data")
+
+    def verdict() -> AuditReport:
+        return AuditReport(
+            id=uuid7(), project_id=project.id, channel_id=project.channel_id, audit_type="CONTENT",
+            subject_sha256="1" * 64, result="PASSED", critical=False, score=Decimal(100), findings=[],
+            auditor_agent="A22_POLICY_AUDITOR",
+        )  # fmt: skip
+
+    assert role_ready(db)
+    # Same as a role that exists but may not write reports (or does not exist): not ready.
+    db.execute(text("REVOKE INSERT ON audit_reports FROM tf_auditor"))
+    assert not role_ready(db)
+    row = save_report(db, verdict())
+    assert db.scalar(text("SELECT current_setting('tubeforge.writer', true)")) == ""
+    db.add(verdict())
+    with pytest.raises(DBAPIError, match="written only by the auditors"):
+        db.flush()
+    db.rollback()  # also restores the grant
+    assert role_ready(db)
+    assert db.get(AuditReport, row.id) is None
+
+    # The marker is ignored while the role is usable: the role is the only way in then.
+    db.execute(text("SELECT set_config('tubeforge.writer', 'auditor', true)"))
+    db.add(verdict())
+    with pytest.raises(DBAPIError, match="written only by the auditors"):
+        db.flush()
+    db.rollback()

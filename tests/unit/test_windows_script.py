@@ -43,12 +43,18 @@ def test_update_downloads_before_it_stops_tubeforge() -> None:
     assert "TubeForge was not stopped" in update
 
 
-def test_setup_creates_the_auditor_role_before_the_migrations() -> None:
-    # Phase 11 step D: migration 0030 needs tf_auditor; the owner's login role cannot create it.
+def test_the_auditor_role_never_stops_setup() -> None:
+    # Phase 11 step D + owner report 2026-12-13: the "postgres" password was lost and the update
+    # stopped half way. The role is optional (ADR-0040): Enter skips, a wrong password only warns.
     init = _function("Initialize-Database")
-    assert "Initialize-AuditorRole $psql" in init and "GRANT tf_auditor TO tubeforge" in init
+    assert "GRANT tf_auditor TO tubeforge" in init and "Initialize-AuditorRole" not in init
     auditor = _function("Initialize-AuditorRole")
-    assert "pg_auth_members" in auditor and "2>" not in auditor  # PowerShell 5.1: stderr would stop
-    assert "Connect-PostgresSuperuser $psql" in auditor and "Remove-Item Env:\\PGPASSWORD" in auditor
+    assert "tf_auditor_ready()" in auditor and "2>" not in auditor  # PowerShell 5.1: stderr would stop
+    assert "Connect-PostgresSuperuser $psql -Optional" in auditor and "throw" not in auditor
+    assert "GRANT SELECT, INSERT ON audit_reports TO tf_auditor" in auditor
+    assert "Remove-Item Env:\\PGPASSWORD" in auditor
+    connect = _function("Connect-PostgresSuperuser")
+    assert connect.count("$Optional) { return $false }") == 3 and "press Enter to skip" in connect
     setup = _function("Invoke-Setup")
-    assert setup.index("Initialize-Database") < setup.index("tubeforge-db.exe') upgrade")
+    upgrade = setup.index("tubeforge-db.exe') upgrade")
+    assert setup.index("Initialize-Database") < upgrade < setup.index("Initialize-AuditorRole")

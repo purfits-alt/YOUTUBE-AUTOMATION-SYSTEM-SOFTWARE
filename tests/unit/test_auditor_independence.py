@@ -75,6 +75,16 @@ def test_only_the_auditor_package_switches_to_the_auditor_role() -> None:
     assert hits == ["workers/tubeforge_auditors/role.py"]
 
 
+def test_only_the_auditor_package_sets_the_writer_marker() -> None:
+    # Where the role cannot be created (ADR-0040) the marker is the switch; only role.py may set it.
+    hits = [
+        p.relative_to(ROOT).as_posix()
+        for p in _files(API, AGENTS, AUDITORS, MEDIA, WORKERS)
+        if "tubeforge.writer" in p.read_text(encoding="utf-8")
+    ]
+    assert hits == ["workers/tubeforge_auditors/role.py"]
+
+
 def test_reports_are_saved_only_through_the_auditor_role() -> None:
     for path in _files(AUDITORS):
         tree = ast.parse(path.read_text(encoding="utf-8"))
