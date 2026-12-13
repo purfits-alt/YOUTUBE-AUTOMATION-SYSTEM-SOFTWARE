@@ -131,6 +131,16 @@ describe("app shell", () => {
     expect(await screen.findByTestId("chain-result")).toHaveTextContent("2 rows intact");
   });
 
+  it("Security shows the posture checks and runs them on request", async () => {
+    renderAt("/security");
+    const checks = await screen.findByTestId("posture-checks");
+    expect(checks).toHaveTextContent("Two-factor sign-in");
+    expect(checks).toHaveTextContent("What to do: Turn on Extended Security Updates");
+    expect(screen.getByTestId("posture-no-anomalies")).toHaveTextContent("Nothing unusual");
+    fireEvent.click(screen.getByTestId("posture-run"));
+    expect(await screen.findByText(/Checks started/)).toBeInTheDocument();
+  });
+
   it("Sign out returns to the sign-in screen", async () => {
     renderAt("/");
     fireEvent.click(await screen.findByTestId("sign-out"));

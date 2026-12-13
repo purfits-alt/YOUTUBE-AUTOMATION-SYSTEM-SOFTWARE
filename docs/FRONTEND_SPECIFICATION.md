@@ -732,6 +732,7 @@ The onboarding **setup kit** (step 2) shows the picked logo, banner and watermar
 |---|---|
 | **Route** | `/security` |
 | **Purpose** | Audit log (hash-chain verified), security events, security posture checklist, sessions. |
+| **As built (Phase 11 step E)** | One page, no tabs yet: *Security posture* card first — the daily security check (each line with its status badge, and *What to do* when not OK) and the hourly system check (summary line and anomalies, or *Nothing unusual*), each "Not run yet" until it has run; *Run checks now* queues both. Then the audit log and security events. Sessions and CSV export are not built yet. |
 | **Layout — desktop** | Tabs: Posture, Audit log, Security events, Sessions. |
 | **Layout — mobile** | Tabs as list. |
 | **Components** | PostureChecklist, AuditLogTable, ChainVerifyBadge, SecurityEventTable, SessionList |

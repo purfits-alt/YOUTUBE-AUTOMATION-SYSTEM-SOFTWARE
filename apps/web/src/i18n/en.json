@@ -574,7 +574,20 @@
     "noEvents": "No security events.",
     "loadMore": "Load more",
     "chainOk": "Chain verified: {count} rows intact",
-    "chainBroken": "Chain broken at row {id} — the log was changed outside TubeForge"
+    "chainBroken": "Chain broken at row {id} — the log was changed outside TubeForge",
+    "posture": "Security posture",
+    "runChecks": "Run checks now",
+    "runQueued": "Checks started. Refresh in a minute to see the new results.",
+    "postureDaily": "Security check (daily, 07:10)",
+    "systemHourly": "System check (hourly)",
+    "checkedAt": "Last checked {at}",
+    "systemSummary": "Last checked {at} · {agents} agents checked · {jobs} jobs running · {rows} audit rows verified",
+    "notRunYet": "Not run yet. It runs on its own, or press Run checks now.",
+    "noAnomalies": "Nothing unusual",
+    "fix": "What to do: {fix}",
+    "warning": "Warning",
+    "critical": "Critical",
+    "status": { "OK": "OK", "WARN": "Look at this", "FAIL": "Fix this", "INFO": "Info" }
   },
   "settingsPage": {
     "general": "General",

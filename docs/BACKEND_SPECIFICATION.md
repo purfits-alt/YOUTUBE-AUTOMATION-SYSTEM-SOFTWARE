@@ -509,7 +509,8 @@ Legend: **Perm** = permission code (OAUTH_SECURITY §3) · 🔁 = `Idempotency-K
 | GET | `/audit-log` | Page[AuditLogOut] (filter actor, action, entity, channel, from/to) | `security.view` |
 | GET | `/audit-log/verify-chain` | `{ok, first_broken_id?}` | `security.view` |
 | GET | `/security-events` | Page (filter kind, severity) | `security.view` |
-| GET | `/security/posture` | checks: TOTP on, keyring OK, token health, backups recent, last dependency audit, Windows ESU hint, outbound allowlist status | `security.view` |
+| GET | `/security/posture` | checks: TOTP on, keyring OK, token health, backups recent, last dependency audit, Windows ESU hint, outbound allowlist status. **As built (Phase 11 step E):** `{security, system}` — the latest A30 report (`generated_at`, `worst`, `checks[]` of code/status/title/detail/fix) and the latest A31 report (`generated_at`, `agents_checked`, `jobs_running`, `chain_ok`, `chain_checked`, `anomalies[]`); each null until it has run once | `security.view` |
+| POST | `/security/posture/run` | run A30 and A31 now (jobs `a30.posture`, `a31.system_scan`; a job still waiting is not queued twice; audit `security.posture_run`) → 202 `{queued}` | `security.view` |
 
 ## 5. Background jobs (Procrastinate task names)
 
