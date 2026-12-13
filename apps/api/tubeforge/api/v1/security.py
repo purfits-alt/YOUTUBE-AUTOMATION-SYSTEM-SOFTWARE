@@ -6,14 +6,15 @@ import uuid
 from datetime import datetime
 from typing import Annotated, Any, Literal
 
-from fastapi import APIRouter, Depends, Query
-from pydantic import BaseModel
+from fastapi import APIRouter, Depends, Query, Request
+from pydantic import BaseModel, ValidationError
 from sqlalchemy import select
 
-from tubeforge.api.deps import Db, Principal, require
+from tubeforge.api.deps import Db, Principal, client_ip, request_id, require
 from tubeforge.api.pagination import Cursor, Limit, Page, clamp_limit, decode_cursor, encode_cursor
-from tubeforge.audit import verify_chain
-from tubeforge.db.models import AuditLog, SecurityEvent
+from tubeforge.audit import record, verify_chain
+from tubeforge.db.models import AgentRun, AuditLog, SecurityEvent
+from tubeforge.queue import QUEUE_MAINTENANCE, defer_in_transaction
 
 router = APIRouter(tags=["security"])
 # Filter codes are identifiers ("auth.login", "LOGIN_FAILED"): a pattern keeps out NUL bytes and junk
@@ -110,3 +111,95 @@ def security_events(
         items=[SecurityEventOut.model_validate(r, from_attributes=True) for r in rows],
         next_cursor=encode_cursor(rows[-1].id) if more and rows else None,
     )
+
+
+# ---------------------------------------------------------------------------------------------
+# Security posture (A30, daily) and system audit (A31, hourly) — Phase 11 step E.
+# The API never imports the auditors (ADR-0040): it reads the reports they leave in agent_runs and
+# starts them by job name.
+
+A30 = "A30_SECURITY_AUDITOR"
+A31 = "A31_SYSTEM_AUDITOR"
+
+
+class PostureCheckOut(BaseModel):
+    code: str
+    status: Literal["OK", "WARN", "FAIL", "INFO"]
+    title: str
+    detail: str
+    fix: str = ""
+
+
+class PostureReportOut(BaseModel):
+    generated_at: datetime
+    worst: Literal["OK", "WARN", "FAIL"]
+    checks: list[PostureCheckOut]
+
+
+class AnomalyOut(BaseModel):
+    code: str
+    severity: Literal["WARNING", "CRITICAL"]
+    subject: str
+    detail: str
+
+
+class SystemReportOut(BaseModel):
+    generated_at: datetime
+    agents_checked: int
+    jobs_running: int
+    chain_ok: bool
+    chain_checked: int
+    anomalies: list[AnomalyOut]
+
+
+class PostureOut(BaseModel):
+    security: PostureReportOut | None
+    system: SystemReportOut | None
+
+
+class PostureRunOut(BaseModel):
+    queued: list[str]
+
+
+def _latest[M: BaseModel](db: Db, code: str, model: type[M]) -> M | None:
+    output = db.scalar(
+        select(AgentRun.output)
+        .where(AgentRun.agent_code == code, AgentRun.status == "SUCCEEDED")
+        .order_by(AgentRun.started_at.desc())
+        .limit(1)
+    )
+    if not output:
+        return None
+    try:
+        return model.model_validate(output)
+    except ValidationError:
+        return None  # an older report shape: the next run replaces it
+
+
+@router.get("/security/posture", response_model=PostureOut)
+def security_posture(db: Db, _: SecurityView) -> PostureOut:
+    """The latest A30 security posture and A31 system audit (None until each has run once)."""
+    return PostureOut(security=_latest(db, A30, PostureReportOut), system=_latest(db, A31, SystemReportOut))
+
+
+@router.post("/security/posture/run", response_model=PostureRunOut, status_code=202)
+def run_security_posture(request: Request, db: Db, p: SecurityView) -> PostureRunOut:
+    """Run both checks now. They only read and report; a waiting run is not queued twice."""
+    stamp = int(datetime.now().timestamp())
+    queued = []
+    for job in ("a30.posture", "a31.system_scan"):
+        if defer_in_transaction(
+            db, job, queue=QUEUE_MAINTENANCE, args={"timestamp": stamp}, queueing_lock=f"posture:{job}"
+        ):
+            queued.append(job)
+    record(
+        db,
+        actor=p.actor,
+        action="security.posture_run",
+        entity_type="security",
+        entity_id="posture",
+        request_id=request_id(request),
+        ip=client_ip(request),
+    )
+    db.commit()
+    return PostureRunOut(queued=queued)

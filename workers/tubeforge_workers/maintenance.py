@@ -38,6 +38,10 @@ PENDING_FLOWS_CRON = "*/10 * * * *"
 RECONCILE_CRON = "*/2 * * * *"
 APPROVALS_CRON = "5 * * * *"
 A32_CRON = "*/15 * * * *"
+#: A30 security posture: daily at 02:10 UTC = 07:10 PKT (after the token health check).
+A30_CRON = "10 2 * * *"
+#: A31 system audit: hourly.
+A31_CRON = "20 * * * *"
 RESEARCH_PURGE_CRON = "50 * * * *"
 PROGRESS_PURGE_CRON = "40 3 * * *"
 TREND_SCAN_CRON = "0 1 * * *"  # 06:00 PKT (UTC+5), CHANNEL_DISCOVERY_SPEC §5
@@ -121,6 +125,26 @@ def a32_usage_scan(timestamp: int) -> dict[str, Any]:
 
     report = _run("a32.usage_scan", lambda db, *_: a32_cost.scan(db))
     return {"alerts": report.alerts, "reverify_due": report.reverify_due}
+
+
+def a30_posture(timestamp: int) -> dict[str, Any]:
+    """a30.posture: daily security posture check (AUDIT_AND_POLICY_SPEC §3, A30)."""
+    from tubeforge_auditors import a30_security
+
+    data_dir = get_settings().resolved_data_dir
+    report = _run(
+        "a30.posture",
+        lambda db, box, *_: a30_security.posture(db, keystore_ok=box.keystore_ok, data_dir=data_dir),
+    )
+    return {"worst": report.worst, "checks": len(report.checks)}
+
+
+def a31_system_scan(timestamp: int) -> dict[str, Any]:
+    """a31.system_scan: hourly failure/repair rates, spikes, stuck jobs and the audit chain."""
+    from tubeforge_auditors import a31_system
+
+    report = _run("a31.system_scan", lambda db, *_: a31_system.scan(db))
+    return {"anomalies": len(report.anomalies), "chain_ok": report.chain_ok}
 
 
 def run_agent(

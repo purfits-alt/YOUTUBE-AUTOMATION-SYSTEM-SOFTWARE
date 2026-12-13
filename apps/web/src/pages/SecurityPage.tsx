@@ -7,6 +7,7 @@ import { t } from "../i18n";
 import { api, call } from "../lib/api/client";
 import { asProblem, LoadingSkeleton, PageTitle } from "./PageView";
 import { getPage } from "./registry";
+import { PostureCard } from "./security/PostureCard";
 
 function fmt(iso: string): string {
   return new Date(iso).toLocaleString("en-GB", { dateStyle: "medium", timeStyle: "short" });
@@ -61,6 +62,7 @@ export function SecurityPage() {
         </p>
       )}
       {verify.isError && <ProblemDisplay problem={asProblem(verify.error)} />}
+      <PostureCard />
 
       {log.isPending && <LoadingSkeleton />}
       {log.isError && <ProblemDisplay problem={asProblem(log.error)} onRetry={() => void log.refetch()} />}

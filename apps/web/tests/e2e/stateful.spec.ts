@@ -71,6 +71,10 @@ test("Audit & Security Center lists the actions and verifies the chain", async (
   await expect(page.getByText("system.emergency_stop_clear").first()).toBeVisible();
   await page.getByTestId("verify-chain").click();
   await expect(page.getByTestId("chain-result")).toContainText("rows intact");
+  // Security posture: the reports appear once A30/A31 have run; Run checks now queues them.
+  await expect(page.getByTestId("posture")).toBeVisible();
+  await page.getByTestId("posture-run").click();
+  await expect(page.getByText(/Checks started/)).toBeVisible();
 });
 
 test("channel setup: add a channel, follow the steps, save the OAuth client, Connect with Google", async ({

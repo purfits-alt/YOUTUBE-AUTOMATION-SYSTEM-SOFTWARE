@@ -13,6 +13,7 @@ import type {
   Me,
   NotificationOut,
   OAuthClientOut,
+  PostureOut,
   Problem,
   SettingsOut,
   StepOut,
@@ -234,6 +235,45 @@ function problem(status: number, code: string, title: string, detail: string) {
   return HttpResponse.json(body, { status, headers: { "Content-Type": "application/problem+json" } });
 }
 
+const posture: PostureOut = {
+  security: {
+    generated_at: "2026-11-08T02:10:00Z",
+    worst: "WARN",
+    checks: [
+      { code: "TOTP", status: "OK", title: "Two-factor sign-in", detail: "On for every owner.", fix: "" },
+      {
+        code: "KEYRING",
+        status: "OK",
+        title: "Master key",
+        detail: "Readable in Windows Credential Manager.",
+        fix: "",
+      },
+      {
+        code: "BACKUPS",
+        status: "INFO",
+        title: "Backups",
+        detail: "No backup yet. The backup command comes in Phase 15.",
+        fix: "",
+      },
+      {
+        code: "WINDOWS",
+        status: "WARN",
+        title: "Windows",
+        detail: "Windows 10 gets security updates only with Extended Security Updates.",
+        fix: "Turn on Extended Security Updates, or move to Windows 11.",
+      },
+    ],
+  },
+  system: {
+    generated_at: "2026-11-08T09:20:00Z",
+    agents_checked: 6,
+    jobs_running: 1,
+    chain_ok: true,
+    chain_checked: 2,
+    anomalies: [],
+  },
+};
+
 const unauth = () => problem(401, "UNAUTHENTICATED", "Not signed in", "Please sign in.");
 
 export const testApiHandlers: HttpHandler[] = [
@@ -321,6 +361,10 @@ export const testApiHandlers: HttpHandler[] = [
     HttpResponse.json({ ok: true, checked: 2, first_broken_id: null }),
   ),
   http.get("/api/v1/security-events", () => HttpResponse.json({ items: [], next_cursor: null })),
+  http.get("/api/v1/security/posture", () => HttpResponse.json(posture)),
+  http.post("/api/v1/security/posture/run", () =>
+    HttpResponse.json({ queued: ["a30.posture", "a31.system_scan"] }, { status: 202 }),
+  ),
   http.get("/api/v1/agents", () => HttpResponse.json(state.agents)),
   http.patch("/api/v1/agents/:code", async ({ params, request }) => {
     const agent = state.agents.find((a) => a.agent_code === params.code);

@@ -16,6 +16,7 @@ export type ChannelOut = Schemas["ChannelOut"];
 export type StepOut = Schemas["StepOut"];
 export type UploadJobOut = Schemas["UploadJobOut"];
 export type OAuthClientOut = Schemas["OAuthClientOut"];
+export type PostureOut = Schemas["PostureOut"];
 export type HealthOut = Schemas["HealthOut"];
 export type IdentityOut = Schemas["IdentityOut"];
 export type NotificationOut = Schemas["NotificationOut"];

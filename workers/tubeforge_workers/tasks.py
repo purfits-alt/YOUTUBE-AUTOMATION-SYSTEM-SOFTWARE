@@ -51,6 +51,8 @@ def make_blueprint() -> procrastinate.Blueprint:
         ("orch.reconcile", maintenance.RECONCILE_CRON, maintenance.reconcile),
         ("orch.approvals_expire", maintenance.APPROVALS_CRON, maintenance.expire_approvals),
         ("a32.usage_scan", maintenance.A32_CRON, maintenance.a32_usage_scan),
+        ("a30.posture", maintenance.A30_CRON, maintenance.a30_posture),
+        ("a31.system_scan", maintenance.A31_CRON, maintenance.a31_system_scan),
         ("a03.trend_scan", maintenance.TREND_SCAN_CRON, maintenance.trend_scan),
         ("mnt.external_edit_watch", maintenance.EXTERNAL_WATCH_CRON, maintenance.external_edit_watch),
     ]

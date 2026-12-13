@@ -1812,6 +1812,16 @@ Free-tier check: introduces no paid dependency ✔.
 
 Free-tier check: introduces no paid dependency ✔.
 
+### Step E — Security (A30) and system (A31) auditors (AUDIT_AND_POLICY_SPEC §3) — built 2026-12-13
+
+- **A30 security posture** (`a30_security.py`, job `a30.posture`, daily 02:10 UTC = 07:10 PKT): two-step sign-in, sign-in trouble, master key, YouTube connections, paid providers, allowlist refusals, backups and restore test (INFO until Phase 15 adds the backup command), CI scans, Windows 10 ESU. Not OK → one `SECURITY_POSTURE` event and one notification a day.
+- **A31 system audit** (`a31_system.py`, job `a31.system_scan`, hourly at :20): guard refusals, failure > 20 % and repair > 30 % (≥ 5 runs in 24 h), spikes > 3× the 7-day median, stuck jobs (> 2× the usual time, at least 10 min), the audit-log chain. One `SYSTEM_ANOMALY` event and one notification per anomaly per 24 h. The auditors' own runs are left out.
+- **API:** `GET /security/posture` (latest of each from `agent_runs`), `POST /security/posture/run` (queues both by job name; the API still never imports the auditors).
+- **Page 30:** *Security posture* card with both reports and *Run checks now*.
+- **Tests:** `tests/unit/test_security_auditor_checks.py` (keyring, backups, Windows, worst status), `tests/integration/test_system_auditors.py` (posture thresholds and once-a-day notice; A31 quiet when healthy, failure and repair rates, spike, stuck job, violations once a day, broken chain; the API and no double queueing), web `App.test.tsx`.
+
+Free-tier check: introduces no paid dependency ✔.
+
 | Resource | Used |
 |---|---|
 | Paid services | None |
