@@ -587,7 +587,12 @@
     "fix": "What to do: {fix}",
     "warning": "Warning",
     "critical": "Critical",
-    "status": { "OK": "OK", "WARN": "Look at this", "FAIL": "Fix this", "INFO": "Info" }
+    "status": {
+      "OK": "OK",
+      "WARN": "Look at this",
+      "FAIL": "Fix this",
+      "INFO": "Info"
+    }
   },
   "settingsPage": {
     "general": "General",
@@ -2507,5 +2512,50 @@
       "synthetic": "Disclosing altered or synthetic content",
       "developer": "YouTube API Services Developer Policies"
     }
+  },
+  "approvalsPage": {
+    "yes": "Yes",
+    "no": "No",
+    "privacy": "Privacy on YouTube",
+    "privacyOption": {
+      "private": "Private",
+      "unlisted": "Unlisted",
+      "public": "Public"
+    },
+    "privateOnly": "This channel is in private-only mode: private, not scheduled.",
+    "publishAt": "Publish at (optional)",
+    "publishAtHelp": "Only for a private video, at least 15 minutes from now. It stays private until then.",
+    "madeForKids": "Made for kids?",
+    "aiLabel": "Altered or synthetic content (AI label)?",
+    "notify": "Notify subscribers",
+    "comment": "Comment (required to request changes or reject)",
+    "commentNeeded": "Write what to change or why first.",
+    "approveNote": "Approving asks for your password again. It does not upload anything yet: uploads come in Phase 12, and each upload checks this approval again.",
+    "approve": "Approve",
+    "requestChanges": "Request changes",
+    "reject": "Reject",
+    "done": {
+      "APPROVE": "Approved.",
+      "REQUEST_CHANGES": "Sent back to packaging with your note.",
+      "REJECT": "Rejected; the video went back to packaging."
+    },
+    "state": {
+      "PENDING": "Waiting",
+      "APPROVED": "Approved",
+      "CHANGES_REQUESTED": "Changes requested",
+      "REJECTED": "Rejected",
+      "EXPIRED": "Expired",
+      "INVALIDATED": "No longer valid"
+    },
+    "requested": "Requested {at}",
+    "stale": "The package changed since this request — reload to see the new one.",
+    "thumbnail": "Chosen thumbnail",
+    "packageKids": "Made for kids: {v}",
+    "packageAi": "AI label: {v}",
+    "chosen": "You chose: {privacy}, {when}.",
+    "notScheduled": "not scheduled",
+    "openToDecide": "Open it to decide",
+    "showDecided": "Show decided and expired too",
+    "queue": "Waiting ({n})"
   }
 }

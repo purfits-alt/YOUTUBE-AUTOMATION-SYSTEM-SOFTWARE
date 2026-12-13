@@ -1822,6 +1822,37 @@ Free-tier check: introduces no paid dependency ✔.
 
 Free-tier check: introduces no paid dependency ✔.
 
+### Step F — Approval Center and the blocked-upload test — built 2026-12-13
+
+- **Upload package** (`tubeforge/content/upload_package.py`): the hash of exactly what YouTube would get (final file, SEO package with the chosen title and description, the chosen thumbnail file, made for kids, AI label); `audits_problem` (all five final checks present, passed or accepted); `release_problem` (approved, checks clear, package unchanged) — the one re-check used by the decision, the preflight and the upload runner.
+- **Orchestrator:** entering READY_FOR_APPROVAL opens the UPLOAD_PACKAGE request (its notification links to `/approvals`); PACKAGING, BLOCKED or CANCELLED expire an open one.
+- **API** (`api/v1/approvals.py`): `GET /approvals`, `GET /approvals/{id}`, `POST /approvals/{id}/decision` (re-auth to approve, explicit choices that must match the package, stale → 422 and a new request, comment for changes/reject, idempotent).
+- **Upload path hardened:** preflight I-4 now judges real uploads (it refused all of them until now) and refuses a "test" upload of a real project; the upload runner re-checks before any byte and fails only the job.
+- **Page 22** Owner Approval Center on the real API (queue, package review, decision bar). The visual snapshot of the mocked page is retired.
+- **Tests:** `tests/integration/test_approvals.py` — approve exactly the passed package (re-auth, choices, schedule rule, idempotency, NOT_PENDING), stale package, request changes and expiry on reopen, EDITOR 403, **a blocked video cannot be uploaded through any path** (Approval Center, state machine, forged approval, fake test upload, forced state, queued job), an approved video refused after a change or a newly failed check; web `content.test.tsx`; e2e fixtures.
+
+Free-tier check: introduces no paid dependency ✔.
+
+## Phase 11 report — 2026-12-13 (TESTING_AND_QA §7)
+
+1. **Modules implemented**
+   - **A — copyright, thumbnail and quality checks:** A21 (every file of the final, licences, credits, voice consent), the thumbnail audit, A23's report reused; the pre-upload runner that blocks or passes the video.
+   - **B — content and policy:** A22 content (claims, your own input, similarity, originality score) and policy (templated or reused content, promise and open loop, made for kids, AI label, misleading text, caps, one AI review through the Gateway).
+   - **C — overrides:** accept a failed check with a reason and your password; what must be fixed can never be accepted; Copyright & Policy Center.
+   - **D — auditor independence:** the `tf_auditor` role (optional, ADR-0040) and the import-lint both ways.
+   - **E — A30 security posture (daily) and A31 system audit (hourly).**
+   - **F — Approval Center and the blocked-upload test.**
+2. **Files created/modified (main):** `workers/tubeforge_auditors/*` (a21, a22, a23 reuse, thumbnail_audit, classifier, measures, preupload, role, a30, a31), `apps/api/tubeforge/content/{overrides,upload_package}.py`, `api/v1/{audits,approvals,security}.py`, `youtube/{client,uploads}.py`, orchestrator hooks; web `pages/{PolicyPage,ApprovalsPage,SecurityPage}.tsx`, `pages/security/PostureCard.tsx`; `infra/windows/tubeforge.ps1` (auditor role, download before stopping); docs in steps A–F.
+3. **Database changes (with downgrades):** 0030 auditor role and the insert trigger on `audit_reports`.
+4. **APIs implemented:** audits 4, approvals 3, security posture 2 (BACKEND_SPECIFICATION §4.12, §4.18 as built).
+5. **Agents:** A21, A22, A23 (reused), A30, A31 — all auditors; only A22's review calls a model (Gateway, free providers then local). No auditor changes what it audits; none can publish.
+6. **Tests executed (Linux, this session):** Python full suite (unit + integration) · Vitest · eslint, prettier, tsc, ruff, mypy --strict, traceability, pre-commit green; Playwright runs in CI.
+7. **Free-tier services used:** none new (the existing free AI providers and the local model for A22's review).
+8. **Resource consumption:** the final checks take a few seconds per video plus one model call; A30 once a day and A31 once an hour are a few database queries each. YouTube quota: 0 (nothing uploaded).
+9. **Known limitations:** approving does not upload yet (Phase 12); no diff since the last approval on page 22; backups are reported as "comes in Phase 15"; Sessions tab and CSV export on page 30 not built.
+10. **Remaining tasks:** yours: the demo below, then reply "approved"; still open from Phase 9: `tubeforge.ps1 benchmark`. Next phase: 12 (upload and scheduling).
+11. **Demo script (on your PC):** send a test project's package to the final checks › if the music is not cleared it is **blocked** (Copyright & Policy Center shows why; *Back to packaging to fix it*) › fix it and send again › when all five pass, open **Approval Center**: watch the video, check the title and thumbnail, choose Private, made for kids and the AI label, **Approve** (type your password) › try a project whose thumbnail promises something the intro does not say: PROMISE_NOT_DELIVERED › accept a warning with a reason in the Copyright & Policy Center › Audit & Security Center: **Security posture** › *Run checks now*.
+
 | Resource | Used |
 |---|---|
 | Paid services | None |

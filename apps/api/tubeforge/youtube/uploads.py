@@ -27,7 +27,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from tubeforge import channel_lifecycle as lifecycle
-from tubeforge.audit import SYSTEM, Actor, record
+from tubeforge.audit import SYSTEM, Actor, record, security_event
+from tubeforge.content import upload_package
 from tubeforge.db.ids import uuid7
 from tubeforge.db.models import (
     ApprovalRequest,
@@ -330,14 +331,16 @@ def _stopped(db: Session, job: UploadJob) -> bool:
     return True
 
 
-def _fail(db: Session, job: UploadJob, cls: ErrorClass | str, detail: str) -> UploadJob:
+def _fail(
+    db: Session, job: UploadJob, cls: ErrorClass | str, detail: str, *, fail_project: bool = True
+) -> UploadJob:
     if job.state not in FINAL_STATES:
         _move(db, job, "FAILED")
     job.error_class = str(cls)
     job.error_detail = detail[:1000]
     job.session_uri_enc = None
     project = db.get(VideoProject, job.project_id)
-    if project is not None and project.state not in ("FAILED", "CANCELLED", "ARCHIVED"):
+    if fail_project and project is not None and project.state not in ("FAILED", "CANCELLED", "ARCHIVED"):
         engine.transition(db, PROJECT, project.id, "fail", actor=SYSTEM, reason=f"upload failed: {cls}")
     for res in db.scalars(
         select(QuotaReservation).where(
@@ -438,6 +441,18 @@ def run_upload_job(
         return _fail(db, job, ErrorClass.INVALID_REQUEST, "the file changed after approval")
     channel = db.get_one(Channel, job.channel_id)
     project = db.get_one(VideoProject, job.project_id)
+    # Checked again before any byte leaves: a project blocked, changed or re-opened since it was queued
+    # never reaches YouTube (Phase 11 step F, invariant I-4).
+    why = (
+        "a test upload can only send a TubeForge test project"
+        if project.is_test != job.is_test
+        else upload_package.release_problem(db, project, db.get(ApprovalRequest, job.approval_request_id))
+    )
+    if why is not None:
+        # Refused, not failed: the project keeps its state (e.g. BLOCKED) and the owner sees why.
+        security_event(db, "YOUTUBE_PREFLIGHT_REFUSED", "WARNING", channel_id=job.channel_id,
+                       details={"code": "REFUSED_AUDIT", "upload_job_id": str(job.id)})  # fmt: skip
+        return _fail(db, job, "POLICY", why, fail_project=False)
     uploader = ResumableUploader(youtube)
     if _stopped(db, job):
         return job

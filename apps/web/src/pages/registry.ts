@@ -257,6 +257,7 @@ export const PAGES: readonly PageDef[] = [
     num: 22,
     path: "/approvals",
     group: "publish",
+    real: true,
     api: "/approvals",
     columns: ["type", "channel", "subject", "requested", "age"],
     actions: ["approve", "requestChanges", "reject"],

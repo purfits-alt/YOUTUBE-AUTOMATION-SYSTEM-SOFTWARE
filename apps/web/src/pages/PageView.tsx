@@ -56,9 +56,10 @@ export function asProblem(error: unknown): Problem {
   return { title: t("states.errorTitle"), status: 0, code: "CLIENT", detail: String(error) };
 }
 
-export function LoadingSkeleton() {
+/** `testId` lets a card inside a page show its own skeleton without being mistaken for the page's. */
+export function LoadingSkeleton({ testId = "state-loading" }: { testId?: string } = {}) {
   return (
-    <div data-testid="state-loading" aria-busy="true" className="space-y-3">
+    <div data-testid={testId} aria-busy="true" className="space-y-3">
       <span className="sr-only">{t("states.loading")}</span>
       <div className="flex gap-3">
         <Skeleton className="h-20 w-40" />

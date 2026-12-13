@@ -11,6 +11,7 @@ import { PipelinePage } from "../pages/PipelinePage";
 import { PageView } from "../pages/PageView";
 import { PAGES } from "../pages/registry";
 import { ChannelTrendingPage } from "../pages/ChannelTrendingPage";
+import { ApprovalsPage } from "../pages/ApprovalsPage";
 import { PolicyPage } from "../pages/PolicyPage";
 import { SecurityPage } from "../pages/SecurityPage";
 import { SettingsPage } from "../pages/SettingsPage";
@@ -48,6 +49,7 @@ const REAL_PAGES: Record<string, () => React.JSX.Element> = {
   trends: () => <TrendsPage />,
   lookup: () => <LookupPage />,
   branding: () => <BrandingPage />,
+  approvals: () => <ApprovalsPage />,
   policy: () => <PolicyPage />,
   security: () => <SecurityPage />,
   trending: () => <ChannelTrendingPage />,

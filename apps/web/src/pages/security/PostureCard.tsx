@@ -46,7 +46,7 @@ export function PostureCard() {
           </p>
         )}
         {run.isError && <ProblemDisplay problem={asProblem(run.error)} />}
-        {posture.isPending && <LoadingSkeleton />}
+        {posture.isPending && <LoadingSkeleton testId="posture-loading" />}
         {posture.isError && (
           <ProblemDisplay problem={asProblem(posture.error)} onRetry={() => void posture.refetch()} />
         )}

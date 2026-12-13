@@ -422,37 +422,6 @@
         }
       }
     },
-    "/approvals": {
-      "get": {
-        "operationId": "get_approvals",
-        "tags": [
-          "publish"
-        ],
-        "summary": "Page 22 data (approvals)",
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PageData"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error (RFC 9457 problem+json)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
     "/analytics/channels/{id}": {
       "get": {
         "operationId": "get_analytics",

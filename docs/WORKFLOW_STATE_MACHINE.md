@@ -275,6 +275,8 @@ stateDiagram-v2
 
 The approval record stores: subject type and ID, **subject content hash**, actor, mode, rule ID (if auto), comment and timestamp. Downstream guards compare the hash.
 
+**As built (Phase 11 step F), UPLOAD_PACKAGE:** entering READY_FOR_APPROVAL opens the request; its hash covers the final file, the SEO package (and the chosen title and description), the chosen thumbnail file, made for kids and the AI label (`tubeforge/content/upload_package.py`). Going back to PACKAGING, BLOCKED or CANCELLED expires an open request. REQUEST_CHANGES and REJECT both send the project back to PACKAGING (`request_changes`); nothing is published. `release_problem` is the one independent re-check used by the decision, the upload preflight (I-4/I-5) and the upload runner: the project is APPROVED/UPLOADING, every final check passed or was accepted, and the approved hash equals the current package.
+
 ## 8. Voice Profile (ADR-0019)
 
 ```mermaid
