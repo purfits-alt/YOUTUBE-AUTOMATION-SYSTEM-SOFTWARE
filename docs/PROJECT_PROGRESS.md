@@ -1800,6 +1800,17 @@ Free-tier check: introduces no paid dependency ✔.
 
 **Fix (owner report 2026-12-13):** `tubeforge.ps1 update` stopped TubeForge before downloading, so a moment without internet ("Could not resolve host: github.com") left it off. It now downloads first (3 tries, 10 s apart) and stops TubeForge only once the new version is on the PC; if the download fails nothing is changed and TubeForge keeps running. Test: `tests/unit/test_windows_script.py`.
 
+### Step D — Auditor independence (AUDIT_AND_POLICY_SPEC §5.1–5.2) — built 2026-12-13
+
+- **Database role `tf_auditor`** (migration 0030): no login, granted to the app's login role; SELECT and INSERT on `audit_reports` only. The trigger `audit_reports_auditor_only` refuses every insert not made as `tf_auditor` (superusers too, so it holds in CI and dev). The migration creates the role where it can (superuser: CI, the Linux dev container) and otherwise stops with "run tubeforge.ps1 setup".
+- **Auditors write through one function:** `tubeforge_auditors.role.save_report` flushes the rest of the transaction as the app role, inserts the report under `SET LOCAL ROLE tf_auditor`, and resets the role. A21/A22/thumbnail reports (`report.py`) and A23 quality reports (`a23_quality.py`) use it.
+- **Import-lint both ways** (`tests/unit/test_auditor_independence.py`, AST, string module names included): agents and media never import the auditors; the auditors never import the agents; the API never imports the auditors; only `tubeforge_workers/maintenance.py` starts them by job name; only `role.py` names `tf_auditor`; every report is saved through it.
+- **Windows:** `setup` creates `tf_auditor` and grants it with the superuser on a new install; on an existing install `Initialize-AuditorRole` checks membership (a query that cannot fail) and asks for the "postgres" password once if it is missing. CI's Windows job creates it the same way.
+- **Tests:** the role refuses the app's own inserts (ORM and SQL), `save_report` works and puts the role back, pending rows still go in as the app role, the role's grants are exactly SELECT + INSERT on `audit_reports`; checked by hand that a non-superuser login without the role gets the "run setup" message and that a granted one migrates up and down.
+- **Not built:** `tf_readonly` (nothing needs it yet).
+
+Free-tier check: introduces no paid dependency ✔.
+
 | Resource | Used |
 |---|---|
 | Paid services | None |

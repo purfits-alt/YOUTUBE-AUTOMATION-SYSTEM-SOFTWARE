@@ -10,7 +10,7 @@ SCRIPT = Path(__file__).resolve().parents[2] / "infra" / "windows" / "tubeforge.
 
 def _function(name: str) -> str:
     text = SCRIPT.read_text(encoding="utf-8")
-    match = re.search(rf"^function {name} \{{\n(.*?)^\}}", text, re.S | re.M)
+    match = re.search(rf"^function {name}(?:\([^)]*\))? \{{\n(.*?)^\}}", text, re.S | re.M)
     assert match, name
     return match.group(1)
 
@@ -41,3 +41,14 @@ def test_update_downloads_before_it_stops_tubeforge() -> None:
     assert "foreach ($try in 1..3)" in update and "Start-Sleep -Seconds 10" in update
     assert update.count("fetch origin") == 1
     assert "TubeForge was not stopped" in update
+
+
+def test_setup_creates_the_auditor_role_before_the_migrations() -> None:
+    # Phase 11 step D: migration 0030 needs tf_auditor; the owner's login role cannot create it.
+    init = _function("Initialize-Database")
+    assert "Initialize-AuditorRole $psql" in init and "GRANT tf_auditor TO tubeforge" in init
+    auditor = _function("Initialize-AuditorRole")
+    assert "pg_auth_members" in auditor and "2>" not in auditor  # PowerShell 5.1: stderr would stop
+    assert "Connect-PostgresSuperuser $psql" in auditor and "Remove-Item Env:\\PGPASSWORD" in auditor
+    setup = _function("Invoke-Setup")
+    assert setup.index("Initialize-Database") < setup.index("tubeforge-db.exe') upgrade")

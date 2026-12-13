@@ -22,6 +22,7 @@ from sqlalchemy.orm import Session
 
 from tubeforge.db.ids import uuid7
 from tubeforge.db.models import AgentRun, AuditReport, ChannelPublishingRules
+from tubeforge_auditors.role import save_report
 
 Severity = Literal["INFO", "WARNING", "CRITICAL"]
 PENALTY = {"CRITICAL": 40, "WARNING": 15, "INFO": 0}
@@ -144,6 +145,5 @@ def write(
         auditor_agent=agent_code,
         agent_run_id=run.id,
     )
-    db.add(report)
-    db.flush()
+    save_report(db, report)
     return report

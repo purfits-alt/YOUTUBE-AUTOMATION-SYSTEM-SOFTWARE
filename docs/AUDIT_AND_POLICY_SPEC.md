@@ -108,6 +108,7 @@ Checks per THUMBNAIL_SEO_SPEC §1.3. Wrong size or format → CRITICAL (fix). Mi
 1. Auditor code lives in a separate package (`workers/tubeforge_auditors`). Production agents import nothing from it, and vice versa (import-lint).
 2. DB role `tf_auditor` is the only role with INSERT on `audit_reports`. The worker uses it only inside auditor tasks.
 3. Auditor prompts get production-agent notes as untrusted input.
+   **As built (Phase 11 step D):** `tf_auditor` is a role without login, granted to the app's login role. Migration 0030 grants it SELECT and INSERT on `audit_reports` only, and the trigger `audit_reports_auditor_only` refuses any insert whose `current_user` is not `tf_auditor` — superusers included. `tubeforge_auditors.role.save_report` flushes everything else first, inserts the report under `SET LOCAL ROLE tf_auditor` and resets the role at once; it is the only place that names the role. Import-lint (`tests/unit/test_auditor_independence.py`, AST, dynamic imports included): the agents and the media workers never import the auditors, the auditors never import the agents, the API never imports the auditors, and only the worker's job table (`tubeforge_workers/maintenance.py`) starts them by name.
 4. Auditor agents cannot be disabled via API (only paused through a kill switch with a reason → projects needing that audit wait).
 
 ## 6. Acceptance tests (Phase 11)

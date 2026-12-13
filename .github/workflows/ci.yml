@@ -191,6 +191,9 @@ jobs:
           & $psql -h 127.0.0.1 -U postgres -c "CREATE ROLE tubeforge LOGIN PASSWORD 'ci-only-password'"
           & $psql -h 127.0.0.1 -U postgres -c "CREATE DATABASE tubeforge OWNER tubeforge"
           & $psql -h 127.0.0.1 -U postgres -c "CREATE DATABASE tubeforge_test OWNER tubeforge"
+          # As tubeforge.ps1 setup does: the auditors' own role (Phase 11 step D, migration 0030).
+          & $psql -h 127.0.0.1 -U postgres -c "CREATE ROLE tf_auditor NOLOGIN"
+          & $psql -h 127.0.0.1 -U postgres -c "GRANT tf_auditor TO tubeforge"
       - name: PSScriptAnalyzer (errors only)
         run: |
           Install-Module PSScriptAnalyzer -Force -Scope CurrentUser
