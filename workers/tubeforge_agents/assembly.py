@@ -98,11 +98,13 @@ def _extra(db: Session, scene: Scene) -> list[MediaAsset]:
 
 
 def _transition(scene: Scene, fmt: str) -> tlm.TransitionIn:
+    """Calm, natural joins (ADR-0043): a soft dissolve between scenes; a short dip through black
+    where the script resets attention (no wipes or slides); Shorts keep their quick cuts."""
     if scene.position == 1 or fmt == "SHORT":
         return tlm.TransitionIn(type="cut", duration_s=0.0)
     if scene.pattern_interrupt:
-        return tlm.TransitionIn(type="wipeleft", duration_s=0.3)
-    return tlm.TransitionIn(type="dissolve", duration_s=0.4)
+        return tlm.TransitionIn(type="fade", duration_s=0.5)
+    return tlm.TransitionIn(type="dissolve", duration_s=0.6)
 
 
 def _media(db: Session, scene: Scene) -> MediaAsset | None:

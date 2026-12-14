@@ -100,7 +100,8 @@ def test_auto_assemble_is_deterministic_and_complete(db: Session, env: Env, tmp_
     assert (
         not s2.still and s2.fill == "loop" and s2.out_s == 3.0
     )  # the 3-s stock clip loops to fill its scene
-    assert s2.transition_in.type == "dissolve" and s2.duration_s == pytest.approx(0.4 + 0.3 + 4.0 + 0.5)
+    # a soft 0.6-s dissolve between scenes (ADR-0043)
+    assert s2.transition_in.type == "dissolve" and s2.duration_s == pytest.approx(0.6 + 0.3 + 4.0 + 0.5)
     assert tl.overlay.clips[0].params == {"text": "Dawn over the hills"} and tl.overlay.clips[
         0
     ].scene_id == str(scenes[1].id)

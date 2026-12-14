@@ -7,11 +7,12 @@ How a render runs:
 2. **One segment per scene.** Segment *k* covers the time from scene *k*'s start to scene *k+1*'s
    start, so it holds scene *k*'s transition in (the end of the previous scene blended into this
    one with ``xfade``), the scene itself, its on-screen text and, when they are drawn on the picture,
-   its captions. A scene with more shots (gap G7) shows them one after another, joined by a short
-   dissolve, each picture with its own slow move. Every segment is encoded with the same settings,
-   so they join without re-encoding. A segment that is finished is kept with a marker of exactly
-   what it contains: after a crash or a restart, the render resumes at the first missing scene (at
-   most one scene's work is lost).
+   its captions (each spoken word lit in turn, an emoji at key moments: ``style``, ADR-0043). Picture
+   moves start and end softly (eased, not at a constant speed). A scene with more shots (gap G7)
+   shows them one after another, joined by a short dissolve, each picture with its own slow move.
+   Every segment is encoded with the same settings, so they join without re-encoding. A finished
+   segment is kept with a marker of exactly what it contains: after a crash or a restart, the
+   render resumes at the first missing scene (at most one scene's work is lost).
 3. **The sound** is mixed in one pass over the whole video: each narration clip at its place, the
    music bed looped under it, faded in and out, and ducked exactly while someone speaks.
 4. **Loudness** (final only): two-pass ``loudnorm`` to the channel target (−14 LUFS, −1 dBTP).
@@ -36,7 +37,7 @@ from PIL import Image, ImageDraw, ImageOps
 
 from tubeforge.content import timeline as tlm
 from tubeforge_media.channel_art import Brand, fit
-from tubeforge_media.render import loudness
+from tubeforge_media.render import loudness, style
 from tubeforge_media.render.profiles import Preset
 from tubeforge_media.render.tools import Ffmpeg, RenderError, Runner, script_args
 
@@ -44,9 +45,8 @@ from tubeforge_media.render.tools import Ffmpeg, RenderError, Runner, script_arg
 XFADE = {"fade": "fadeblack", "dissolve": "fade", "wipeleft": "wipeleft", "slideleft": "slideleft"}
 DUCK_RAMP_S = 0.3
 OVERLAY_FADE_S = 0.25
-CAPTION_FADE_S = 0.08  # captions change with the voice: a quick fade, never a slow one
-SHOT_BLEND_S = 0.35  # the dissolve between two shots of the same scene
-COMPILER_VERSION = "3"  # bump when the generated commands change, so old segments are not reused
+SHOT_BLEND_S = 0.5  # the dissolve between two shots of the same scene (soft, ADR-0043)
+COMPILER_VERSION = "4"  # bump when the generated commands change, so old segments are not reused
 FIX_TOL_LU = 0.5  # the automatic fix re-normalises sound further off target than this
 
 
@@ -102,71 +102,19 @@ def prepare_picture(src: Path, out: Path, size: tuple[int, int], background: str
     return out
 
 
-CAPTION_TEMPLATE = "caption"
-
-
-@dataclass(frozen=True)
-class Caption:
-    """One caption drawn on the picture, from ``start_s`` for ``duration_s`` (video time)."""
-
-    start_s: float
-    duration_s: float
-    text: str
-
-
-def caption_clips(captions: Sequence[Caption]) -> list[tlm.GraphicClip]:
-    return [
-        tlm.GraphicClip(
-            id=f"cc{n}",
-            template_id=CAPTION_TEMPLATE,
-            params={"text": c.text[:200]},
-            start_s=round(c.start_s, 3),
-            duration_s=round(max(0.1, min(c.duration_s, 60.0)), 3),
-        )
-        for n, c in enumerate(captions, start=1)
-        if c.text.strip() and c.duration_s > 0.05
-    ]
+#: One caption drawn on the picture, from ``start_s`` for ``duration_s`` (video time).
+Caption = style.Styled
 
 
 def draw_caption(text: str, size: tuple[int, int], out: Path) -> Path:
-    """A caption: up to two centred lines of white text on a dark box, low on the picture (on a
+    """A caption: up to two centred lines of white text with a soft shadow, low on the picture (on a
     Short, above the area YouTube covers with its buttons)."""
-    w, h = size
-    img = Image.new("RGBA", size, (0, 0, 0, 0))
-    lines = [ln.strip() for ln in text.strip().split("\n") if ln.strip()][:2]
-    if lines:
-        d = ImageDraw.Draw(img)
-        tall = h > w
-        size_px = int((w * 0.055) if tall else (h * 0.05))
-        max_w = int(w * (0.86 if tall else 0.8))
-        f = min((fit(ln, "bold", max_w, size_px, size_px) for ln in lines), key=lambda x: x.size)
-        gap = int(f.size * 0.25)
-        boxes = [d.textbbox((0, 0), ln, font=f) for ln in lines]
-        text_w = max(b[2] - b[0] for b in boxes)
-        line_h = max(b[3] - b[1] for b in boxes)
-        block_h = len(lines) * line_h + (len(lines) - 1) * gap
-        pad = int(f.size * 0.45)
-        bottom = h - int(h * (0.2 if tall else 0.07))
-        top = bottom - block_h - 2 * pad
-        left, right = (w - text_w) // 2 - pad, (w + text_w) // 2 + pad
-        box = Image.new("RGBA", size, (0, 0, 0, 0))
-        ImageDraw.Draw(box).rounded_rectangle((left, top, right, bottom), radius=pad, fill=(0, 0, 0, 170))
-        img = Image.alpha_composite(img, box)
-        d = ImageDraw.Draw(img)
-        y = top + pad
-        for ln in lines:
-            d.text((w // 2, y), ln, font=f, fill=(255, 255, 255, 255), anchor="ma")
-            y += line_h + gap
-    out.parent.mkdir(parents=True, exist_ok=True)
-    img.save(out, format="PNG")
-    return out
+    return style.draw_state(text, size, out)
 
 
 def draw_overlay(clip: tlm.GraphicClip, brand: Brand, size: tuple[int, int], out: Path) -> Path:
     """On-screen text as a transparent full-frame PNG (a lower-third band in the brand colours; at
-    the top of the picture when captions are drawn at the bottom), or a caption."""
-    if clip.template_id == CAPTION_TEMPLATE:
-        return draw_caption(str((clip.params or {}).get("text") or ""), size, out)
+    the top of the picture when captions are drawn at the bottom)."""
     w, h = size
     params = clip.params or {}
     title = str(params.get("text") or params.get("title") or "").strip()[:80]
@@ -254,7 +202,8 @@ class _Graph:
             z0, z1 = a.get("zoom", 1.0), b.get("zoom", 1.0)
             x0, x1, y0, y1 = a.get("x", 0.5), b.get("x", 0.5), a.get("y", 0.5), b.get("y", 0.5)
             total = max(1, _frames(span.to_s - span.from_s, fps) - 1)
-            prog = f"min(1,(on+{offset_frames})/{total})"
+            p_lin = f"min(1,(on+{offset_frames})/{total})"
+            prog = f"(({p_lin})*({p_lin})*(3-2*({p_lin})))"  # eased: starts and ends softly
             zoom = f"{_num(z0)}+({_num(z1 - z0)})*{prog}"
             xs = f"(iw-iw/zoom)*({_num(x0)}+({_num(x1 - x0)})*{prog})"
             ys = f"(ih-ih/zoom)*({_num(y0)}+({_num(y1 - y0)})*{prog})"
@@ -369,6 +318,7 @@ class SegmentPlan:
     transition: str | None
     blend_frames: int
     overlays: tuple[tuple[tlm.GraphicClip, float, float], ...]  # clip, from s, to s (segment time)
+    captions: tuple[tuple[Path, float, float], ...] = ()  # drawn caption states (segment time)
 
     def key(self, preset: Preset, sources: Mapping[uuid.UUID, Source]) -> str:
         return _key(
@@ -389,11 +339,12 @@ class SegmentPlan:
                     for w in self.windows
                 ],
                 "overlays": [[g.model_dump(mode="json"), a, b] for g, a, b in self.overlays],
+                "captions": [[p.name, a, b] for p, a, b in self.captions],
             }
         )
 
 
-def plan_segments(tl: tlm.Timeline, fps: int) -> list[SegmentPlan]:
+def plan_segments(tl: tlm.Timeline, fps: int, captions: Sequence[style.Frame] = ()) -> list[SegmentPlan]:
     """Split the video lane into one segment per scene, on the frame grid."""
     clips = sorted(tl.video.clips, key=lambda c: c.start_s)
     end_frame = _frames(tl.duration_s, fps)
@@ -426,7 +377,13 @@ def plan_segments(tl: tlm.Timeline, fps: int) -> list[SegmentPlan]:
             for g in tl.overlay.clips
             if g.start_s < seg_end - 1 / fps and g.start_s + g.duration_s > seg_start + 1 / fps
         )
-        plans.append(SegmentPlan(k, first, frames, windows, kind, blend, overlays))
+        drawn = []
+        for c in captions:
+            a = max(_frames(c.start_s, fps), first) - first
+            b = min(_frames(c.end_s, fps), last) - first
+            if b > a:
+                drawn.append((c.png, a / fps, b / fps))
+        plans.append(SegmentPlan(k, first, frames, windows, kind, blend, overlays, tuple(drawn)))
     return plans
 
 
@@ -467,8 +424,7 @@ def segment_argv(
         )
         # fade only where the text really starts or ends, not where a segment happens to cut it
         seg_start, seg_end = plan.start_frame / preset.fps, (plan.start_frame + plan.frames) / preset.fps
-        most = CAPTION_FADE_S if clip.template_id == CAPTION_TEMPLATE else OVERLAY_FADE_S
-        fade = min(most, max(0.0, (b - a) / 3))
+        fade = min(OVERLAY_FADE_S, max(0.0, (b - a) / 3))
         fades = []
         if clip.start_s >= seg_start - 1e-3:
             fades.append(f"fade=t=in:st={_num(a)}:d={_num(fade)}:alpha=1")
@@ -477,6 +433,12 @@ def segment_argv(
         g.chains.append(f"[{i}:v]{','.join(['format=rgba', *fades])}[o{n}]")
         g.chains.append(f"[{current}][o{n}]overlay=0:0:eof_action=repeat:format=auto,format=yuv420p[v{n}]")
         current = f"v{n}"
+    if plan.captions:
+        listing = _caption_listing(plan, preset, work)
+        i = g.add_input(["-f", "concat", "-safe", "0", "-i", str(listing)])
+        g.chains.append(f"[{i}:v]fps={preset.fps},format=rgba[cc]")
+        g.chains.append(f"[{current}][cc]overlay=0:0:eof_action=pass:format=auto,format=yuv420p[vcc]")
+        current = "vcc"
     graph = work / f"seg_{plan.index:05d}.graph"
     graph.write_text(";\n".join(g.chains), encoding="utf-8")
     argv = [tools.ffmpeg, "-hide_banner", "-nostdin", "-y", "-loglevel", "error"]
@@ -510,6 +472,34 @@ def segment_argv(
         str(out),
     ]
     return argv
+
+
+def _caption_listing(plan: SegmentPlan, preset: Preset, work: Path) -> Path:
+    """The caption lane of one segment as an FFmpeg concat list: each drawn state for its time, a
+    blank picture between captions (one input, however many words the scene has)."""
+    fps = preset.fps
+    blank = work / "captions" / f"blank_{preset.width}x{preset.height}.png"
+    if not blank.exists():
+        blank.parent.mkdir(parents=True, exist_ok=True)
+        Image.new("RGBA", (preset.width, preset.height), (0, 0, 0, 0)).save(blank, format="PNG")
+    seconds = plan.frames / fps
+    entries: list[tuple[Path, float]] = []
+    cursor = 0.0
+    for png, a, b in sorted(plan.captions, key=lambda x: x[1]):
+        a = max(a, cursor)
+        if a - cursor > 0.5 / fps:
+            entries.append((blank, a - cursor))
+        if b - a > 0.5 / fps:
+            entries.append((png, b - a))
+            cursor = b
+    entries.append((blank, max(1 / fps, seconds - cursor + 1)))
+    lines = ["ffconcat version 1.0"]
+    for path, d in entries:
+        lines += [_concat_line(path), f"duration {_num(d)}"]
+    lines.append(_concat_line(entries[-1][0]))  # the concat demuxer needs the last file twice
+    out = work / f"seg_{plan.index:05d}.captions.txt"
+    out.write_text("\n".join(lines) + "\n", encoding="utf-8")
+    return out
 
 
 # --------------------------------------------------------------------------------------- audio
@@ -655,15 +645,18 @@ def render(
             for g in tl.overlay.clips
         ]
         lanes = list(tl.tracks)
-        lanes[1] = tl.overlay.model_copy(update={"clips": [*texts, *caption_clips(captions)]})
+        lanes[1] = tl.overlay.model_copy(update={"clips": texts})
         tl = tl.model_copy(update={"tracks": tuple(lanes)})
+    frames = style.caption_frames(
+        style.with_emojis(captions), size, style.highlight_colour(brand.accent), work / "captions"
+    )
     overlay_png = {
         g.id: draw_overlay(
             g, brand, size, work / "overlays" / f"{_key(g.model_dump(mode='json'))[:16]}_{size[0]}.png"
         )
         for g in tl.overlay.clips
     }
-    plans = plan_segments(tl, preset.fps)
+    plans = plan_segments(tl, preset.fps, frames)
     reused = 0
     seg_files: list[Path] = []
     for done, plan in enumerate(plans, start=1):

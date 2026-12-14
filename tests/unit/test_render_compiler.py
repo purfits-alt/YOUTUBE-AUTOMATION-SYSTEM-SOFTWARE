@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import itertools
 import subprocess
 import uuid
 import zipfile
@@ -516,3 +517,73 @@ def test_caption_and_on_screen_text_drawings(tmp_path: Path) -> None:
         alpha = im.getchannel("A")
         assert alpha.crop((0, 0, 640, 120)).getbbox() is not None
         assert alpha.crop((0, 240, 640, 360)).getbbox() is None
+
+
+# ------------------------------------------------- ADR-0043: word highlight, emojis, eased moves
+def test_each_spoken_word_lights_up_in_turn(media: dict[str, Path], tmp_path: Path) -> None:
+    tl, sources = cut(media)
+    t = tools.require()
+    words = [compiler.Caption(0.2, 1.6, "Late meals\nkeep you awake")]
+    drawn = compiler.render(
+        tl, sources, BRAND, small("PROXY"), t, tmp_path / "b", tmp_path / "b.mp4",
+        run=tools.run, captions=words,
+    )  # fmt: skip
+    first = _frame(t, drawn.path, 0.3, tmp_path / "f1.png")  # "Late" is lit
+    later = _frame(t, drawn.path, 1.6, tmp_path / "f2.png")  # "awake" is lit
+    bottom = (40, 120, 280, 170)
+    moved = sum(
+        abs(x - y) for x, y in zip(first.crop(bottom).tobytes(), later.crop(bottom).tobytes(), strict=True)
+    )
+    assert moved > 1000  # the highlight moved from the first word to the last
+    # one caption input per scene, however many words it has
+    listings = sorted((tmp_path / "b").glob("seg_*.captions.txt"))
+    assert listings and "ffconcat version 1.0" in listings[0].read_text(encoding="utf-8")
+
+
+def test_picture_moves_start_and_end_softly(media: dict[str, Path], tmp_path: Path) -> None:
+    tl, sources = cut(media)
+    compiler.render(tl, sources, BRAND, small("PROXY"), tools.require(), tmp_path / "w", tmp_path / "o.mp4",
+                    run=tools.run)  # fmt: skip
+    graph = (tmp_path / "w" / "seg_00000.graph").read_text(encoding="utf-8")  # the zooming picture
+    assert "zoompan" in graph and "*(3-2*(" in graph  # smoothstep: no sudden start or stop
+
+
+def test_emojis_only_at_key_moments_and_they_pop_in(tmp_path: Path) -> None:
+    from tubeforge_media.render import style
+
+    assert style.emoji_for("Save money every month") == "1f4b0"
+    assert style.emoji_for("Once upon a time") == "23f0"  # "time", not "up" inside "upon"
+    assert style.emoji_for("The kitchen table") is None
+    caps = [
+        compiler.Caption(0.5, 2, "Money at the start"),  # too early: never on the first words
+        compiler.Caption(3, 2, "Save money"),
+        compiler.Caption(8, 2, "A clever trick"),  # within 15 s of the last emoji
+        compiler.Caption(19, 2, "A clever trick"),
+    ]
+    assert [c.emoji for c in style.with_emojis(caps)] == [None, "1f4b0", None, "1f4a1"]
+    assert all(style.emoji_path(code).exists() for _stems, code in style.EMOJI_WORDS)
+    frames = style.caption_frames(style.with_emojis(caps), (640, 360), style.GOLD, tmp_path)
+    pop = [f for f in frames if 3 <= f.start_s < 3.2]
+    assert len(pop) >= 3 and len({f.png for f in pop}) >= 3  # small → too big → its size
+    # every word has its own state, and the states follow each other without gaps
+    two = [f for f in frames if 8 <= f.start_s < 10]
+    assert len(two) == 3 and all(abs(a.end_s - b.start_s) < 1e-9 for a, b in itertools.pairwise(two))
+
+
+def test_the_lit_word_is_drawn_in_the_highlight_colour(tmp_path: Path) -> None:
+    from tubeforge_media.render import style
+
+    assert style.highlight_colour("#FF8800") == (255, 136, 0)
+    assert style.highlight_colour("#101820") == style.GOLD  # too dark to read on a picture
+    with Image.open(style.draw_state("Late meals", (640, 360), tmp_path / "a.png", lit=1)) as im:
+        rgba = im.convert("RGBA")
+        raw = rgba.tobytes()
+        px = [raw[i : i + 4] for i in range(0, len(raw), 4)]
+        golden = [p for p in px if p[3] > 250 and p[0] > 240 and 180 < p[1] < 230 and p[2] < 120]
+        assert len(golden) > 50
+        assert rgba.getchannel("A").crop((0, 0, 640, 200)).getbbox() is None  # low on the picture
+    with Image.open(style.draw_state("Save money", (640, 360), tmp_path / "p.png")) as im:
+        plain = im.getchannel("A").getbbox()
+    with Image.open(style.draw_state("Save money", (640, 360), tmp_path / "e.png", emoji="1f4b0")) as im:
+        with_emoji = im.getchannel("A").getbbox()
+    assert plain and with_emoji and with_emoji[1] < plain[1] - 10  # the emoji sits above the words
