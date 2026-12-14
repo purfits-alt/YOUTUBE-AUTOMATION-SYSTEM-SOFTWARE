@@ -1489,9 +1489,14 @@ describe("Owner Approval Center (real API, Phase 11 step F)", () => {
     const kids = screen.getByRole("group", { name: "Made for kids?" });
     fireEvent.click(within(kids).getByLabelText("No"));
     expect(approve).toBeEnabled();
+    // Phase 12: the channel's playlists can be chosen; "No playlist" is the default.
+    fireEvent.change(await screen.findByLabelText("Add to a playlist (optional)"), {
+      target: { value: "PLsleep" },
+    });
     fireEvent.click(approve);
     await waitFor(() => expect(content.approvals[0]?.approval.state).toBe("APPROVED"));
     expect(content.approvals[0]?.choices?.privacy_status).toBe("private");
+    expect(content.approvals[0]?.choices?.playlist_id).toBe("PLsleep");
     expect(await screen.findByText(/All caught up/)).toBeInTheDocument();
   });
 
@@ -1503,5 +1508,45 @@ describe("Owner Approval Center (real API, Phase 11 step F)", () => {
     fireEvent.change(screen.getByLabelText(/Comment/), { target: { value: "Shorter title, please." } });
     fireEvent.click(screen.getByTestId("request-changes"));
     await waitFor(() => expect(content.approvals[0]?.approval.state).toBe("CHANGES_REQUESTED"));
+  });
+});
+
+describe("Upload Manager and Publishing Scheduler (real API, Phase 12)", () => {
+  it("shows the upload, its steps, the permission hint and retries the steps", async () => {
+    renderAt("/uploads");
+    const card = await screen.findByTestId("upload-u-2");
+    expect(card).toHaveTextContent("Why octopuses dream");
+    expect(within(card).getByTestId("step-thumbnail")).toHaveTextContent("Thumbnail: done");
+    expect(within(card).getByTestId("step-captions")).toHaveTextContent("Captions: needs your permission");
+    expect(card).toHaveTextContent("Renew the channel connection");
+    expect(within(card).getByRole("link", { name: "Open in YouTube Studio" })).toHaveAttribute(
+      "href",
+      "https://studio.youtube.com/video/vid-9/edit",
+    );
+    expect(screen.getByTestId("upload-u-1")).toHaveTextContent("Test upload (private)");
+    fireEvent.click(within(card).getByRole("button", { name: "Try the steps again" }));
+    expect(await screen.findByText("The steps will run again.")).toBeInTheDocument();
+    expect(content.uploadRequests).toEqual([{ kind: "retry", id: "u-2", body: null }]);
+  });
+
+  it("moves a scheduled video to a new time and refuses one too soon", async () => {
+    renderAt("/schedule");
+    const row = await screen.findByTestId("schedule-u-2");
+    expect(row).toHaveTextContent("Why octopuses dream");
+    const input = within(row).getByLabelText(/New time/);
+    fireEvent.change(input, { target: { value: "2000-01-01T10:00" } });
+    fireEvent.click(within(row).getByRole("button", { name: "Move" }));
+    expect(await screen.findByText(/at least 15 minutes ahead/)).toBeInTheDocument();
+    fireEvent.change(input, { target: { value: "2099-01-05T18:00" } });
+    fireEvent.click(within(row).getByRole("button", { name: "Move" }));
+    expect(await screen.findByText("The new time is saved on YouTube.")).toBeInTheDocument();
+    expect(content.schedule[0]?.publish_at).toBe(new Date("2099-01-05T18:00").toISOString());
+  });
+
+  it("shows the empty states", async () => {
+    content.uploads = [];
+    content.schedule = [];
+    renderAt("/uploads");
+    expect(await screen.findByText("No uploads yet.")).toBeInTheDocument();
   });
 });

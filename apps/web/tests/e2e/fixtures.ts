@@ -15,10 +15,12 @@ import {
   pipelineOut,
   policyRows,
   rendersMock,
+  scheduleMock,
   seoMock,
   storyboardMock,
   thumbnailsMock,
   timelineMock,
+  uploadsMock,
   versionSummary,
 } from "../../src/mocks/contentApi";
 
@@ -202,6 +204,9 @@ export const SUCCESS_FIXTURES: Record<string, Record<string, unknown>> = {
     },
   },
   renders: { "/api/v1/renders": stills() },
+  // Phase 12: no real upload happens in e2e (only the owner's demo uploads, to the test channel).
+  uploads: { "/api/v1/uploads": { items: uploadsMock(), next_cursor: null } },
+  schedule: { "/api/v1/schedule": scheduleMock() },
   // A package waiting for the owner (Phase 11 step F): no auditor passes one in e2e.
   approvals: {
     "/api/v1/approvals": { items: [approvalMock().approval], next_cursor: null, pending: 1 },

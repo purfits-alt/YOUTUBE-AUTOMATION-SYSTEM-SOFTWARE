@@ -117,6 +117,15 @@ def _ask_for_approval(
     upload_package.request_approval(db, entity, actor=Actor(ORCH, "approvals"))
 
 
+@on_enter("video_project", "APPROVED")
+def _start_upload(db: Session, machine: Machine, entity: Any, result: TransitionResult, actor: Actor) -> None:
+    """The owner approved the package: the upload starts at once (Phase 12 step A). The safety checks run
+    first; a refusal is recorded and notified, and the video stays APPROVED."""
+    from tubeforge.youtube import uploads
+
+    uploads.start_after_approval(db, entity)
+
+
 def _close_open_approval(
     db: Session, machine: Machine, entity: Any, result: TransitionResult, actor: Actor
 ) -> None:

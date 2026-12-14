@@ -55,6 +55,20 @@ function DecisionForm({ d, onDone }: { d: Detail; onDone: () => void }) {
   const [kids, setKids] = useState<boolean | null>(null);
   const [ai, setAi] = useState<boolean | null>(pkg?.contains_synthetic_media ?? null);
   const [notify, setNotify] = useState(false);
+  const [playlist, setPlaylist] = useState("");
+  const channelId = d.approval.channel_id;
+  // Playlists need the channel connection; if YouTube cannot be asked, the choice is simply not shown.
+  const playlists = useQuery({
+    queryKey: ["playlists", channelId],
+    enabled: Boolean(channelId) && Boolean(pkg),
+    retry: false,
+    queryFn: () =>
+      call(() =>
+        api.GET("/api/v1/channels/{channel_id}/playlists", {
+          params: { path: { channel_id: channelId ?? "" } },
+        }),
+      ),
+  });
   const [comment, setComment] = useState("");
   const [busy, setBusy] = useState(false);
   const scheduleAllowed = privacy === "private" && !d.private_only;
@@ -83,6 +97,7 @@ function DecisionForm({ d, onDone }: { d: Detail; onDone: () => void }) {
                     made_for_kids: kids,
                     contains_synthetic_media: ai,
                     notify_subscribers: notify,
+                    playlist_id: playlist || null,
                   },
                 }
               : {}),
@@ -136,6 +151,23 @@ function DecisionForm({ d, onDone }: { d: Detail; onDone: () => void }) {
         <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} />
         {t("approvalsPage.notify")}
       </label>
+      {(playlists.data ?? []).length > 0 && (
+        <label className="block text-sm">
+          <span className="font-medium">{t("approvalsPage.playlist")}</span>
+          <select
+            className={`${inputCls} mt-1 block`}
+            value={playlist}
+            onChange={(e) => setPlaylist(e.target.value)}
+          >
+            <option value="">{t("approvalsPage.noPlaylist")}</option>
+            {(playlists.data ?? []).map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.title}
+              </option>
+            ))}
+          </select>
+        </label>
+      )}
       <label className="block text-sm">
         <span className="font-medium">{t("approvalsPage.comment")}</span>
         <textarea

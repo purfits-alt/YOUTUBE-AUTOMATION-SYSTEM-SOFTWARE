@@ -334,6 +334,8 @@ UPLOAD = Machine(
         E("WAITING_QUOTA", "PREFLIGHT", "quota_reset", [SYSTEM]),
         E("PREFLIGHT", "SESSION_STARTED", "session_started", [SYSTEM]),
         E(["SESSION_STARTED", "RESUMING"], "TRANSFERRING", "transfer", [SYSTEM]),
+        # Phase 12 step A: the session expired and no copy was found on the channel → a new session.
+        E("RESUMING", "SESSION_STARTED", "new_session", [SYSTEM]),
         E(["SESSION_STARTED", "TRANSFERRING"], "RESUMING", "resume", [SYSTEM]),
         E(["TRANSFERRING", "RESUMING"], "UPLOADED", "video_id_received", [SYSTEM]),
         E("UPLOADED", "SETTING_THUMBNAIL", "set_thumbnail", [SYSTEM]),

@@ -449,9 +449,9 @@ Phases 2 and 3 can run in parallel after Phase 1. Phase 14 can start any time af
 
 **Acceptance criteria**
 - [ ] Real private + scheduled upload on test channel with thumbnail, captions, playlist
-- [ ] Kill switch blocks upload
-- [ ] Idempotency holds after crash mid-transfer
-- [ ] Implicit privacy impossible (tests)
+- [x] Kill switch blocks upload
+- [x] Idempotency holds after crash mid-transfer
+- [x] Implicit privacy impossible (tests)
 
 **Tests that must pass:** invariant tests, fault-injected resume, duplicate guard test, schedule guard tests, **manual real scheduled upload on test channel**
 

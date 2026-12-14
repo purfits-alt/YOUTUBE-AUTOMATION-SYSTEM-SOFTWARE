@@ -177,18 +177,31 @@ class StepPatch(BaseModel):
     notes: str | None = Field(default=None, max_length=1000)
 
 
+class UploadStepOut(BaseModel):
+    name: Literal["thumbnail", "captions", "playlist"]
+    state: str = Field(
+        description="TODO, DONE, SKIPPED, LATER (Shorts), RUNNING, FAILED, WAITING_CONSENT, RETRY."
+    )
+    error: str | None = None
+
+
 class UploadJobOut(BaseModel):
     id: uuid.UUID
     channel_id: uuid.UUID
     project_id: uuid.UUID
+    project_title: str = ""
     state: str
     privacy_status: str
+    publish_at: datetime | None = None
     made_for_kids: bool
     contains_synthetic_media: bool
     is_test: bool
     bytes_total: int
     bytes_confirmed: int
     youtube_video_id: str | None
+    processing_status: str | None = None
+    steps: list[UploadStepOut] = Field(default_factory=list, description="After the upload (Phase 12 B).")
+    can_retry_steps: bool = False
     error_class: str | None
     error_detail: str | None
     created_at: datetime
@@ -232,8 +245,24 @@ def channel_out(db: Session, ch: Channel) -> ChannelOut:
     )
 
 
-def upload_out(job: UploadJob) -> UploadJobOut:
-    return UploadJobOut.model_validate(job, from_attributes=True)
+def upload_out(job: UploadJob, title: str = "") -> UploadJobOut:
+    raw = job.steps or {}
+    steps = [
+        UploadStepOut(
+            name=name,
+            state=str((raw.get(name) or {}).get("state") or "TODO"),
+            error=(raw.get(name) or {}).get("error"),
+        )
+        for name in ("thumbnail", "captions", "playlist")
+    ] if not job.is_test else []  # fmt: skip
+    out = UploadJobOut.model_validate(
+        {**{c: getattr(job, c) for c in UploadJobOut.model_fields if hasattr(job, c) and c != "steps"},
+         "project_title": title, "steps": steps}
+    )  # fmt: skip
+    out.can_retry_steps = job.youtube_video_id is not None and any(
+        s.state in ("FAILED", "WAITING_CONSENT") for s in steps
+    )
+    return out
 
 
 def get_channel(db: Session, channel_id: uuid.UUID, *, lock: bool = False) -> Channel:

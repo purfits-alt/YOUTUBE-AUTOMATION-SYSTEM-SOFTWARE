@@ -18,13 +18,15 @@ const TRANSITIONS = ["cut", "fade", "dissolve", "wipeleft", "slideleft"] as cons
 const MOTIONS = ["none", "zoom_in", "zoom_out", "pan_left", "pan_right"] as const;
 type Transition = (typeof TRANSITIONS)[number];
 type Motion = (typeof MOTIONS)[number];
-type ProjectCommand = "approve-cut" | "request-cut-changes" | "retry" | "choose-fix-path" | "reopen-cut";
+type ProjectCommand =
+  "approve-cut" | "request-cut-changes" | "retry" | "choose-fix-path" | "reopen-cut" | "start-upload";
 const SHOWN: ProjectCommand[] = [
   "approve-cut",
   "request-cut-changes",
   "retry",
   "choose-fix-path",
   "reopen-cut",
+  "start-upload",
 ];
 
 /** Captions drawn on the picture? (lane 4 of the Timeline JSON, gap G7) */

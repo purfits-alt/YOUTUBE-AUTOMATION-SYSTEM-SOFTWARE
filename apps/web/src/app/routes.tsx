@@ -28,6 +28,7 @@ import { ProjectsIndexPage } from "../pages/content/ProjectsIndexPage";
 import { ScriptStudioPage } from "../pages/content/ScriptStudioPage";
 import { StoryboardPage, VisualsPage } from "../pages/content/StoryboardPages";
 import { RendersPage } from "../pages/content/RendersPage";
+import { SchedulePage, UploadsPage } from "../pages/content/PublishingPages";
 import { StudioPage } from "../pages/content/StudioPage";
 import { SeoPage } from "../pages/content/SeoPage";
 import { CaptionsPage } from "../pages/content/CaptionsPage";
@@ -65,6 +66,8 @@ const REAL_PAGES: Record<string, () => React.JSX.Element> = {
   captions: () => <CaptionsPage />,
   studio: () => <StudioPage />,
   renders: () => <RendersPage />,
+  uploads: () => <UploadsPage />,
+  schedule: () => <SchedulePage />,
   pipeline: () => <PipelinePage />,
   assets: () => <AssetsPage />,
 };
