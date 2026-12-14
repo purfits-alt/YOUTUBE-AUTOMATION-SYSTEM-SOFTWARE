@@ -25,7 +25,7 @@
    - A13 Visual Creative prompt **v1.1** gives every scene 1–3 English phrases that describe real footage (a concrete subject and setting, no brands, no famous people). Migration 0022 moves installs still on the seeded v1.0.
    - Without them, code uses the main words of the scene's visual idea.
 4. **Who chooses:**
-   - The choice is made by **code** (the first unused result of the owner's own provider, with the filters above), not by an AI agent. Agents still never buy, download or publish anything.
+   - The choice is made by **code**, not by an AI agent. Since 2026-12-14 (ADR-0045) it is the **most related** unused result across all connected free sites, scored against the scene's focus words; before, it was the first unused result of the first site. Agents still never buy, download or publish anything.
    - Rights lineage records `chosen_by: TubeForge (stock first, owner setting 2026-11-29)`.
    - The owner can replace any scene in Visual Studio (their own file, another stock item, or a template).
 5. **Rights and rules are unchanged** (ADR-0035):
