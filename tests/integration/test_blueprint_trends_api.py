@@ -118,6 +118,10 @@ def test_blueprint_edit_propose_approve_creates_the_channel(
         "Budget Lab 1", "APPROVED", True, False, "en",
     )  # fmt: skip
     assert db.get_one(NicheCandidate, cand.id).status == "CONVERTED"
+    # Logo and banner are drawn from the new blueprint straight away (owner request 2026-12-14).
+    assert env.sql(
+        "SELECT args, queue_name FROM procrastinate_jobs WHERE task_name LIKE '%media.channel_art'"
+    ) == [({"channel_id": str(channel.id), "tagline": None}, "heavy")]
     assert db.get_one(ChannelStrategy, other.id).status == "SUPERSEDED"
     listed = client.get("/api/v1/channels").json()["items"]
     assert [c["name"] for c in listed] == ["Budget Lab 1"]

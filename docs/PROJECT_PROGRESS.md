@@ -1952,3 +1952,20 @@ Free-tier check: introduces no paid dependency ✔.
 **Your part:** look at the kit (`brand-kits\semrs` in the app folder, and the Asset Library), say "approved" or what to change, then copy the files you want into the SEMRS products yourself.
 
 Free-tier check: introduces no paid dependency ✔.
+
+## Owner request — channel art made by itself for every channel — 2026-12-14
+
+**Owner request:** where to set up Open Node AI's banner, logo, description and thumbnails, and make the module update by itself when a channel is onboarded or chosen, following the channel's content.
+
+**Built:**
+- Approving a blueprint for a channel (a new one, or an existing one such as Open Node AI) queues the logo and banner at once.
+- Design 1 of each is picked, so the setup kit is complete. A new blueprint version replaces a pick made for the old one; a pick for the same blueprint is kept.
+- The reconciler queues the art once for an approved blueprint that has none yet: channels approved before this change, or a lost job. A failed run is not repeated; the owner sees it.
+- Unchanged, already automatic:
+  - the description, name and handles in the setup kit come from the blueprint;
+  - every video's thumbnails are drawn at Thumbnail & SEO from frames of the final video, in the channel's colours.
+- TubeForge still never changes the YouTube channel itself. The owner uploads the logo and banner and pastes the description in YouTube Studio.
+
+**Tests:** `test_channel_art` (design 1 picked; a new blueprint replaces the pick; the reconciler queues once and not when art exists) and `test_blueprint_trends_api` (approval queues the art job).
+
+Free-tier check: introduces no paid dependency ✔.

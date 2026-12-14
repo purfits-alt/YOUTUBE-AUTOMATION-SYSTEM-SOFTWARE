@@ -757,6 +757,12 @@ def strategy_command(
                 )
             ):
                 other.status = "SUPERSEDED"
+        # Logo and banner are drawn from this blueprint straight away (owner request 2026-12-14);
+        # the reconciler queues them again if this job is lost.
+        defer_in_transaction(
+            db, "media.channel_art", queue="heavy", args={"channel_id": str(channel.id), "tagline": None},
+            queueing_lock=f"channel-art:{channel.id}",
+        )  # fmt: skip
         _audit(
             request,
             db,

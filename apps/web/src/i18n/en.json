@@ -1640,7 +1640,7 @@
   },
   "channelArt": {
     "title": "Channel art",
-    "intro": "TubeForge draws your logo and banner from this blueprint's colours and your channel name: 3 choices of each. Pick one of each, download them, and upload them yourself in YouTube Studio. TubeForge never changes your channel.",
+    "intro": "When a blueprint is approved for a channel, TubeForge draws its logo and banner by itself from the blueprint's colours and the channel name: 3 choices of each, with the first one picked. Pick another or draw again any time, download them, and upload them yourself in YouTube Studio. TubeForge never changes your channel.",
     "noBlueprint": "Approve this blueprint for a channel first; the art is drawn for that channel.",
     "tagline": "Banner tagline (optional)",
     "generate": "Draw logo and banner",
