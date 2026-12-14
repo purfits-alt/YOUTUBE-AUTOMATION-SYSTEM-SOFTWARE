@@ -67,7 +67,8 @@ test("Pipeline: the production line opens on the real API without errors", async
   await expect(page.getByTestId("station-research")).toBeVisible();
   await expect(page.getByTestId("station-storyboard")).toContainText("TubeForge"); // built in Phase 8 B
   await expect(page.getByTestId("station-voice")).toContainText("TubeForge"); // built in Phase 8 C
-  await expect(page.getByTestId("station-edit")).toContainText("Phase 9");
+  await expect(page.getByTestId("station-edit")).toContainText("TubeForge"); // every station to Upload is built
+  await expect(page.getByTestId("station-analytics")).toContainText("Phase 13");
   await expect(page.getByTestId("route-error")).toHaveCount(0);
   expect(problems).toEqual([]);
 });
