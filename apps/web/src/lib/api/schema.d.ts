@@ -6167,7 +6167,7 @@ export interface components {
         PipelineOut: {
             /**
              * Built Phase
-             * @default 8
+             * @default 12
              */
             built_phase: number;
             /**

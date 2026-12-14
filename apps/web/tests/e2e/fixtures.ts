@@ -211,6 +211,10 @@ export const SUCCESS_FIXTURES: Record<string, Record<string, unknown>> = {
   approvals: {
     "/api/v1/approvals": { items: [approvalMock().approval], next_cursor: null, pending: 1 },
     "/api/v1/approvals/ap-1": approvalMock(),
+    // The sample approval's channel is not a real one, so its playlists (Phase 12) come from here too.
+    "/api/v1/channels/ch-1/playlists": [
+      { id: "PLsleep", title: "Sleep science", privacy_status: "public", item_count: 4 },
+    ],
   },
   // The final checks of a blocked video (Phase 11 step C): no auditor runs in e2e.
   policy: {

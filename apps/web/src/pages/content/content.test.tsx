@@ -402,7 +402,11 @@ describe("Pipeline (ADR-0031)", () => {
     );
     expect(within(board).getByTestId("station-storyboard")).toHaveTextContent("TubeForge"); // built in Phase 8 B
     expect(within(board).getByTestId("station-voice")).toHaveTextContent("TubeForge"); // built in Phase 8 C
-    expect(within(board).getByTestId("station-edit")).toHaveTextContent("Phase 9");
+    // Every station up to the upload is built (Phase 12); thumbnails come right after the render.
+    expect(within(board).getByTestId("station-edit")).toHaveTextContent("TubeForge");
+    expect(within(board).getByTestId("station-package")).toHaveTextContent("from Render");
+    expect(within(board).getByTestId("station-upload")).toHaveTextContent("TubeForge");
+    expect(within(board).getByTestId("station-analytics")).toHaveTextContent("Phase 13");
 
     const working = screen.getByTestId("pipeline-p-102");
     expect(working).toHaveAttribute("data-activity", "WORKING");

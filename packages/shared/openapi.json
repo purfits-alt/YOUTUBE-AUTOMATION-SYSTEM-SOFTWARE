@@ -6682,7 +6682,7 @@
       "PipelineOut": {
         "properties": {
           "built_phase": {
-            "default": 8,
+            "default": 12,
             "title": "Built Phase",
             "type": "integer"
           },

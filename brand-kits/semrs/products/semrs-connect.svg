@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="SEMRS Connect">
+<title>SEMRS Connect</title>
+<rect width="512" height="512" rx="112" fill="#0B1B33"/>
+<rect x="123" y="207" width="140" height="98" rx="49" fill="none" stroke="#C9A227" stroke-width="22.4" stroke-linecap="round" stroke-linejoin="round"/>
+<rect x="249" y="207" width="140" height="98" rx="49" fill="none" stroke="#C9A227" stroke-width="22.4" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="214,256 298,256" fill="none" stroke="#C9A227" stroke-width="22.4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

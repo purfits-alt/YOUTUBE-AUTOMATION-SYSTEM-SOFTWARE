@@ -346,6 +346,11 @@ function Invoke-Setup {
         if ($LASTEXITCODE -eq 0) { Write-Check 'FFmpeg' 'OK' 'data\tools\ffmpeg' }
         else { Write-Check 'FFmpeg' 'WARN' 'not installed; videos cannot be rendered until setup runs again' }
 
+        # SEMRS brand kit pictures into the asset library (ADR-0044); skips what is already there.
+        & (Join-Path $VenvScripts 'tubeforge-admin.exe') import-brand-kit
+        if ($LASTEXITCODE -eq 0) { Write-Check 'SEMRS brand kit' 'OK' 'in the Asset Library; files in brand-kits\semrs' }
+        else { Write-Check 'SEMRS brand kit' 'WARN' 'not added to the library; run setup again later' }
+
         # Free TTS voices (ADR-0033): Kokoro (EN/ES/FR) and Piper (DE, UR) in their own environment,
         # ~700 MB for all 5 languages, checked by sha256. Optional: without them you record the narration yourself.
         & (Join-Path $VenvScripts 'tubeforge-admin.exe') fetch-voices

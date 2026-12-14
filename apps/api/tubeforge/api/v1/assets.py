@@ -396,6 +396,11 @@ async def upload_watermark_logo(
 
 
 def _filename(db: Session, asset: MediaAsset) -> str:
+    ext = EXTENSIONS.get(asset.mime_type, "bin")
+    lineage = (rights.lineage or {}) if (rights := db.get(AssetRights, asset.id)) else {}
+    if lineage.get("brand_kit") and lineage.get("file"):  # e.g. semrs-icons-png-lock.png (ADR-0044)
+        name = f"{lineage['brand_kit']}-{lineage['file']}".rsplit(".", 1)[0]
+        return f"{re.sub(r'[^a-z0-9]+', '-', name.lower()).strip('-')}.{ext}"
     art = db.scalar(select(ChannelArt).where(ChannelArt.asset_id == asset.id))
     stem = f"{art.role.lower()}-{art.variant}" if art else f"asset-{str(asset.id)[:8]}"
     if art is not None:
