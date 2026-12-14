@@ -1969,3 +1969,24 @@ Free-tier check: introduces no paid dependency ✔.
 **Tests:** `test_channel_art` (design 1 picked; a new blueprint replaces the pick; the reconciler queues once and not when art exists) and `test_blueprint_trends_api` (approval queues the art job).
 
 Free-tier check: introduces no paid dependency ✔.
+
+## Owner request — the most related pictures, from any free site — 2026-12-14 (ADR-0045)
+
+**Owner request:** pick the images most related to the content, script, focus keywords and sentence. If one free site has nothing related, search the next one, until related images are found for the scenes.
+
+**Built:**
+- Every stock result is scored against the focus words: the scene's search phrases, or the sentence an extra shot plays under. TubeForge compares them with the description, tags or title and page address the site gives.
+- At least half of the words found counts as related.
+- For each phrase, strongest first, TubeForge asks every connected free site in turn (Pexels, Pixabay, Unsplash, Wikimedia Commons, NASA, Openverse), clips first, then photos, and takes the first related result.
+- If none is related, the best partial match is used.
+- A picture that matches none of the words is never used: the scene keeps its drawn picture, with the reason.
+- The fit is shown in the scene's reason ("matches 2 of 3 focus words").
+
+**Tests:**
+- `tests/unit/test_stock_match.py`: word trimming, page addresses, the related threshold, the best fit and tie-break.
+- `test_stock_first`: Pexels has only unrelated pictures, so the related one comes from Pixabay; an unrelated-only scene stays drawn.
+- The stock, storyboard, render and timeline suites pass (167).
+
+**Tip:** connect more than one free site in Visual Studio (all are free; Wikimedia Commons, NASA and Openverse need no key) so TubeForge has somewhere else to look.
+
+Free-tier check: introduces no paid dependency ✔.

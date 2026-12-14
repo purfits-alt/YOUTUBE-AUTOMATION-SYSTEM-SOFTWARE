@@ -8,7 +8,7 @@ import uuid
 from collections.abc import Iterator
 from decimal import Decimal
 from pathlib import Path
-from typing import Any
+from typing import Any, ClassVar
 
 import httpx
 import pytest
@@ -30,27 +30,34 @@ pytestmark = pytest.mark.integration
 MP4 = b"\x00\x00\x00\x18ftypmp42" + b"\x00" * 4000
 
 
-def _video(i: int) -> dict[str, Any]:
+def _slug(about: str) -> str:
+    return "-".join(about.lower().split()) + "-" if about else ""
+
+
+def _video(i: int, about: str = "") -> dict[str, Any]:
+    """A Pexels clip; like the real site it has no description, only words in its page address."""
     return {
-        "id": i, "width": 1920, "height": 1080, "duration": 9, "url": f"https://www.pexels.com/video/{i}/",
+        "id": i, "width": 1920, "height": 1080, "duration": 9, "url": f"https://www.pexels.com/video/{_slug(about)}{i}/",
         "image": f"https://images.pexels.com/videos/{i}/thumb.jpeg", "user": {"name": f"Filmer {i}", "url": "https://www.pexels.com/@f"},
         "video_files": [{"file_type": "video/mp4", "width": 1920, "height": 1080, "link": f"https://videos.pexels.com/v/{i}.mp4"}],
     }  # fmt: skip
 
 
-def _photo(i: int) -> dict[str, Any]:
+def _photo(i: int, about: str = "") -> dict[str, Any]:
     return {
         "id": i, "width": 6000, "height": 4000, "url": f"https://www.pexels.com/photo/{i}/", "photographer": f"Photographer {i}",
-        "photographer_url": "https://www.pexels.com/@p", "alt": "",
+        "photographer_url": "https://www.pexels.com/@p", "alt": about,
         "src": {"large2x": f"https://images.pexels.com/photos/{i}/a.jpeg?w=1880", "medium": f"https://images.pexels.com/photos/{i}/a.jpeg?h=350"},
     }  # fmt: skip
 
 
 class FakePexels:
-    """api.pexels.com with 3 videos for most searches (none for 'only photos'), and 3 photos."""
+    """api.pexels.com with 3 videos for most searches (none for 'only photos'), and 3 photos, each
+    showing what was searched for; searches in ``unrelated`` find only office pictures."""
 
-    def __init__(self, status: int = 200) -> None:
+    def __init__(self, status: int = 200, unrelated: tuple[str, ...] = ()) -> None:
         self.status = status
+        self.unrelated = unrelated
         self.requests: list[httpx.Request] = []
 
     def __call__(self, req: httpx.Request) -> httpx.Response:
@@ -60,15 +67,18 @@ class FakePexels:
             if self.status != 200:
                 return httpx.Response(self.status)
             q = req.url.params.get("query", "")
+            about = "office desk laptop" if any(u in q.lower() for u in self.unrelated) else q
             if req.url.path == "/videos/search":
-                vids = [] if "only photos" in q else [_video(i) for i in (9001, 9002, 9003)]
+                vids = [] if "only photos" in q else [_video(i, about) for i in (9001, 9002, 9003)]
                 return httpx.Response(
                     200, content=json.dumps({"total_results": len(vids), "videos": vids}), headers=js
                 )
             if req.url.path == "/v1/search":
                 return httpx.Response(
                     200,
-                    content=json.dumps({"total_results": 3, "photos": [_photo(i) for i in (501, 502, 503)]}),
+                    content=json.dumps(
+                        {"total_results": 3, "photos": [_photo(i, about) for i in (501, 502, 503)]}
+                    ),
                     headers=js,
                 )
             if req.url.path.startswith("/videos/videos/"):
@@ -201,6 +211,59 @@ def test_long_scenes_get_extra_stock_pictures_for_their_sentences(
     # run again: nothing more is fetched for a scene that already has its pictures
     asked = len(pexels.requests)
     assert fill_scenes(db, box, data_dir, project, [long]).shots == 0 and len(pexels.requests) == asked
+
+
+class FakeSites(FakePexels):
+    """Pexels as above, plus pixabay.com, which has snow leopard photos and nothing else."""
+
+    LEOPARD: ClassVar[dict[str, Any]] = {
+        "id": 777, "pageURL": "https://pixabay.com/photos/snow-leopard-777/", "user": "Wild", "user_id": 5,
+        "tags": "snow leopard, big cat, mountain", "imageWidth": 5000, "imageHeight": 3000,
+        "webformatURL": "https://cdn.pixabay.com/photo/777_640.jpg", "largeImageURL": "https://cdn.pixabay.com/photo/777_1280.jpg",
+    }  # fmt: skip
+
+    def __call__(self, req: httpx.Request) -> httpx.Response:
+        if req.url.host != "pixabay.com":
+            return super().__call__(req)
+        self.requests.append(req)
+        video = req.url.path.endswith("/videos/")
+        hit = not video and ("leopard" in req.url.params.get("q", "") or req.url.params.get("id") == "777")
+        hits = [self.LEOPARD] if hit else []
+        return httpx.Response(
+            200,
+            content=json.dumps({"totalHits": len(hits), "hits": hits}),
+            headers={"content-type": "application/json"},
+        )
+
+
+def test_the_most_related_picture_is_taken_from_whichever_free_site_has_it(
+    owner_client: tuple[TestClient, dict[str, str]], monkeypatch: pytest.MonkeyPatch, db: Session
+) -> None:
+    """Owner request 2026-12-14: pick what fits the script; if one free site has nothing related, ask
+    the next. Nothing unrelated is ever used: the scene keeps its drawn picture instead."""
+    client, _h = owner_client
+    box = client.app.state.secret_box  # type: ignore[attr-defined]
+    data_dir: Path = client.app.state.settings.resolved_data_dir  # type: ignore[attr-defined]
+    sites = FakeSites(unrelated=("leopard", "zzz"))
+    monkeypatch.setattr(stock, "StockHttp", sites.http)
+    project, scenes = project_with_storyboard(db)
+    leopard, odd = scenes[0], scenes[1]
+    leopard.template_params = {**leopard.template_params, "_stock_search_terms": ["snow leopard"]}
+    odd.template_params = {**odd.template_params, "_stock_search_terms": ["quantum widget zzz"]}
+    odd.narration = "Zzz quantum widget."
+    _connect(db, box)
+    registry.set_family_key(db, box, "pixabay", "x" * 34)
+    db.get_one(ProviderRegistry, "pixabay:stock").enabled = True
+    db.commit()
+
+    result = fill_scenes(db, box, data_dir, project, [leopard, odd])
+    db.commit()
+    assert (result.videos, result.photos, result.kept) == (0, 1, 1)
+    got = db.get_one(Scene, leopard.id).template_params
+    assert (got["_stock_provider"], got["_stock_id"], got["_stock_match"]) == ("pixabay", "777", 1.0)
+    hosts = [r.url.host for r in sites.requests if r.url.path.endswith(("/search", "/api/", "/videos/"))]
+    assert hosts[:2] == ["api.pexels.com", "pixabay.com"]  # Pexels had only office pictures: next site
+    assert "no related" in result.notes[odd.position] and db.get_one(Scene, odd.id).treatment != "STOCK_MEDIA"
 
 
 def test_search_words_come_from_the_plan_or_the_visual_idea() -> None:

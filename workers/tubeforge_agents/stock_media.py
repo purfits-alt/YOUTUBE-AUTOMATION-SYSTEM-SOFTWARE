@@ -19,17 +19,24 @@ Every item is read again from the provider's API by its id (the download address
 browser), that one file is downloaded, checked like the owner's own files (type, size, safe
 decoding), stored with its rights record (licence, credit, source page, item id), and the scene is
 drawn from it with the channel's brand.
+
+**Most related first (owner request 2026-12-14).** Results are not taken blindly from the first site:
+each one is scored by how many of the focus words (the scene's search phrase, or the sentence a shot
+plays under) its description, tags, title or page address mention (:mod:`stock_match`). A site with
+nothing related is passed over for the next connected free site, phrase after phrase. If no site has
+a close match, the best partial match is used; a result that matches none of the words is never used,
+and the scene keeps its drawn picture instead.
 """
 
 from __future__ import annotations
 
 import re
 import uuid
-from collections.abc import Callable
+from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
 from datetime import UTC, datetime
 from pathlib import Path
-from typing import cast
+from typing import Any, cast
 
 from sqlalchemy.orm import Session
 
@@ -38,6 +45,7 @@ from tubeforge.assets import Rights, add_asset
 from tubeforge.db.models import MediaAsset, Scene, Storyboard, VideoProject
 from tubeforge.research.net import FetchBlockedError
 from tubeforge.secrets import SecretBox
+from tubeforge_agents import stock_match
 from tubeforge_agents.storyboard import PICTURE_EDIT_STATES, SceneEditError, attach_media
 
 TERMS_CHECKED = "2026-11-29"
@@ -404,6 +412,95 @@ def fill_scenes(
     return result
 
 
+@dataclass
+class Found:
+    provider: stock.Provider
+    key: str
+    kind: stock.Kind
+    item: stock.StockItem
+    term: str
+    fit: stock_match.Match
+
+
+def scene_context(scene: Scene) -> list[str]:
+    """Every word of the scene: its narration, visual idea and on-screen text (breaks ties only)."""
+    return stock_match.words(
+        f"{scene.narration or ''} {scene.visual_instruction or ''} {scene.on_screen_text or ''}"
+    )
+
+
+def _find(
+    db: Session,
+    providers: list[tuple[stock.Provider, str]],
+    client: Callable[[stock.Provider], stock.StockHttp],
+    tries: list[str],
+    kinds: tuple[stock.Kind, ...],
+    look: stock.Look,
+    used: set[tuple[str, str]],
+    context: list[str],
+    blocked: set[str],
+    errors: list[str],
+) -> Found | None:
+    """The most related picture or clip for the focus words, site after site (owner request 2026-12-14).
+
+    For each search phrase, strongest first, every connected free site is asked (clips first, then
+    photos) and each result is scored against the phrase's words. The first result that shows at
+    least half of them is taken. When none does, the best partial match from all sites and phrases is
+    used; a result that matches none of the words is never used."""
+    partial: tuple[stock.Provider, str, stock.Kind, Mapping[str, Any], str, stock_match.Match] | None = None
+    for term in tries:
+        focus = stock_match.words(term)
+        if not focus:
+            continue
+        for kind in kinds:
+            for provider, key in providers:
+                if kind not in provider.kinds or provider.name in blocked:
+                    continue
+                try:
+                    page, _cached = stock.search(db, client(provider), provider, key, kind, term, 1, look)
+                except stock.StockError as exc:
+                    errors.append(exc.message)
+                    if exc.code in ("RATE_LIMITED", "STOCK_KEY"):
+                        blocked.add(provider.name)  # this site cannot help now; ask the next one
+                    continue
+                except FetchBlockedError as exc:
+                    errors.append(str(exc))
+                    continue
+                fresh = [x for x in page["items"] if (provider.name, str(x["id"])) not in used]
+                top = stock_match.best(fresh, focus, context)
+                if top is None or top[1].found == 0:
+                    continue
+                if top[1].related:
+                    got = _fetch(db, client, provider, key, kind, top[0], term, top[1], errors)
+                    if got is not None:
+                        return got
+                    continue
+                if partial is None or (top[1].score, top[1].context) > (partial[5].score, partial[5].context):
+                    partial = (provider, key, kind, top[0], term, top[1])
+    if partial is not None:
+        return _fetch(db, client, *partial, errors)
+    return None
+
+
+def _fetch(
+    db: Session,
+    client: Callable[[stock.Provider], stock.StockHttp],
+    provider: stock.Provider,
+    key: str,
+    kind: stock.Kind,
+    pick: Mapping[str, Any],
+    term: str,
+    fit: stock_match.Match,
+    errors: list[str],
+) -> Found | None:
+    try:
+        item = stock.item(db, client(provider), provider, key, kind, str(pick["id"]))
+    except stock.StockError as exc:
+        errors.append(exc.message)
+        return None
+    return Found(provider, key, kind, item, term, fit) if item.download_url else None
+
+
 def _fill_one(
     db: Session,
     data_dir: Path,
@@ -417,45 +514,39 @@ def _fill_one(
 ) -> tuple[str | None, str]:
     from tubeforge_media.scene_media import MediaError
 
-    why = "no stock video or photo matched the scene"
-    kinds: tuple[stock.Kind, ...] = ("video", "photo")
-    for kind in kinds:
-        for provider, key in providers:
-            if kind not in provider.kinds:
-                continue
-            http = client(provider)
-            for term in terms:
-                try:
-                    found, _cached = stock.search(db, http, provider, key, kind, term, 1, look)
-                    pick = next((x for x in found["items"] if (provider.name, x["id"]) not in used), None)
-                    if pick is None:
-                        continue
-                    item = stock.item(db, http, provider, key, kind, pick["id"])
-                    if not item.download_url:
-                        continue
-                    with db.begin_nested():
-                        asset, thumbnail = store_item(
-                            db, data_dir, project, scene, provider, http, item,
-                            chosen_by="TubeForge (stock first, owner setting 2026-11-29)",
-                            created_by=("SYSTEM", "tubeforge_agents.stock_media"), key=key,
-                        )  # fmt: skip
-                        attach_media(
-                            db, data_dir, scene.id, asset.id, STOCK_TEMPLATE,
-                            (scene.on_screen_text or "")[:80], treatment="STOCK_MEDIA", thumbnail=thumbnail,
-                            why=f"stock {kind} from {provider.label} (search: {term})",
-                        )  # fmt: skip
-                        params = dict(scene.template_params or {})
-                        params.update(_stock_provider=provider.name, _stock_id=item.id)
-                        scene.template_params = params
-                    used.add((provider.name, item.id))
-                    return kind, ""
-                except stock.StockError as exc:
-                    why = exc.message
-                    if exc.code in ("RATE_LIMITED", "STOCK_KEY"):
-                        break  # this provider cannot help now; try the next one
-                except (FetchBlockedError, SceneEditError, MediaError) as exc:
-                    why = str(exc)
-    return None, why
+    errors: list[str] = []
+    blocked: set[str] = set()
+    context = scene_context(scene)
+    tries = list(dict.fromkeys([*terms, keywords(scene.narration or "")]))
+    for _attempt in range(3):  # a file that cannot be stored is skipped and the next best is tried
+        found = _find(db, providers, client, tries, ("video", "photo"), look, used, context, blocked, errors)
+        if found is None:
+            break
+        provider, item, kind = found.provider, found.item, found.kind
+        used.add((provider.name, item.id))
+        http = client(provider)
+        try:
+            with db.begin_nested():
+                asset, thumbnail = store_item(
+                    db, data_dir, project, scene, provider, http, item,
+                    chosen_by="TubeForge (stock first, owner setting 2026-11-29)",
+                    created_by=("SYSTEM", "tubeforge_agents.stock_media"), key=found.key,
+                )  # fmt: skip
+                attach_media(
+                    db, data_dir, scene.id, asset.id, STOCK_TEMPLATE,
+                    (scene.on_screen_text or "")[:80], treatment="STOCK_MEDIA", thumbnail=thumbnail,
+                    why=f"stock {kind} from {provider.label} (search: {found.term}; {found.fit.label()})",
+                )  # fmt: skip
+                params = dict(scene.template_params or {})
+                params.update(_stock_provider=provider.name, _stock_id=item.id,
+                              _stock_match=round(found.fit.score, 2))  # fmt: skip
+                scene.template_params = params
+            return kind, ""
+        except (FetchBlockedError, SceneEditError, MediaError) as exc:
+            errors.append(str(exc))
+    if errors:
+        return None, errors[-1]
+    return None, "no related stock video or photo on any connected site"
 
 
 def fill_shots(
@@ -468,54 +559,45 @@ def fill_shots(
     look: stock.Look,
     used: set[tuple[str, str]],
 ) -> int:
-    """Add the extra stock pictures and clips a long scene still needs (gap G7). Returns how many."""
+    """Add the extra stock pictures and clips a long scene still needs (gap G7), each the most related
+    to the sentence it plays under, from whichever free site has one. Returns how many."""
     from tubeforge_media.scene_media import MediaError
 
     params = dict(scene.template_params or {})
     shots = list(params.get("shots") or [])
     terms = beat_terms(scene, project.format)
+    context = scene_context(scene)
     added = 0
-    blocked: set[str] = set()  # providers that cannot help now (rate limit, key)
+    blocked: set[str] = set()  # sites that cannot help now (rate limit, key)
+    errors: list[str] = []
     for k in range(len(shots), len(terms)):
-        tries = [t for t in [terms[k], *search_terms(scene)] if t]
+        tries = list(dict.fromkeys(t for t in [terms[k], *search_terms(scene)] if t))
         kinds: tuple[stock.Kind, ...] = ("video", "photo") if k % 2 == 0 else ("photo", "video")
-        found = False
-        for kind in kinds:
-            for provider, key in providers:
-                if found or kind not in provider.kinds or provider.name in blocked:
-                    continue
-                http = client(provider)
-                for term in tries:
-                    try:
-                        page, _cached = stock.search(db, http, provider, key, kind, term, 1, look)
-                        pick = next((x for x in page["items"] if (provider.name, x["id"]) not in used), None)
-                        if pick is None:
-                            continue
-                        item = stock.item(db, http, provider, key, kind, pick["id"])
-                        if not item.download_url:
-                            continue
-                        with db.begin_nested():
-                            asset, _thumb = store_item(
-                                db, data_dir, project, scene, provider, http, item,
-                                chosen_by=SHOTS_CHOSEN_BY,
-                                created_by=("SYSTEM", "tubeforge_agents.stock_media"), key=key,
-                            )  # fmt: skip
-                        used.add((provider.name, item.id))
-                        shots.append(
-                            {"asset_id": str(asset.id), "kind": kind, "provider": provider.name,
-                             "id": item.id, "search": term}
-                        )  # fmt: skip
-                        added += 1
-                        found = True
-                        break
-                    except stock.StockError as exc:
-                        if exc.code in ("RATE_LIMITED", "STOCK_KEY"):
-                            blocked.add(provider.name)
-                            break
-                    except (FetchBlockedError, SceneEditError, MediaError):
-                        continue
-        if not found:
-            break  # nothing more to find now; A16 frames the scene's own picture anew instead
+        stored = False
+        for _attempt in range(3):
+            found = _find(db, providers, client, tries, kinds, look, used, context, blocked, errors)
+            if found is None:
+                break
+            used.add((found.provider.name, found.item.id))
+            try:
+                with db.begin_nested():
+                    asset, _thumb = store_item(
+                        db, data_dir, project, scene, found.provider, client(found.provider), found.item,
+                        chosen_by=SHOTS_CHOSEN_BY,
+                        created_by=("SYSTEM", "tubeforge_agents.stock_media"), key=found.key,
+                    )  # fmt: skip
+            except (FetchBlockedError, SceneEditError, MediaError) as exc:
+                errors.append(str(exc))
+                continue
+            shots.append(
+                {"asset_id": str(asset.id), "kind": found.kind, "provider": found.provider.name,
+                 "id": found.item.id, "search": found.term, "match": round(found.fit.score, 2)}
+            )  # fmt: skip
+            added += 1
+            stored = True
+            break
+        if not stored:
+            break  # nothing related to find now; A16 frames the scene's own picture anew instead
     if added:
         params["shots"] = shots
         scene.template_params = params
