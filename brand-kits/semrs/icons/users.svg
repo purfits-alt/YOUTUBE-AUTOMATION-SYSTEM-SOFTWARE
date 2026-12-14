@@ -1,0 +1,7 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24" viewBox="0 0 24 24" role="img" aria-label="users">
+<title>users</title>
+<circle cx="9" cy="8" r="3.5" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="3,20 3.051,19.217 3.204,18.447 3.457,17.704 3.804,17 4.24,16.347 4.757,15.757 5.347,15.24 6,14.804 6.704,14.457 7.447,14.204 8.217,14.051 9,14 9.783,14.051 10.553,14.204 11.296,14.457 12,14.804 12.653,15.24 13.243,15.757 13.76,16.347 14.196,17 14.543,17.704 14.796,18.447 14.949,19.217 15,20" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="15.5,4.8 17.5,5.5 18.5,8 17.5,10.5 15.5,11.2" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="19,14.5 21.5,17 21.5,20" fill="none" stroke="currentColor" stroke-width="2.0" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

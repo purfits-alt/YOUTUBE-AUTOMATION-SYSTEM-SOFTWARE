@@ -1,0 +1,18 @@
+{
+  "duration": {
+    "fast": "150ms",
+    "base": "250ms",
+    "slow": "400ms",
+    "reveal": "700ms"
+  },
+  "easing": {
+    "standard": "cubic-bezier(0.4, 0, 0.2, 1)",
+    "luxury": "cubic-bezier(0.22, 1, 0.36, 1)",
+    "enter": "cubic-bezier(0, 0, 0.2, 1)",
+    "exit": "cubic-bezier(0.4, 0, 1, 1)"
+  },
+  "rules": [
+    "Move little and slowly: fades and small rises (8\u201312 px), never bounces except the emoji pop.",
+    "Respect prefers-reduced-motion: show the final state at once."
+  ]
+}

@@ -4,6 +4,7 @@
   tubeforge-admin create-owner --email E --name N prompts for the password (twice, hidden)
   tubeforge-admin has-owner                       exit code 0 if an owner exists, 1 otherwise
   tubeforge-admin reset-password --email E         new password (prompted); unlocks; signs out everywhere
+  tubeforge-admin import-brand-kit [--name semrs]  add a brand kit's pictures to the library (ADR-0044)
 
 Non-interactive (CI): the password can come from TUBEFORGE_OWNER_PASSWORD.
 """
@@ -203,6 +204,22 @@ def benchmark(minutes: float, short: bool, voice: bool) -> int:
     return 0
 
 
+def import_brand_kit(name: str) -> int:
+    """Add a brand kit's pictures (``brand-kits/<name>``) to the asset library. Safe to re-run."""
+    from tubeforge.assets.brand_kit import import_kit
+
+    settings = get_settings()
+    with Session(get_engine(settings.database_url)) as db:
+        try:
+            got = import_kit(db, settings.resolved_data_dir, name)
+        except FileNotFoundError as exc:
+            print(f"Could not add the brand kit: {exc}")
+            return 1
+        db.commit()
+    print(f"Brand kit '{name}': {got.added} pictures added to the library, {got.skipped} already there.")
+    return 0
+
+
 def similarity_check() -> int:
     """Print how the installed similarity method scores fixed example pairs."""
     from tubeforge.content import similarity
@@ -237,7 +254,11 @@ def main(argv: list[str] | None = None) -> None:
     voices = sub.add_parser("fetch-voices")
     voices.add_argument("--only", default="", help="voice ids or languages, comma-separated (default: all)")
     voices.add_argument("--clone", action="store_true", help="also install your own-voice clone (~1.5 GB)")
+    kit = sub.add_parser("import-brand-kit")
+    kit.add_argument("--name", default="semrs", help="the folder under brand-kits/ (default semrs)")
     args = parser.parse_args(argv)
+    if args.cmd == "import-brand-kit":
+        sys.exit(import_brand_kit(args.name))
     if args.cmd == "fetch-models":
         sys.exit(fetch_models())
     if args.cmd == "fetch-voices":

@@ -1,0 +1,39 @@
+:root {
+  --semrs-navy: #0B1B33;
+  --semrs-midnight: #12284A;
+  --semrs-slate: #5B6B82;
+  --semrs-mist: #C9D2DE;
+  --semrs-ivory: #F7F4EC;
+  --semrs-white: #FFFFFF;
+  --semrs-gold: #C9A227;
+  --semrs-gold-light: #E7C873;
+  --semrs-success: #2E9E6B;
+  --semrs-warning: #D98E1F;
+  --semrs-danger: #C8454B;
+  --semrs-info: #3A7BD5;
+  --semrs-duration-fast: 150ms;
+  --semrs-duration-base: 250ms;
+  --semrs-duration-slow: 400ms;
+  --semrs-duration-reveal: 700ms;
+  --semrs-ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+  --semrs-ease-luxury: cubic-bezier(0.22, 1, 0.36, 1);
+  --semrs-ease-enter: cubic-bezier(0, 0, 0.2, 1);
+  --semrs-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --semrs-font: 'Source Sans 3', 'Source Sans Pro', 'Segoe UI', system-ui, sans-serif;
+  --semrs-radius: 12px;
+  --semrs-bg: var(--semrs-ivory);
+  --semrs-fg: var(--semrs-navy);
+  --semrs-accent: var(--semrs-gold);
+}
+@media (prefers-color-scheme: dark) {
+  :root { --semrs-bg: var(--semrs-navy); --semrs-fg: var(--semrs-ivory); --semrs-accent: var(--semrs-gold-light); }
+}
+/* Captions: white words with a soft shadow; the spoken word lit in gold (TubeForge ADR-0043). */
+.semrs-caption { font-family: var(--semrs-font); font-weight: 700; color: #fff;
+  text-shadow: 0 2px 6px rgba(0, 0, 0, 0.6); -webkit-text-stroke: 1px rgba(0, 0, 0, 0.35); }
+.semrs-caption .lit { color: var(--semrs-gold-light); }
+.semrs-caption .emoji { display: inline-block; animation: semrs-pop var(--semrs-duration-slow) var(--semrs-ease-luxury); }
+@keyframes semrs-pop { 0% { transform: scale(0.55); } 60% { transform: scale(1.18); } 100% { transform: scale(1); } }
+.semrs-rise { animation: semrs-rise var(--semrs-duration-slow) var(--semrs-ease-luxury) both; }
+@keyframes semrs-rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .semrs-caption .emoji, .semrs-rise { animation: none; } }

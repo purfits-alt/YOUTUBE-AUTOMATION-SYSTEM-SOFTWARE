@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="SEMRS Authenticator">
+<title>SEMRS Authenticator</title>
+<rect width="512" height="512" rx="112" fill="#0B1B33"/>
+<polygon points="256,130 368,172 368,256 340,319 256,382 172,319 144,256 144,172" fill="none" stroke="#C9A227" stroke-width="22.4" stroke-linecap="round" stroke-linejoin="round"/>
+<circle cx="256" cy="228" r="30.8" fill="none" stroke="#C9A227" stroke-width="22.4" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="256,258.8 256,319" fill="none" stroke="#C9A227" stroke-width="22.4" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="256,291 284,291" fill="none" stroke="#C9A227" stroke-width="22.4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

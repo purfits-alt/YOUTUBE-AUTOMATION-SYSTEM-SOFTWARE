@@ -145,6 +145,7 @@ Each phase lists its steps and **your part** for that module.
 | Image-provider spike (only free, commercial-OK; otherwise off) | ✅ step D4 (2026-11-29): Cloudflare Workers AI FLUX.1 [schnell] evaluated, kept **off** with no adapter (ADR-0035) |
 | **Channel art:** logo 800×800 and banner 2560×1440 from the blueprint, in Branding Studio and the setup kit; Download/Copy; you upload | ✅ step A (2026-11-27) · your part: draw, pick, upload in YouTube Studio ⬜ |
 | **Video watermark with your SEMRS brand:** 150×150 PNG from your SEMRS logo file (yours, with a rights record), shown next to the channel art; Download; you set it in YouTube Studio › Customization › Branding › Video watermark | ✅ step A (2026-11-27) · your part: upload your SEMRS logo file ⬜ |
+| **SEMRS brand kit (ADR-0044):** tokens, S-mark, wordmark, app icons for semrs.com/Theme/Plugins/Connect/Authenticator, 26 UI icons, Lottie, caption style, emoji in `brand-kits/semrs/`; its pictures in the Asset Library | ✅ (2026-12-14) · your part: approve or change the design, copy the files into the SEMRS products ⬜ |
 | Your part (when Phase 8 starts): record voice samples and consent; listen to Urdu voices; optional Pexels/Pixabay keys; **give your SEMRS logo file** (PNG/SVG) for the watermark | ⬜ |
 
 ## Phase 9 — Editing & rendering 🟡

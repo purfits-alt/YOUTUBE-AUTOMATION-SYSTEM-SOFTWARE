@@ -1914,3 +1914,41 @@ Free-tier check: introduces no paid dependency ✔.
 **Tests:** `tests/unit/test_pipeline_order.py`, `test_orchestrator` (packaging step queued once, a stopped one left), `test_pipeline`, web `content.test.tsx` (Pipeline).
 
 Free-tier check: introduces no paid dependency ✔.
+
+## Owner request — calm, natural "luxury" look — 2026-12-14 (ADR-0043)
+
+**Owner request:** cuts, transitions, motion, animation, funny emojis and captions added naturally, a luxury natural style. Choices: *emojis at key moments only*, *word highlight* captions.
+
+**Built:** captions without the dark box, soft shadow, each spoken word lit in the brand accent (gold when the accent is dark); an emoji at key moments only (30 bundled Noto Emoji, OFL-1.1; a clear word match, never in the first 2 s, at most one every 15 s; pops in); picture moves eased; softer dissolves (0.5 s between shots, 0.6 s between scenes); a dip through black instead of a wipe at pattern interrupts. Compiler version 4 (old cached scenes are rendered again once).
+
+**Tests:** `test_render_compiler` (the lit word moves along the caption in a real render, one caption input per scene, eased moves, emoji choice and pop, highlight colour), `test_timeline` (0.6 s dissolve).
+
+**Known limitation:** word timing is shared by word length inside each caption (the captions themselves sit on the measured voice).
+
+Free-tier check: introduces no paid dependency ✔.
+
+## Owner request — SEMRS brand kit — 2026-12-14 (ADR-0044)
+
+**Owner request:** build the SEMRS brand (captions, emojis, motion, animation, SVGs, icons), add it to the library, and use it for semrs.com, the SEMRS theme and plugins, SEMRS Connect and SEMRS Authenticator. Choices: *Library + download pack*, *You design it*.
+
+**Built:**
+- `tools/gen_brand_kit.py` → `brand-kits/semrs/` (static files only):
+  - colour, font and motion tokens and `tokens.css` (light/dark, caption and motion classes, reduced motion);
+  - S-mark and wordmark (SVG + PNG);
+  - 512 px app icons for semrs.com, Theme, Plugins, Connect and Authenticator;
+  - 26 UI icons (SVG + PNG);
+  - 4 Lottie animations (logo reveal, loader, success, secure pulse);
+  - caption style and sample;
+  - the 30 Noto emoji with their licence;
+  - README with how to use each part.
+- `tubeforge-admin import-brand-kit` (run by `setup`) puts the kit's 65 pictures in the Asset Library with rights records (owner-created; emoji under OFL). Downloads get readable names such as `semrs-products-semrs-connect.png`.
+
+**Design for the owner to approve or change:** navy `#0B1B33`, gold `#C9A227`, ivory `#F7F4EC`, Source Sans 3, slow soft motion.
+
+**Tests:**
+- `tests/unit/test_brand_kit.py`: the kit is current; it has every part; it is static only (no scripts or outside links in SVGs); the Lottie files are valid.
+- `tests/integration/test_brand_kit_library.py`: imported once with rights; re-run skips; download name; a missing kit is reported.
+
+**Your part:** look at the kit (`brand-kits\semrs` in the app folder, and the Asset Library), say "approved" or what to change, then copy the files you want into the SEMRS products yourself.
+
+Free-tier check: introduces no paid dependency ✔.

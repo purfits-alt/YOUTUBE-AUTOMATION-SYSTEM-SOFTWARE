@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512" role="img" aria-label="SEMRS Plugins">
+<title>SEMRS Plugins</title>
+<rect width="512" height="512" rx="112" fill="#0B1B33"/>
+<polyline points="214,130 214,200" fill="none" stroke="#C9A227" stroke-width="22.4" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="298,130 298,200" fill="none" stroke="#C9A227" stroke-width="22.4" stroke-linecap="round" stroke-linejoin="round"/>
+<polygon points="172,200 340,200 340,242 319,291 256,312 193,291 172,242" fill="none" stroke="#C9A227" stroke-width="22.4" stroke-linecap="round" stroke-linejoin="round"/>
+<polyline points="256,312 256,382" fill="none" stroke="#C9A227" stroke-width="22.4" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
