@@ -32,6 +32,7 @@ from tubeforge.db.models import (
     Channel,
     ChannelPublishingRules,
     ExternalEditor,
+    JobProgress,
     MediaAsset,
     Notification,
     NotificationDelivery,
@@ -49,7 +50,7 @@ from tubeforge.db.models import (
 from tubeforge.orchestrator import approvals, engine, reconciler
 from tubeforge.orchestrator.engine import TransitionRejected
 from tubeforge.orchestrator.machines import MACHINES, PROJECT, Edge, Machine
-from tubeforge.queue import defer_in_transaction
+from tubeforge.queue import defer_in_transaction, task_name
 
 pytestmark = pytest.mark.integration
 NOW = datetime(2026, 11, 9, 12, 0, tzinfo=UTC)
@@ -960,6 +961,37 @@ def test_reconciler_waits_during_emergency_stop(db: Session, env: Env) -> None:
     db.flush()
     assert reconciler.reconcile(db, now=NOW).skipped_emergency_stop
     assert _jobs_for(db, job.id) == []
+
+
+def _packaging_jobs(db: Session, pid: uuid.UUID) -> list[str]:
+    return sorted(
+        str(r[0])
+        for r in db.execute(
+            text("SELECT task_name FROM procrastinate_jobs WHERE args->>'project_id' = :i"),
+            {"i": str(pid)},
+        )
+    )
+
+
+def test_reconciler_queues_a_packaging_step_that_never_ran_and_leaves_a_stopped_one(
+    db: Session, env: Env
+) -> None:
+    """Owner rule 2026-12-14: no step missing. The final passed, but the thumbnails job was lost."""
+    w = world(db, env)
+    project = _project(w, "RENDERING")
+    engine.transition(db, PROJECT, project.id, "render_ok", actor=w.actor("ORCH"), payload={"qc": QC_OK})
+    # Inside the grace period the jobs queued with the transition are left alone.
+    assert reconciler.reconcile(db, now=datetime.now(UTC)).packaging == []
+    later = datetime.now(UTC) + timedelta(minutes=10)
+    db.add(JobProgress(kind="content.seo", entity_type="video_project", entity_id=project.id,
+                       project_id=project.id, status="DONE", stage="Done", queued_at=later))  # fmt: skip
+    db.add(JobProgress(kind="content.captions", entity_type="video_project", entity_id=project.id,
+                       project_id=project.id, status="FAILED", stage="Stopped", queued_at=later))  # fmt: skip
+    db.flush()
+    res = reconciler.reconcile(db, now=later)
+    assert res.packaging == [f"content.thumbnails:{project.id}"]  # only the step that never ran
+    assert reconciler.reconcile(db, now=later).packaging == []  # queued once
+    assert _packaging_jobs(db, project.id) == [task_name("content.thumbnails")]
 
 
 # ------------------------------------------------------------------------------------- property tests

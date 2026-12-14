@@ -1902,3 +1902,15 @@ Free-tier check: introduces no paid dependency ✔.
 11. **Demo script (on your PC, test channel only):** finish a test-channel video through the final checks › **Approval Center**: Private, *Publish at* tomorrow 18:00, made for kids, AI label, a playlist if you have one › **Approve** (password) › **Upload Manager**: watch the progress, then the thumbnail / captions / playlist badges (if Captions says *needs your permission*: Channels › renew the connection › *Try the steps again*) › **Open in YouTube Studio**: the video is Private and scheduled › **Publishing Scheduler**: *Move* it 30 minutes later and see the time change in YouTube Studio › after three private test uploads, Channels › Private-only off (only when you want public videos).
 
 Free-tier check: introduces no paid dependency ✔.
+
+## Owner rule — pipeline order, no step missing — 2026-12-14
+
+**Owner request:** "TubeForge ignored the thumbnail module; a video is at Render without thumbnails. Bind TubeForge to the pipeline, no stage skip, every step followed."
+
+**Found:** the order is right and enforced: thumbnails are made at **Thumbnail & SEO**, the station right after Render, because they are drawn from frames of the finished video; a video cannot reach the final checks without three passing thumbnails and a chosen one. A video at Render has no thumbnails *yet* — they are the next station. Two real gaps: (1) the Pipeline page still showed every station after Voice-over as "arrives in Phase N", so the edit, render, thumbnail, checks, approval and upload work was invisible there; (2) if a thumbnails, title or captions job was lost (worker crash, restart), nothing queued it again and the video would wait at packaging with a step missing.
+
+**Built:** every station up to Upload is shown as built with the jobs that do its work (Render: render + quality check; Thumbnail & SEO: thumbnails, title & description, captions; Upload follows the Upload Job); the reconciler queues a packaging step that never ran or was lost (a stopped one stays for you, with its reason); a test proves no move of a video skips a station.
+
+**Tests:** `tests/unit/test_pipeline_order.py`, `test_orchestrator` (packaging step queued once, a stopped one left), `test_pipeline`, web `content.test.tsx` (Pipeline).
+
+Free-tier check: introduces no paid dependency ✔.

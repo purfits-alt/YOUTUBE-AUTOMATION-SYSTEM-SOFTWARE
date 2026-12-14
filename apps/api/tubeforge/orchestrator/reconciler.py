@@ -6,6 +6,10 @@ expects a job has exactly one live job.
    same job runs again, exactly once, and keeps its lock.
 2. **Lost jobs** — an entity in a job-expecting state with no waiting or running job gets one
    (``queueing_lock`` prevents duplicates).
+3. **Missing packaging steps** (owner rule 2026-12-14, "no stage skip, no step missing") — a video
+   at PACKAGING whose thumbnails, title & description or captions job never ran for its current final
+   video (or was lost mid-run) gets that job again. A job that stopped with a reason (FAILED,
+   WAITING) is left for the owner, who sees it on the Pipeline page and starts it again.
 
 Nothing is re-enqueued while Emergency Stop is on.
 """
@@ -17,13 +21,13 @@ from dataclasses import dataclass, field
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
-from sqlalchemy import select, text
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from tubeforge.audit import SYSTEM, record
-from tubeforge.db.models import UploadJob
+from tubeforge.db.models import JobProgress, UploadJob, VideoProject, WorkflowTransition
 from tubeforge.orchestrator.engine import emergency_stop_active
-from tubeforge.queue import QUEUE_YOUTUBE, defer_in_transaction, task_name
+from tubeforge.queue import QUEUE_AGENTS, QUEUE_HEAVY, QUEUE_YOUTUBE, defer_in_transaction, task_name
 
 STALLED_AFTER = timedelta(minutes=5)
 
@@ -64,10 +68,21 @@ EXPECTATIONS: list[Expectation] = [
 ]
 
 
+#: The jobs a video at PACKAGING needs for its final video (rendering.queue_packaging), and their queue.
+PACKAGING_JOBS: tuple[tuple[str, str], ...] = (
+    ("content.thumbnails", QUEUE_HEAVY),
+    ("content.seo", QUEUE_AGENTS),
+    ("content.captions", QUEUE_HEAVY),
+)
+#: Give the job queued with the transition time to be picked up before calling it lost.
+PACKAGING_GRACE = timedelta(minutes=5)
+
+
 @dataclass
 class ReconcileResult:
     retried_stalled: list[int] = field(default_factory=list)
     enqueued: list[str] = field(default_factory=list)
+    packaging: list[str] = field(default_factory=list)  # "task:project_id" queued again
     skipped_emergency_stop: bool = False
 
 
@@ -84,15 +99,57 @@ def _stalled_jobs(db: Session, tasks: list[str], now: datetime) -> list[int]:
     return [int(r) for r in rows]
 
 
-def _has_live_job(db: Session, exp: Expectation, entity_id: str) -> bool:
+def _live(db: Session, task: str, arg: str, entity_id: str) -> bool:
     found = db.execute(
         text(
             "SELECT 1 FROM procrastinate_jobs WHERE task_name = :task AND status IN ('todo', 'doing') "
             "AND args ->> :arg = :id LIMIT 1"
         ),
-        {"task": task_name(exp.task), "arg": exp.arg, "id": entity_id},
+        {"task": task_name(task), "arg": arg, "id": entity_id},
     ).first()
     return found is not None
+
+
+def _missing_packaging(db: Session, now: datetime) -> list[str]:
+    """Queue the packaging jobs that never ran (or were lost) for each video's current final."""
+    queued: list[str] = []
+    projects = db.scalars(select(VideoProject).where(VideoProject.state == "PACKAGING"))
+    for project in projects:
+        pid = str(project.id)
+        # The packaging of the current final starts when the render passes (RENDERING → PACKAGING);
+        # coming back to packaging later (changes asked, a fix) keeps what was made then.
+        since = db.scalar(
+            select(func.max(WorkflowTransition.occurred_at)).where(
+                WorkflowTransition.entity_type == "video_project",
+                WorkflowTransition.entity_id == project.id,
+                WorkflowTransition.from_state == "RENDERING",
+                WorkflowTransition.to_state == "PACKAGING",
+            )
+        )
+        if since is None or now - since < PACKAGING_GRACE:
+            continue
+        for task, queue in PACKAGING_JOBS:
+            if _live(db, task, "project_id", pid):
+                continue
+            last = db.scalar(
+                select(JobProgress.status)
+                .where(
+                    JobProgress.project_id == project.id,
+                    JobProgress.kind == task,
+                    JobProgress.queued_at >= since,
+                )
+                .order_by(JobProgress.queued_at.desc())
+                .limit(1)
+            )
+            # DONE: the work exists. FAILED / WAITING: stopped with a reason the owner sees.
+            if last in ("DONE", "FAILED", "WAITING"):
+                continue
+            job = defer_in_transaction(
+                db, task, queue=queue, args={"project_id": pid}, queueing_lock=f"packaging:{task}:{pid}"
+            )
+            if job is not None:
+                queued.append(f"{task}:{pid}")
+    return queued
 
 
 def reconcile(db: Session, *, now: datetime | None = None) -> ReconcileResult:
@@ -109,7 +166,7 @@ def reconcile(db: Session, *, now: datetime | None = None) -> ReconcileResult:
         entities: list[Any] = list(db.scalars(select(exp.model).where(exp.model.state.in_(exp.states))))
         for entity in entities:
             eid = str(entity.id)
-            if _has_live_job(db, exp, eid):
+            if _live(db, exp.task, exp.arg, eid):
                 continue
             job = defer_in_transaction(
                 db,
@@ -121,14 +178,19 @@ def reconcile(db: Session, *, now: datetime | None = None) -> ReconcileResult:
             )
             if job is not None:
                 result.enqueued.append(eid)
-    if result.retried_stalled or result.enqueued:
+    result.packaging = _missing_packaging(db, now)
+    if result.retried_stalled or result.enqueued or result.packaging:
         record(
             db,
             actor=SYSTEM,
             action="orch.reconciled",
             entity_type="system",
             entity_id="reconciler",
-            details={"retried_stalled": result.retried_stalled, "enqueued": result.enqueued},
+            details={
+                "retried_stalled": result.retried_stalled,
+                "enqueued": result.enqueued,
+                "packaging": result.packaging,
+            },
         )
     db.flush()
     return result

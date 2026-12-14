@@ -341,8 +341,11 @@ Agents can never create a `CONFIRMED` transition. Only the `OWNER` actor is allo
 - **Reconciler** (every 2 min, `orch.reconcile`):
   - Stalled jobs (no worker heartbeat for 5 min) are handed back with Procrastinate's own retry function, so the same job runs again exactly once and keeps its lock.
   - Entities in a job-expecting state without a waiting or running job get one; the `queueing_lock` prevents duplicates.
+  - **Missing packaging steps (owner rule 2026-12-14, "no stage skip, no step missing"):** a video at PACKAGING whose thumbnails, title & description or captions job never ran for its current final (since its last RENDERING → PACKAGING), or was lost mid-run, gets that job again after a 5-minute grace period (`queueing_lock` `packaging:{task}:{project}`). A job that stopped with a reason (FAILED, WAITING) stays for the owner, who sees it on the Pipeline page.
   - Nothing is re-enqueued during Emergency Stop.
   - Long jobs check Emergency Stop and kill switches at each checkpoint (the upload runner: before every chunk).
+
+**Station order (owner rule 2026-12-14):** a video moves through the Pipeline stations one at a time: Research → Check the research → Script → Approve the script → Storyboard → Visuals → Voice-over → Video edit → Check the rough cut → Render → **Thumbnail & SEO** → Quality & policy checks → Approve publishing → Upload → Analytics. No edge of the project machine lands more than one station ahead (the one exception returns a video to packaging that it already passed); `tests/unit/test_pipeline_order.py` checks this. Thumbnails are made right after Render because they are drawn from frames of the finished video, and the final checks cannot start until three thumbnails passed and one is chosen (`package_complete`).
 
 ## 10. Test requirements for this document (Phase 5)
 - Table-driven test per machine: every allowed transition succeeds with its guard satisfied, and fails with each guard violated individually.

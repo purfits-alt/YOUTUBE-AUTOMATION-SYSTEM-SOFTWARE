@@ -26,7 +26,7 @@ router = APIRouter(tags=["pipeline"])
 View = Annotated[Principal, Depends(require("content.view"))]
 
 #: The phase being built now. Stations not yet built are shown, marked "arrives in Phase N".
-BUILT_PHASE = 8
+BUILT_PHASE = 12
 QUEUED_HINT_AFTER = timedelta(minutes=2)
 STALLED_AFTER = timedelta(minutes=10)
 RECENT_JOBS = timedelta(hours=24)
@@ -51,28 +51,65 @@ class Station:
     who: Who
     states: tuple[str, ...]
     phase: int
-    job: str | None = None
+    jobs: tuple[str, ...] = ()  # the jobs that do this station's work (job_progress kinds)
     built: bool = False  # True once TubeForge can do this station's work (per station since Phase 8 B)
     then_owner: bool = False  # after TubeForge's job the owner checks and moves it on (voice-over)
+    tracked_by_upload: bool = False  # the upload station follows the Upload Job, not job_progress
 
 
 STATIONS: tuple[Station, ...] = (
-    Station("research", "Research", "TUBEFORGE", ("IDEA", "RESEARCHING"), 7, "content.research", True),
+    Station("research", "Research", "TUBEFORGE", ("IDEA", "RESEARCHING"), 7, ("content.research",), True),
     Station("research_review", "Check the research", "OWNER", ("RESEARCH_REVIEW",), 7, built=True),
-    Station("script", "Script writing", "TUBEFORGE", ("SCRIPTING",), 7, "content.script", True),
+    Station("script", "Script writing", "TUBEFORGE", ("SCRIPTING",), 7, ("content.script",), True),
     Station(
-        "script_review", "Approve the script", "OWNER", ("SCRIPT_REVIEW",), 7, "content.fact_check", True
+        "script_review", "Approve the script", "OWNER", ("SCRIPT_REVIEW",), 7, ("content.fact_check",), True
     ),
-    Station("storyboard", "Storyboard", "TUBEFORGE", ("STORYBOARDING",), 8, "content.storyboard", True),
-    Station("visuals", "Visuals", "TUBEFORGE", ("ASSET_GENERATION",), 8, "content.visuals", True),
-    Station("voice", "Voice-over", "TUBEFORGE", ("VOICEOVER",), 8, "content.narration", True, True),
-    Station("edit", "Video edit", "TUBEFORGE", ("ASSEMBLY",), 9),
-    Station("cut_review", "Check the rough cut", "OWNER", ("ROUGH_CUT_REVIEW", "EXTERNAL_EDITING"), 9),
-    Station("render", "Render", "TUBEFORGE", ("RENDERING",), 9),
-    Station("package", "Thumbnail & SEO", "TUBEFORGE", ("PACKAGING",), 10, "content.thumbnails", True, True),
-    Station("audit", "Quality & policy checks", "TUBEFORGE", ("QC_AUDIT", "BLOCKED"), 11),
-    Station("approval", "Approve publishing", "OWNER", ("READY_FOR_APPROVAL", "APPROVED"), 12),
-    Station("upload", "Upload", "TUBEFORGE", ("UPLOADING", "PROCESSING", "SCHEDULED", "PRIVATE_DONE"), 12),
+    Station("storyboard", "Storyboard", "TUBEFORGE", ("STORYBOARDING",), 8, ("content.storyboard",), True),
+    Station("visuals", "Visuals", "TUBEFORGE", ("ASSET_GENERATION",), 8, ("content.visuals",), True),
+    Station("voice", "Voice-over", "TUBEFORGE", ("VOICEOVER",), 8, ("content.narration",), True, True),
+    Station(
+        "edit",
+        "Video edit",
+        "TUBEFORGE",
+        ("ASSEMBLY",),
+        9,
+        ("content.assemble", "content.edit", "content.shots", "render.run"),
+        True,
+    ),
+    Station(
+        "cut_review", "Check the rough cut", "OWNER", ("ROUGH_CUT_REVIEW", "EXTERNAL_EDITING"), 9, built=True
+    ),
+    Station("render", "Render", "TUBEFORGE", ("RENDERING",), 9, ("render.run", "a23.quality_check"), True),
+    # Thumbnails are drawn from frames of the finished video, so this station always follows Render.
+    Station(
+        "package",
+        "Thumbnail & SEO",
+        "TUBEFORGE",
+        ("PACKAGING",),
+        10,
+        ("content.thumbnails", "content.seo", "content.captions"),
+        True,
+        True,
+    ),
+    Station(
+        "audit",
+        "Quality & policy checks",
+        "TUBEFORGE",
+        ("QC_AUDIT", "BLOCKED"),
+        11,
+        ("audit.preupload",),
+        True,
+    ),
+    Station("approval", "Approve publishing", "OWNER", ("READY_FOR_APPROVAL", "APPROVED"), 12, built=True),
+    Station(
+        "upload",
+        "Upload",
+        "TUBEFORGE",
+        ("UPLOADING", "PROCESSING", "SCHEDULED", "PRIVATE_DONE"),
+        12,
+        built=True,
+        tracked_by_upload=True,
+    ),
     Station("analytics", "Analytics", "TUBEFORGE", ("PUBLISHED", "ANALYZING", "ARCHIVED"), 13),
 )
 STATION_OF = {state: i for i, s in enumerate(STATIONS) for state in s.states}
@@ -274,7 +311,7 @@ def project_progress(
     if row is None:
         return None
     station = STATIONS[STATION_OF.get(_effective_state(project), 0)]
-    if row.kind != station.job:
+    if row.kind not in station.jobs:
         return None
     if row.status == "DONE" and (row.finished_at is None or now - row.finished_at > timedelta(minutes=2)):
         return None
@@ -304,6 +341,10 @@ def _activity(project: VideoProject, index: int, progress: JobProgressOut | None
         return "DONE"
     if not station.built:
         return "NOT_BUILT"
+    if station.tracked_by_upload:
+        # Uploading and processing run on the YouTube queue; a scheduled or private video waits for
+        # its release (the 3-hourly publication check moves it on).
+        return "WORKING" if project.state in ("UPLOADING", "PROCESSING") else "WAITING"
     if project.state == "IDEA":
         return "YOUR_TURN"  # the owner presses Start
     if station.who == "OWNER" or (station.then_owner and (progress is None or progress.status == "DONE")):

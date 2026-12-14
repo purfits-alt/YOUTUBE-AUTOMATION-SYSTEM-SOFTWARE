@@ -175,16 +175,8 @@ const STATIONS: StationRow[] = [
   ["analytics", "Analytics", "TUBEFORGE", 13, ["PUBLISHED", "ANALYZING", "ARCHIVED"]],
 ];
 
-/** Stations TubeForge can work today (per station since Phase 8 step B). */
-const BUILT = new Set([
-  "research",
-  "research_review",
-  "script",
-  "script_review",
-  "storyboard",
-  "visuals",
-  "voice",
-]);
+/** Stations TubeForge can work today: every one up to the upload (Phase 12); analytics comes next. */
+const BUILT = new Set(STATIONS.map(([key]) => key).filter((key) => key !== "analytics"));
 
 function station(i: number, count = 0) {
   const [key, label, who, phase] = STATIONS[i] ?? FIRST;
@@ -288,7 +280,7 @@ export function pipelineOut(channelId?: string | null): PipelineOut {
     projects,
     jobs: content.jobs,
     refresh_s: busy ? 3 : 20,
-    built_phase: 8,
+    built_phase: 12,
   };
 }
 
