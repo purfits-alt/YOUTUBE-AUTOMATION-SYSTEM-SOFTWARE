@@ -127,6 +127,8 @@ def test_generate_choose_and_download_channel_art(
 
     art = client.get(base).json()
     assert [a["variant"] for a in art["logos"]] == [1, 2, 3] and len(art["banners"]) == 3
+    # Design 1 is picked straight away, so the setup kit is complete (owner request 2026-12-14).
+    assert (art["chosen_logo"]["variant"], art["chosen_banner"]["variant"]) == (1, 1)
     assert {a["style"] for a in art["banners"]} == {"Bold centre", "Gradient left", "Band"}
 
     # Pick logo 2, then banner 3; picking another logo moves the pick.
@@ -216,3 +218,39 @@ def test_watermark_from_the_owners_own_logo(
     db.commit()
     with pytest.raises(ca.ArtError, match="your own logo"):
         ca.make_watermark(db, data_dir, ch.id, art[0].asset_id)
+
+
+def test_new_blueprint_draws_and_picks_fresh_art_and_the_reconciler_fills_gaps(db: Session, env: Env) -> None:
+    """Owner request 2026-12-14: logo and banner follow the channel's content without a button press."""
+    from datetime import UTC, datetime, timedelta
+
+    from tubeforge.orchestrator import reconciler
+
+    data_dir: Path = env.app_settings.resolved_data_dir
+    ch = channel(db)
+    old = db.scalars(select(ChannelStrategy).where(ChannelStrategy.channel_id == ch.id)).one()
+    old.approved_at = datetime.now(UTC) - timedelta(hours=1)
+    db.commit()
+
+    # An approved blueprint without art (e.g. approved before this was automatic) gets it queued once.
+    res = reconciler.reconcile(db)
+    assert res.channel_art == [str(ch.id)]
+    assert reconciler.reconcile(db).channel_art == []  # the job is live: not queued twice
+    db.commit()
+    ca.generate_channel_art(db, data_dir, ch.id)
+    db.commit()
+
+    # A new blueprint version replaces the earlier pick with design 1 of the new art.
+    old.status = "SUPERSEDED"
+    new = ChannelStrategy(id=uuid7(), channel_id=ch.id, version=2, status="APPROVED", blueprint=BLUEPRINT,
+                          approved_at=datetime.now(UTC))  # fmt: skip
+    db.add(new)
+    db.commit()
+    ca.generate_channel_art(db, data_dir, ch.id)
+    db.commit()
+    chosen = db.scalars(select(ChannelArt).where(ChannelArt.channel_id == ch.id, ChannelArt.chosen.is_(True)))
+    assert sorted((c.role, c.batch, c.variant, c.strategy_id) for c in chosen) == [
+        ("BANNER", 2, 1, new.id), ("LOGO", 2, 1, new.id),
+    ]  # fmt: skip
+    env.sql("DELETE FROM procrastinate_jobs")
+    assert reconciler.reconcile(db, now=datetime.now(UTC) + timedelta(hours=1)).channel_art == []  # has art

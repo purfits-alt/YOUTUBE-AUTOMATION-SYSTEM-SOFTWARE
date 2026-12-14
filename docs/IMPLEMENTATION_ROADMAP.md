@@ -302,7 +302,7 @@ Phases 2 and 3 can run in parallel after Phase 1. Phase 14 can start any time af
    - **Banner:** 2560 × 1440 PNG, with name and tagline inside the TV/desktop/phone safe area (centre 1546 × 423); 3 variants. A preview shows how the banner crops on TV, desktop and phone.
    - Every file gets a rights record (`origin = PROCEDURAL`, fonts with their OFL/Apache licences).
    - Owner workflow ("click, pick, copy, upload"):
-     1. **Generate** shows the variants.
+     1. **Generate** shows the variants. Since 2026-12-14 this happens by itself when a blueprint is approved for the channel, with design 1 picked (owner request).
      2. The owner picks one of each.
      3. **Download PNG** saves it; **Copy image** where the browser allows.
      4. The owner uploads the files in YouTube Studio › Customization › Branding.

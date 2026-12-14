@@ -25,7 +25,15 @@ from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from tubeforge.audit import SYSTEM, record
-from tubeforge.db.models import JobProgress, UploadJob, VideoProject, WorkflowTransition
+from tubeforge.db.models import (
+    Channel,
+    ChannelArt,
+    ChannelStrategy,
+    JobProgress,
+    UploadJob,
+    VideoProject,
+    WorkflowTransition,
+)
 from tubeforge.orchestrator.engine import emergency_stop_active
 from tubeforge.queue import QUEUE_AGENTS, QUEUE_HEAVY, QUEUE_YOUTUBE, defer_in_transaction, task_name
 
@@ -83,6 +91,7 @@ class ReconcileResult:
     retried_stalled: list[int] = field(default_factory=list)
     enqueued: list[str] = field(default_factory=list)
     packaging: list[str] = field(default_factory=list)  # "task:project_id" queued again
+    channel_art: list[str] = field(default_factory=list)  # channel ids whose logo/banner were queued
     skipped_emergency_stop: bool = False
 
 
@@ -152,6 +161,45 @@ def _missing_packaging(db: Session, now: datetime) -> list[str]:
     return queued
 
 
+def _missing_channel_art(db: Session, now: datetime) -> list[str]:
+    """Queue logo and banner for a channel whose approved blueprint has none yet (owner request 2026-12-14).
+
+    Covers channels approved before art was automatic and a lost job. A run that already happened for
+    this blueprint (done, failed or waiting) is not repeated: a failure is shown to the owner."""
+    queued: list[str] = []
+    rows = db.execute(
+        select(ChannelStrategy.id, ChannelStrategy.channel_id, ChannelStrategy.approved_at)
+        .join(Channel, Channel.id == ChannelStrategy.channel_id)
+        .where(ChannelStrategy.status == "APPROVED", Channel.deleted_at.is_(None))
+    ).all()
+    for strategy_id, channel_id, approved_at in rows:
+        if approved_at is None or now - approved_at < PACKAGING_GRACE:
+            continue
+        if db.scalar(select(ChannelArt.id).where(ChannelArt.strategy_id == strategy_id).limit(1)):
+            continue
+        cid = str(channel_id)
+        if _live(db, "media.channel_art", "channel_id", cid):
+            continue
+        ran = db.scalar(
+            select(JobProgress.id)
+            .where(
+                JobProgress.kind == "media.channel_art",
+                JobProgress.entity_id == channel_id,
+                JobProgress.queued_at >= approved_at,
+            )
+            .limit(1)
+        )
+        if ran is not None:
+            continue
+        job = defer_in_transaction(
+            db, "media.channel_art", queue=QUEUE_HEAVY, args={"channel_id": cid, "tagline": None},
+            queueing_lock=f"channel-art:{cid}",
+        )  # fmt: skip
+        if job is not None:
+            queued.append(cid)
+    return queued
+
+
 def reconcile(db: Session, *, now: datetime | None = None) -> ReconcileResult:
     now = now or datetime.now(UTC)
     result = ReconcileResult()
@@ -179,7 +227,8 @@ def reconcile(db: Session, *, now: datetime | None = None) -> ReconcileResult:
             if job is not None:
                 result.enqueued.append(eid)
     result.packaging = _missing_packaging(db, now)
-    if result.retried_stalled or result.enqueued or result.packaging:
+    result.channel_art = _missing_channel_art(db, now)
+    if result.retried_stalled or result.enqueued or result.packaging or result.channel_art:
         record(
             db,
             actor=SYSTEM,
@@ -190,6 +239,7 @@ def reconcile(db: Session, *, now: datetime | None = None) -> ReconcileResult:
                 "retried_stalled": result.retried_stalled,
                 "enqueued": result.enqueued,
                 "packaging": result.packaging,
+                "channel_art": result.channel_art,
             },
         )
     db.flush()

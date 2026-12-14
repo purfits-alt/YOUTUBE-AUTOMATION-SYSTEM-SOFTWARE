@@ -446,7 +446,35 @@ def generate_channel_art(
             db.add(row)
             rows.append(row)
     db.flush()
+    _pick_first_if_none(db, channel_id, strategy.id, rows)
     return rows
+
+
+def _pick_first_if_none(
+    db: Session, channel_id: uuid.UUID, strategy_id: uuid.UUID, rows: list[ChannelArt]
+) -> None:
+    """Choose design 1 of each new batch when no logo/banner from this blueprint is chosen yet, so the
+    setup kit is complete straight away (owner request 2026-12-14). A pick the owner made for the same
+    blueprint is kept; the owner can choose another at any time."""
+    for role in ("LOGO", "BANNER"):
+        kept = db.scalar(
+            select(ChannelArt.id).where(
+                ChannelArt.channel_id == channel_id,
+                ChannelArt.role == role,
+                ChannelArt.chosen.is_(True),
+                ChannelArt.strategy_id == strategy_id,
+            )
+        )
+        first = next((r for r in rows if r.role == role and r.variant == 1), None)
+        if kept is not None or first is None:
+            continue
+        db.execute(
+            update(ChannelArt)
+            .where(ChannelArt.channel_id == channel_id, ChannelArt.role == role)
+            .values(chosen=False)
+        )
+        first.chosen = True
+    db.flush()
 
 
 def make_watermark(

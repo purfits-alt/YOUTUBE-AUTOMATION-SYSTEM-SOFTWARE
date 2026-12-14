@@ -13,7 +13,7 @@
    - insert an `audit_log` row
    - enqueue the next job(s)
 2. **Idempotent.** `(entity_id, idempotency_key)` is unique in `workflow_transitions`. Replaying an event is a no-op that returns the existing result.
-3. **Resumable.** On restart the orchestrator scans for entities whose state expects a job and has no live job, and re-enqueues them (a "reconciler" periodic job, every 2 min).
+3. **Resumable.** On restart the orchestrator scans for entities whose state expects a job and has no live job, and re-enqueues them (a "reconciler" periodic job, every 2 min). It also queues channel art (`media.channel_art`) once for an approved blueprint that has no logo or banner yet and no run since its approval (owner request 2026-12-14).
 4. **Actors.**
    - `OWNER` — human, via the API.
    - `ORCH` — the orchestrator's automatic rules.

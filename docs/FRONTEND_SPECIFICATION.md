@@ -625,6 +625,8 @@ The router reads `/auth/me` permissions. Pages the user can't view show a 403 pa
 - **Video watermark · 150 × 150**: your logo file (PNG, JPEG or WebP ≤ 5 MB), the checkbox "This is my own brand logo" (required), then **Make watermark**;
 - the YouTube Studio steps.
 
+**Automatic (owner request 2026-12-14):** approving a blueprint for a channel (new or existing) queues the drawing at once, and design 1 of each is picked; a new blueprint version replaces a pick made for the earlier one, while a pick for the same blueprint is kept. The reconciler queues the drawing once for an approved blueprint that has no art yet (channels approved before this, or a lost job).
+
 The onboarding **setup kit** (step 2) shows the picked logo, banner and watermark with Download/Copy, and links to the Branding Studio. Both read the same picks. Before a blueprint is approved for a channel, the card says so instead.
 
 ## 25. Asset Library
