@@ -2070,3 +2070,17 @@ Free-tier check: introduces no paid dependency ✔.
 - Vitest: search, pick, text boxes, the four device previews, Make my banner, the Canva link and upload.
 
 Free-tier check: introduces no paid dependency ✔ (Canva is used only through the owner's own free account in their browser).
+
+### Fix — the speed test shows its table, and the final checks can save their reports again (owner report 2026-12-19)
+
+**Owner report:**
+- `tubeforge.ps1 benchmark` printed only "Benchmark: renders a 2-minute sample video…" and returned with no table.
+- `update` printed `ERROR: function tf_auditor_ready() does not exist`.
+
+**Causes and fixes:**
+- **Benchmark:** in PowerShell, what a program prints inside a function becomes the function's return value. `Invoke-Benchmark` returned it to `exit`, so the table was never shown. The test itself ran and saved its result in `<data>\benchmarks`. Its output now goes to the screen (`| Out-Host`). The same applied to the web build's messages in `Build-Dashboard`, which setup discarded, including what to send on a failed build. They are now shown too.
+- **Auditor guard:** migration 0030 was changed on 2026-12-13 (ADR-0040: the role became optional) after the owner's PC had already run its first version. That database kept the old trigger and never got `tf_auditor_ready()`, so every audit report failed to save, which would also stop the Phase 12 demo at the final checks. New migration **0032** re-applies 0030's current role step and guard. Both are safe to repeat, and no data changes.
+
+**Tests:** integration (a database rebuilt in the first-0030 state is repaired by 0032, up and down); script checks for `Out-Host` in `Invoke-Benchmark` and `Build-Dashboard`.
+
+Free-tier check: introduces no paid dependency ✔

@@ -410,13 +410,13 @@ function Build-Dashboard {
     }
     $exe = $pnpm[0]
     $pre = @($pnpm | Select-Object -Skip 1)
-    & $exe @pre -C $web install --frozen-lockfile
+    & $exe @pre -C $web install --frozen-lockfile | Out-Host  # shown, not swallowed: the caller discards this function's output
     if ($LASTEXITCODE -ne 0) {
         Write-Check 'Dashboard build' 'FAIL' 'installing the web packages failed - the browser still shows the OLD pages. Send the messages above.'
         return $false
     }
     $version = Get-HeadCommit
-    & $exe @pre -C $web build
+    & $exe @pre -C $web build | Out-Host  # shown, not swallowed: the caller discards this function's output
     if ($LASTEXITCODE -ne 0) {
         Write-Check 'Dashboard build' 'FAIL' 'building the web pages failed - the browser still shows the OLD pages. Send the messages above.'
         return $false
@@ -694,7 +694,8 @@ function Invoke-Benchmark {
     # Phase 9 step F: time a 2-minute sample render, the quality check and a voice on this PC.
     Set-TubeForgeEnvironment
     Write-Host 'Benchmark: renders a 2-minute sample video (a few minutes; TubeForge can keep running).'
-    & (Join-Path $VenvScripts 'tubeforge-admin.exe') benchmark
+    # Out-Host: without it the printed table becomes this function's return value and is never shown.
+    & (Join-Path $VenvScripts 'tubeforge-admin.exe') benchmark | Out-Host
     return $LASTEXITCODE
 }
 
