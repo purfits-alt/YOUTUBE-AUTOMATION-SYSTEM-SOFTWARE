@@ -133,7 +133,8 @@ def test_generate_choose_and_download_channel_art(
     assert [a["variant"] for a in art["logos"]] == [1, 2, 3] and len(art["banners"]) == 3
     # Design 1 is picked straight away, so the setup kit is complete (owner request 2026-12-14).
     assert (art["chosen_logo"]["variant"], art["chosen_banner"]["variant"]) == (1, 1)
-    assert {a["style"] for a in art["banners"]} == {"Bold centre", "Gradient left", "Band"}
+    # Banner 3 carries the topic pattern (AI models → circuit lines, ADR-0046).
+    assert {a["style"] for a in art["banners"]} == {"Bold centre", "Gradient left", "Band · Circuit"}
 
     # Pick logo 2, then banner 3; picking another logo moves the pick.
     pick = client.post(f"{base}/{art['logos'][1]['id']}/choose", headers=h).json()
@@ -278,3 +279,50 @@ def test_new_blueprint_draws_and_picks_fresh_art_and_the_reconciler_fills_gaps(d
     ]  # fmt: skip
     env.sql("DELETE FROM procrastinate_jobs")
     assert reconciler.reconcile(db, now=datetime.now(UTC) + timedelta(hours=1)).channel_art == []  # has art
+
+
+def test_related_free_photos_become_banner_and_logo_backgrounds(
+    owner_client: tuple[TestClient, dict[str, str]], db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Owner request 2026-12-19 (ADR-0046): pictures related to the channel, from a free site."""
+    from tubeforge_agents.brand_pictures import draw_channel_art
+
+    from tests.integration.test_stock_first import FakePexels, _connect
+    from tubeforge import stock
+
+    client, _h = owner_client
+    box = client.app.state.secret_box  # type: ignore[attr-defined]
+    data_dir: Path = client.app.state.settings.resolved_data_dir  # type: ignore[attr-defined]
+    ch = channel(db)
+    # No free site connected yet: drawn only, with the reason.
+    rows, note = draw_channel_art(db, box, data_dir, ch.id)
+    assert "No free stock site is connected" in note and len(rows) == 6
+    db.commit()
+
+    fake = FakePexels()
+    monkeypatch.setattr(stock, "StockHttp", fake.http)
+    _connect(db, box)
+    rows, note = draw_channel_art(db, box, data_dir, ch.id, tagline="Open AI, on your own PC")
+    db.commit()
+    assert note.startswith("Photo: Photo by Photographer")
+    searched = [r.url.params.get("query") for r in fake.requests if r.url.path == "/v1/search"]
+    assert searched[0] == "Practical guides running open"  # the blueprint's positioning words
+    styles = {(r.role, r.variant): db.get_one(AssetRights, r.asset_id).lineage["style"] for r in rows}
+    assert styles == {
+        ("LOGO", 1): "Monogram ring", ("LOGO", 2): "Gradient", ("LOGO", 3): "Photo monogram",
+        ("BANNER", 1): "Photo centre", ("BANNER", 2): "Photo band", ("BANNER", 3): "Band · Circuit",
+    }  # fmt: skip
+    photo_banner = next(r for r in rows if (r.role, r.variant) == ("BANNER", 1))
+    rights = db.get_one(AssetRights, photo_banner.asset_id)
+    assert "photo: Photo by Photographer" in (rights.licence_name or "")
+    assert rights.lineage["text_contrast"] >= 4.5
+    source = db.get_one(AssetRights, uuid.UUID(rights.lineage["photo"]["asset_id"]))
+    assert (source.rights_basis, source.source_provider, source.lineage["use"]) == (
+        "STOCK_FREE_LICENCE",
+        "Pexels",
+        "channel art",
+    )
+    assert source.attribution_required is False
+    # The new batch's design 1 (the photo banner) is not picked over the earlier pick for this blueprint.
+    art = client.get(f"/api/v1/channels/{ch.id}/channel-art").json()
+    assert art["banners"][0]["style"] == "Photo centre" and art["chosen_banner"]["style"] == "Bold centre"

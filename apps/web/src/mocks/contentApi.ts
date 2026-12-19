@@ -116,8 +116,8 @@ function svg(w: number, h: number, bg: string, text: string, size: number): stri
 }
 
 const STYLES = {
-  LOGO: ["Monogram ring", "Gradient", "Badge"],
-  BANNER: ["Bold centre", "Gradient left", "Band"],
+  LOGO: ["Monogram ring", "Gradient", "Photo monogram"],
+  BANNER: ["Photo centre", "Photo band", "Band · Hexagons"],
 };
 
 function art(role: "LOGO" | "BANNER" | "WATERMARK", variant: number, batch: number): ArtOut {
@@ -135,7 +135,9 @@ function art(role: "LOGO" | "BANNER" | "WATERMARK", variant: number, batch: numb
     height: h,
     size_bytes: 48000,
     text_contrast: 17.85,
-    licence: "Drawn by TubeForge from your blueprint; font Source Sans Pro (SIL OFL 1.1)",
+    licence: (STYLES[role as "LOGO"]?.[variant - 1] ?? "").startsWith("Photo")
+      ? "Drawn by TubeForge from your blueprint; photo: Photo by Ana Lab on Pexels (Pexels License); font Source Sans Pro (SIL OFL 1.1)"
+      : "Drawn by TubeForge from your blueprint; font Source Sans Pro (SIL OFL 1.1)",
     download_url: svg(w, h, bg, role === "BANNER" ? "Calm Science" : "CS", role === "BANNER" ? 220 : 300),
     created_at: NOW,
   };

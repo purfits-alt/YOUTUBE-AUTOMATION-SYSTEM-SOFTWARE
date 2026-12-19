@@ -38,6 +38,16 @@ export function useChannelArt(channelId: string) {
   });
 }
 
+/** The free photo a design is drawn on (its own rights record is in the Asset Library). */
+function PhotoCredit({ licence }: { licence: string }) {
+  const photo = /photo: ([^;]+)/.exec(licence)?.[1];
+  return photo ? (
+    <p className="text-xs text-muted" data-testid="photo-credit">
+      {t("channelArt.photoFrom", { photo })}
+    </p>
+  ) : null;
+}
+
 /** "Copy image" where the browser allows it (Chromium/Edge with the async clipboard). */
 const canCopyImage = typeof window !== "undefined" && "ClipboardItem" in window && !!navigator.clipboard;
 
@@ -89,6 +99,7 @@ function LogoCard({ art, onPick, name }: { art: ArtOut; onPick: () => void; name
         <span className="text-muted">{art.style}</span>
         {art.chosen && <Badge tone="ok">{t("channelArt.chosen")}</Badge>}
       </p>
+      {art.style.startsWith("Photo") && <PhotoCredit licence={art.licence} />}
       <span className="flex flex-wrap gap-2">
         <Button variant={art.chosen ? "secondary" : "primary"} aria-pressed={art.chosen} onClick={onPick}>
           {art.chosen ? t("channelArt.picked") : t("channelArt.pick")}
@@ -125,6 +136,7 @@ function BannerCard({ art, onPick, name }: { art: ArtOut; onPick: () => void; na
         <span className="text-muted">{art.style}</span>
         {art.chosen && <Badge tone="ok">{t("channelArt.chosen")}</Badge>}
       </p>
+      {art.style.startsWith("Photo") && <PhotoCredit licence={art.licence} />}
       <span className="flex flex-wrap gap-2">
         <Button variant={art.chosen ? "secondary" : "primary"} aria-pressed={art.chosen} onClick={onPick}>
           {art.chosen ? t("channelArt.picked") : t("channelArt.pick")}

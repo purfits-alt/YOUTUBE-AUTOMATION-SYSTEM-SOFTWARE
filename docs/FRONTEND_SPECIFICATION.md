@@ -629,7 +629,7 @@ The router reads `/auth/me` permissions. Pages the user can't view show a 403 pa
 
 The onboarding **setup kit** (step 2) shows the picked logo, banner and watermark with Download/Copy, and links to the Branding Studio. Both read the same picks. Before a blueprint is approved for a channel, the card says so instead.
 
-**Every channel (owner request 2026-12-19):** the Blueprints page (Branding Studio menu entry) has a card **Your channels: logo, banner and customization** with a channel picker (`?channel=<id>`, else the top-bar channel) and that channel's Channel art card. A channel without a blueprint shows three colour pickers (Background, Text, Accent; default #1B1F3B, #F5F3EE, #E4572E) and is drawn from them and its name. A link leads to the onboarding step **Logo, banner and description**.
+**Every channel (owner request 2026-12-19):** the Blueprints page (Branding Studio menu entry) has a card **Your channels: logo, banner and customization** with a channel picker (`?channel=<id>`, else the top-bar channel) and that channel's Channel art card. A channel without a blueprint shows three colour pickers (Background, Text, Accent; default #1B1F3B, #F5F3EE, #E4572E) and is drawn from them and its name. A link leads to the onboarding step **Logo, banner and description**. Designs drawn on a free photo (ADR-0046: "Photo centre", "Photo band", "Photo monogram") show **Free photo: <credit> (<licence>)** under them.
 
 ## 25. Asset Library
 

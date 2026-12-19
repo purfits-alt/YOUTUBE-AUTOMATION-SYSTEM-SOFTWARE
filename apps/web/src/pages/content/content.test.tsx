@@ -485,7 +485,12 @@ describe("Channel art (Phase 8 step A)", () => {
     fireEvent.click(within(panel).getByRole("button", { name: "Draw logo and banner" }));
     const logo2 = await within(panel).findByTestId("logo-2");
     await waitFor(() => expect(content.artRequests).toEqual([{ tagline: "Science, calmly" }]));
-    expect(within(panel).getByTestId("banner-1")).toHaveTextContent("Bold centre");
+    expect(within(panel).getByTestId("banner-1")).toHaveTextContent("Photo centre");
+    // Photo designs name the free photo they are drawn on (owner request 2026-12-19).
+    expect(within(within(panel).getByTestId("banner-1")).getByTestId("photo-credit")).toHaveTextContent(
+      "Photo by Ana Lab on Pexels (Pexels License)",
+    );
+    expect(within(panel).getByTestId("banner-3")).toHaveTextContent("Band · Hexagons");
     expect(within(panel).getAllByRole("link", { name: "Download PNG" }).length).toBe(6);
 
     fireEvent.click(within(logo2).getByRole("button", { name: "Pick this one" }));

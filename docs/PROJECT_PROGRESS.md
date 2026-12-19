@@ -2023,3 +2023,22 @@ Free-tier check: introduces no paid dependency ✔.
 **Tests:** `test_channel_art` (a channel without a blueprint is drawn from the chosen colours, bad colours refused, default palette works), Vitest (the Branding Studio draws for a channel without a blueprint).
 
 Free-tier check: introduces no paid dependency ✔.
+
+## Owner request — channel art with pictures from the channel's topic — 2026-12-19 (ADR-0046)
+
+**Owner request:** channel branding made only the channel name. Add images from free sites, or create its own systematically, following the channel name and the approved blueprint's content.
+
+**Built:**
+- **A topic pattern on every channel.** It is chosen from the blueprint (circuit for tech/AI, rising bars for money, hexagons for science, stars for space, waves for nature/calm, dots otherwise) and laid out from the channel's name, so every channel's art is its own. Banner 3 shows it ("Band · Circuit").
+- **Related free photos.** When a free stock site is connected (Visual Studio), the drawing job first looks for up to 2 photos related to the niche, pillars, positioning and name. It asks every connected site, most related first, and uses only licences that need no credit.
+  - Banner 1 "Photo centre", banner 2 "Photo band" and logo 3 "Photo monogram" are drawn on them.
+  - The text stays readable over any photo (at least 4.5:1).
+- **Rights.** Each photo is stored with its own rights record. The art's rights record names it, and the Branding Studio shows "Free photo: …" under the photo designs.
+- **No site, or nothing related:** the art is drawn as before, plus the pattern.
+
+**Tests:**
+- `tests/unit/test_channel_art_pictures.py`: patterns by topic, the same name gives the same art, the text area stays clear, contrast over white/black/yellow photos, search phrases.
+- `test_channel_art`: no site gives drawn art with the reason; with Pexels, the photo designs come from the blueprint's words with stock rights.
+- Vitest: photo credit shown.
+
+Free-tier check: introduces no paid dependency ✔.

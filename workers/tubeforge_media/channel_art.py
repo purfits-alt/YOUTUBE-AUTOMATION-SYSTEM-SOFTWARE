@@ -6,15 +6,27 @@
   centre 1546 × 423), so TV, desktop and phone all show them. 3 variants.
 - **Video watermark** 150 × 150 PNG made from the owner's own brand logo (transparent background).
 
-Procedural only (Pillow): the blueprint's palette, the installed Source Sans Pro font (SIL OFL 1.1)
-and the channel's name; no AI image model, no stock images. Text colour is chosen so it reaches at
-least 4.5:1 contrast with what is behind it. TubeForge never uploads art to YouTube: the owner
-downloads the chosen files and sets them in YouTube Studio.
+Drawn with Pillow from the blueprint's palette, the installed Source Sans Pro font (SIL OFL 1.1)
+and the channel's name; no AI image model. Since 2026-12-19 (owner request, ADR-0046):
+
+- every drawing carries a **topic pattern** chosen from the blueprint's content (circuit lines for
+  tech, waves for nature and calm, rising bars for money, hexagons for science, stars for space,
+  dots otherwise) and laid out from the channel's name, so each channel gets its own art;
+- when a free stock site is connected, a **related photo** (found by the niche, pillars and name,
+  most related first, only licences that need no credit) becomes the background of two banners and
+  one logo. The photo is stored with its own rights record and named in the art's rights record.
+
+Text colour is chosen so it reaches at least 4.5:1 contrast with what is behind it (over a photo:
+against the darkest and the lightest pixel the photo could have). TubeForge never uploads art to
+YouTube: the owner downloads the chosen files and sets them in YouTube Studio.
 """
 
 from __future__ import annotations
 
+import hashlib
 import io
+import math
+import random
 import re
 import uuid
 from dataclasses import dataclass
@@ -65,6 +77,20 @@ class Brand:
     light: str
     accent: str
     palette: list[str]
+    motif: str = "dots"  # topic pattern from the blueprint's content (owner request 2026-12-19)
+    seed: int = 0  # from the channel's name: the same channel always gets the same layout
+
+
+@dataclass(frozen=True)
+class Picture:
+    """A related free stock photo for the channel art, already stored with its rights record."""
+
+    image: Image.Image
+    asset_id: uuid.UUID
+    credit: str
+    licence: str
+    provider: str
+    term: str
 
 
 @dataclass(frozen=True)
@@ -146,6 +172,8 @@ def brand_from(blueprint: dict[str, Any], name: str, tagline: str | None) -> Bra
         light=light,
         accent=accent,
         palette=palette,
+        motif=motif_for(blueprint, name),
+        seed=name_seed(name),
     )
 
 
@@ -153,6 +181,165 @@ def _saturation(hex_colour: str) -> float:
     r, g, b = (c / 255 for c in _rgb(hex_colour))
     mx, mn = max(r, g, b), min(r, g, b)
     return 0.0 if mx == 0 else (mx - mn) / mx
+
+
+#: Topic words → pattern. The first motif whose words appear in the blueprint (else the name) wins.
+MOTIFS: tuple[tuple[str, tuple[str, ...]], ...] = (
+    ("stars", ("space", "astronomy", "planet", "planets", "sky", "star", "stars", "cosmos", "nasa",
+               "rocket", "galaxy")),
+    ("circuit", ("ai", "tech", "technology", "code", "coding", "software", "computer", "computers",
+                 "model", "models", "data", "programming", "developer", "node", "gadget", "gadgets",
+                 "robot", "robots", "digital", "crypto", "cyber", "app", "apps")),
+    ("bars", ("money", "finance", "financial", "budget", "budgets", "invest", "investing", "stock",
+              "stocks", "business", "income", "saving", "savings", "market", "economy", "wealth")),
+    ("hexagons", ("science", "chemistry", "physics", "biology", "lab", "research", "health",
+                  "medicine", "brain", "molecule", "engineering")),
+    ("waves", ("nature", "calm", "sleep", "ocean", "sea", "travel", "relax", "relaxing", "meditation",
+               "music", "wellness", "yoga", "water", "garden", "outdoors", "food", "cooking")),
+)  # fmt: skip
+MOTIF_LABEL = {"stars": "Stars", "circuit": "Circuit", "bars": "Rising bars", "hexagons": "Hexagons",
+               "waves": "Waves", "dots": "Dots"}  # fmt: skip
+
+
+def name_seed(name: str) -> int:
+    return int.from_bytes(hashlib.sha256(name.strip().lower().encode()).digest()[:4], "big")
+
+
+def topic_text(blueprint: dict[str, Any], name: str = "") -> str:
+    """The words that say what the channel is about: niche, pillars, positioning, description, name."""
+    niche = blueprint.get("niche") or {}
+    pillars = " ".join(str(p.get("name", "")) for p in blueprint.get("pillars", []) if isinstance(p, dict))
+    return " ".join(
+        [
+            str(niche.get("name", "")) if isinstance(niche, dict) else "",
+            pillars,
+            str(blueprint.get("positioning") or ""),
+            str(blueprint.get("description") or ""),
+            name,
+        ]
+    )
+
+
+def motif_for(blueprint: dict[str, Any], name: str) -> str:
+    words = set(re.findall(r"[a-z]+", topic_text(blueprint, name).lower()))
+    for motif, keys in MOTIFS:
+        if words & set(keys):
+            return motif
+    return "dots"
+
+
+def draw_motif(
+    img: Image.Image,
+    brand: Brand,
+    keep_clear: tuple[int, int, int, int] | None,
+    *,
+    alpha: int = 80,
+    colour: str | None = None,
+) -> None:
+    """Lay the brand's topic pattern over ``img``, never inside ``keep_clear`` (the text area, so
+    the text contrast is unchanged). Same name → same layout."""
+    w, h = img.size
+    layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    r, g, b = _rgb(colour or brand.accent)
+    ink = (r, g, b, alpha)
+    rnd = random.Random(brand.seed)  # noqa: S311 - a layout, not a secret
+    unit = max(w, h) // 24
+    if brand.motif == "circuit":
+        for _ in range(26):
+            x, y = rnd.randrange(0, w), rnd.randrange(0, h)
+            pts = [(x, y)]
+            for _ in range(rnd.randint(2, 4)):
+                if rnd.random() < 0.5:
+                    x += rnd.choice((-1, 1)) * rnd.randint(2, 6) * unit // 2
+                else:
+                    y += rnd.choice((-1, 1)) * rnd.randint(2, 6) * unit // 2
+                pts.append((x, y))
+            d.line(pts, fill=ink, width=max(4, unit // 8))
+            ex, ey = pts[-1]
+            rr = max(6, unit // 4)
+            d.ellipse((ex - rr, ey - rr, ex + rr, ey + rr), outline=ink, width=max(3, unit // 10))
+    elif brand.motif == "waves":
+        step = unit
+        for row in range(-1, h // step + 2):
+            phase, amp = rnd.random() * 6.28, unit * (0.3 + rnd.random() * 0.4)
+            y0 = row * step * 1.6
+            wave = [
+                (float(px), y0 + amp * math.sin(px / (unit * 2.2) + phase))
+                for px in range(0, w + unit, unit // 3)
+            ]
+            d.line(wave, fill=ink, width=max(3, unit // 10))
+    elif brand.motif == "bars":
+        n = 14
+        bw = w / (n * 1.6)
+        for i in range(n):
+            bx = i * bw * 1.6 + bw * 0.3
+            top = h - (0.15 + 0.7 * (i / n) * (0.7 + 0.3 * rnd.random())) * h
+            d.rounded_rectangle((bx, top, bx + bw, h), radius=int(bw / 4), fill=ink)
+    elif brand.motif == "hexagons":
+        rad = unit * 0.9
+        for row in range(int(h / (rad * 1.5)) + 2):
+            for col in range(int(w / (rad * 1.73)) + 2):
+                if rnd.random() < 0.55:
+                    continue
+                cx = col * rad * 1.73 + (rad * 0.87 if row % 2 else 0)
+                cy = row * rad * 1.5
+                hexagon = [
+                    (cx + rad * math.cos(a), cy + rad * math.sin(a))
+                    for a in (0.5236 + k * 1.0472 for k in range(6))
+                ]
+                d.polygon(hexagon, outline=ink, width=max(3, unit // 10))
+    elif brand.motif == "stars":
+        for _ in range(140):
+            x, y = rnd.randrange(0, w), rnd.randrange(0, h)
+            rr = rnd.choice((2, 3, 4, 6)) * max(1, unit // 24)
+            d.ellipse((x - rr, y - rr, x + rr, y + rr), fill=(r, g, b, min(255, alpha + 60)))
+        for _ in range(3):
+            x, y, rr = rnd.randrange(0, w), rnd.randrange(0, h), unit * rnd.randint(2, 4)
+            d.ellipse((x - rr, y - rr, x + rr, y + rr), outline=ink, width=max(3, unit // 12))
+    else:  # dots
+        gap = unit
+        for yy in range(gap // 2, h, gap):
+            for xx in range(gap // 2, w, gap):
+                rr = max(2, int(gap * (0.08 + 0.14 * rnd.random())))
+                d.ellipse((xx - rr, yy - rr, xx + rr, yy + rr), fill=ink)
+    if keep_clear is not None:
+        d.rectangle(keep_clear, fill=(0, 0, 0, 0))
+    base = img.convert("RGBA")
+    base.alpha_composite(layer)
+    img.paste(base.convert(img.mode))
+
+
+def _cover(img: Image.Image, size: tuple[int, int]) -> Image.Image:
+    """Scale and centre-crop a photo to fill ``size``."""
+    w, h = size
+    scale = max(w / img.width, h / img.height)
+    resized = img.convert("RGB").resize(
+        (max(w, round(img.width * scale)), max(h, round(img.height * scale))), Image.Resampling.LANCZOS
+    )
+    left, top = (resized.width - w) // 2, (resized.height - h) // 2
+    return resized.crop((left, top, left + w, top + h))
+
+
+def _shade_for_text(dark: str, prefer: str) -> tuple[float, str, float]:
+    """The least opacity of ``dark`` over a photo that keeps text readable (≥ 4.5:1) whatever the
+    photo shows: checked against the photo's darkest (black) and lightest (white) possible pixel."""
+    for a in (0.55, 0.6, 0.65, 0.7, 0.75, 0.8, 0.85, 0.9, 0.95, 1.0):
+        lo, hi = _mix("#000000", dark, a), _mix("#FFFFFF", dark, a)
+        ink, ratio = text_colour(lo, hi, prefer=prefer)
+        if ratio >= MIN_CONTRAST:
+            return a, ink, ratio
+    ink, ratio = text_colour(dark, prefer=prefer)
+    return 1.0, ink, ratio
+
+
+def _veil(img: Image.Image, box: tuple[int, int, int, int], colour: str, opacity: float) -> None:
+    layer = Image.new("RGBA", img.size, (0, 0, 0, 0))
+    r, g, b = _rgb(colour)
+    ImageDraw.Draw(layer).rectangle(box, fill=(r, g, b, round(255 * opacity)))
+    base = img.convert("RGBA")
+    base.alpha_composite(layer)
+    img.paste(base.convert("RGB"))
 
 
 def default_tagline(blueprint: dict[str, Any]) -> str:
@@ -282,13 +469,27 @@ def logo(brand: Brand, variant: int) -> Drawn:
     return Drawn(img, [box], ratio, style)
 
 
+def photo_logo(brand: Brand, pic: Picture) -> Drawn:
+    """800 × 800: the related photo, shaded with the brand's dark colour, the monogram and a ring."""
+    size, c = LOGO_SIZE, LOGO_SIZE / 2
+    img = _cover(pic.image, (size, size))
+    opacity, ink, ratio = _shade_for_text(brand.dark, brand.light)
+    _veil(img, (0, 0, size, size), brand.dark, opacity)
+    d = ImageDraw.Draw(img)
+    r = LOGO_SAFE_RADIUS - 10
+    d.ellipse((c - r, c - r, c + r, c + r), outline=brand.accent, width=16)
+    mono = initials(brand.name)
+    f = fit(mono, "black", int(r * 1.15), int(r * 0.9), 420)
+    box = _draw_text(d, (c, c), mono, f, ink, "mm")
+    return Drawn(img, [box], ratio, "Photo monogram")
+
+
 # ----------------------------------------------------------------------------------------- banner
 def banner(brand: Brand, variant: int) -> Drawn:
     """2560 × 1440; the name and tagline stay inside the centre 1546 × 423 every device shows."""
     w, h = BANNER_SIZE
     x0, y0, x1, y1 = BANNER_SAFE
     inner = (x0 + BANNER_PAD, y0 + BANNER_PAD, x1 - BANNER_PAD, y1 - BANNER_PAD)
-    iw, ih = inner[2] - inner[0], inner[3] - inner[1]
     if variant == 1:  # solid dark, accent shapes outside the text area
         img = Image.new("RGB", (w, h), brand.dark)
         d = ImageDraw.Draw(img)
@@ -306,18 +507,50 @@ def banner(brand: Brand, variant: int) -> Drawn:
             d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=(ar, ag, ab, 70))
         d.rectangle((inner[0], inner[1] + 10, inner[0] + 14, inner[3] - 10), fill=brand.accent)
         inner = (inner[0] + 44, inner[1], inner[2], inner[3])
-        iw = inner[2] - inner[0]
         bg = [brand.dark, _mix(brand.dark, right, (inner[2] / w))]
         anchor_x, align = inner[0], "l"
         style = "Gradient left"
-    else:  # light canvas, dark band behind the text
+    else:  # light canvas with the topic pattern, dark band behind the text
         img = Image.new("RGB", (w, h), brand.light)
+        draw_motif(img, brand, (0, y0 - 40, w, y1 + 56), alpha=90)
         d = ImageDraw.Draw(img)
         d.rectangle((0, y0 - 40, w, y1 + 40), fill=brand.dark)
         d.rectangle((0, y1 + 40, w, y1 + 56), fill=brand.accent)
         bg = [brand.dark]
         anchor_x, align = (inner[0] + inner[2]) / 2, "m"
-        style = "Band"
+        style = f"Band · {MOTIF_LABEL.get(brand.motif, brand.motif)}"
+    return _banner_text(img, brand, inner, bg, anchor_x, align, style)
+
+
+def photo_banner(brand: Brand, pic: Picture, layout: str) -> Drawn:
+    """2560 × 1440 over a related photo. ``centre``: the whole photo shaded, text centred.
+    ``band``: the photo stays bright, a shaded band carries the text."""
+    w, h = BANNER_SIZE
+    x0, y0, x1, y1 = BANNER_SAFE
+    inner = (x0 + BANNER_PAD, y0 + BANNER_PAD, x1 - BANNER_PAD, y1 - BANNER_PAD)
+    img = _cover(pic.image, (w, h))
+    opacity, _ink, _ratio = _shade_for_text(brand.dark, brand.light)
+    if layout == "centre":
+        _veil(img, (0, 0, w, h), brand.dark, opacity)
+        style = "Photo centre"
+    else:
+        _veil(img, (0, y0 - 40, w, y1 + 40), brand.dark, opacity)
+        ImageDraw.Draw(img).rectangle((0, y1 + 40, w, y1 + 56), fill=brand.accent)
+        style = "Photo band"
+    lo, hi = _mix("#000000", brand.dark, opacity), _mix("#FFFFFF", brand.dark, opacity)
+    return _banner_text(img, brand, inner, [lo, hi], (inner[0] + inner[2]) / 2, "m", style)
+
+
+def _banner_text(
+    img: Image.Image,
+    brand: Brand,
+    inner: tuple[int, int, int, int],
+    bg: list[str],
+    anchor_x: float,
+    align: str,
+    style: str,
+) -> Drawn:
+    iw, ih = inner[2] - inner[0], inner[3] - inner[1]
     d = ImageDraw.Draw(img)
     ink, ratio = text_colour(*bg, prefer=brand.light)
     title = fit(brand.name, "black", iw, int(ih * 0.62), 260)
@@ -368,10 +601,11 @@ def png(img: Image.Image) -> bytes:
 
 
 # ---------------------------------------------------------------------------------------- pipeline
-def _rights(lineage: dict[str, Any]) -> Rights:
+def _rights(lineage: dict[str, Any], photo: Picture | None = None) -> Rights:
+    used = f"; photo: {photo.credit} ({photo.licence})" if photo else ""
     return Rights(
         basis="SYSTEM_GENERATED",
-        licence_name="Drawn by TubeForge from your blueprint; font Source Sans Pro (SIL OFL 1.1)",
+        licence_name=f"Drawn by TubeForge from your blueprint{used}; font Source Sans Pro (SIL OFL 1.1)",
         licence_url=FONT["licence_url"],
         commercial_use_allowed=True,
         lineage={"renderer": RENDERER, "font": FONT, **lineage},
@@ -387,6 +621,27 @@ def _next_batch(db: Session, channel_id: uuid.UUID, role: str) -> int:
     return int(current or 0) + 1
 
 
+def _plan(brand: Brand, pictures: list[Picture]) -> list[tuple[str, Any, Picture | None]]:
+    """What to draw: 3 logos and 3 banners. With related photos, banners 1–2 are drawn over them and
+    logo 3 too; the rest stay drawn (with the topic pattern), so there is always a choice."""
+    a = pictures[0] if pictures else None
+    b = pictures[1] if len(pictures) > 1 else a
+    logos: list[tuple[str, Any, Picture | None]] = [
+        ("LOGO", lambda: logo(brand, 1), None),
+        ("LOGO", lambda: logo(brand, 2), None),
+        ("LOGO", (lambda: photo_logo(brand, a)) if a else (lambda: logo(brand, 3)), a),
+    ]
+    if a is not None and b is not None:
+        banners: list[tuple[str, Any, Picture | None]] = [
+            ("BANNER", lambda: photo_banner(brand, a, "centre"), a),
+            ("BANNER", lambda: photo_banner(brand, b, "band"), b),
+            ("BANNER", lambda: banner(brand, 3), None),
+        ]
+    else:
+        banners = [("BANNER", (lambda v=v: banner(brand, v)), None) for v in range(1, VARIANTS + 1)]
+    return logos + banners
+
+
 def generate_channel_art(
     db: Session,
     data_dir: Path,
@@ -394,10 +649,12 @@ def generate_channel_art(
     *,
     tagline: str | None = None,
     colours: list[str] | None = None,
+    pictures: list[Picture] | None = None,
 ) -> list[ChannelArt]:
     """3 logos and 3 banners, each a PROCEDURAL asset with rights: from the channel's blueprint, or,
     for a channel without one (a new or hand-added channel, owner request 2026-12-19), from the colours
-    the owner chose (else a calm default palette) and the channel's name."""
+    the owner chose (else a calm default palette) and the channel's name. ``pictures`` are related free
+    stock photos (already stored with their rights) for the photo designs (ADR-0046)."""
     from tubeforge_agents.discovery import channel_blueprint
 
     channel = db.get_one(Channel, channel_id)
@@ -410,48 +667,58 @@ def generate_channel_art(
     brand = brand_from(blueprint, channel.name, tagline)
     check_drawable(brand.name, brand.tagline)
     rows: list[ChannelArt] = []
-    steps = 2 * VARIANTS
-    for role, draw in (("LOGO", logo), ("BANNER", banner)):
-        batch = _next_batch(db, channel_id, role)
-        for variant in range(1, VARIANTS + 1):
-            progress.report(5 + 90 * len(rows) // steps, f"Drawing {role.lower()} {variant} of {VARIANTS}")
-            drawn = draw(brand, variant)
-            data = png(drawn.image)
-            asset = add_asset(
-                db,
-                data_dir,
-                data,
-                mime_type="image/png",
-                kind="IMAGE",
-                origin="PROCEDURAL",
-                rights=_rights(
-                    {
-                        "role": role,
-                        "variant": variant,
-                        "style": drawn.style,
-                        "blueprint_strategy_id": str(strategy.id) if strategy else None,
-                        "palette": brand.palette,
-                        "text_contrast": round(drawn.text_contrast, 2),
-                        "blueprint_fonts": blueprint.get("brand", {}).get("fonts", []),
-                        "tagline": brand.tagline if role == "BANNER" else None,
-                    }
-                ),
-                created_by=("SYSTEM", RENDERER),
-                channel_id=channel_id,
-                width=drawn.image.width,
-                height=drawn.image.height,
-            )
-            row = ChannelArt(
-                id=uuid7(),
-                channel_id=channel_id,
-                role=role,
-                batch=batch,
-                variant=variant,
-                asset_id=asset.id,
-                strategy_id=strategy.id if strategy else None,
-            )
-            db.add(row)
-            rows.append(row)
+    plan = _plan(brand, pictures or [])
+    batches = {role: _next_batch(db, channel_id, role) for role in ("LOGO", "BANNER")}
+    counts = {"LOGO": 0, "BANNER": 0}
+    for role, draw, pic in plan:
+        counts[role] += 1
+        variant = counts[role]
+        progress.report(5 + 90 * len(rows) // len(plan), f"Drawing {role.lower()} {variant} of {VARIANTS}")
+        drawn: Drawn = draw()
+        data = png(drawn.image)
+        photo = (
+            {"asset_id": str(pic.asset_id), "credit": pic.credit, "licence": pic.licence,
+             "provider": pic.provider, "search": pic.term}
+            if pic else None
+        )  # fmt: skip
+        asset = add_asset(
+            db,
+            data_dir,
+            data,
+            mime_type="image/png",
+            kind="IMAGE",
+            origin="PROCEDURAL",
+            rights=_rights(
+                {
+                    "role": role,
+                    "variant": variant,
+                    "style": drawn.style,
+                    "blueprint_strategy_id": str(strategy.id) if strategy else None,
+                    "palette": brand.palette,
+                    "motif": brand.motif,
+                    "text_contrast": round(drawn.text_contrast, 2),
+                    "blueprint_fonts": blueprint.get("brand", {}).get("fonts", []),
+                    "tagline": brand.tagline if role == "BANNER" else None,
+                    "photo": photo,
+                },
+                photo=pic,
+            ),
+            created_by=("SYSTEM", RENDERER),
+            channel_id=channel_id,
+            width=drawn.image.width,
+            height=drawn.image.height,
+        )
+        row = ChannelArt(
+            id=uuid7(),
+            channel_id=channel_id,
+            role=role,
+            batch=batches[role],
+            variant=variant,
+            asset_id=asset.id,
+            strategy_id=strategy.id if strategy else None,
+        )
+        db.add(row)
+        rows.append(row)
     db.flush()
     _pick_first_if_none(db, channel_id, strategy.id if strategy else None, rows)
     return rows

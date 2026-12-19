@@ -1650,7 +1650,7 @@
   },
   "channelArt": {
     "title": "Channel art",
-    "intro": "When a blueprint is approved for a channel, TubeForge draws its logo and banner by itself from the blueprint's colours and the channel name: 3 choices of each, with the first one picked. Pick another or draw again any time, download them, and upload them yourself in YouTube Studio. TubeForge never changes your channel.",
+    "intro": "When a blueprint is approved for a channel, TubeForge makes its logo and banner by itself: from the blueprint's colours, the channel name and a pattern that fits its topic, and, when a free stock site is connected (Visual Studio), over a related photo found by the niche, pillars and name. 3 choices of each, with the first one picked. Pick another or draw again any time, download them, and upload them yourself in YouTube Studio. TubeForge never changes your channel.",
     "noBlueprint": "Approve this blueprint for a channel first; the art is drawn for that channel.",
     "tagline": "Banner tagline (optional)",
     "generate": "Draw logo and banner",
@@ -1693,7 +1693,8 @@
       "dark": "Background",
       "light": "Text",
       "accent": "Accent"
-    }
+    },
+    "photoFrom": "Free photo: {photo}. No credit needed; its rights record is in the Asset Library."
   },
   "assetsPage": {
     "hint": "Every file TubeForge made or you gave it, with its rights record. Only files with rights can be downloaded or used in a video. The list follows the channel picked in the top bar.",
