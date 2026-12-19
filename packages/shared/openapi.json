@@ -1520,6 +1520,69 @@
         "title": "AuthorizationOut",
         "type": "object"
       },
+      "BannerDesignIn": {
+        "properties": {
+          "align": {
+            "default": "centre",
+            "enum": [
+              "left",
+              "centre",
+              "right"
+            ],
+            "title": "Align",
+            "type": "string"
+          },
+          "confirm": {
+            "description": "You chose this photo and accept its licence.",
+            "title": "Confirm",
+            "type": "boolean"
+          },
+          "item_id": {
+            "pattern": "^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$",
+            "title": "Item Id",
+            "type": "string"
+          },
+          "layout": {
+            "default": "centre",
+            "enum": [
+              "centre",
+              "band",
+              "left"
+            ],
+            "title": "Layout",
+            "type": "string"
+          },
+          "provider": {
+            "enum": [
+              "pexels",
+              "pixabay",
+              "unsplash",
+              "wikimedia",
+              "nasa",
+              "openverse"
+            ],
+            "title": "Provider",
+            "type": "string"
+          },
+          "texts": {
+            "items": {
+              "$ref": "#/components/schemas/TextBoxIn"
+            },
+            "maxItems": 3,
+            "minItems": 1,
+            "title": "Texts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "provider",
+          "item_id",
+          "texts",
+          "confirm"
+        ],
+        "title": "BannerDesignIn",
+        "type": "object"
+      },
       "BedIn": {
         "properties": {
           "mood": {
@@ -11427,6 +11490,31 @@
         "title": "TestRunIn",
         "type": "object"
       },
+      "TextBoxIn": {
+        "properties": {
+          "size": {
+            "default": "title",
+            "enum": [
+              "title",
+              "subtitle",
+              "small"
+            ],
+            "title": "Size",
+            "type": "string"
+          },
+          "text": {
+            "maxLength": 90,
+            "minLength": 1,
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "text"
+        ],
+        "title": "TextBoxIn",
+        "type": "object"
+      },
       "ThumbnailOut": {
         "properties": {
           "aspect": {
@@ -20443,6 +20531,185 @@
         ]
       }
     },
+    "/api/v1/channels/{channel_id}/channel-art/design": {
+      "post": {
+        "description": "Your own banner: the one free photo you picked, your text boxes and layout. It becomes your pick.",
+        "operationId": "design_banner_api_v1_channels__channel_id__channel_art_design_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Channel Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BannerDesignIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/tubeforge__api__v1__assets__QueuedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR (field errors in errors[]) or a bad header"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "STOCK_OFF / STOCK_KEY"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "TOO_LARGE: the file is over 5 MB"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNSUPPORTED_TYPE: send a PNG, JPEG or WebP image"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "CONFIRM_OWNERSHIP / IDEMPOTENCY_MISMATCH"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_READY (master key or database missing)"
+          }
+        },
+        "summary": "Design Banner",
+        "tags": [
+          "assets"
+        ]
+      }
+    },
     "/api/v1/channels/{channel_id}/channel-art/generate": {
       "post": {
         "description": "Queue 3 logos and 3 banners drawn from the channel's blueprint, or from the given colours.",
@@ -20617,6 +20884,238 @@
           }
         },
         "summary": "Generate Channel Art",
+        "tags": [
+          "assets"
+        ]
+      }
+    },
+    "/api/v1/channels/{channel_id}/channel-art/upload": {
+      "post": {
+        "description": "A logo or banner you made yourself (for example in your free Canva account). A worker fits it to\nYouTube's size (banner 2560 \u00d7 1440, logo 800 \u00d7 800) and makes it your pick.",
+        "operationId": "upload_channel_art_api_v1_channels__channel_id__channel_art_upload_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Channel Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "What the file is.",
+            "in": "query",
+            "name": "role",
+            "required": true,
+            "schema": {
+              "description": "What the file is.",
+              "enum": [
+                "LOGO",
+                "BANNER"
+              ],
+              "title": "Role",
+              "type": "string"
+            }
+          },
+          {
+            "description": "You made it, or may use every element in it (e.g. Canva's free content).",
+            "in": "query",
+            "name": "confirm_rights",
+            "required": false,
+            "schema": {
+              "default": false,
+              "description": "You made it, or may use every element in it (e.g. Canva's free content).",
+              "title": "Confirm Rights",
+              "type": "boolean"
+            }
+          },
+          {
+            "in": "query",
+            "name": "made_with",
+            "required": false,
+            "schema": {
+              "default": "",
+              "maxLength": 40,
+              "pattern": "^[A-Za-z0-9 ._-]*$",
+              "title": "Made With",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "image/jpeg": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "image/png": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            },
+            "image/webp": {
+              "schema": {
+                "format": "binary",
+                "type": "string"
+              }
+            }
+          },
+          "description": "Your finished logo or banner as the raw body (PNG, JPEG or WebP, \u2264 10 MB).",
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/tubeforge__api__v1__assets__QueuedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR (field errors in errors[]) or a bad header"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NO_BLUEPRINT / NOT_FOUND"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "TOO_LARGE: the file is over 10 MB"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNSUPPORTED_TYPE: send a PNG, JPEG or WebP image"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "CONFIRM_OWNERSHIP / IDEMPOTENCY_MISMATCH"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_READY (master key or database missing)"
+          }
+        },
+        "summary": "Upload Channel Art",
         "tags": [
           "assets"
         ]

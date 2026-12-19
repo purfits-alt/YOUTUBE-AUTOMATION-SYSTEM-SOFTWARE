@@ -102,4 +102,6 @@ def make_blueprint() -> procrastinate.Blueprint:
     bp.task(name="media.stock_fill", queue=QUEUE_HEAVY)(maintenance.stock_fill)
     bp.task(name="media.channel_art", queue=QUEUE_HEAVY)(maintenance.channel_art)
     bp.task(name="media.watermark", queue=QUEUE_HEAVY)(maintenance.watermark)
+    bp.task(name="media.banner_design", queue=QUEUE_HEAVY)(maintenance.banner_design)
+    bp.task(name="media.art_upload", queue=QUEUE_HEAVY)(maintenance.art_upload)
     return bp

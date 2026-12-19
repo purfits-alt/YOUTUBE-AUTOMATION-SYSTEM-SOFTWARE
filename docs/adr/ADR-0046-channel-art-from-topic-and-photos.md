@@ -35,6 +35,8 @@ Until now (Phase 8 step A, ADR-0043's luxury style untouched), the logo and bann
 6. **Never blocking.** No connected site, nothing related, or a failing site means the art is drawn without a photo. The reason is logged.
 7. **A channel without a blueprint** (new or added by hand) is drawn from the owner's chosen colours. Its pattern and photo phrases come from its name.
 
+8. **The owner's own banner (2026-12-19, same day).** The owner can also pick the photo themselves (the same free-site search as video scenes) and write 1–3 text boxes. The same rules apply: no-credit licences only, the photo's own rights record, text inside the area every device shows at ≥ 4.5:1. A design made in the owner's free Canva account can be uploaded with a rights confirmation and is fitted to YouTube's size. TubeForge never signs in to Canva (owner choice: "Open in Canva").
+
 ## Consequences
 - **Every channel's art now shows what the channel is about,** not just its name.
 - **Up to 6 phrases × the connected sites are searched per drawing.** Searches are cached for 24 h, and a site at its limit is skipped.

@@ -570,6 +570,171 @@ def _banner_text(
     return Drawn(img, boxes, ratio, style)
 
 
+# ------------------------------------------------------- the owner's own banner (owner request 2026-12-19)
+TEXT_SHARE = {
+    "title": (0.5, "black", 260),
+    "subtitle": (0.24, "semibold", 110),
+    "small": (0.16, "semibold", 70),
+}
+LAYOUTS = ("centre", "band", "left")
+ALIGN = {"left": "l", "centre": "m", "right": "r"}
+
+
+@dataclass(frozen=True)
+class TextBox:
+    """One text box in the banner's visible area: what it says and how big it is."""
+
+    text: str
+    size: str = "title"  # title | subtitle | small
+
+
+def designed_banner(
+    brand: Brand, pic: Picture, layout: str, boxes: list[TextBox], align: str = "centre"
+) -> Drawn:
+    """2560 × 1440 from the photo the owner picked, with their text boxes stacked inside the area every
+    device shows (phone 1546 × 423). ``layout``: ``centre`` shades the whole photo, ``band`` only a
+    band behind the text, ``left`` shades the photo and sets the text from the left."""
+    if layout not in LAYOUTS:
+        raise ArtError(f"Choose one of these layouts: {', '.join(LAYOUTS)}.")
+    lines = [b for b in boxes if b.text.strip()]
+    if not lines or len(lines) > 3:
+        raise ArtError("Write 1 to 3 text boxes for the banner.")
+    check_drawable(*(b.text for b in lines))
+    w, h = BANNER_SIZE
+    x0, y0, x1, y1 = BANNER_SAFE
+    inner = (x0 + BANNER_PAD, y0 + BANNER_PAD, x1 - BANNER_PAD, y1 - BANNER_PAD)
+    img = _cover(pic.image, (w, h))
+    opacity, _ink, _ratio = _shade_for_text(brand.dark, brand.light)
+    if layout == "band":
+        _veil(img, (0, y0 - 40, w, y1 + 40), brand.dark, opacity)
+        ImageDraw.Draw(img).rectangle((0, y1 + 40, w, y1 + 56), fill=brand.accent)
+    else:
+        _veil(img, (0, 0, w, h), brand.dark, opacity)
+    side = "left" if layout == "left" else align
+    lo, hi = _mix("#000000", brand.dark, opacity), _mix("#FFFFFF", brand.dark, opacity)
+    ink, ratio = text_colour(lo, hi, prefer=brand.light)
+    d = ImageDraw.Draw(img)
+    iw, ih = inner[2] - inner[0], inner[3] - inner[1]
+    gap = 20
+    room = ih - gap * (len(lines) - 1)
+    total_share = sum(TEXT_SHARE.get(b.size, TEXT_SHARE["small"])[0] for b in lines)
+    fonts = []
+    for b in lines:
+        share, weight, start = TEXT_SHARE.get(b.size, TEXT_SHARE["small"])
+        fonts.append(fit(b.text.strip(), weight, iw, int(room * share / max(total_share, 1.0)), start))
+    heights = [
+        f.getbbox(b.text.strip())[3] - f.getbbox(b.text.strip())[1] for f, b in zip(fonts, lines, strict=True)
+    ]
+    top = inner[1] + (ih - (sum(heights) + gap * (len(lines) - 1))) / 2
+    anchor_x = {"left": inner[0], "right": inner[2]}.get(side, (inner[0] + inner[2]) / 2)
+    out: list[tuple[int, int, int, int]] = []
+    for f, b, hgt in zip(fonts, lines, heights, strict=True):
+        out.append(_draw_text(d, (anchor_x, top), b.text.strip(), f, ink, f"{ALIGN.get(side, 'm')}t"))
+        top += hgt + gap
+    return Drawn(img, out, ratio, f"Your design · {layout}")
+
+
+def fit_upload(data: bytes, role: str) -> Image.Image:
+    """An uploaded design (e.g. made in Canva) fitted to YouTube's size: banner 2560 × 1440 (at least
+    2048 × 1152), logo 800 × 800 (at least 98 × 98). Wider or taller files are centre-cropped."""
+    Image.MAX_IMAGE_PIXELS = MAX_UPLOAD_PIXELS
+    try:
+        with Image.open(io.BytesIO(data)) as probe:
+            probe.verify()
+        opened = Image.open(io.BytesIO(data))
+        opened.load()
+    except (Image.DecompressionBombError, OSError, SyntaxError, ValueError) as exc:
+        raise ArtError("The file could not be read as an image. Upload a PNG, JPEG or WebP file.") from exc
+    img = opened.convert("RGB")
+    need, size = ((2048, 1152), BANNER_SIZE) if role == "BANNER" else ((98, 98), (LOGO_SIZE, LOGO_SIZE))
+    if img.width < need[0] or img.height < need[1]:
+        raise ArtError(
+            f"The {role.lower()} must be at least {need[0]} × {need[1]} pixels (this one is "
+            f"{img.width} × {img.height}). In Canva, download it at the full size."
+        )
+    return _cover(img, size)
+
+
+def add_art(
+    db: Session,
+    data_dir: Path,
+    channel_id: uuid.UUID,
+    role: str,
+    img: Image.Image,
+    rights: Rights,
+    *,
+    origin: str,
+) -> ChannelArt:
+    """Store one finished logo or banner as its own batch and make it the channel's pick."""
+    asset = add_asset(
+        db, data_dir, png(img), mime_type="image/png", kind="IMAGE", origin=origin, rights=rights,
+        created_by=("SYSTEM", RENDERER), channel_id=channel_id, width=img.width, height=img.height,
+    )  # fmt: skip
+    db.execute(
+        update(ChannelArt)
+        .where(ChannelArt.channel_id == channel_id, ChannelArt.role == role)
+        .values(chosen=False)
+    )
+    row = ChannelArt(
+        id=uuid7(), channel_id=channel_id, role=role, batch=_next_batch(db, channel_id, role), variant=1,
+        asset_id=asset.id, chosen=True,
+    )  # fmt: skip
+    db.add(row)
+    db.flush()
+    return row
+
+
+def make_designed_banner(
+    db: Session,
+    data_dir: Path,
+    channel_id: uuid.UUID,
+    pic: Picture,
+    layout: str,
+    boxes: list[TextBox],
+    align: str = "centre",
+) -> ChannelArt:
+    """The owner's banner from the photo they picked and their text boxes; it becomes the pick."""
+    from tubeforge_agents.discovery import channel_blueprint
+
+    channel = db.get_one(Channel, channel_id)
+    strategy = channel_blueprint(db, channel_id)
+    brand = brand_from(strategy.blueprint if strategy else {}, channel.name, None)
+    progress.report(60, "Drawing your banner")
+    drawn = designed_banner(brand, pic, layout, boxes, align)
+    return add_art(
+        db, data_dir, channel_id, "BANNER", drawn.image,
+        _rights({"role": "BANNER", "variant": 1, "style": drawn.style, "palette": brand.palette,
+                 "text_contrast": round(drawn.text_contrast, 2), "texts": [b.text for b in boxes],
+                 "layout": layout, "align": align, "designed_by": "owner",
+                 "photo": {"asset_id": str(pic.asset_id), "credit": pic.credit, "licence": pic.licence,
+                           "provider": pic.provider, "search": pic.term}}, photo=pic),
+        origin="PROCEDURAL",
+    )  # fmt: skip
+
+
+def add_uploaded_art(
+    db: Session, data_dir: Path, channel_id: uuid.UUID, source_asset_id: uuid.UUID, role: str
+) -> ChannelArt:
+    """A logo or banner the owner made elsewhere (e.g. their free Canva account), fitted to size."""
+    if role not in ("LOGO", "BANNER"):
+        raise ArtError("Upload a logo or a banner.")
+    source = db.get_one(MediaAsset, source_asset_id)
+    rights = usable(db, source)
+    if rights is None or source.origin != "OWNER_UPLOAD" or rights.rights_basis != "OWNER_CREATED":
+        raise ArtError("Only a design you uploaded and confirmed you may use can become your channel art.")
+    progress.report(30, f"Fitting your {role.lower()} to YouTube's size")
+    img = fit_upload(read_blob(data_dir, source), role)
+    return add_art(
+        db, data_dir, channel_id, role, img,
+        Rights(basis="OWNER_CREATED", licence_name=f"{rights.licence_name} (fitted by TubeForge)",
+               commercial_use_allowed=True,
+               lineage={"derived_from": str(source.id), "style": "Your upload", "role": role,
+                        "made_with": (rights.lineage or {}).get("made_with"),
+                        "transform": f"centre-crop to {img.width}×{img.height}", "renderer": RENDERER}),
+        origin="OWNER_UPLOAD",
+    )  # fmt: skip
+
+
 # -------------------------------------------------------------------------------------- watermark
 def watermark(source: bytes) -> Image.Image:
     """150 × 150 PNG from the owner's logo: trimmed, fitted with a margin, transparent background."""

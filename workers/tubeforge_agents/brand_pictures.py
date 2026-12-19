@@ -21,7 +21,7 @@ from typing import Any
 
 from sqlalchemy.orm import Session
 from tubeforge_media import scene_media
-from tubeforge_media.channel_art import Picture, generate_channel_art
+from tubeforge_media.channel_art import ArtError, Picture, TextBox, generate_channel_art, make_designed_banner
 
 from tubeforge import progress, stock
 from tubeforge.assets import Rights, add_asset
@@ -29,7 +29,8 @@ from tubeforge.db.models import Channel, ChannelArt
 from tubeforge.logging import get_logger
 from tubeforge.research.net import FetchBlockedError
 from tubeforge.secrets import SecretBox
-from tubeforge_agents.stock_media import STOP, TERMS_CHECKED, _find, ready_providers
+from tubeforge_agents import stock_match
+from tubeforge_agents.stock_media import STOP, TERMS_CHECKED, Found, _find, ready_providers
 
 log = get_logger(__name__)
 
@@ -142,6 +143,7 @@ def _store(
     provider: stock.Provider,
     client: Callable[[stock.Provider], stock.StockHttp],
     found: Any,
+    chosen_by: str = "TubeForge (channel art photo, owner request 2026-12-19)",
 ) -> Picture:
     item: stock.StockItem = found.item
     mime, data = stock.download(client(provider), item, found.key)
@@ -159,8 +161,8 @@ def _store(
             source_provider=provider.label, source_url=item.page_url or None, source_asset_id=item.id,
             lineage={"use": "channel art", "provider": provider.code, "author": item.author,
                      "author_url": item.author_url, "search": found.term,
-                     "matched": f"{found.fit.found} of {found.fit.of} words",
-                     "chosen_by": "TubeForge (channel art photo, owner request 2026-12-19)",
+                     "matched": f"{found.fit.found} of {found.fit.of} words" if found.fit.of else "you",
+                     "chosen_by": chosen_by,
                      "api_terms": terms.api_terms_url, "terms_checked": TERMS_CHECKED,
                      "fetched_at": datetime.now(UTC).isoformat(), "content_type": mime},
         ),
@@ -209,3 +211,51 @@ def draw_channel_art(
         pictures, note = [], "The free sites could not be asked; the art is drawn without a photo."
     rows = generate_channel_art(db, data_dir, channel_id, tagline=tagline, colours=colours, pictures=pictures)
     return rows, note
+
+
+def design_banner(
+    db: Session,
+    box: SecretBox,
+    data_dir: Path,
+    channel_id: uuid.UUID,
+    provider_name: str,
+    item_id: str,
+    layout: str,
+    boxes: list[TextBox],
+    align: str = "centre",
+    *,
+    user_id: str,
+    http: stock.StockHttp | None = None,
+) -> ChannelArt:
+    """The ``media.banner_design`` job: the ONE photo the owner picked on a free site (the same
+    search as the images module), stored with its rights, then their banner drawn on it."""
+    provider = stock.provider_for(provider_name)
+    try:
+        key = stock.ready_key(db, box, provider)
+    except stock.StockError as exc:
+        raise ArtError(exc.message) from exc
+    client = http or stock.StockHttp(provider.hosts)
+    try:
+        progress.report(10, f"Asking {provider.label} for the photo you picked")
+        try:
+            item = stock.item(db, client, provider, key, "photo", item_id)
+        except (stock.StockError, FetchBlockedError) as exc:
+            raise ArtError(str(exc)) from exc
+        if item.credit_required:
+            raise ArtError(
+                f"This photo's licence ({item.licence or provider.terms.licence_name}) asks for a credit "
+                "line, which a banner cannot show. Pick a photo from a site without that rule "
+                "(Pexels, Pixabay, Unsplash, NASA) or a CC0 / public-domain one."
+            )
+        if not item.download_url:
+            raise ArtError(f"{provider.label} has no download for this photo; pick another.")
+        progress.report(30, f"Downloading the photo from {provider.label}")
+        found = Found(provider, key, "photo", item, "", stock_match.Match(1.0, 0, 0, 0))
+        try:
+            pic = _store(db, data_dir, channel_id, provider, lambda _p: client, found, chosen_by=user_id)
+        except (stock.StockError, FetchBlockedError, scene_media.MediaError) as exc:
+            raise ArtError(str(exc)) from exc
+    finally:
+        if http is None:
+            client.close()
+    return make_designed_banner(db, data_dir, channel_id, pic, layout, boxes, align)

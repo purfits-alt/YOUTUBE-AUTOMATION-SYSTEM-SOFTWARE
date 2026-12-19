@@ -500,6 +500,8 @@ interface ContentState {
   art: ChannelArtOut;
   artRequests: { tagline?: string | null; colours?: string[] | null }[];
   watermarkUploads: { type: string; confirmed: boolean }[];
+  bannerDesigns: Record<string, unknown>[];
+  artUploads: { role: string; confirmed: boolean; madeWith: string }[];
   researching: ProjectOut;
   jobs: JobProgressOut[];
   ideas: IdeaOut[];
@@ -984,6 +986,8 @@ function initial(): ContentState {
     },
     artRequests: [],
     watermarkUploads: [],
+    bannerDesigns: [],
+    artUploads: [],
     project,
     researching,
     jobs,
@@ -1759,6 +1763,24 @@ export const contentHandlers: HttpHandler[] = [
       banners: mark(content.art.banners),
     });
     return HttpResponse.json(content.art);
+  }),
+  http.post("/api/v1/channels/:id/channel-art/design", async ({ request }) => {
+    const body = (await request.json()) as Record<string, unknown>;
+    if (!body.confirm)
+      return problem(422, "CONFIRM_OWNERSHIP", "Tick the box to confirm you chose this photo.");
+    content.bannerDesigns.push(body);
+    const batch = (content.art.banners[0]?.batch ?? 0) + 1;
+    const mine = { ...art("BANNER", 1, batch), style: `Your design · ${String(body.layout)}`, chosen: true };
+    content.art = { ...content.art, banners: [mine], chosen_banner: mine };
+    return HttpResponse.json({ job_id: 9 }, { status: 202 });
+  }),
+  http.post("/api/v1/channels/:id/channel-art/upload", ({ request }) => {
+    const q = new URL(request.url).searchParams;
+    const confirmed = q.get("confirm_rights") === "true";
+    if (!confirmed)
+      return problem(422, "CONFIRM_OWNERSHIP", "Tick the box to confirm you may use this design.");
+    content.artUploads.push({ role: q.get("role") ?? "", confirmed, madeWith: q.get("made_with") ?? "" });
+    return HttpResponse.json({ job_id: 10 }, { status: 202 });
   }),
   http.post("/api/v1/channels/:id/watermark", ({ request }) => {
     const confirmed = new URL(request.url).searchParams.get("confirm_owned") === "true";

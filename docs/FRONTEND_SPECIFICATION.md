@@ -631,6 +631,10 @@ The onboarding **setup kit** (step 2) shows the picked logo, banner and watermar
 
 **Every channel (owner request 2026-12-19):** the Blueprints page (Branding Studio menu entry) has a card **Your channels: logo, banner and customization** with a channel picker (`?channel=<id>`, else the top-bar channel) and that channel's Channel art card. A channel without a blueprint shows three colour pickers (Background, Text, Accent; default #1B1F3B, #F5F3EE, #E4572E) and is drawn from them and its name. A link leads to the onboarding step **Logo, banner and description**. Designs drawn on a free photo (ADR-0046: "Photo centre", "Photo band", "Photo monogram") show **Free photo: <credit> (<licence>)** under them.
 
+**Design your own banner and Canva (owner request 2026-12-19):** the Channel art card also has:
+- **Design your own banner:** the free-photo search (connected sites, same as video scenes), 3 text boxes each with a size (Big / Medium / Small), Layout (whole photo shaded, text band, text left) and Text position, and live **Phone / Tablet / PC / TV** preview tabs (`role=tablist`; visible areas 1546 × 423, 1855 × 423, 2560 × 423, 2560 × 1440). Then the licence checkbox and **Make my banner**.
+- **Edit in your free Canva account:** steps with a download link for the pick and **Open Canva**, a Banner/Logo select, a file input, the rights checkbox, then **Upload my design**.
+
 ## 25. Asset Library
 
 | Item | Specification |

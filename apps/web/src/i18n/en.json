@@ -2652,5 +2652,71 @@
     "s4": "Open Basic info: paste the description.",
     "s5": "Press Publish (top right), then tick this step as done here.",
     "thumbnails": "Video thumbnails are made per video in Create › Thumbnail Creator once a video reaches Thumbnail & SEO, and they upload with the video. Custom thumbnails need the phone verification step."
+  },
+  "bannerDesigner": {
+    "title": "Design your own banner",
+    "intro": "Pick a photo from your free image sites (the same ones as for video scenes), write up to 3 text boxes and choose a layout. TubeForge draws the banner at 2560 × 1440, keeps the text where phones, tablets, PCs and TVs all show it, and makes it your pick.",
+    "search": "Search free photos",
+    "texts": "Text boxes",
+    "textN": "Text box {n}",
+    "sizeN": "Size of text box {n}",
+    "size": {
+      "title": "Big (title)",
+      "subtitle": "Medium",
+      "small": "Small"
+    },
+    "placeholder": {
+      "title": "Channel name",
+      "subtitle": "Tagline",
+      "small": "Extra line, e.g. New video every Friday"
+    },
+    "layout": "Layout",
+    "layouts": {
+      "centre": "Whole photo shaded",
+      "band": "Photo bright, text on a band",
+      "left": "Shaded, text on the left"
+    },
+    "align": "Text position",
+    "aligns": {
+      "left": "Left",
+      "centre": "Centre",
+      "right": "Right"
+    },
+    "devices": "Preview on",
+    "device": {
+      "phone": "Phone",
+      "tablet": "Tablet",
+      "desktop": "PC",
+      "tv": "TV"
+    },
+    "shows": {
+      "phone": "Phone shows the centre 1546 × 423",
+      "tablet": "Tablet shows the centre 1855 × 423",
+      "desktop": "PC shows the middle strip 2560 × 423",
+      "tv": "TV shows the whole 2560 × 1440"
+    },
+    "previewNote": "Live preview. The final banner is drawn at full size with readable text (at least 4.5:1 contrast).",
+    "confirm": "I chose this photo and accept its licence ({credit}).",
+    "make": "Make my banner",
+    "queued": "Making your banner. It appears above as your pick in a moment."
+  },
+  "canva": {
+    "title": "Edit in your free Canva account",
+    "s1": "Download the design you want to start from:",
+    "download": "Download the picked {what}",
+    "nothing": "(nothing picked yet: draw or design one above)",
+    "s2": "Open Canva, sign in with your free account and upload the file (or start a new YouTube banner or logo design there).",
+    "open": "Open Canva",
+    "s3": "Edit it, then download it as PNG at {size}.",
+    "s4": "Upload the finished file here. TubeForge fits it to YouTube's size and makes it your pick.",
+    "what": "What the file is",
+    "role": {
+      "BANNER": "banner",
+      "LOGO": "logo"
+    },
+    "file": "Your finished file",
+    "confirm": "I made this design, or may use every element in it (for example Canva's free content under Canva's licence).",
+    "upload": "Upload my design",
+    "uploaded": "Design received. It appears above as your pick in a moment."
   }
 }

@@ -4,6 +4,10 @@
   job); the owner picks one of each and downloads them. TubeForge never uploads art to YouTube.
 - Video watermark: the owner uploads their own brand logo (PNG, JPEG or WebP, ≤ 5 MB) and confirms
   it is theirs; a worker makes the 150 × 150 PNG.
+- The owner's own banner (owner request 2026-12-19): pick one photo on a connected free site (the
+  same search as the images module), write 1–3 text boxes and choose a layout; a worker draws it.
+- An uploaded design (e.g. made in the owner's free Canva account): a logo or banner the owner
+  confirms they may use, fitted to YouTube's size by a worker. TubeForge never signs in to Canva.
 - Downloads and the asset library only serve files that have a rights record.
 """
 
@@ -42,7 +46,8 @@ WRITE: dict[int | str, dict[str, Any]] = {
     422: problem_doc("CONFIRM_OWNERSHIP / IDEMPOTENCY_MISMATCH"),
 }
 MAX_LOGO_BYTES = 5 * 1024 * 1024
-ART_JOBS = ("media.channel_art", "media.watermark")
+MAX_DESIGN_BYTES = 10 * 1024 * 1024
+ART_JOBS = ("media.channel_art", "media.watermark", "media.banner_design", "media.art_upload")
 Role = Literal["LOGO", "BANNER", "WATERMARK"]
 
 
@@ -96,6 +101,20 @@ class GenerateArtIn(BaseModel):
         default=None,
         description="Brand colours (#RRGGBB) for a channel without a blueprint; a blueprint's palette wins.",
     )
+
+
+class TextBoxIn(BaseModel):
+    text: Annotated[str, Field(min_length=1, max_length=90)]
+    size: Literal["title", "subtitle", "small"] = "title"
+
+
+class BannerDesignIn(BaseModel):
+    provider: Literal["pexels", "pixabay", "unsplash", "wikimedia", "nasa", "openverse"]
+    item_id: str = Field(pattern=r"^[A-Za-z0-9][A-Za-z0-9._-]{0,99}$")
+    layout: Literal["centre", "band", "left"] = "centre"
+    align: Literal["left", "centre", "right"] = "centre"
+    texts: Annotated[list[TextBoxIn], Field(min_length=1, max_length=3)]
+    confirm: bool = Field(description="You chose this photo and accept its licence.")
 
 
 class QueuedOut(BaseModel):
@@ -394,6 +413,131 @@ async def upload_watermark_logo(
         channel_id,
         asset_id=str(source.id),
         bytes=len(data),
+    )
+    out = QueuedOut(job_id=job)
+    idem.store(202, out.model_dump(mode="json"))
+    db.commit()
+    return out
+
+
+@router.post(
+    "/channels/{channel_id}/channel-art/design",
+    response_model=QueuedOut,
+    status_code=202,
+    responses={**WRITE, 409: problem_doc("STOCK_OFF / STOCK_KEY")},
+)
+def design_banner(channel_id: uuid.UUID, body: BannerDesignIn, request: Request, db: Db, p: Edit) -> Any:
+    """Your own banner: the one free photo you picked, your text boxes and layout. It becomes your pick."""
+    from tubeforge import stock
+
+    if not body.confirm:
+        raise ProblemError(
+            422, "CONFIRM_OWNERSHIP", "Confirm the licence", "Tick the box to confirm you chose this photo."
+        )
+    idem = Idempotency(db, request, p.user.id, body)
+    if (replayed := idem.replay()) is not None:
+        return replayed
+    get_channel(db, channel_id)
+    provider = stock.provider_for(body.provider)
+    try:
+        stock.ready_key(db, request.app.state.secret_box, provider)
+    except stock.StockError as exc:
+        raise ProblemError(exc.status, exc.code, "Stock provider", exc.message) from exc
+    job = defer_in_transaction(
+        db, "media.banner_design", queue="heavy",
+        args={"channel_id": str(channel_id), "provider": body.provider, "item_id": body.item_id,
+              "layout": body.layout, "align": body.align,
+              "texts": [t.model_dump() for t in body.texts], "user_id": str(p.user.id)},
+    )  # fmt: skip
+    _audit(
+        request, db, p, "channel_art.banner_designed", channel_id, provider=body.provider,
+        item_id=body.item_id, layout=body.layout,
+    )  # fmt: skip
+    out = QueuedOut(job_id=job)
+    idem.store(202, out.model_dump(mode="json"))
+    db.commit()
+    return out
+
+
+@router.post(
+    "/channels/{channel_id}/channel-art/upload",
+    response_model=QueuedOut,
+    status_code=202,
+    responses={**WRITE, 413: problem_doc("TOO_LARGE: the file is over 10 MB")},
+    openapi_extra={
+        "requestBody": {
+            "required": True,
+            "description": "Your finished logo or banner as the raw body (PNG, JPEG or WebP, ≤ 10 MB).",
+            "content": {
+                mime: {"schema": {"type": "string", "format": "binary"}}
+                for mime in EXTENSIONS
+                if mime.startswith("image/")
+            },
+        }
+    },
+)
+async def upload_channel_art(
+    channel_id: uuid.UUID,
+    request: Request,
+    db: Db,
+    p: Edit,
+    role: Annotated[Literal["LOGO", "BANNER"], Query(description="What the file is.")],
+    confirm_rights: Annotated[
+        bool, Query(description="You made it, or may use every element in it (e.g. Canva's free content).")
+    ] = False,
+    made_with: Annotated[str, Query(max_length=40, pattern=r"^[A-Za-z0-9 ._-]*$")] = "",
+) -> Any:
+    """A logo or banner you made yourself (for example in your free Canva account). A worker fits it to
+    YouTube's size (banner 2560 × 1440, logo 800 × 800) and makes it your pick."""
+    if not confirm_rights:
+        raise ProblemError(
+            422,
+            "CONFIRM_OWNERSHIP",
+            "Confirm you may use it",
+            "Tick the box to confirm you made this design or may use everything in it.",
+        )
+    data = bytearray()
+    async for chunk in request.stream():
+        data += chunk
+        if len(data) > MAX_DESIGN_BYTES:
+            raise ProblemError(413, "TOO_LARGE", "File too large", "The file must be 10 MB or smaller.")
+    mime = _sniff(bytes(data))
+    if mime is None:
+        raise ProblemError(415, "UNSUPPORTED_TYPE", "Not an image", "Upload a PNG, JPEG or WebP image.")
+    import hashlib
+
+    idem = Idempotency(db, request, p.user.id, {"sha256": hashlib.sha256(data).hexdigest(), "role": role})
+    if (replayed := idem.replay()) is not None:
+        return replayed
+    get_channel(db, channel_id)
+    tool = made_with.strip() or "your own design"
+    source = add_asset(
+        db,
+        _data_dir(request),
+        bytes(data),
+        mime_type=mime,
+        kind="IMAGE",
+        origin="OWNER_UPLOAD",
+        rights=Rights(
+            basis="OWNER_CREATED",
+            licence_name=f"Your own {role.lower()} ({tool}); you confirmed you may use every element",
+            commercial_use_allowed=True,
+            lineage={"use": f"channel {role.lower()}", "made_with": tool, "confirmed_by": str(p.user.id)},
+        ),
+        created_by=("USER", str(p.user.id)),
+        channel_id=channel_id,
+    )
+    db.flush()
+    rights = db.get_one(AssetRights, source.id)
+    rights.verified_by, rights.verified_at = p.user.id, datetime.now(UTC)
+    job = defer_in_transaction(
+        db,
+        "media.art_upload",
+        queue="heavy",
+        args={"channel_id": str(channel_id), "source_asset_id": str(source.id), "role": role},
+    )
+    _audit(
+        request, db, p, "channel_art.design_uploaded", channel_id, role=role, made_with=tool, bytes=len(data)
     )
     out = QueuedOut(job_id=job)
     idem.store(202, out.model_dump(mode="json"))
