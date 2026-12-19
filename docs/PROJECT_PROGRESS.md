@@ -2007,3 +2007,19 @@ Free-tier check: introduces no paid dependency ✔.
 **Tests:** Vitest (11 steps; the new step shows the art, description, clicks and help link), e2e counts, `test_channels_and_upload` (11 steps).
 
 Free-tier check: introduces no paid dependency ✔.
+
+## Owner request — branding for a new channel in the Branding Studio — 2026-12-19
+
+**Owner request:** the channel branding module had no action for a new channel (banner, logo, customization).
+
+**Found:** the Branding Studio listed only blueprints, and drawing art was refused (409 NO_BLUEPRINT) for any channel without an approved blueprint, so a new or hand-added channel had no way to get a logo or banner.
+
+**Built:**
+- Blueprints (Branding Studio) page: new card **Your channels: logo, banner and customization**. Choose any channel; its Channel art panel opens there (draw, pick, download, watermark), with a link to the onboarding step that puts it on YouTube.
+- A channel without a blueprint is drawn from **colours the owner chooses** (background, text, accent; a calm default if untouched) and its name. With a blueprint its palette is still used, so the art matches the videos.
+- API: `POST /channels/{id}/channel-art/generate` takes optional `colours` (#RRGGBB, up to 4) and no longer refuses a channel without a blueprint.
+- The setup-kit link opens the Branding Studio for that channel when it has no blueprint; the onboarding step's draw button works for every channel.
+
+**Tests:** `test_channel_art` (a channel without a blueprint is drawn from the chosen colours, bad colours refused, default palette works), Vitest (the Branding Studio draws for a channel without a blueprint).
+
+Free-tier check: introduces no paid dependency ✔.

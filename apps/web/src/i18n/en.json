@@ -1184,7 +1184,13 @@
     "niches": "Niches from your latest discovery run",
     "noNiches": "No niches yet. Run a discovery first.",
     "toDiscovery": "Open Channel Discovery",
-    "version": "Version {v}"
+    "version": "Version {v}",
+    "channelBranding": "Your channels: logo, banner and customization",
+    "channelBrandingIntro": "Every channel gets its own logo and banner here, also a new channel or one you added by hand. Choose the channel, draw the art, pick one of each and download it for YouTube Studio.",
+    "chooseChannel": "Channel",
+    "noChannels": "No channel yet.",
+    "addChannel": "Add a channel",
+    "toBrandStep": "Then put them on YouTube: Onboarding › Logo, banner and description"
   },
   "setupKit": {
     "title": "YouTube setup kit (from your approved blueprint)",
@@ -1681,7 +1687,13 @@
     "kitTitle": "Your channel art",
     "kitNone": "No logo or banner picked yet.",
     "notChosen": "not picked yet",
-    "kitOpen": "Draw or change your channel art in the Branding Studio"
+    "kitOpen": "Draw or change your channel art in the Branding Studio",
+    "ownColours": "This channel has no blueprint, so TubeForge draws its logo and banner from these colours and its name. Choose your colours (or keep these), then draw.",
+    "colour": {
+      "dark": "Background",
+      "light": "Text",
+      "accent": "Accent"
+    }
   },
   "assetsPage": {
     "hint": "Every file TubeForge made or you gave it, with its rights record. Only files with rights can be downloaded or used in a video. The list follows the channel picked in the top bar.",

@@ -388,19 +388,26 @@ def _next_batch(db: Session, channel_id: uuid.UUID, role: str) -> int:
 
 
 def generate_channel_art(
-    db: Session, data_dir: Path, channel_id: uuid.UUID, *, tagline: str | None = None
+    db: Session,
+    data_dir: Path,
+    channel_id: uuid.UUID,
+    *,
+    tagline: str | None = None,
+    colours: list[str] | None = None,
 ) -> list[ChannelArt]:
-    """3 logos and 3 banners from the channel's blueprint, each a PROCEDURAL asset with rights."""
+    """3 logos and 3 banners, each a PROCEDURAL asset with rights: from the channel's blueprint, or,
+    for a channel without one (a new or hand-added channel, owner request 2026-12-19), from the colours
+    the owner chose (else a calm default palette) and the channel's name."""
     from tubeforge_agents.discovery import channel_blueprint
 
     channel = db.get_one(Channel, channel_id)
     strategy = channel_blueprint(db, channel_id)
-    if strategy is None:
-        raise ArtError(
-            "This channel has no blueprint yet. Approve a blueprint for it (Strategies, or the Build tab) "
-            "so TubeForge knows its colours and style."
-        )
-    brand = brand_from(strategy.blueprint, channel.name, tagline)
+    blueprint: dict[str, Any] = (
+        strategy.blueprint
+        if strategy is not None
+        else {"brand": {"palette": [{"hex": c} for c in (colours or [])]}}
+    )
+    brand = brand_from(blueprint, channel.name, tagline)
     check_drawable(brand.name, brand.tagline)
     rows: list[ChannelArt] = []
     steps = 2 * VARIANTS
@@ -422,10 +429,10 @@ def generate_channel_art(
                         "role": role,
                         "variant": variant,
                         "style": drawn.style,
-                        "blueprint_strategy_id": str(strategy.id),
+                        "blueprint_strategy_id": str(strategy.id) if strategy else None,
                         "palette": brand.palette,
                         "text_contrast": round(drawn.text_contrast, 2),
-                        "blueprint_fonts": strategy.blueprint.get("brand", {}).get("fonts", []),
+                        "blueprint_fonts": blueprint.get("brand", {}).get("fonts", []),
                         "tagline": brand.tagline if role == "BANNER" else None,
                     }
                 ),
@@ -441,17 +448,17 @@ def generate_channel_art(
                 batch=batch,
                 variant=variant,
                 asset_id=asset.id,
-                strategy_id=strategy.id,
+                strategy_id=strategy.id if strategy else None,
             )
             db.add(row)
             rows.append(row)
     db.flush()
-    _pick_first_if_none(db, channel_id, strategy.id, rows)
+    _pick_first_if_none(db, channel_id, strategy.id if strategy else None, rows)
     return rows
 
 
 def _pick_first_if_none(
-    db: Session, channel_id: uuid.UUID, strategy_id: uuid.UUID, rows: list[ChannelArt]
+    db: Session, channel_id: uuid.UUID, strategy_id: uuid.UUID | None, rows: list[ChannelArt]
 ) -> None:
     """Choose design 1 of each new batch when no logo/banner from this blueprint is chosen yet, so the
     setup kit is complete straight away (owner request 2026-12-14). A pick the owner made for the same
@@ -462,7 +469,9 @@ def _pick_first_if_none(
                 ChannelArt.channel_id == channel_id,
                 ChannelArt.role == role,
                 ChannelArt.chosen.is_(True),
-                ChannelArt.strategy_id == strategy_id,
+                ChannelArt.strategy_id == strategy_id
+                if strategy_id is not None
+                else ChannelArt.strategy_id.is_(None),
             )
         )
         first = next((r for r in rows if r.role == role and r.variant == 1), None)

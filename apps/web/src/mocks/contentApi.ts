@@ -496,7 +496,7 @@ interface ContentState {
   storyboard: StoryboardOut;
   sceneRequests: { scene: string; template_id: string; params: Record<string, unknown> }[];
   art: ChannelArtOut;
-  artRequests: { tagline?: string | null }[];
+  artRequests: { tagline?: string | null; colours?: string[] | null }[];
   watermarkUploads: { type: string; confirmed: boolean }[];
   researching: ProjectOut;
   jobs: JobProgressOut[];
@@ -1736,7 +1736,7 @@ export const contentHandlers: HttpHandler[] = [
   ),
   http.get("/api/v1/channels/:id/channel-art", () => HttpResponse.json(content.art)),
   http.post("/api/v1/channels/:id/channel-art/generate", async ({ request }) => {
-    const body = (await request.json()) as { tagline?: string | null };
+    const body = (await request.json()) as { tagline?: string | null; colours?: string[] | null };
     content.artRequests.push(body);
     const batch = (content.art.logos[0]?.batch ?? 0) + 1;
     content.art = withPicks({

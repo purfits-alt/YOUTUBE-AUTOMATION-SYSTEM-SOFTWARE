@@ -101,7 +101,11 @@ def test_generate_choose_and_download_channel_art(
     (args, queue) = env.sql(
         "SELECT args, queue_name FROM procrastinate_jobs WHERE task_name LIKE '%media.channel_art'"
     )[0]
-    assert queue == "heavy" and args == {"channel_id": str(ch.id), "tagline": "Open AI, on your own PC"}
+    assert queue == "heavy" and args == {
+        "channel_id": str(ch.id),
+        "tagline": "Open AI, on your own PC",
+        "colours": None,  # a blueprint's palette is used
+    }
     assert client.get(base).json()["job"]["status"] == "QUEUED"  # shown live on the page and the Pipeline
 
     # The heavy worker draws them (called directly here).
@@ -165,14 +169,34 @@ def test_generate_choose_and_download_channel_art(
     assert len(library) == 12 and all(a["download_url"] and a["licence"] for a in library)
 
 
-def test_no_blueprint_and_bad_picks_are_refused(api: tuple[TestClient, dict[str, str]], db: Session) -> None:
+def test_a_channel_without_a_blueprint_is_drawn_from_the_owners_colours(
+    api: tuple[TestClient, dict[str, str]], db: Session, env: Env
+) -> None:
+    """A new or hand-added channel gets its logo and banner too (owner request 2026-12-19)."""
     client, h = api
+    data_dir: Path = env.app_settings.resolved_data_dir
     ch = channel(db, blueprint=False)
-    r = client.post(f"/api/v1/channels/{ch.id}/channel-art/generate", json={}, headers=idem(h))
-    assert (r.status_code, r.json()["code"]) == (409, "NO_BLUEPRINT")
-    assert client.post(f"/api/v1/channels/{ch.id}/channel-art/{uuid7()}/choose", headers=h).status_code == 404
-    with pytest.raises(ca.ArtError, match="no blueprint"):
-        ca.generate_channel_art(db, Path("/nonexistent"), ch.id)
+    base = f"/api/v1/channels/{ch.id}/channel-art"
+    assert client.get(base).json()["blueprint"] is None
+    bad = client.post(f"{base}/generate", json={"colours": ["red"]}, headers=idem(h))
+    assert bad.status_code == 400  # not a #RRGGBB colour
+    colours = ["#7C2D12", "#FFF7ED", "#F97316"]
+    r = client.post(f"{base}/generate", json={"colours": colours, "tagline": "Hands-on AI"}, headers=idem(h))
+    assert r.status_code == 202
+    (args,) = env.sql("SELECT args FROM procrastinate_jobs WHERE task_name LIKE '%media.channel_art'")[0]
+    assert args == {"channel_id": str(ch.id), "tagline": "Hands-on AI", "colours": colours}
+
+    rows = ca.generate_channel_art(db, data_dir, ch.id, tagline="Hands-on AI", colours=colours)
+    db.commit()
+    assert len(rows) == 6 and all(r.strategy_id is None for r in rows)
+    art = client.get(base).json()
+    assert art["chosen_logo"]["variant"] == 1 and art["chosen_banner"]["variant"] == 1
+    rights = db.get_one(AssetRights, rows[0].asset_id)
+    assert rights.lineage["palette"] == colours and rights.lineage["blueprint_strategy_id"] is None
+    # No colours at all still draws, from the calm default palette.
+    assert len(ca.generate_channel_art(db, data_dir, ch.id)) == 6
+    db.commit()
+    assert client.post(f"{base}/{uuid7()}/choose", headers=h).status_code == 404
 
 
 def test_watermark_from_the_owners_own_logo(

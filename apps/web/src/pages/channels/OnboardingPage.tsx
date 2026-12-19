@@ -575,9 +575,7 @@ function BrandChannelPanel({ channelId }: { channelId: string }) {
       <p className="text-sm font-semibold">{t("brandChannel.title")}</p>
       <p className="text-xs text-muted">{t("brandChannel.intro")}</p>
       <ChosenArt channelId={channelId} />
-      {nothingPicked && a.blueprint && (
-        <Button onClick={() => void draw()}>{t("channelArt.generate")}</Button>
-      )}
+      {nothingPicked && <Button onClick={() => void draw()}>{t("channelArt.generate")}</Button>}
       {kit.data?.description ? (
         <CopyRow label={t("setupKit.description")} value={kit.data.description} testId="brand-description" />
       ) : kit.data ? (

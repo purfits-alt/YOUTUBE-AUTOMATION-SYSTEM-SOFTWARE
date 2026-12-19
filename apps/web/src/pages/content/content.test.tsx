@@ -511,6 +511,25 @@ describe("Channel art (Phase 8 step A)", () => {
     expect(await within(mark).findByAltText("Your video watermark")).toBeInTheDocument();
   });
 
+  it("Branding Studio: a new channel without a blueprint gets its logo and banner from chosen colours", async () => {
+    content.art = { ...content.art, blueprint: null, logos: [], banners: [] };
+    content.artRequests = [];
+    renderAt("/strategies");
+    const section = await screen.findByTestId("channel-branding");
+    expect(within(section).getByRole("combobox", { name: "Channel" })).toHaveTextContent("Calm Science");
+    const panel = await within(section).findByTestId("channel-art");
+    expect(within(panel).getByTestId("art-colours")).toHaveTextContent("no blueprint");
+    fireEvent.click(within(panel).getByRole("button", { name: "Draw logo and banner" }));
+    await waitFor(() =>
+      expect(content.artRequests).toEqual([{ colours: ["#1B1F3B", "#F5F3EE", "#E4572E"] }]),
+    );
+    expect(await within(panel).findByTestId("logo-1")).toBeInTheDocument();
+    expect(within(section).getByRole("link", { name: /Logo, banner and description/ })).toHaveAttribute(
+      "href",
+      "/channels/ch-1/onboarding",
+    );
+  });
+
   it("Asset Library is empty until files are made", async () => {
     content.art = { ...content.art, logos: [], banners: [] };
     content.licensed = [];

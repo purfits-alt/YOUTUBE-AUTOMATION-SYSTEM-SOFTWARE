@@ -259,14 +259,15 @@ def _art_failed(db: Session, channel_id: str, title: str, message: str) -> str:
     return "FAILED"
 
 
-def channel_art(channel_id: str, tagline: str | None = None) -> str:
-    """media.channel_art: 3 logos and 3 banners from the channel's blueprint (Phase 8, owner request)."""
+def channel_art(channel_id: str, tagline: str | None = None, colours: list[str] | None = None) -> str:
+    """media.channel_art: 3 logos and 3 banners from the channel's blueprint, or from the owner's colours
+    for a channel without one (Phase 8, owner requests 2026-11-15 and 2026-12-19)."""
     from tubeforge_media.channel_art import ArtError, generate_channel_art
 
     data_dir = get_settings().resolved_data_dir
     with _tracked("media.channel_art", channel_id=channel_id), _deps() as (db, *_):
         try:
-            rows = generate_channel_art(db, data_dir, uuid.UUID(channel_id), tagline=tagline)
+            rows = generate_channel_art(db, data_dir, uuid.UUID(channel_id), tagline=tagline, colours=colours)
         except ArtError as exc:
             db.rollback()
             return _art_failed(db, channel_id, "Channel art could not be made", str(exc))

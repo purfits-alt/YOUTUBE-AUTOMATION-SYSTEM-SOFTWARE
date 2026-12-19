@@ -672,7 +672,7 @@ export interface paths {
         put?: never;
         /**
          * Generate Channel Art
-         * @description Queue 3 logos and 3 banners drawn from the channel's blueprint.
+         * @description Queue 3 logos and 3 banners drawn from the channel's blueprint, or from the given colours.
          */
         post: operations["generate_channel_art_api_v1_channels__channel_id__channel_art_generate_post"];
         delete?: never;
@@ -5252,6 +5252,11 @@ export interface components {
         };
         /** GenerateArtIn */
         GenerateArtIn: {
+            /**
+             * Colours
+             * @description Brand colours (#RRGGBB) for a channel without a blueprint; a blueprint's palette wins.
+             */
+            colours?: string[] | null;
             /**
              * Tagline
              * @description Banner tagline; empty uses a line from the blueprint's positioning.
