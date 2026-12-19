@@ -64,7 +64,7 @@ See `FREE_TIER_PROVIDER_MATRIX.md` §2 (DP-1 … DP-10) and ADR-0015 / ADR-0016.
 | `retention.py` | DP-2/3/4 jobs (DATABASE_SCHEMA §15) |
 | `errors.py` | Error classification table (§7) |
 
-Library: **httpx** against the documented REST endpoints (ADR-0026; the Google client libraries are not used). The upload engine speaks the resumable protocol directly (`uploadType=resumable`, 8 MiB chunks) and persists the session URI and confirmed offset itself. Only `www.googleapis.com` and `youtube.googleapis.com` are allowed in `client.py`; OAuth uses `accounts.google.com` and `oauth2.googleapis.com`.
+Library: **httpx** against the documented REST endpoints (ADR-0026; the Google client libraries are not used). The upload engine speaks the resumable protocol directly (`uploadType=resumable`, 8 MiB chunks) and persists the session URI and confirmed offset itself. Only `www.googleapis.com`, `youtube.googleapis.com` and (Phase 13, analytics) `youtubeanalytics.googleapis.com` are allowed in `client.py`; OAuth uses `accounts.google.com` and `oauth2.googleapis.com`.
 
 ## 5. `SafeYouTubeClient` preflight invariants (every mutating call)
 
@@ -128,6 +128,18 @@ Every refusal → `audit_log` + `security_events` (WARNING) + a notification. Un
 - YouTube Analytics API `reports.query` for the owner's channels: daily per-video metrics (views, engagedViews if exposed, estimatedMinutesWatched, averageViewDuration, subscribersGained/Lost, impressions and CTR where available, traffic sources).
 - Snapshot table `analytics_snapshots` (authorized data, may be kept long-term) + the DP-3 30-day re-authorization and existence check.
 - No cross-owner aggregation (one owner → allowed per DP-1).
+
+*Implemented in Phase 13 step A (`youtube/analytics.py`, job `yt.analytics_fetch` daily 10:40 UTC, `yt.analytics_refresh` on the owner's Refresh, ADR-0047):*
+- **API call:** `GET https://youtubeanalytics.googleapis.com/v2/reports`, `ids=channel==MINE`, with the channel's own token. This needs the incremental feature `analytics` (`yt-analytics.readonly`).
+- **Reports:**
+  - channel days: `dimensions=day` with views, engagedViews, estimatedMinutesWatched, averageViewDuration, subscribersGained/Lost, likes, comments, shares;
+  - traffic sources: `day,insightTrafficSourceType`;
+  - top 200 videos per day: `dimensions=video`, `sort=-views`, plus averageViewPercentage.
+  - A 400 on a query with engagedViews is asked once more without it.
+- **Window and storage:** a 28-day backfill, then the last 3 stored days again plus the new ones, up to yesterday (PT). A fetched day replaces its rows. Video NULL = the channel's row.
+- **Not available:** thumbnail impressions and CTR are not in this API, so they are not shown.
+- **Quota:** the ANALYTICS bucket, cost 1 per call, TubeForge's own cap of 1,000 calls a day (migration 0033). Google states no limit.
+- **Retention:** the DP-3 30-day check also covers video IDs known only from analytics; their rows are deleted when the video is gone.
 
 ## 10. Owner-initiated lookups (ADR-0015)
 

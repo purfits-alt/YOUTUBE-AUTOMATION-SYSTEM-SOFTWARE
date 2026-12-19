@@ -491,6 +491,18 @@ class YoutubeApiCache(Base):
     expires_at: Mapped[datetime] = _ts()
 
 
+class AnalyticsSnapshot(Base):
+    """Own-channel YouTube Analytics, one row per channel day (video NULL) or video day (Phase 13 A)."""
+
+    __tablename__ = "analytics_snapshots"
+    id: Mapped[uuid.UUID] = _id()
+    channel_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("channels.id"))
+    youtube_video_id: Mapped[str | None] = mapped_column(Text)
+    snapshot_date: Mapped[date] = mapped_column(Date)
+    metrics: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    fetched_at: Mapped[datetime] = _ts()
+
+
 class WorkflowTransition(Base):
     __tablename__ = "workflow_transitions"
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)

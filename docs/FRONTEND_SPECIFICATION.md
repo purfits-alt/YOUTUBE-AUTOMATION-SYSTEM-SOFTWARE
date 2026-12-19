@@ -597,6 +597,23 @@ The router reads `/auth/me` permissions. Pages the user can't view show a 403 pa
 | **Error state** | Scope missing → 'Grant analytics access' button (incremental consent). |
 | **Success state** | Charts render; footnote on view-count definition change (2026). |
 
+*As built (Phase 13 step B, 2026-12-19, ADR-0047; this replaces the rows above where they differ):*
+- **Channel:** the page follows the channel chosen in the top bar.
+- **Period:** 7, 28 or 90 days. It shows the days that have data, up to yesterday.
+- **Tiles:** views, engaged views ("—" when YouTube did not report them), watch hours, average view duration, net subscribers (gained and lost in the hint) and likes. Each is compared with the previous period of the same length, when that is stored.
+- **Charts and lists:**
+  - a note explaining views against engaged views;
+  - an area chart of views per day;
+  - traffic sources as labelled bars with shares;
+  - the top 10 videos (title when TubeForge made the video, else its ID), with views, engaged views, watch hours, average view duration and % viewed.
+- **No CTR or impressions:** these are not in the YouTube Analytics API, so a footnote sends the owner to YouTube Studio. The CTR column and Export CSV are dropped.
+- **Refresh analytics** (`POST /channels/{id}/analytics/refresh`) is the only action.
+- **States:**
+  - not connected → a link to Channel Setup;
+  - no permission → a card with the one-time "enable YouTube Analytics API" step and **Allow analytics** (`POST /channels/{id}/oauth/incremental` with `features: ["analytics"]`, then Google's consent page);
+  - no data yet → the empty state with Refresh.
+- **API calls:** `GET /channels/{id}/analytics?days=`.
+
 ## 24. Growth & Optimization Center
 
 | Item | Specification |

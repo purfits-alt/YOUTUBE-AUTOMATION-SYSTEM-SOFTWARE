@@ -641,6 +641,46 @@ export interface paths {
         patch: operations["patch_channel_api_v1_channels__channel_id__patch"];
         trace?: never;
     };
+    "/api/v1/channels/{channel_id}/analytics": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Channel Analytics
+         * @description The Analytics Dashboard of one own channel: the last ``days`` days that have data.
+         */
+        get: operations["channel_analytics_api_v1_channels__channel_id__analytics_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/channels/{channel_id}/analytics/refresh": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Refresh Analytics
+         * @description Fetch this channel's analytics now (the daily job does it by itself at 15:40 PKT).
+         */
+        post: operations["refresh_analytics_api_v1_channels__channel_id__analytics_refresh_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/channels/{channel_id}/channel-art": {
         parameters: {
             query?: never;
@@ -3752,6 +3792,142 @@ export interface components {
             success_pct: number | null;
             /** Tokens */
             tokens: number;
+        };
+        /** AnalyticsDayOut */
+        AnalyticsDayOut: {
+            /**
+             * Date
+             * Format: date
+             */
+            date: string;
+            /** Engaged Views */
+            engaged_views: number | null;
+            /** Subscribers Net */
+            subscribers_net: number;
+            /** Views */
+            views: number;
+            /** Watch Minutes */
+            watch_minutes: number;
+        };
+        /** AnalyticsOut */
+        AnalyticsOut: {
+            /**
+             * Channel Id
+             * Format: uuid
+             */
+            channel_id: string;
+            /** Connected */
+            connected: boolean;
+            /** Daily */
+            daily: components["schemas"]["AnalyticsDayOut"][];
+            /** Days */
+            days: number;
+            /**
+             * End
+             * @description Last day with data in the period.
+             */
+            end: string | null;
+            /** Last Fetched At */
+            last_fetched_at: string | null;
+            /**
+             * Permission
+             * @description The owner allowed TubeForge to read YouTube Analytics.
+             */
+            permission: boolean;
+            /** @description The same number of days just before, if stored. */
+            previous: components["schemas"]["AnalyticsTotalsOut"] | null;
+            /**
+             * Start
+             * @description First day with data in the period.
+             */
+            start: string | null;
+            /** Top Videos */
+            top_videos: components["schemas"]["AnalyticsVideoOut"][];
+            totals: components["schemas"]["AnalyticsTotalsOut"];
+            /** Traffic Sources */
+            traffic_sources: components["schemas"]["TrafficSourceOut"][];
+        };
+        /** AnalyticsRefreshOut */
+        AnalyticsRefreshOut: {
+            /**
+             * Job Id
+             * @description None when a refresh for this channel is already waiting.
+             */
+            job_id: number | null;
+        };
+        /** AnalyticsTotalsOut */
+        AnalyticsTotalsOut: {
+            /**
+             * Average View Duration S
+             * @default 0
+             */
+            average_view_duration_s: number;
+            /**
+             * Comments
+             * @default 0
+             */
+            comments: number;
+            /**
+             * Engaged Views
+             * @description None when YouTube did not report it.
+             */
+            engaged_views?: number | null;
+            /**
+             * Likes
+             * @default 0
+             */
+            likes: number;
+            /**
+             * Shares
+             * @default 0
+             */
+            shares: number;
+            /**
+             * Subscribers Gained
+             * @default 0
+             */
+            subscribers_gained: number;
+            /**
+             * Subscribers Lost
+             * @default 0
+             */
+            subscribers_lost: number;
+            /**
+             * Views
+             * @default 0
+             */
+            views: number;
+            /**
+             * Watch Hours
+             * @default 0
+             */
+            watch_hours: number;
+        };
+        /** AnalyticsVideoOut */
+        AnalyticsVideoOut: {
+            /** Average View Duration S */
+            average_view_duration_s: number;
+            /** Average View Pct */
+            average_view_pct: number | null;
+            /** Comments */
+            comments: number;
+            /** Engaged Views */
+            engaged_views: number | null;
+            /** Likes */
+            likes: number;
+            /** Project Id */
+            project_id: string | null;
+            /**
+             * Title
+             * @description The TubeForge project's title; None for a video made elsewhere.
+             */
+            title: string | null;
+            /** Views */
+            views: number;
+            /** Watch Minutes */
+            watch_minutes: number;
+            /** Youtube Video Id */
+            youtube_video_id: string;
         };
         /** AnomalyOut */
         AnomalyOut: {
@@ -8395,6 +8571,15 @@ export interface components {
             source: string;
             /** Title */
             title: string;
+        };
+        /** TrafficSourceOut */
+        TrafficSourceOut: {
+            /** Share Pct */
+            share_pct: number;
+            /** Source */
+            source: string;
+            /** Views */
+            views: number;
         };
         /** TransitionOut */
         TransitionOut: {
@@ -13072,6 +13257,191 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Problem"];
                     "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_READY (master key or database missing) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    channel_analytics_api_v1_channels__channel_id__analytics_get: {
+        parameters: {
+            query?: {
+                /** @description 7, 28 or 90 */
+                days?: 7 | 28 | 90;
+            };
+            header?: never;
+            path: {
+                channel_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR: days must be 7, 28 or 90 */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description State conflict (e.g. IDEMPOTENCY_IN_PROGRESS) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description NOT_READY (master key or database missing) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    refresh_analytics_api_v1_channels__channel_id__analytics_refresh_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channel_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AnalyticsRefreshOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR (field errors in errors[]) or a bad header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_CONNECTED / NEEDS_PERMISSION */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
             /** @description NOT_READY (master key or database missing) */

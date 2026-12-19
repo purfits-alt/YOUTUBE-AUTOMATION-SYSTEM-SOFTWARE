@@ -6,6 +6,7 @@
 import { http, HttpResponse, type HttpHandler } from "msw";
 import type {
   AgentOut,
+  Schemas,
   AgentRunOut,
   ChannelOut,
   ProviderOut,
@@ -19,6 +20,8 @@ import type {
   StepOut,
   UploadJobOut,
 } from "../lib/api/client";
+
+type AnalyticsOut = Schemas["AnalyticsOut"];
 
 const OWNER: Me = {
   user: {
@@ -55,6 +58,9 @@ interface State {
   controls: Controls;
   reauthUntil: number;
   settings: SettingsOut;
+  /** Analytics Dashboard (Phase 13 B): what the channel's analytics answer looks like. */
+  analytics: "ready" | "permission" | "notConnected" | "empty";
+  analyticsRefreshes: number;
 }
 
 export function testSettings(): SettingsOut {
@@ -211,6 +217,8 @@ function initial(): State {
       kill_switches: [],
     },
     reauthUntil: 0,
+    analytics: "ready",
+    analyticsRefreshes: 0,
     settings: {
       night_render_start: "01:00",
       night_render_end: "07:00",
@@ -274,6 +282,96 @@ const posture: PostureOut = {
     anomalies: [],
   },
 };
+
+/** A sample Analytics Dashboard answer (shape: AnalyticsOut); also used by the e2e fixtures. */
+export function analyticsMock(
+  channelId: string,
+  days = 28,
+  access: State["analytics"] = "ready",
+): AnalyticsOut {
+  const end = new Date("2026-12-18T00:00:00Z");
+  const daily =
+    access === "ready"
+      ? Array.from({ length: days }, (_, i) => {
+          const d = new Date(end.getTime() - (days - 1 - i) * 86_400_000);
+          const views = 120 + ((i * 37) % 90) + i * 6;
+          return {
+            date: d.toISOString().slice(0, 10),
+            views,
+            engaged_views: Math.round(views * 0.62),
+            watch_minutes: views * 3.1,
+            subscribers_net: (i % 4) - 1 + 2,
+          };
+        })
+      : [];
+  const views = daily.reduce((a, d) => a + d.views, 0);
+  const minutes = daily.reduce((a, d) => a + d.watch_minutes, 0);
+  const totals = {
+    views,
+    engaged_views: daily.reduce((a, d) => a + (d.engaged_views ?? 0), 0),
+    watch_hours: Math.round((minutes / 60) * 10) / 10,
+    average_view_duration_s: views ? Math.round((minutes * 600) / views) / 10 : 0,
+    subscribers_gained: daily.length * 3,
+    subscribers_lost: daily.length,
+    likes: Math.round(views * 0.04),
+    comments: Math.round(views * 0.006),
+    shares: Math.round(views * 0.003),
+  };
+  const share = (n: number) => Math.round(n * views);
+  return {
+    channel_id: channelId,
+    connected: access !== "notConnected",
+    permission: access === "ready" || access === "empty",
+    days,
+    start: daily[0]?.date ?? null,
+    end: daily[daily.length - 1]?.date ?? null,
+    last_fetched_at: access === "ready" ? "2026-12-19T10:41:00Z" : null,
+    totals,
+    previous:
+      access === "ready"
+        ? { ...totals, views: Math.round(views * 0.85), likes: Math.round(totals.likes * 0.9) }
+        : null,
+    daily,
+    traffic_sources:
+      access === "ready"
+        ? [
+            { source: "YT_SEARCH", views: share(0.41), share_pct: 41 },
+            { source: "RELATED_VIDEO", views: share(0.33), share_pct: 33 },
+            { source: "SUBSCRIBER", views: share(0.17), share_pct: 17 },
+            { source: "EXT_URL", views: share(0.09), share_pct: 9 },
+          ]
+        : [],
+    top_videos:
+      access === "ready"
+        ? [
+            {
+              youtube_video_id: "vid00000001",
+              title: "How a calm morning routine changes your focus",
+              project_id: "p-101",
+              views: share(0.46),
+              engaged_views: share(0.3),
+              watch_minutes: share(0.46) * 3.4,
+              average_view_duration_s: 204,
+              average_view_pct: 48.5,
+              likes: share(0.02),
+              comments: share(0.003),
+            },
+            {
+              youtube_video_id: "vid00000002",
+              title: null,
+              project_id: null,
+              views: share(0.21),
+              engaged_views: share(0.12),
+              watch_minutes: share(0.21) * 2.6,
+              average_view_duration_s: 156,
+              average_view_pct: 37.2,
+              likes: share(0.008),
+              comments: share(0.001),
+            },
+          ]
+        : [],
+  };
+}
 
 const unauth = () => problem(401, "UNAUTHENTICATED", "Not signed in", "Please sign in.");
 
@@ -507,6 +605,31 @@ export const testApiHandlers: HttpHandler[] = [
     step.status = body.status;
     return HttpResponse.json(step);
   }),
+  http.get("/api/v1/channels/:id/analytics", ({ params, request }) => {
+    const days = Number(new URL(request.url).searchParams.get("days") ?? "28");
+    if (![7, 28, 90].includes(days))
+      return problem(400, "VALIDATION_ERROR", "Invalid request", "days must be 7, 28 or 90.");
+    return HttpResponse.json(analyticsMock(String(params.id), days, state.analytics));
+  }),
+  http.post("/api/v1/channels/:id/analytics/refresh", () => {
+    if (state.analytics === "notConnected")
+      return problem(409, "NOT_CONNECTED", "Not connected", "Connect this channel to YouTube first.");
+    if (state.analytics === "permission")
+      return problem(
+        409,
+        "NEEDS_PERMISSION",
+        "Permission needed",
+        "Allow TubeForge to read YouTube Analytics first.",
+      );
+    state.analyticsRefreshes += 1;
+    return HttpResponse.json({ job_id: state.analyticsRefreshes === 1 ? 41 : null });
+  }),
+  http.post("/api/v1/channels/:id/oauth/incremental", () =>
+    HttpResponse.json({
+      authorization_url: "https://accounts.google.com/o/oauth2/v2/auth?scope=yt-analytics.readonly",
+      expires_at: "2026-12-19T15:00:00Z",
+    }),
+  ),
   http.get("/api/v1/channels/:id/oauth/health", () =>
     HttpResponse.json({
       status: "ACTIVE",

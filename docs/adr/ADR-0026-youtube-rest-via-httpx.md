@@ -18,7 +18,7 @@ The Google client libraries are synchronous, build methods from a discovery docu
 
 ## Decision
 - `httpx` (BSD-3-Clause) becomes a runtime dependency; the Google client libraries are **not** added.
-- `SafeYouTubeClient` (`youtube/client.py`) owns the httpx client, allows only `www.googleapis.com` and `youtube.googleapis.com`, meters every metered request in `quota_ledger` (even failed ones) and raises classified `YouTubeApiError`s. `oauth.py` talks to `accounts.google.com` / `oauth2.googleapis.com` the same way.
+- `SafeYouTubeClient` (`youtube/client.py`) owns the httpx client, allows only `www.googleapis.com` and `youtube.googleapis.com` (and, since Phase 13, `youtubeanalytics.googleapis.com`, ADR-0047), meters every metered request in `quota_ledger` (even failed ones) and raises classified `YouTubeApiError`s. `oauth.py` talks to `accounts.google.com` / `oauth2.googleapis.com` the same way.
 - Resumable uploads use the documented protocol directly (`uploadType=resumable`, 8 MiB chunks, offset query).
 - `tzdata` (Apache-2.0) is added so `zoneinfo` works on Windows (PT quota day, owner time zone).
 

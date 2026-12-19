@@ -2101,3 +2101,55 @@ Before that, each page showed only a one-line note, which was easy to miss. The 
 **Tests:** integration (where/page/activity for research, voice-over, rough cut, final checks and approval; 404; the Pipeline link); Vitest (a later page says when it opens and links to the current step; the current page says the button is here).
 
 Free-tier check: introduces no paid dependency ✔
+
+## Phase 13 — Analytics & optimisation (started 2026-12-19, owner: "Start Phase 13")
+
+The owner asked to start Phase 13 while their parts of Phase 9 (benchmark table) and Phase 12 (the demo and "approved") are still open. Their latest instruction takes precedence, so both stay listed as open in BUILD_TRACKER.
+
+**Plan:**
+- **A.** A26 analytics fetch, snapshots and the 30-day check (ADR-0047).
+- **B.** Analytics Dashboard, with the Allow analytics button (incremental consent) and Refresh.
+- **C.** A27 growth suggestions: retention dips against the hook and re-hook positions; every suggestion cites its metrics; accepting one creates an idea.
+- **D.** A28 comment moderation: off by default, incremental consent, the owner approves every action, injection test set.
+- **E.** Growth & Optimization Center, and own-channel outliers (`GET /channels/{id}/outliers`) for Channel Trending › Outliers and A08.
+
+### Step A — done 2026-12-19
+- **Analytics module** (`youtube/analytics.py`):
+  - `reports.query` on `youtubeanalytics.googleapis.com`, which is now on SafeYouTubeClient's host allowlist;
+  - channel days, traffic sources, and the top 200 videos per day, stored in `analytics_snapshots` (ORM model added);
+  - a 28-day backfill, then the last 3 days again plus the new ones, up to yesterday in Pacific time;
+  - a 400 on engaged views is asked once more without them;
+  - Emergency Stop and the channel kill switch stop it; a channel without the analytics permission is counted, not fetched.
+- **Jobs:** `yt.analytics_fetch` daily at 10:40 UTC (15:40 PKT); `yt.analytics_refresh` for one channel.
+- **API:**
+  - `GET /channels/{id}/analytics?days=7|28|90` returns totals against the previous period, the daily series, traffic sources with shares, and the top 10 videos (title and project when TubeForge made the video);
+  - `POST /channels/{id}/analytics/refresh` (409 NOT_CONNECTED / NEEDS_PERMISSION; one waiting job per channel).
+- **Quota:** migration 0033 adds the ANALYTICS row (cost 1, TubeForge's own cap of 1,000 a day; Google states none; an owner row is kept).
+- **DP-3:** the 30-day check covers videos known only from analytics.
+
+**Tests:** integration (backfill and refetch, metering, days not ready, the engaged-views fallback, no permission / Emergency Stop, dashboard totals, previous period, sources, top videos with titles, Refresh queueing and 409, DP-3 deletion of a removed video, the quota row).
+
+Free-tier check: introduces no paid dependency ✔
+
+### Step B — done 2026-12-19
+- **Analytics Dashboard** (`/analytics`, now on the real API) follows the channel chosen in the top bar.
+- **What it shows:**
+  - 7, 28 or 90 days;
+  - six tiles compared with the previous period;
+  - a note on views against engaged views;
+  - an area chart of views per day;
+  - traffic sources with shares;
+  - the top 10 videos;
+  - a footnote that CTR and impressions are only in YouTube Studio.
+- **Refresh analytics** queues one fetch.
+- **Allow analytics:** a card with the one-time Cloud step and the button that opens Google's consent page (incremental, read only).
+- **Other states:** "not connected" links to Channel Setup; "no data yet" is the empty state.
+- **Tests:**
+  - Vitest: 5 dashboard cases (data and comparison, period switch and Refresh, permission and redirect, not connected, empty);
+  - e2e: the page is a real page in routes × states (fixtures from `analyticsMock`), with visual baselines refreshed by CI.
+
+**Your part now:**
+1. Switch on the free YouTube Analytics API in your Google Cloud project.
+2. Press **Allow analytics** on the Analytics page.
+
+Free-tier check: introduces no paid dependency ✔

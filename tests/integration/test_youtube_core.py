@@ -324,8 +324,10 @@ def test_expired_and_released_reservations_free_quota(db: Session, env: Env) -> 
 def test_unknown_method_cost_is_a_config_error(db: Session, env: Env) -> None:
     with pytest.raises(quota.QuotaError):
         quota.reserve(db, project="default", method="videos.delete", purpose="t", now=NOW)
-    with pytest.raises(quota.QuotaError):  # ANALYTICS has no default: the owner enters it
-        quota.reserve(db, project="default", method="youtubeAnalytics.reports.query", purpose="t", now=NOW)
+    with pytest.raises(quota.QuotaError):  # a method missing from its bucket's costs
+        quota.reserve(db, project="default", method="youtubeAnalytics.groups.list", purpose="t", now=NOW)
+    # ANALYTICS has a default since migration 0033 (ADR-0047): TubeForge's own cap; Google states none.
+    assert quota.method_cost(db, "default", "youtubeAnalytics.reports.query") == 1
 
 
 def test_status_and_forecast(db: Session, env: Env) -> None:

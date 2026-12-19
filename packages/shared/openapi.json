@@ -419,6 +419,325 @@
         "title": "AgentStats",
         "type": "object"
       },
+      "AnalyticsDayOut": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "engaged_views": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engaged Views"
+          },
+          "subscribers_net": {
+            "title": "Subscribers Net",
+            "type": "integer"
+          },
+          "views": {
+            "title": "Views",
+            "type": "integer"
+          },
+          "watch_minutes": {
+            "title": "Watch Minutes",
+            "type": "number"
+          }
+        },
+        "required": [
+          "date",
+          "views",
+          "engaged_views",
+          "watch_minutes",
+          "subscribers_net"
+        ],
+        "title": "AnalyticsDayOut",
+        "type": "object"
+      },
+      "AnalyticsOut": {
+        "properties": {
+          "channel_id": {
+            "format": "uuid",
+            "title": "Channel Id",
+            "type": "string"
+          },
+          "connected": {
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "daily": {
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsDayOut"
+            },
+            "title": "Daily",
+            "type": "array"
+          },
+          "days": {
+            "title": "Days",
+            "type": "integer"
+          },
+          "end": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Last day with data in the period.",
+            "title": "End"
+          },
+          "last_fetched_at": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Fetched At"
+          },
+          "permission": {
+            "description": "The owner allowed TubeForge to read YouTube Analytics.",
+            "title": "Permission",
+            "type": "boolean"
+          },
+          "previous": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/AnalyticsTotalsOut"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same number of days just before, if stored."
+          },
+          "start": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "First day with data in the period.",
+            "title": "Start"
+          },
+          "top_videos": {
+            "items": {
+              "$ref": "#/components/schemas/AnalyticsVideoOut"
+            },
+            "title": "Top Videos",
+            "type": "array"
+          },
+          "totals": {
+            "$ref": "#/components/schemas/AnalyticsTotalsOut"
+          },
+          "traffic_sources": {
+            "items": {
+              "$ref": "#/components/schemas/TrafficSourceOut"
+            },
+            "title": "Traffic Sources",
+            "type": "array"
+          }
+        },
+        "required": [
+          "channel_id",
+          "connected",
+          "permission",
+          "days",
+          "start",
+          "end",
+          "last_fetched_at",
+          "totals",
+          "previous",
+          "daily",
+          "traffic_sources",
+          "top_videos"
+        ],
+        "title": "AnalyticsOut",
+        "type": "object"
+      },
+      "AnalyticsRefreshOut": {
+        "properties": {
+          "job_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None when a refresh for this channel is already waiting.",
+            "title": "Job Id"
+          }
+        },
+        "required": [
+          "job_id"
+        ],
+        "title": "AnalyticsRefreshOut",
+        "type": "object"
+      },
+      "AnalyticsTotalsOut": {
+        "properties": {
+          "average_view_duration_s": {
+            "default": 0,
+            "title": "Average View Duration S",
+            "type": "number"
+          },
+          "comments": {
+            "default": 0,
+            "title": "Comments",
+            "type": "integer"
+          },
+          "engaged_views": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None when YouTube did not report it.",
+            "title": "Engaged Views"
+          },
+          "likes": {
+            "default": 0,
+            "title": "Likes",
+            "type": "integer"
+          },
+          "shares": {
+            "default": 0,
+            "title": "Shares",
+            "type": "integer"
+          },
+          "subscribers_gained": {
+            "default": 0,
+            "title": "Subscribers Gained",
+            "type": "integer"
+          },
+          "subscribers_lost": {
+            "default": 0,
+            "title": "Subscribers Lost",
+            "type": "integer"
+          },
+          "views": {
+            "default": 0,
+            "title": "Views",
+            "type": "integer"
+          },
+          "watch_hours": {
+            "default": 0,
+            "title": "Watch Hours",
+            "type": "number"
+          }
+        },
+        "title": "AnalyticsTotalsOut",
+        "type": "object"
+      },
+      "AnalyticsVideoOut": {
+        "properties": {
+          "average_view_duration_s": {
+            "title": "Average View Duration S",
+            "type": "number"
+          },
+          "average_view_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average View Pct"
+          },
+          "comments": {
+            "title": "Comments",
+            "type": "integer"
+          },
+          "engaged_views": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engaged Views"
+          },
+          "likes": {
+            "title": "Likes",
+            "type": "integer"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The TubeForge project's title; None for a video made elsewhere.",
+            "title": "Title"
+          },
+          "views": {
+            "title": "Views",
+            "type": "integer"
+          },
+          "watch_minutes": {
+            "title": "Watch Minutes",
+            "type": "number"
+          },
+          "youtube_video_id": {
+            "title": "Youtube Video Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "youtube_video_id",
+          "title",
+          "project_id",
+          "views",
+          "engaged_views",
+          "watch_minutes",
+          "average_view_duration_s",
+          "average_view_pct",
+          "likes",
+          "comments"
+        ],
+        "title": "AnalyticsVideoOut",
+        "type": "object"
+      },
       "AnomalyOut": {
         "properties": {
           "code": {
@@ -12270,6 +12589,29 @@
         "title": "TrackOut",
         "type": "object"
       },
+      "TrafficSourceOut": {
+        "properties": {
+          "share_pct": {
+            "title": "Share Pct",
+            "type": "number"
+          },
+          "source": {
+            "title": "Source",
+            "type": "string"
+          },
+          "views": {
+            "title": "Views",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "source",
+          "views",
+          "share_pct"
+        ],
+        "title": "TrafficSourceOut",
+        "type": "object"
+      },
       "TransitionOut": {
         "properties": {
           "actor_id": {
@@ -20530,6 +20872,291 @@
         "summary": "Patch Channel",
         "tags": [
           "channels"
+        ]
+      }
+    },
+    "/api/v1/channels/{channel_id}/analytics": {
+      "get": {
+        "description": "The Analytics Dashboard of one own channel: the last ``days`` days that have data.",
+        "operationId": "channel_analytics_api_v1_channels__channel_id__analytics_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Channel Id",
+              "type": "string"
+            }
+          },
+          {
+            "description": "7, 28 or 90",
+            "in": "query",
+            "name": "days",
+            "required": false,
+            "schema": {
+              "default": 28,
+              "description": "7, 28 or 90",
+              "enum": [
+                7,
+                28,
+                90
+              ],
+              "title": "Days",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR: days must be 7, 28 or 90"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "State conflict (e.g. IDEMPOTENCY_IN_PROGRESS)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_READY (master key or database missing)"
+          }
+        },
+        "summary": "Channel Analytics",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
+    "/api/v1/channels/{channel_id}/analytics/refresh": {
+      "post": {
+        "description": "Fetch this channel's analytics now (the daily job does it by itself at 15:40 PKT).",
+        "operationId": "refresh_analytics_api_v1_channels__channel_id__analytics_refresh_post",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Channel Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AnalyticsRefreshOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR (field errors in errors[]) or a bad header"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_CONNECTED / NEEDS_PERMISSION"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_READY (master key or database missing)"
+          }
+        },
+        "summary": "Refresh Analytics",
+        "tags": [
+          "analytics"
         ]
       }
     },
