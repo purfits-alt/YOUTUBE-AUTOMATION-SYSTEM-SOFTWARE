@@ -2173,6 +2173,6 @@ Free-tier check: introduces no paid dependency ✔
   - integration: facts, dips (end screen and gentle slopes ignored), evidence-required check, the full A27 → decide → API flow, not enough data / permission / Emergency Stop, disconnect deletion, weekly retention fetch;
   - Vitest: 5 Growth page cases; the generic preview-page tests now use Channel Trending › Outliers, the last page on sample data;
   - e2e: Growth is a real page in routes × states; the visual baseline moves from Growth to Channel Trending (refreshed by CI).
-- **Merged** 2026-12-19 (PR #91) before CI had committed the new Channel Trending baselines, so they follow in a small PR.
+- **Merged** 2026-12-19 (PR #91) before CI had committed the new Channel Trending baselines, so they follow in PR #92 (rendered by CI on 2026-12-19).
 
 Free-tier check: introduces no paid dependency ✔
