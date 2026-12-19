@@ -1,10 +1,13 @@
 import { useQuery } from "@tanstack/react-query";
-import { Link, useNavigate } from "react-router";
+import { Link, useNavigate, useSearchParams } from "react-router";
 import { ProblemDisplay } from "../../components/ProblemDisplay";
 import { StateCard } from "../../components/StateCard";
 import { Badge, Card } from "../../components/ui";
 import { t } from "../../i18n";
 import { api, call } from "../../lib/api/client";
+import { useSelectedChannel } from "../../lib/channel";
+import { useChannels } from "../../lib/useBackend";
+import { ChannelArtPanel } from "../channels/ChannelArt";
 import { asProblem, LoadingSkeleton, PageTitle } from "../PageView";
 import { getPage } from "../registry";
 import { CandidateStatus, ScoreText } from "./common";
@@ -22,6 +25,7 @@ export function BlueprintsIndexPage() {
       <PageTitle page={page} />
       {list.isPending && <LoadingSkeleton />}
       {list.isError && <ProblemDisplay problem={asProblem(list.error)} onRetry={() => void list.refetch()} />}
+      <ChannelBranding />
       {list.data && list.data.length === 0 && (
         <StateCard
           message={t("indexPages.noBlueprints")}
@@ -53,6 +57,56 @@ export function BlueprintsIndexPage() {
         </Card>
       )}
     </div>
+  );
+}
+
+/** Branding for every channel, new or hand-added ones too (owner request 2026-12-19): choose a channel,
+ * then draw, pick and download its logo and banner. Without a blueprint they are drawn from your colours. */
+function ChannelBranding() {
+  const channels = useChannels();
+  const { channelId: topBar } = useSelectedChannel();
+  const [params, setParams] = useSearchParams();
+  const items = channels.data?.items ?? [];
+  const wanted = params.get("channel") ?? topBar;
+  const current = items.find((c) => c.id === wanted) ?? items[0];
+  if (channels.isPending) return <LoadingSkeleton />;
+  if (channels.isError)
+    return <ProblemDisplay problem={asProblem(channels.error)} onRetry={() => void channels.refetch()} />;
+  return (
+    <Card title={t("indexPages.channelBranding")}>
+      <section id="channel-branding" data-testid="channel-branding" className="space-y-3">
+        <p className="text-sm text-muted">{t("indexPages.channelBrandingIntro")}</p>
+        {items.length === 0 || !current ? (
+          <p className="text-sm">
+            {t("indexPages.noChannels")}{" "}
+            <Link className="text-accent underline" to="/channels">
+              {t("indexPages.addChannel")}
+            </Link>
+          </p>
+        ) : (
+          <>
+            <label className="flex flex-wrap items-center gap-2 text-sm font-medium">
+              {t("indexPages.chooseChannel")}
+              <select
+                className="rounded-lg border border-line bg-surface px-2 py-1"
+                value={current.id}
+                onChange={(e) => setParams({ channel: e.target.value }, { replace: true })}
+              >
+                {items.map((c) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <ChannelArtPanel key={current.id} channelId={current.id} />
+            <Link className="text-sm text-accent underline" to={`/channels/${current.id}/onboarding`}>
+              {t("indexPages.toBrandStep")}
+            </Link>
+          </>
+        )}
+      </section>
+    </Card>
   );
 }
 

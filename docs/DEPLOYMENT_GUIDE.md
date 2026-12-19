@@ -33,7 +33,7 @@
 
 ## 3. First-run configuration (in the dashboard)
 1. Settings › General: timezone Asia/Karachi (default), quiet hours, night render window (01:00–07:00), disk budget.
-2. Channels › Add channel → **Onboarding** (10 steps): create the test channel, verify by phone, Google Cloud project (**no billing**), enable YouTube Data API v3 + Analytics API, OAuth consent screen (External, add yourself as test user), OAuth **Desktop** client, privacy policy on GitHub Pages, Connect, test private upload. Click-by-click: `docs/OWNER_GUIDE_YOUTUBE_CONNECTION.md`.
+2. Channels › Add channel → **Onboarding** (11 steps): create the test channel, verify by phone, put the logo, banner and description on it, Google Cloud project (**no billing**), enable YouTube Data API v3 + Analytics API, OAuth consent screen (External, add yourself as test user), OAuth **Desktop** client, privacy policy on GitHub Pages, Connect, test private upload. Click-by-click: `docs/OWNER_GUIDE_YOUTUBE_CONNECTION.md`.
 3. Cost & Usage › providers: paste your **Gemini API key** (from a no-billing project) and enter the free limits shown in AI Studio. Add **Groq** (optional) the same way. Leave Tier P providers disabled.
 4. Notifications › Telegram: create a bot with @BotFather, paste the token, send `/start` to your bot, confirm the code.
 5. Settings › Storage & backups: run the first backup and **export the key file** to a USB stick (passphrase ≥ 12 chars).

@@ -4205,6 +4205,23 @@
       },
       "GenerateArtIn": {
         "properties": {
+          "colours": {
+            "anyOf": [
+              {
+                "items": {
+                  "pattern": "^#[0-9A-Fa-f]{6}$",
+                  "type": "string"
+                },
+                "maxItems": 4,
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Brand colours (#RRGGBB) for a channel without a blueprint; a blueprint's palette wins.",
+            "title": "Colours"
+          },
           "tagline": {
             "anyOf": [
               {
@@ -10392,6 +10409,7 @@
               "CREATE_GOOGLE_ACCOUNT",
               "CREATE_CHANNEL",
               "VERIFY_PHONE",
+              "BRAND_CHANNEL",
               "CREATE_GCP_PROJECT",
               "ENABLE_APIS",
               "CONSENT_SCREEN",
@@ -20427,7 +20445,7 @@
     },
     "/api/v1/channels/{channel_id}/channel-art/generate": {
       "post": {
-        "description": "Queue 3 logos and 3 banners drawn from the channel's blueprint.",
+        "description": "Queue 3 logos and 3 banners drawn from the channel's blueprint, or from the given colours.",
         "operationId": "generate_channel_art_api_v1_channels__channel_id__channel_art_generate_post",
         "parameters": [
           {
@@ -23261,6 +23279,7 @@
                 "CREATE_GOOGLE_ACCOUNT",
                 "CREATE_CHANNEL",
                 "VERIFY_PHONE",
+                "BRAND_CHANNEL",
                 "CREATE_GCP_PROJECT",
                 "ENABLE_APIS",
                 "CONSENT_SCREEN",

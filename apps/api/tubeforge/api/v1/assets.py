@@ -85,9 +85,16 @@ class ChannelArtOut(BaseModel):
     )
 
 
+HexColour = Annotated[str, Field(pattern=r"^#[0-9A-Fa-f]{6}$")]
+
+
 class GenerateArtIn(BaseModel):
     tagline: Annotated[str, Field(max_length=90)] | None = Field(
         default=None, description="Banner tagline; empty uses a line from the blueprint's positioning."
+    )
+    colours: Annotated[list[HexColour], Field(max_length=4)] | None = Field(
+        default=None,
+        description="Brand colours (#RRGGBB) for a channel without a blueprint; a blueprint's palette wins.",
     )
 
 
@@ -251,25 +258,24 @@ def get_channel_art(channel_id: uuid.UUID, db: Db, p: View) -> ChannelArtOut:
 def generate_channel_art(
     channel_id: uuid.UUID, body: GenerateArtIn, request: Request, db: Db, p: Edit
 ) -> Any:
-    """Queue 3 logos and 3 banners drawn from the channel's blueprint."""
+    """Queue 3 logos and 3 banners drawn from the channel's blueprint, or from the given colours."""
     from tubeforge_agents.discovery import channel_blueprint
 
     idem = Idempotency(db, request, p.user.id, body)
     if (replayed := idem.replay()) is not None:
         return replayed
     get_channel(db, channel_id)
-    if channel_blueprint(db, channel_id) is None:
-        raise ProblemError(
-            409,
-            "NO_BLUEPRINT",
-            "No blueprint",
-            "This channel has no blueprint yet. Approve one for it first, so TubeForge knows its colours.",
-        )
+    # A channel without a blueprint (new or added by hand) is drawn from the owner's colours (owner
+    # request 2026-12-19); with a blueprint, its palette is used so the art matches the videos.
+    colours = None if channel_blueprint(db, channel_id) is not None else (body.colours or None)
     tagline = (body.tagline or "").strip() or None
     job = defer_in_transaction(
-        db, "media.channel_art", queue="heavy", args={"channel_id": str(channel_id), "tagline": tagline}
+        db,
+        "media.channel_art",
+        queue="heavy",
+        args={"channel_id": str(channel_id), "tagline": tagline, "colours": colours},
     )
-    _audit(request, db, p, "channel_art.generate_requested", channel_id, tagline=tagline)
+    _audit(request, db, p, "channel_art.generate_requested", channel_id, tagline=tagline, colours=colours)
     out = QueuedOut(job_id=job)
     idem.store(202, out.model_dump(mode="json"))
     db.commit()

@@ -485,7 +485,12 @@ describe("Channel art (Phase 8 step A)", () => {
     fireEvent.click(within(panel).getByRole("button", { name: "Draw logo and banner" }));
     const logo2 = await within(panel).findByTestId("logo-2");
     await waitFor(() => expect(content.artRequests).toEqual([{ tagline: "Science, calmly" }]));
-    expect(within(panel).getByTestId("banner-1")).toHaveTextContent("Bold centre");
+    expect(within(panel).getByTestId("banner-1")).toHaveTextContent("Photo centre");
+    // Photo designs name the free photo they are drawn on (owner request 2026-12-19).
+    expect(within(within(panel).getByTestId("banner-1")).getByTestId("photo-credit")).toHaveTextContent(
+      "Photo by Ana Lab on Pexels (Pexels License)",
+    );
+    expect(within(panel).getByTestId("banner-3")).toHaveTextContent("Band · Hexagons");
     expect(within(panel).getAllByRole("link", { name: "Download PNG" }).length).toBe(6);
 
     fireEvent.click(within(logo2).getByRole("button", { name: "Pick this one" }));
@@ -509,6 +514,25 @@ describe("Channel art (Phase 8 step A)", () => {
     fireEvent.click(make);
     await waitFor(() => expect(content.watermarkUploads).toEqual([{ type: "image/png", confirmed: true }]));
     expect(await within(mark).findByAltText("Your video watermark")).toBeInTheDocument();
+  });
+
+  it("Branding Studio: a new channel without a blueprint gets its logo and banner from chosen colours", async () => {
+    content.art = { ...content.art, blueprint: null, logos: [], banners: [] };
+    content.artRequests = [];
+    renderAt("/strategies");
+    const section = await screen.findByTestId("channel-branding");
+    expect(within(section).getByRole("combobox", { name: "Channel" })).toHaveTextContent("Calm Science");
+    const panel = await within(section).findByTestId("channel-art");
+    expect(within(panel).getByTestId("art-colours")).toHaveTextContent("no blueprint");
+    fireEvent.click(within(panel).getByRole("button", { name: "Draw logo and banner" }));
+    await waitFor(() =>
+      expect(content.artRequests).toEqual([{ colours: ["#1B1F3B", "#F5F3EE", "#E4572E"] }]),
+    );
+    expect(await within(panel).findByTestId("logo-1")).toBeInTheDocument();
+    expect(within(section).getByRole("link", { name: /Logo, banner and description/ })).toHaveAttribute(
+      "href",
+      "/channels/ch-1/onboarding",
+    );
   });
 
   it("Asset Library is empty until files are made", async () => {

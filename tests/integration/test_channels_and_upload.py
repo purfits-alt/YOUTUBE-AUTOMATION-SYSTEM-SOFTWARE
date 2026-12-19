@@ -179,7 +179,7 @@ def test_create_onboard_connect(world: World) -> None:
     assert world.post(f"/api/v1/channels/{cid}/commands/pause").json()["code"] == "INVALID_TRANSITION"
     world.post(f"/api/v1/channels/{cid}/commands/start-onboarding")
     steps = {s["step_code"]: s for s in world.client.get(f"/api/v1/channels/{cid}/onboarding").json()}
-    assert len(steps) == 10 and steps["OAUTH_CLIENT"]["status"] == "DONE"  # a client is registered
+    assert len(steps) == 11 and steps["OAUTH_CLIENT"]["status"] == "DONE"  # a client is registered
     ok = world.client.patch(
         f"/api/v1/channels/{cid}/onboarding/VERIFY_PHONE", json={"status": "DONE"}, headers=world.headers
     )

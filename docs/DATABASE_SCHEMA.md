@@ -157,7 +157,7 @@ CREATE TABLE channel_publishing_rules (
 
 CREATE TABLE onboarding_steps (
   id uuid PRIMARY KEY, channel_id uuid NOT NULL REFERENCES channels,
-  step_code text NOT NULL,                            -- CREATE_GOOGLE_ACCOUNT, CREATE_CHANNEL, VERIFY_PHONE, CREATE_GCP_PROJECT, ENABLE_APIS, CONSENT_SCREEN, OAUTH_CLIENT, PRIVACY_POLICY, CONNECT, TEST_UPLOAD
+  step_code text NOT NULL,                            -- CREATE_GOOGLE_ACCOUNT, CREATE_CHANNEL, VERIFY_PHONE, BRAND_CHANNEL, CREATE_GCP_PROJECT, ENABLE_APIS, CONSENT_SCREEN, OAUTH_CLIENT, PRIVACY_POLICY, CONNECT, TEST_UPLOAD
   status text NOT NULL DEFAULT 'TODO' CHECK (status IN ('TODO','DONE','SKIPPED')),
   completed_at timestamptz NULL, notes text NULL,
   UNIQUE (channel_id, step_code)

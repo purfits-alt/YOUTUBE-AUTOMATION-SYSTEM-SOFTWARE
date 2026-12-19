@@ -19,7 +19,7 @@ import {
 } from "../../lib/api/client";
 import { asProblem, LoadingSkeleton, PageTitle } from "../PageView";
 import { getPage } from "../registry";
-import { ChosenArt } from "./ChannelArt";
+import { ChosenArt, useChannelArt } from "./ChannelArt";
 import { inputCls, problemText, StateBadge, TokenBadge } from "./common";
 
 /** Official help pages per step (checked 2026-11-09; see PROJECT_PROGRESS Phase 4). */
@@ -27,6 +27,7 @@ const HELP: Record<StepOut["step_code"], string[]> = {
   CREATE_GOOGLE_ACCOUNT: ["https://support.google.com/accounts/answer/27441"],
   CREATE_CHANNEL: ["https://support.google.com/youtube/answer/1646861"],
   VERIFY_PHONE: ["https://support.google.com/youtube/answer/171664"],
+  BRAND_CHANNEL: ["https://support.google.com/youtube/answer/2972003", "https://studio.youtube.com"],
   CREATE_GCP_PROJECT: ["https://developers.google.com/workspace/guides/create-project"],
   ENABLE_APIS: [
     "https://console.cloud.google.com/apis/library/youtube.googleapis.com",
@@ -535,6 +536,61 @@ function CopyRow({ label, value, testId }: { label: string; value: string; testI
   );
 }
 
+/** Onboarding step BRAND_CHANNEL: put the logo, banner and description on YouTube (the owner does it; TubeForge never edits the channel). */
+function BrandChannelPanel({ channelId }: { channelId: string }) {
+  const toast = useToast();
+  const qc = useQueryClient();
+  const art = useChannelArt(channelId);
+  const kit = useQuery<YouTubeSetupOut>({
+    queryKey: ["youtube-setup", channelId],
+    queryFn: () =>
+      call(() =>
+        api.GET("/api/v1/channels/{channel_id}/youtube-setup", {
+          params: { path: { channel_id: channelId } },
+        }),
+      ),
+  });
+  const draw = async () => {
+    try {
+      await call(() =>
+        api.POST("/api/v1/channels/{channel_id}/channel-art/generate", {
+          params: { path: { channel_id: channelId } },
+          headers: { "Idempotency-Key": idempotencyKey() },
+          body: {},
+        }),
+      );
+      toast(t("channelArt.queued"));
+      void qc.invalidateQueries({ queryKey: ["channel-art", channelId] });
+    } catch (e) {
+      toast(problemText(e), "danger");
+    }
+  };
+  const a = art.data;
+  const nothingPicked = a && !a.chosen_logo && !a.chosen_banner;
+  return (
+    <div
+      className="mt-3 space-y-3 rounded-lg border border-line bg-surface-2 p-3"
+      data-testid="brand-channel"
+    >
+      <p className="text-sm font-semibold">{t("brandChannel.title")}</p>
+      <p className="text-xs text-muted">{t("brandChannel.intro")}</p>
+      <ChosenArt channelId={channelId} />
+      {nothingPicked && <Button onClick={() => void draw()}>{t("channelArt.generate")}</Button>}
+      {kit.data?.description ? (
+        <CopyRow label={t("setupKit.description")} value={kit.data.description} testId="brand-description" />
+      ) : kit.data ? (
+        <p className="text-xs text-muted">{t("setupKit.noBlueprint")}</p>
+      ) : null}
+      <ol className="list-decimal space-y-1 ps-5 text-sm" data-testid="brand-steps">
+        {(["s1", "s2", "s3", "s4", "s5"] as const).map((k) => (
+          <li key={k}>{t(`brandChannel.${k}`)}</li>
+        ))}
+      </ol>
+      <p className="text-xs text-muted">{t("brandChannel.thumbnails")}</p>
+    </div>
+  );
+}
+
 /** Onboarding step 2: what to type into YouTube, from the approved blueprint (TubeForge never edits the channel). */
 function YouTubeSetupKit({ channelId }: { channelId: string }) {
   const kit = useQuery<YouTubeSetupOut>({
@@ -694,6 +750,7 @@ export function OnboardingPage() {
             {list.map((s, i) => (
               <StepItem key={s.step_code} index={i} step={s} channelId={id} onChanged={refresh}>
                 {s.step_code === "CREATE_CHANNEL" && <YouTubeSetupKit channelId={id} />}
+                {s.step_code === "BRAND_CHANNEL" && <BrandChannelPanel channelId={id} />}
                 {s.step_code === "OAUTH_CLIENT" && <OAuthClientPanel onSaved={refresh} />}
                 {s.step_code === "PRIVACY_POLICY" && <PrivacyPanel channel={ch} onSaved={refresh} />}
                 {s.step_code === "CONNECT" && ch.state !== "APPROVED" && (

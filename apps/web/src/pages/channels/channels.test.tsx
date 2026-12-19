@@ -42,11 +42,11 @@ describe("Channel Manager (real API)", () => {
 });
 
 describe("Channel Onboarding (real API)", () => {
-  it("shows the 10 steps with help links, saves the OAuth client and marks steps done", async () => {
+  it("shows the 11 steps with help links, saves the OAuth client and marks steps done", async () => {
     resetTestApi({ channels: [testChannel({ state: "ONBOARDING", oauth_status: "NOT_CONNECTED" })] });
     renderAt("/channels/ch-1/onboarding");
     await screen.findByTestId("step-VERIFY_PHONE");
-    expect(screen.getAllByTestId(/^step-/)).toHaveLength(10);
+    expect(screen.getAllByTestId(/^step-/)).toHaveLength(11);
     const verify = screen.getByTestId("step-VERIFY_PHONE");
     expect(within(verify).getByRole("link")).toHaveAttribute(
       "href",
@@ -89,6 +89,25 @@ describe("Channel Onboarding (real API)", () => {
       "href",
       "/strategies/st-1#channel-art",
     );
+  });
+
+  it("the Logo, banner and description step shows the art, the description and the YouTube Studio steps", async () => {
+    resetTestApi({ channels: [testChannel({ state: "ONBOARDING", oauth_status: "NOT_CONNECTED" })] });
+    renderAt("/channels/ch-1/onboarding");
+    const step = await screen.findByTestId("step-BRAND_CHANNEL");
+    expect(step).toHaveTextContent("Logo, banner and description");
+    expect(within(step).getAllByRole("link")[0]).toHaveAttribute(
+      "href",
+      "https://support.google.com/youtube/answer/2972003",
+    );
+    const panel = await within(step).findByTestId("brand-channel");
+    expect(await within(panel).findByTestId("brand-description")).toHaveTextContent(
+      "Calm, clear science explainers",
+    );
+    expect(await within(panel).findByTestId("kit-art")).toBeInTheDocument();
+    expect(within(panel).getByRole("button", { name: "Draw logo and banner" })).toBeInTheDocument();
+    expect(within(panel).getByTestId("brand-steps")).toHaveTextContent("Customization");
+    expect(panel).toHaveTextContent("Thumbnail Creator");
   });
 
   it("runs the private test upload and shows progress until done", async () => {

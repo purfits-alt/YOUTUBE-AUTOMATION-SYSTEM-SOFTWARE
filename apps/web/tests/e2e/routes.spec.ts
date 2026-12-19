@@ -12,7 +12,7 @@ for (const def of PAGES) {
         const problems = watchConsole(page, state === "error" ? [503] : []);
         await openPage(page, def, state);
         await expect(page.getByTestId("emergency-stop")).toBeVisible();
-        // Settings and Onboarding have no empty state (spec: N/A; the 10 steps always exist), so
+        // Settings and Onboarding have no empty state (spec: N/A; the 11 steps always exist), so
         // their "empty" case checks they still render.
         const noEmpty = NO_EMPTY_STATE.has(def.id) && state === "empty";
         const expected = noEmpty ? "success" : state;

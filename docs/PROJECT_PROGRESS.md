@@ -1990,3 +1990,55 @@ Free-tier check: introduces no paid dependency ✔.
 **Tip:** connect more than one free site in Visual Studio (all are free; Wikimedia Commons, NASA and Openverse need no key) so TubeForge has somewhere else to look.
 
 Free-tier check: introduces no paid dependency ✔.
+
+## Owner request — the missing "put the logo, banner and description on YouTube" step — 2026-12-19
+
+**Owner request:** the thumbnail and the YouTube channel set-up (banner, logo, channel creation) had no action step in the modules.
+
+**Found:** the logo, banner and description were made (Branding Studio, setup kit inside step 2), but no onboarding step asked the owner to put them on YouTube. Thumbnails already have their place: Create › Thumbnail Creator per video, at Thumbnail & SEO, uploaded with the video.
+
+**Built:**
+- New onboarding step 4 **Logo, banner and description** (`BRAND_CHANNEL`, after phone verification). Existing channels get it as "to do" automatically.
+- The step shows the picked logo, banner and watermark (Download PNG / Copy), a **Draw logo and banner** button when none is picked yet, the description with Copy, the five YouTube Studio clicks (Customization › Branding, Basic info, Publish), and where video thumbnails are made.
+- Help link: Google's "Manage your YouTube channel's profile" page (support.google.com/youtube/answer/2972003, checked 2026-12-19).
+- TubeForge still never changes the channel itself; the owner ticks the step.
+- Owner guide, deployment guide, frontend spec and roadmap now say 11 steps.
+
+**Tests:** Vitest (11 steps; the new step shows the art, description, clicks and help link), e2e counts, `test_channels_and_upload` (11 steps).
+
+Free-tier check: introduces no paid dependency ✔.
+
+## Owner request — branding for a new channel in the Branding Studio — 2026-12-19
+
+**Owner request:** the channel branding module had no action for a new channel (banner, logo, customization).
+
+**Found:** the Branding Studio listed only blueprints, and drawing art was refused (409 NO_BLUEPRINT) for any channel without an approved blueprint, so a new or hand-added channel had no way to get a logo or banner.
+
+**Built:**
+- Blueprints (Branding Studio) page: new card **Your channels: logo, banner and customization**. Choose any channel; its Channel art panel opens there (draw, pick, download, watermark), with a link to the onboarding step that puts it on YouTube.
+- A channel without a blueprint is drawn from **colours the owner chooses** (background, text, accent; a calm default if untouched) and its name. With a blueprint its palette is still used, so the art matches the videos.
+- API: `POST /channels/{id}/channel-art/generate` takes optional `colours` (#RRGGBB, up to 4) and no longer refuses a channel without a blueprint.
+- The setup-kit link opens the Branding Studio for that channel when it has no blueprint; the onboarding step's draw button works for every channel.
+
+**Tests:** `test_channel_art` (a channel without a blueprint is drawn from the chosen colours, bad colours refused, default palette works), Vitest (the Branding Studio draws for a channel without a blueprint).
+
+Free-tier check: introduces no paid dependency ✔.
+
+## Owner request — channel art with pictures from the channel's topic — 2026-12-19 (ADR-0046)
+
+**Owner request:** channel branding made only the channel name. Add images from free sites, or create its own systematically, following the channel name and the approved blueprint's content.
+
+**Built:**
+- **A topic pattern on every channel.** It is chosen from the blueprint (circuit for tech/AI, rising bars for money, hexagons for science, stars for space, waves for nature/calm, dots otherwise) and laid out from the channel's name, so every channel's art is its own. Banner 3 shows it ("Band · Circuit").
+- **Related free photos.** When a free stock site is connected (Visual Studio), the drawing job first looks for up to 2 photos related to the niche, pillars, positioning and name. It asks every connected site, most related first, and uses only licences that need no credit.
+  - Banner 1 "Photo centre", banner 2 "Photo band" and logo 3 "Photo monogram" are drawn on them.
+  - The text stays readable over any photo (at least 4.5:1).
+- **Rights.** Each photo is stored with its own rights record. The art's rights record names it, and the Branding Studio shows "Free photo: …" under the photo designs.
+- **No site, or nothing related:** the art is drawn as before, plus the pattern.
+
+**Tests:**
+- `tests/unit/test_channel_art_pictures.py`: patterns by topic, the same name gives the same art, the text area stays clear, contrast over white/black/yellow photos, search phrases.
+- `test_channel_art`: no site gives drawn art with the reason; with Pexels, the photo designs come from the blueprint's words with stock rights.
+- Vitest: photo credit shown.
+
+Free-tier check: introduces no paid dependency ✔.

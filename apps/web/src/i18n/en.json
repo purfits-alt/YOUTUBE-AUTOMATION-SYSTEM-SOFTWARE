@@ -754,6 +754,10 @@
         "title": "Verify the channel",
         "how": "Verify by phone in YouTube. It unlocks custom thumbnails and longer videos."
       },
+      "BRAND_CHANNEL": {
+        "title": "Logo, banner and description",
+        "how": "Put the logo, banner and description TubeForge made for this channel on YouTube (YouTube Studio › Customization). Then tick this step."
+      },
       "CREATE_GCP_PROJECT": {
         "title": "Google Cloud project (no billing)",
         "how": "Create a free Google Cloud project, e.g. tubeforge-youtube. Do not add a billing account — TubeForge never needs one."
@@ -1180,7 +1184,13 @@
     "niches": "Niches from your latest discovery run",
     "noNiches": "No niches yet. Run a discovery first.",
     "toDiscovery": "Open Channel Discovery",
-    "version": "Version {v}"
+    "version": "Version {v}",
+    "channelBranding": "Your channels: logo, banner and customization",
+    "channelBrandingIntro": "Every channel gets its own logo and banner here, also a new channel or one you added by hand. Choose the channel, draw the art, pick one of each and download it for YouTube Studio.",
+    "chooseChannel": "Channel",
+    "noChannels": "No channel yet.",
+    "addChannel": "Add a channel",
+    "toBrandStep": "Then put them on YouTube: Onboarding › Logo, banner and description"
   },
   "setupKit": {
     "title": "YouTube setup kit (from your approved blueprint)",
@@ -1640,7 +1650,7 @@
   },
   "channelArt": {
     "title": "Channel art",
-    "intro": "When a blueprint is approved for a channel, TubeForge draws its logo and banner by itself from the blueprint's colours and the channel name: 3 choices of each, with the first one picked. Pick another or draw again any time, download them, and upload them yourself in YouTube Studio. TubeForge never changes your channel.",
+    "intro": "When a blueprint is approved for a channel, TubeForge makes its logo and banner by itself: from the blueprint's colours, the channel name and a pattern that fits its topic, and, when a free stock site is connected (Visual Studio), over a related photo found by the niche, pillars and name. 3 choices of each, with the first one picked. Pick another or draw again any time, download them, and upload them yourself in YouTube Studio. TubeForge never changes your channel.",
     "noBlueprint": "Approve this blueprint for a channel first; the art is drawn for that channel.",
     "tagline": "Banner tagline (optional)",
     "generate": "Draw logo and banner",
@@ -1677,7 +1687,14 @@
     "kitTitle": "Your channel art",
     "kitNone": "No logo or banner picked yet.",
     "notChosen": "not picked yet",
-    "kitOpen": "Draw or change your channel art in the Branding Studio"
+    "kitOpen": "Draw or change your channel art in the Branding Studio",
+    "ownColours": "This channel has no blueprint, so TubeForge draws its logo and banner from these colours and its name. Choose your colours (or keep these), then draw.",
+    "colour": {
+      "dark": "Background",
+      "light": "Text",
+      "accent": "Accent"
+    },
+    "photoFrom": "Free photo: {photo}. No credit needed; its rights record is in the Asset Library."
   },
   "assetsPage": {
     "hint": "Every file TubeForge made or you gave it, with its rights record. Only files with rights can be downloaded or used in a video. The list follows the channel picked in the top bar.",
@@ -2625,5 +2642,15 @@
     "newTime": "New time (your computer's time zone)",
     "move": "Move",
     "moved": "The new time is saved on YouTube."
+  },
+  "brandChannel": {
+    "title": "Put your channel art on YouTube",
+    "intro": "TubeForge drew these from your approved blueprint. It never changes your channel itself: you upload them in YouTube Studio.",
+    "s1": "Download the logo and the banner above (Download PNG), and copy the description.",
+    "s2": "Open studio.youtube.com and choose Customization on the left.",
+    "s3": "Open Branding: upload the logo as the Picture and the banner as the Banner image.",
+    "s4": "Open Basic info: paste the description.",
+    "s5": "Press Publish (top right), then tick this step as done here.",
+    "thumbnails": "Video thumbnails are made per video in Create › Thumbnail Creator once a video reaches Thumbnail & SEO, and they upload with the video. Custom thumbnails need the phone verification step."
   }
 }

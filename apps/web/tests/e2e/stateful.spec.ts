@@ -90,8 +90,8 @@ test("channel setup: add a channel, follow the steps, save the OAuth client, Con
   await dialog.getByRole("button", { name: "Create and start setup" }).click();
   await expect(page.getByRole("heading", { level: 1, name: "Channel Onboarding" })).toBeVisible();
   await page.getByRole("button", { name: "Start setup" }).click();
-  await expect(page.getByTestId(/^step-/)).toHaveCount(10);
-  await expect(page.getByText("0 of 10 steps done")).toBeVisible();
+  await expect(page.getByTestId(/^step-/)).toHaveCount(11);
+  await expect(page.getByText("0 of 11 steps done")).toBeVisible();
 
   const phone = page.getByTestId("step-VERIFY_PHONE");
   await phone.getByRole("button", { name: "Mark step done" }).click();

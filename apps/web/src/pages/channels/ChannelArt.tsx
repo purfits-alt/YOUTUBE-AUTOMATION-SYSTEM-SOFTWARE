@@ -14,6 +14,10 @@ import { inputCls, problemText } from "./common";
 type ChannelArtOut = components["schemas"]["ChannelArtOut"];
 type ArtOut = components["schemas"]["ArtOut"];
 
+/** Colours for a channel without a blueprint: dark background, light text, accent (owner request 2026-12-19). */
+const COLOUR_ROLES = ["dark", "light", "accent"] as const;
+const DEFAULT_COLOURS = ["#1B1F3B", "#F5F3EE", "#E4572E"];
+
 /** Banner areas YouTube shows (2560 × 1440 canvas): desktop is a centre strip, phone the centre 1546 × 423. */
 const DESKTOP = { left: 0, top: 508 / 1440, width: 1, height: 423 / 1440 };
 const PHONE = { left: 507 / 2560, top: 508 / 1440, width: 1546 / 2560, height: 423 / 1440 };
@@ -32,6 +36,16 @@ export function useChannelArt(channelId: string) {
     refetchInterval: (q) =>
       q.state.data?.job && ["QUEUED", "RUNNING"].includes(q.state.data.job.status) ? 2000 : false,
   });
+}
+
+/** The free photo a design is drawn on (its own rights record is in the Asset Library). */
+function PhotoCredit({ licence }: { licence: string }) {
+  const photo = /photo: ([^;]+)/.exec(licence)?.[1];
+  return photo ? (
+    <p className="text-xs text-muted" data-testid="photo-credit">
+      {t("channelArt.photoFrom", { photo })}
+    </p>
+  ) : null;
 }
 
 /** "Copy image" where the browser allows it (Chromium/Edge with the async clipboard). */
@@ -85,6 +99,7 @@ function LogoCard({ art, onPick, name }: { art: ArtOut; onPick: () => void; name
         <span className="text-muted">{art.style}</span>
         {art.chosen && <Badge tone="ok">{t("channelArt.chosen")}</Badge>}
       </p>
+      {art.style.startsWith("Photo") && <PhotoCredit licence={art.licence} />}
       <span className="flex flex-wrap gap-2">
         <Button variant={art.chosen ? "secondary" : "primary"} aria-pressed={art.chosen} onClick={onPick}>
           {art.chosen ? t("channelArt.picked") : t("channelArt.pick")}
@@ -121,6 +136,7 @@ function BannerCard({ art, onPick, name }: { art: ArtOut; onPick: () => void; na
         <span className="text-muted">{art.style}</span>
         {art.chosen && <Badge tone="ok">{t("channelArt.chosen")}</Badge>}
       </p>
+      {art.style.startsWith("Photo") && <PhotoCredit licence={art.licence} />}
       <span className="flex flex-wrap gap-2">
         <Button variant={art.chosen ? "secondary" : "primary"} aria-pressed={art.chosen} onClick={onPick}>
           {art.chosen ? t("channelArt.picked") : t("channelArt.pick")}
@@ -201,6 +217,7 @@ export function ChannelArtPanel({ channelId }: { channelId: string }) {
   const qc = useQueryClient();
   const art = useChannelArt(channelId);
   const [tagline, setTagline] = useState("");
+  const [colours, setColours] = useState<string[]>(DEFAULT_COLOURS);
   const id = useId();
   const data = art.data;
   const busy = !!data?.job && ["QUEUED", "RUNNING"].includes(data.job.status);
@@ -210,7 +227,11 @@ export function ChannelArtPanel({ channelId }: { channelId: string }) {
         api.POST("/api/v1/channels/{channel_id}/channel-art/generate", {
           params: { path: { channel_id: channelId } },
           headers: { "Idempotency-Key": idempotencyKey() },
-          body: tagline.trim() ? { tagline: tagline.trim() } : {},
+          body: {
+            ...(tagline.trim() ? { tagline: tagline.trim() } : {}),
+            // A channel without a blueprint is drawn from these colours (owner request 2026-12-19).
+            ...(data && !data.blueprint ? { colours } : {}),
+          },
         }),
       );
       toast(t("channelArt.queued"));
@@ -247,28 +268,44 @@ export function ChannelArtPanel({ channelId }: { channelId: string }) {
         {art.isError && <ProblemDisplay problem={asProblem(art.error)} onRetry={() => void art.refetch()} />}
         {data && (
           <>
-            {!data.blueprint ? (
-              <p className="text-sm">{t("channelArt.noBlueprint")}</p>
-            ) : (
-              <div className="flex flex-wrap items-end gap-3">
-                <div className="min-w-0 flex-1">
-                  <label htmlFor={`${id}-tagline`} className="block text-sm font-medium">
-                    {t("channelArt.tagline")}
-                  </label>
-                  <input
-                    id={`${id}-tagline`}
-                    className={inputCls}
-                    maxLength={90}
-                    value={tagline}
-                    placeholder={data.blueprint.default_tagline}
-                    onChange={(e) => setTagline(e.target.value)}
-                  />
+            {!data.blueprint && (
+              <div className="space-y-2" data-testid="art-colours">
+                <p className="text-sm">{t("channelArt.ownColours")}</p>
+                <div className="flex flex-wrap gap-4">
+                  {colours.map((c, i) => (
+                    <label key={COLOUR_ROLES[i]} className="flex items-center gap-2 text-sm">
+                      <input
+                        type="color"
+                        value={c}
+                        onChange={(e) =>
+                          setColours(colours.map((old, j) => (j === i ? e.target.value.toUpperCase() : old)))
+                        }
+                        className="h-8 w-10 cursor-pointer rounded border border-line"
+                      />
+                      {t(`channelArt.colour.${COLOUR_ROLES[i] ?? "accent"}`)} · {c}
+                    </label>
+                  ))}
                 </div>
-                <Button variant="primary" disabled={busy} onClick={() => void generate()}>
-                  {data.logos.length ? t("channelArt.again") : t("channelArt.generate")}
-                </Button>
               </div>
             )}
+            <div className="flex flex-wrap items-end gap-3">
+              <div className="min-w-0 flex-1">
+                <label htmlFor={`${id}-tagline`} className="block text-sm font-medium">
+                  {t("channelArt.tagline")}
+                </label>
+                <input
+                  id={`${id}-tagline`}
+                  className={inputCls}
+                  maxLength={90}
+                  value={tagline}
+                  placeholder={data.blueprint?.default_tagline}
+                  onChange={(e) => setTagline(e.target.value)}
+                />
+              </div>
+              <Button variant="primary" disabled={busy} onClick={() => void generate()}>
+                {data.logos.length ? t("channelArt.again") : t("channelArt.generate")}
+              </Button>
+            </div>
             {data.job && (
               <div className="max-w-xl">
                 <JobProgress job={data.job} />
@@ -345,14 +382,16 @@ export function ChosenArt({ channelId }: { channelId: string }) {
       ) : (
         <p className="text-xs text-muted">{t("channelArt.kitNone")}</p>
       )}
-      {data.blueprint && (
-        <Link
-          className="text-xs text-accent underline"
-          to={`/strategies/${data.blueprint.strategy_id}#channel-art`}
-        >
-          {t("channelArt.kitOpen")}
-        </Link>
-      )}
+      <Link
+        className="text-xs text-accent underline"
+        to={
+          data.blueprint
+            ? `/strategies/${data.blueprint.strategy_id}#channel-art`
+            : `/strategies?channel=${channelId}#channel-branding`
+        }
+      >
+        {t("channelArt.kitOpen")}
+      </Link>
     </div>
   );
 }
