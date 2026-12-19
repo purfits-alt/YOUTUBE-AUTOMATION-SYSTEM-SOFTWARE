@@ -185,6 +185,60 @@ function station(i: number, count = 0) {
   return { key, label, who, phase, ready: BUILT.has(key), count };
 }
 
+/** Where each station's work is seen (mirror of tubeforge.api.v1.pipeline.STATION_PAGE). */
+const STATION_PAGE: Record<string, string> = {
+  research: "script",
+  research_review: "script",
+  script: "script",
+  script_review: "script",
+  storyboard: "storyboard",
+  visuals: "visuals",
+  voice: "voice",
+  edit: "studio",
+  cut_review: "studio",
+  render: "studio",
+  package: "thumbnails",
+  audit: "seo",
+  approval: "/approvals",
+  upload: "/uploads",
+  analytics: "/uploads",
+};
+
+export function stationPage(key: string, projectId: string): string {
+  const page = STATION_PAGE[key] ?? "script";
+  return page.startsWith("/") ? page : `/projects/${projectId}/${page}`;
+}
+
+/** GET /projects/{id}/where: the step guide on every project page (owner report 2026-12-19). */
+export function whereOut(projectId: string): components["schemas"]["ProjectWhereOut"] {
+  const p = projectId === content.researching.id ? content.researching : content.project;
+  const item = pipelineOut(null).projects.find((x) => x.id === p.id);
+  const index = Math.max(
+    0,
+    STATIONS.findIndex(([key]) => key === item?.station),
+  );
+  const [key, label, who] = STATIONS[index] ?? FIRST;
+  return {
+    project_id: p.id,
+    title: p.working_title,
+    state: p.state,
+    station: key,
+    station_label: label,
+    who,
+    activity: item?.activity ?? "QUEUED",
+    progress: item?.progress ?? null,
+    page: stationPage(key, p.id),
+    steps: STATIONS.map(([k, l, w], i) => ({
+      key: k,
+      label: l,
+      who: w,
+      status: i < index ? "done" : i === index ? "current" : i === index + 1 ? "next" : "later",
+      ready: BUILT.has(k),
+      page: stationPage(k, p.id),
+    })),
+  };
+}
+
 /** GET /pipeline from the mock projects (the real rules live in the API, ADR-0031). */
 export function pipelineOut(channelId?: string | null): PipelineOut {
   const counts = STATIONS.map(() => 0);
@@ -223,7 +277,7 @@ export function pipelineOut(channelId?: string | null): PipelineOut {
         key,
         status: i < index ? "done" : i === index ? "current" : i === index + 1 ? "next" : "later",
       })) as PipelineOut["projects"][number]["steps"],
-      link: `/projects/${p.id}/script`,
+      link: stationPage(STATIONS[index]?.[0] ?? "research", p.id),
       updated_at: p.updated_at,
     };
   });
@@ -1737,6 +1791,7 @@ export const contentHandlers: HttpHandler[] = [
   http.get("/api/v1/projects", () =>
     HttpResponse.json({ items: [content.project, content.researching], next_cursor: null }),
   ),
+  http.get("/api/v1/projects/:id/where", ({ params }) => HttpResponse.json(whereOut(String(params.id)))),
   http.get("/api/v1/projects/:id", ({ params }) =>
     HttpResponse.json(params.id === content.researching.id ? content.researching : content.project),
   ),

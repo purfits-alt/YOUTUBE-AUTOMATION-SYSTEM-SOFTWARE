@@ -11,6 +11,7 @@ import { inputCls, problemText } from "../channels/common";
 import { LoadingSkeleton, PageTitle } from "../PageView";
 import { getPage } from "../registry";
 import { OtherChannelNote, ProjectProblem, ProjectSwitcher, useRememberProject } from "./ProjectMissing";
+import { StepGuide } from "./StepGuide";
 
 type ThumbnailOut = Schemas["ThumbnailOut"];
 type CheckOut = Schemas["CheckOut"];
@@ -358,6 +359,7 @@ export function ThumbnailsPage() {
     <div className="space-y-4" data-testid="page-thumbnails">
       <PageTitle page={getPage("thumbnails")} />
       <ProjectSwitcher id={id} page="thumbnails" />
+      <StepGuide id={id} />
       <OtherChannelNote projectChannel={projectChannel} />
       {query.isPending && <LoadingSkeleton />}
       {query.isError && (

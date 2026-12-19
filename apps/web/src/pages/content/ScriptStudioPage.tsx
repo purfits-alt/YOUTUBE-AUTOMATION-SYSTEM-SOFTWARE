@@ -26,6 +26,7 @@ import { asProblem, LoadingSkeleton, PageTitle } from "../PageView";
 import { getPage } from "../registry";
 import { useChannelName, VERDICT_TONE } from "./common";
 import { OtherChannelNote, ProjectProblem, ProjectSwitcher, useRememberProject } from "./ProjectMissing";
+import { StepGuide } from "./StepGuide";
 
 const STEPS = [
   "IDEA",
@@ -1256,6 +1257,7 @@ export function ScriptStudioPage() {
     <div className="space-y-4" data-testid="page-script">
       <PageTitle page={page} />
       <ProjectSwitcher id={id} page="script" />
+      <StepGuide id={id} />
       <OtherChannelNote projectChannel={projectChannel} />
       {project.isError && (
         <ProjectProblem page="script" id={id} error={project.error} onRetry={() => void project.refetch()} />

@@ -12,6 +12,7 @@ import { LoadingSkeleton, PageTitle } from "../PageView";
 import { getPage } from "../registry";
 import { DisclosureConfirm, KidsDecision, PackagingChecklist } from "./PackagingCards";
 import { OtherChannelNote, ProjectProblem, ProjectSwitcher, useRememberProject } from "./ProjectMissing";
+import { StepGuide } from "./StepGuide";
 
 type SeoOut = Schemas["SeoOut"];
 type PackageOut = Schemas["PackageOut"];
@@ -403,6 +404,7 @@ export function SeoPage() {
     <div className="space-y-4" data-testid="page-seo">
       <PageTitle page={getPage("seo")} />
       <ProjectSwitcher id={id} page="seo" />
+      <StepGuide id={id} />
       <OtherChannelNote projectChannel={projectChannel} />
       {query.isPending && <LoadingSkeleton />}
       {query.isError && (

@@ -2656,6 +2656,26 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/projects/{project_id}/where": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Project Where
+         * @description Where this video is now, whose turn it is, and the page to go to (owner report 2026-12-19).
+         */
+        get: operations["project_where_api_v1_projects__project_id__where_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/providers": {
         parameters: {
             query?: never;
@@ -5342,6 +5362,33 @@ export interface components {
             /** Ok */
             ok: boolean;
         };
+        /** GuideStepOut */
+        GuideStepOut: {
+            /** Key */
+            key: string;
+            /** Label */
+            label: string;
+            /**
+             * Page
+             * @description The page where this station's work is seen and done.
+             */
+            page: string;
+            /**
+             * Ready
+             * @description False for a station that arrives in a later phase.
+             */
+            ready: boolean;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "done" | "current" | "next" | "later";
+            /**
+             * Who
+             * @enum {string}
+             */
+            who: "TUBEFORGE" | "OWNER";
+        };
         /** HTTPValidationError */
         HTTPValidationError: {
             /** Detail */
@@ -6588,6 +6635,43 @@ export interface components {
             forecast: components["schemas"]["ForecastOut"][];
             /** Gcp Project */
             gcp_project: string;
+        };
+        /**
+         * ProjectWhereOut
+         * @description Where one video is on the production line, for the guide on every project page.
+         */
+        ProjectWhereOut: {
+            /**
+             * Activity
+             * @enum {string}
+             */
+            activity: "QUEUED" | "WORKING" | "STALLED" | "STOPPED" | "WAITING" | "YOUR_TURN" | "NOT_BUILT" | "PAUSED" | "BLOCKED" | "DONE";
+            /**
+             * Page
+             * @description The page of the current station: where the next action is.
+             */
+            page: string;
+            progress: components["schemas"]["JobProgressOut"] | null;
+            /**
+             * Project Id
+             * Format: uuid
+             */
+            project_id: string;
+            /** State */
+            state: string;
+            /** Station */
+            station: string;
+            /** Station Label */
+            station_label: string;
+            /** Steps */
+            steps: components["schemas"]["GuideStepOut"][];
+            /** Title */
+            title: string;
+            /**
+             * Who
+             * @enum {string}
+             */
+            who: "TUBEFORGE" | "OWNER";
         };
         /** ProviderOut */
         ProviderOut: {
@@ -25722,6 +25806,97 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Problem"];
                     "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_READY (master key or database missing) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    project_where_api_v1_projects__project_id__where_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectWhereOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR (field errors in errors[]) or a bad header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description State conflict (e.g. IDEMPOTENCY_IN_PROGRESS) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
             /** @description NOT_READY (master key or database missing) */

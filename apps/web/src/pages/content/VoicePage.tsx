@@ -19,6 +19,7 @@ import { inputCls, problemText } from "../channels/common";
 import { LoadingSkeleton, PageTitle } from "../PageView";
 import { getPage } from "../registry";
 import { OtherChannelNote, ProjectProblem, ProjectSwitcher, useRememberProject } from "./ProjectMissing";
+import { StepGuide } from "./StepGuide";
 import { MusicSection } from "./MusicSection";
 import { MyVoice, useVoiceProfiles } from "./MyVoice";
 
@@ -387,6 +388,7 @@ export function VoicePage() {
     <div className="space-y-4" data-testid="page-voice">
       <PageTitle page={getPage("voice")} />
       <ProjectSwitcher id={id} page="voice" />
+      <StepGuide id={id} />
       <OtherChannelNote projectChannel={projectChannel} />
       {query.isPending && <LoadingSkeleton />}
       {query.isError && (

@@ -263,7 +263,8 @@ Legend: **Perm** = permission code (OAUTH_SECURITY §3) · 🔁 = `Idempotency-K
 - `GET /pipeline?channel_id=` (content.view) returns `PipelineOut`:
   - `channels`: one `ChannelCardOut` per channel (`state`, `private_only`, `videos`, `working`, `queued`, `your_turn`, `attention`, `next_phase`, `published`, `paused`), always over every channel; `channel_id` echoes the filter, and the stations, projects and jobs below are for that channel (owner request 2026-11-27);
   - `stations`: the 15 stations (`key`, `label`, `who` TUBEFORGE|OWNER, `phase`, `ready`, `count`) with a `board` per station: `received_from`, `forwards_to`, `inbox`, `in_progress` (items with `pct`), `attention`, `complete`, `forwarded`.
-  - `projects`: each active non-test project with its `station`, `activity` (QUEUED, WORKING, STALLED, STOPPED, WAITING, YOUR_TURN, NOT_BUILT, PAUSED, BLOCKED, DONE), live `progress`, `next` station and `steps`.
+  - `projects`: each active non-test project with its `station`, `activity` (QUEUED, WORKING, STALLED, STOPPED, WAITING, YOUR_TURN, NOT_BUILT, PAUSED, BLOCKED, DONE), live `progress`, `next` station and `steps`, and `link`: the page of its current station (`STATION_PAGE`, owner report 2026-12-19).
+- `GET /projects/{id}/where` (content.view, owner report 2026-12-19) returns `ProjectWhereOut`: `station`, `station_label`, `who`, `activity`, live `progress`, `page` (where the next action is) and `steps` (`key`, `label`, `who`, `status`, `ready`, `page`). Every project page shows it as the step guide.
   - `jobs`: recent jobs not tied to a project (ideas, discovery, blueprint);
   - `refresh_s`: 3 while something is queued or running, else 20.
 - `ProjectOut.progress` is the live job of the project's current station (`JobProgressOut`: `kind`, `label`, `status`, `pct`, `stage`, `message`, `hint`, `eta_s`, times, `link`).

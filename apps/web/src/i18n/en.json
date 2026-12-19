@@ -2718,5 +2718,39 @@
     "confirm": "I made this design, or may use every element in it (for example Canva's free content under Canva's licence).",
     "upload": "Upload my design",
     "uploaded": "Design received. It appears above as your pick in a moment."
+  },
+  "stepGuide": {
+    "title": "Where this video is",
+    "steps": "Every step of this video",
+    "now": "Now: step {n}, {step}",
+    "yourTurn": "your turn",
+    "tubeforgeTurn": "TubeForge is working",
+    "here": "This is the page for the current step. TubeForge moves the video on by itself when it is done.",
+    "hereYou": "This is the page for the current step: the button you need is below.",
+    "go": "Go to the current step: {step}",
+    "later": "This page opens at step {n}, {step}. Until then there is nothing to press here: the video gets here one step at a time.",
+    "done": "{step} is done for this video. You can still look at it here.",
+    "activity": {
+      "QUEUED": "TubeForge has queued this step and starts it as soon as a worker is free. You don't need to press anything.",
+      "WORKING": "TubeForge is doing this step now and moves on to the next one by itself. You don't need to press anything.",
+      "STALLED": "Nothing is working on this step right now. TubeForge checks every 2 minutes and starts it again by itself; if it stays like this, open the current step and press the try-again button.",
+      "STOPPED": "This step stopped with a reason. Open the current step to see why and try again.",
+      "WAITING": "This step waits for a free-tier limit to reset, then goes on by itself.",
+      "YOUR_TURN": "It's your turn: open the current step.",
+      "NOT_BUILT": "The next step arrives in a later phase.",
+      "PAUSED": "This video is paused. Open the current step and press Resume.",
+      "BLOCKED": "A final check found a problem. Open the current step to see the list and fix it.",
+      "DONE": "This video is published."
+    },
+    "do": {
+      "research": "Press Start this video in Script Studio to begin the research.",
+      "research_review": "Read the research in Script Studio and press Approve research (or ask for changes).",
+      "script_review": "Read the script in Script Studio, fill any notes left for you, and press Approve script.",
+      "voice": "Listen to the narration on Voiceover Studio and press Use this narration. The edit starts after that.",
+      "cut_review": "Watch the rough cut in the Studio and press Approve the cut (or ask for changes). The final video is rendered after that.",
+      "package": "Choose a thumbnail, then the title and description, check the captions, and press Send to the final checks on YouTube SEO Studio.",
+      "approval": "Choose private, unlisted, public or a time, and approve publishing in the Approval Center.",
+      "audit": "A final check found a problem. Open YouTube SEO Studio to see the list and fix it."
+    }
   }
 }

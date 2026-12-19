@@ -11,6 +11,7 @@ import { inputCls, problemText } from "../channels/common";
 import { LoadingSkeleton, PageTitle } from "../PageView";
 import { getPage } from "../registry";
 import { OtherChannelNote, ProjectProblem, ProjectSwitcher, useRememberProject } from "./ProjectMissing";
+import { StepGuide } from "./StepGuide";
 import { ExternalEditPanel } from "./ExternalEdit";
 import { ACTIVE, RenderCard } from "./RenderCard";
 
@@ -314,6 +315,7 @@ export function StudioPage() {
     <div className="space-y-4" data-testid="page-studio">
       <PageTitle page={getPage("studio")} />
       <ProjectSwitcher id={id} page="studio" />
+      <StepGuide id={id} />
       <OtherChannelNote projectChannel={projectChannel} />
       {timeline.isPending && <LoadingSkeleton />}
       {timeline.isError && (

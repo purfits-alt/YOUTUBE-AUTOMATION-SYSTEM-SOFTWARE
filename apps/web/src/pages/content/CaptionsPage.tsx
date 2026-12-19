@@ -11,6 +11,7 @@ import { inputCls, problemText } from "../channels/common";
 import { LoadingSkeleton, PageTitle } from "../PageView";
 import { getPage } from "../registry";
 import { OtherChannelNote, ProjectProblem, ProjectSwitcher, useRememberProject } from "./ProjectMissing";
+import { StepGuide } from "./StepGuide";
 
 type CaptionsOut = Schemas["CaptionsOut"];
 type CaptionTrackOut = Schemas["CaptionTrackOut"];
@@ -313,6 +314,7 @@ export function CaptionsPage() {
     <div className="space-y-4" data-testid="page-captions">
       <PageTitle page={getPage("captions")} />
       <ProjectSwitcher id={id} page="captions" />
+      <StepGuide id={id} />
       <OtherChannelNote projectChannel={projectChannel} />
       {query.isPending && <LoadingSkeleton />}
       {query.isError && (

@@ -1647,3 +1647,25 @@ describe("Upload Manager and Publishing Scheduler (real API, Phase 12)", () => {
     expect(await screen.findByText("No uploads yet.")).toBeInTheDocument();
   });
 });
+
+describe("Step guide on every project page (owner report 2026-12-19)", () => {
+  it("says a later page opens at its own step and links to the current one", async () => {
+    content.project = { ...content.project, state: "SCRIPT_REVIEW" };
+    renderAt("/projects/p-101/thumbnails");
+    const guide = await screen.findByTestId("step-guide");
+    expect(within(guide).getByTestId("step-guide-now")).toHaveTextContent("Now: step 4, Approve the script");
+    expect(within(guide).getByTestId("step-guide-later")).toHaveTextContent(
+      "This page opens at step 11, Thumbnail & SEO",
+    );
+    expect(within(guide).getByText(/Approve script/)).toBeInTheDocument();
+    expect(within(guide).getByTestId("step-guide-go")).toHaveAttribute("href", "/projects/p-101/script");
+  });
+
+  it("on the current step's page it says the button is here", async () => {
+    content.project = { ...content.project, state: "SCRIPT_REVIEW" };
+    renderAt("/projects/p-101/script");
+    const guide = await screen.findByTestId("step-guide");
+    expect(within(guide).getByTestId("step-guide-here")).toBeInTheDocument();
+    expect(within(guide).queryByTestId("step-guide-go")).toBeNull();
+  });
+});

@@ -19,6 +19,7 @@ from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
 from tubeforge.api.deps import Db, Principal, require
+from tubeforge.api.errors import not_found
 from tubeforge.db.models import Channel, JobProgress, VideoProject
 from tubeforge.progress import TRACKED
 
@@ -115,6 +116,23 @@ STATIONS: tuple[Station, ...] = (
 STATION_OF = {state: i for i, s in enumerate(STATIONS) for state in s.states}
 STATION_INDEX = {s.key: i for i, s in enumerate(STATIONS)}
 MAX_PROJECTS = 300
+
+#: Where the owner sees and acts on each station (owner report 2026-12-19: "there is no action button";
+#: a project page before or after its own station now points here).
+STATION_PAGE = {
+    "research": "script", "research_review": "script", "script": "script", "script_review": "script",
+    "storyboard": "storyboard", "visuals": "visuals", "voice": "voice",
+    "edit": "studio", "cut_review": "studio", "render": "studio",
+    "package": "thumbnails", "audit": "seo",
+    "approval": "/approvals", "upload": "/uploads", "analytics": "/uploads",
+}  # fmt: skip
+
+
+def station_page(key: str, project_id: uuid.UUID) -> str:
+    page = STATION_PAGE[key]
+    return page if page.startswith("/") else f"/projects/{project_id}/{page}"
+
+
 HIDDEN_STATES = ("CANCELLED",)
 
 
@@ -173,6 +191,30 @@ class StationOut(BaseModel):
 class PipelineStepOut(BaseModel):
     key: str
     status: StepStatus
+
+
+class GuideStepOut(BaseModel):
+    key: str
+    label: str
+    who: Who
+    status: StepStatus
+    ready: bool = Field(description="False for a station that arrives in a later phase.")
+    page: str = Field(description="The page where this station's work is seen and done.")
+
+
+class ProjectWhereOut(BaseModel):
+    """Where one video is on the production line, for the guide on every project page."""
+
+    project_id: uuid.UUID
+    title: str
+    state: str
+    station: str
+    station_label: str
+    who: Who
+    activity: Activity
+    progress: JobProgressOut | None
+    page: str = Field(description="The page of the current station: where the next action is.")
+    steps: list[GuideStepOut]
 
 
 class PipelineProjectOut(BaseModel):
@@ -423,6 +465,10 @@ def _channel_cards(db: Session, projects: list[PipelineProjectOut]) -> list[Chan
     return list(cards.values())
 
 
+def _step_status(i: int, index: int) -> StepStatus:
+    return "done" if i < index else "current" if i == index else "next" if i == index + 1 else "later"
+
+
 # ------------------------------------------------------------------------------------- routes
 @router.get("/pipeline", response_model=PipelineOut)
 def pipeline(db: Db, p: View, channel_id: uuid.UUID | None = None) -> PipelineOut:
@@ -447,19 +493,7 @@ def pipeline(db: Db, p: View, channel_id: uuid.UUID | None = None) -> PipelineOu
         counts[index] += 1
         progress = project_progress(db, project, now, averages)
         activity = _activity(project, index, progress)
-        steps = [
-            PipelineStepOut(
-                key=s.key,
-                status="done"
-                if i < index
-                else "current"
-                if i == index
-                else "next"
-                if i == index + 1
-                else "later",
-            )
-            for i, s in enumerate(STATIONS)
-        ]
+        steps = [PipelineStepOut(key=s.key, status=_step_status(i, index)) for i, s in enumerate(STATIONS)]
         projects.append(
             PipelineProjectOut(
                 id=project.id,
@@ -473,7 +507,7 @@ def pipeline(db: Db, p: View, channel_id: uuid.UUID | None = None) -> PipelineOu
                 progress=progress,
                 next=_station_out(index + 1) if index + 1 < len(STATIONS) else None,
                 steps=steps,
-                link=f"/projects/{project.id}/script",
+                link=station_page(STATIONS[index].key, project.id),
                 updated_at=project.updated_at,
             )
         )
@@ -508,3 +542,26 @@ def pipeline(db: Db, p: View, channel_id: uuid.UUID | None = None) -> PipelineOu
         jobs=jobs,
         refresh_s=FAST_REFRESH_S if busy else SLOW_REFRESH_S,
     )
+
+
+@router.get("/projects/{project_id}/where", response_model=ProjectWhereOut)
+def project_where(project_id: uuid.UUID, db: Db, p: View) -> ProjectWhereOut:
+    """Where this video is now, whose turn it is, and the page to go to (owner report 2026-12-19)."""
+    project = db.get(VideoProject, project_id)
+    if project is None or project.deleted_at is not None:
+        raise not_found("No such project.")
+    index = STATION_OF.get(_effective_state(project), 0)
+    station = STATIONS[index]
+    progress = project_progress(db, project)
+    return ProjectWhereOut(
+        project_id=project.id, title=project.working_title, state=project.state, station=station.key,
+        station_label=station.label, who=station.who, activity=_activity(project, index, progress),
+        progress=progress, page=station_page(station.key, project.id),
+        steps=[
+            GuideStepOut(
+                key=s.key, label=s.label, who=s.who, status=_step_status(i, index), ready=s.built,
+                page=station_page(s.key, project.id),
+            )
+            for i, s in enumerate(STATIONS)
+        ],
+    )  # fmt: skip

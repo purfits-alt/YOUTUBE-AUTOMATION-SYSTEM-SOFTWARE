@@ -2084,3 +2084,20 @@ Free-tier check: introduces no paid dependency ✔ (Canva is used only through t
 **Tests:** integration (a database rebuilt in the first-0030 state is repaired by 0032, up and down); script checks for `Out-Host` in `Invoke-Benchmark` and `Build-Dashboard`.
 
 Free-tier check: introduces no paid dependency ✔
+
+### Owner report (2026-12-19) — "Voiceover, Thumbnail, SEO, Captions: no action button; make the pipeline go one step at a time"
+
+**Finding:** the four pages work. Each one opens at its own step of the production line:
+- Voiceover at Voice-over;
+- Thumbnails, YouTube SEO and Captions at Thumbnail & SEO, after the final video has passed its quality check.
+
+Before that, each page showed only a one-line note, which was easy to miss. The line already goes one step at a time by itself: TubeForge's steps start the next one when they finish; the owner's steps (check the research, approve the script, use the narration, approve the cut, packaging, approve publishing) wait for the owner; and the reconciler restarts a lost job every 2 minutes.
+
+**Built:**
+- **Step guide on every project page:** all 15 steps, where the video is now, whose turn it is, what to press and where, whether this page's step comes later or is done, and **Go to the current step**.
+- `GET /api/v1/projects/{id}/where`.
+- The Pipeline page links each video to its current step's page instead of always to Script Studio.
+
+**Tests:** integration (where/page/activity for research, voice-over, rough cut, final checks and approval; 404; the Pipeline link); Vitest (a later page says when it opens and links to the current step; the current page says the button is here).
+
+Free-tier check: introduces no paid dependency ✔
