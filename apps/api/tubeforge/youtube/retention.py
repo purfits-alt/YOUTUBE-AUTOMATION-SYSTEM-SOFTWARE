@@ -35,7 +35,8 @@ from tubeforge.youtube.errors import ErrorClass, YouTubeApiError
 
 REAUTH_CHECK_EVERY = timedelta(days=25)
 # Tables holding YouTube API data per channel. Fixed allowlist: names never come from task rows.
-CHANNEL_DATA_TABLES = ("analytics_snapshots", "comment_suggestions")
+# Phase 13 C: retention curves and the growth suggestions derived from the analytics (ADR-0048).
+CHANNEL_DATA_TABLES = ("analytics_snapshots", "video_retention", "growth_suggestions", "comment_suggestions")
 
 
 def purge_api_cache(db: Session, *, now: datetime | None = None) -> int:
@@ -59,10 +60,16 @@ def _rowcount(result: object) -> int:
 def _delete_channel_api_data(db: Session, channel_id: object, video_ids: list[str] | None = None) -> int:
     """All API data of a channel, or (``video_ids``) the analytics of videos that no longer exist."""
     if video_ids is not None:
+        params = {"c": channel_id, "v": video_ids}
         return _rowcount(
             db.execute(
                 text("DELETE FROM analytics_snapshots WHERE channel_id = :c AND youtube_video_id = ANY(:v)"),
-                {"c": channel_id, "v": video_ids},
+                params,
+            )
+        ) + _rowcount(
+            db.execute(
+                text("DELETE FROM video_retention WHERE channel_id = :c AND youtube_video_id = ANY(:v)"),
+                params,
             )
         )
     total = 0

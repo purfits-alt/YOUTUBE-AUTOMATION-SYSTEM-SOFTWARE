@@ -140,6 +140,11 @@ Every refusal → `audit_log` + `security_events` (WARNING) + a notification. Un
 - **Not available:** thumbnail impressions and CTR are not in this API, so they are not shown.
 - **Quota:** the ANALYTICS bucket, cost 1 per call, TubeForge's own cap of 1,000 calls a day (migration 0033). Google states no limit.
 - **Retention:** the DP-3 30-day check also covers video IDs known only from analytics; their rows are deleted when the video is gone.
+- **Audience retention** (Phase 13 step C, ADR-0048):
+  - The query: `dimensions=elapsedVideoTimeRatio`, `metrics=audienceWatchRatio,relativeRetentionPerformance`, `filters=video==ID`, from the first day the video appears up to yesterday.
+  - Which videos: own TubeForge videos only, at most once a week per video, first seen in the last 90 days, at most 10 per run, each 1 call.
+  - Storage: `video_retention`. A 400 or 404 is stored as an empty curve.
+  - Deletion: DP-3 and DP-4 cover it.
 
 ## 10. Owner-initiated lookups (ADR-0015)
 

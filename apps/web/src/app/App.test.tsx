@@ -27,13 +27,13 @@ describe("app shell", () => {
 
   it("shows the empty state", async () => {
     setScenario("empty");
-    renderAt("/growth");
-    expect(await screen.findByTestId("state-empty")).toHaveTextContent("No suggestions yet.");
+    renderAt("/channels/ch-1/trending");
+    expect(await screen.findByTestId("state-empty")).toHaveTextContent("No outliers yet");
   });
 
   it("shows problem+json errors with code and request id, and retries", async () => {
     setScenario("error");
-    renderAt("/growth");
+    renderAt("/channels/ch-1/trending");
     const error = await screen.findByTestId("state-error");
     expect(error).toHaveTextContent("Service unavailable");
     expect(error).toHaveTextContent("MOCK_ERROR");
@@ -45,7 +45,7 @@ describe("app shell", () => {
 
   it("shows a skeleton while loading", async () => {
     setScenario("loading");
-    renderAt("/growth");
+    renderAt("/channels/ch-1/trending");
     expect(await screen.findByTestId("state-loading")).toBeInTheDocument();
   });
 

@@ -411,6 +411,14 @@ Validators (code, after the LLM): hook word count within the 10–15 s window at
 
 **Output:** `{"items":[{"kind":enum,"suggestion":str≤300,"evidence":[{"metric":str,"value":str,"comparison":str}],"experiment":str≤200}]}`
 
+*As built (Phase 13 step C, ADR-0048):*
+- **Input:** a list of facts measured in code (`F1: metric = value (comparison)`), including the share of viewers still watching at the end of the hook, and audience drops placed against the script's re-hooks.
+- **Output:** `{"items":[{"kind":enum,"suggestion":str≤300,"evidence":[{"fact_id":"F3"}],"experiment":str≤200,"idea":{"title","angle","format"}|null}]}`.
+- **Checks in code:**
+  - A suggestion that cites no real fact id is dropped (the evidence-required test).
+  - The stored evidence is the facts' own metric, value and comparison.
+  - A TOPIC suggestion's `idea` becomes an idea when the owner accepts it.
+
 ## A28 — Comment Moderation (v1.0)
 
 **Role:** Classify comments on the owner's own videos and draft replies for owner approval.

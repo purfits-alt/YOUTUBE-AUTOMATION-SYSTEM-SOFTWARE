@@ -913,6 +913,16 @@ CREATE TABLE analytics_snapshots (
   UNIQUE (channel_id, youtube_video_id, snapshot_date)
 );
 
+CREATE TABLE video_retention (
+  id uuid PRIMARY KEY,
+  channel_id uuid NOT NULL,
+  youtube_video_id text NOT NULL,
+  through_date date NOT NULL,
+  curve jsonb NOT NULL,
+  fetched_at timestamptz NOT NULL,
+  UNIQUE (channel_id, youtube_video_id)
+);
+
 CREATE TABLE growth_suggestions (
   id uuid PRIMARY KEY,
   channel_id uuid NOT NULL,
@@ -920,6 +930,9 @@ CREATE TABLE growth_suggestions (
   kind text NOT NULL,
   suggestion text NOT NULL,
   evidence jsonb NOT NULL,
+  experiment text NULL,
+  idea jsonb NULL,
+  idea_id uuid NULL,
   state text NOT NULL DEFAULT 'NEW' CHECK (state IN ('NEW','ACCEPTED','REJECTED','APPLIED')),
   decided_by uuid NULL,
   decided_at timestamptz NULL,
@@ -1235,6 +1248,7 @@ CREATE INDEX ON audit_reports (project_id, audit_type, created_at DESC);
 CREATE INDEX ON approval_requests (state, requested_at) WHERE state = 'PENDING';
 CREATE UNIQUE INDEX upload_once ON upload_jobs (project_id, file_sha256) WHERE state NOT IN ('FAILED','REJECTED');
 CREATE INDEX ON quota_ledger (gcp_project, pt_day, bucket);
+CREATE INDEX ON growth_suggestions (channel_id, state);
 CREATE INDEX ON agent_runs (agent_code, started_at DESC);
 CREATE INDEX ON agent_runs (project_id);
 CREATE INDEX ON workflow_transitions (entity_type, entity_id, occurred_at);
@@ -1324,7 +1338,9 @@ ALTER TABLE upload_jobs ADD FOREIGN KEY (project_id) REFERENCES video_projects;
 ALTER TABLE upload_jobs ADD FOREIGN KEY (approval_request_id) REFERENCES approval_requests;
 ALTER TABLE upload_jobs ADD FOREIGN KEY (file_asset_id) REFERENCES media_assets;
 ALTER TABLE analytics_snapshots ADD FOREIGN KEY (channel_id) REFERENCES channels;
+ALTER TABLE video_retention ADD FOREIGN KEY (channel_id) REFERENCES channels;
 ALTER TABLE growth_suggestions ADD FOREIGN KEY (channel_id) REFERENCES channels;
+ALTER TABLE growth_suggestions ADD FOREIGN KEY (idea_id) REFERENCES video_ideas;
 ALTER TABLE comment_suggestions ADD FOREIGN KEY (channel_id) REFERENCES channels;
 ALTER TABLE agent_runs ADD FOREIGN KEY (agent_code) REFERENCES agent_configurations;
 ALTER TABLE provider_credentials ADD FOREIGN KEY (provider_code) REFERENCES provider_registry;

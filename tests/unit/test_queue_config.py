@@ -49,3 +49,6 @@ def test_research_jobs_run_on_the_agents_queue_and_trends_daily() -> None:
     assert crons["mnt.retention.purge_job_progress"] == "40 3 * * *"  # ADR-0031
     assert crons["yt.analytics_fetch"] == "40 10 * * *"  # Phase 13 A: 15:40 PKT
     assert app.tasks[task_name("yt.analytics_refresh")].queue == "youtube"
+    assert crons["growth.periodic"] == "20 11 * * 1"  # Phase 13 C: weekly, after the fetch
+    assert app.tasks[task_name("growth.periodic")].queue == "agents"
+    assert app.tasks[task_name("growth.run")].queue == "agents"

@@ -283,6 +283,7 @@ export const PAGES: readonly PageDef[] = [
     num: 24,
     path: "/growth",
     group: "grow",
+    real: true,
     api: "/growth/suggestions",
     columns: ["kind", "suggestion", "evidence", "state"],
     actions: ["accept", "reject"],

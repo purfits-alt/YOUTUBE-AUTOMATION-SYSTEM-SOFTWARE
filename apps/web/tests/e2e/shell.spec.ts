@@ -22,7 +22,8 @@ test("global search with Ctrl+K navigates", async ({ page }) => {
 });
 
 test("scenario switcher changes the state of the current page", async ({ page }) => {
-  await page.goto("/growth");
+  // Own-channel outliers are the last sample data (real in Phase 13 step F).
+  await page.goto(`/channels/${seed().channelId}/trending`);
   await expect(page.getByTestId("state-success")).toBeVisible();
   await page.getByTestId("scenario-switcher").selectOption("error");
   await expect(page.getByTestId("state-error")).toBeVisible();

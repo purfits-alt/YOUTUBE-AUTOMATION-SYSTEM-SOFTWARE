@@ -2153,3 +2153,25 @@ Free-tier check: introduces no paid dependency ✔
 2. Press **Allow analytics** on the Analytics page.
 
 Free-tier check: introduces no paid dependency ✔
+
+### Step C — done 2026-12-19
+- **Audience retention** (`youtube/analytics.py`, new table `video_retention`, migration 0034):
+  - once a week, for TubeForge-made videos first seen in the last 90 days, at most 10 per run;
+  - one `reports.query` per video with `elapsedVideoTimeRatio` (watch ratio and YouTube's relative retention);
+  - deleted with the channel's other analytics on disconnect and by the 30-day check (DP-3).
+- **Measured facts** (`tubeforge/growth.py`): A27 sees only numbers TubeForge computed, each with an id (F1, F2 …):
+  - retention: viewers still watching at the end of the hook, and the two biggest drops, each compared with the nearest re-hook position in the locked script;
+  - channel: the last 28 days against the 28 before (views, engaged share, watch hours, average view duration, subscribers, top traffic sources);
+  - videos: % viewed and first-7-day views (best and worst against the median), Shorts against long videos, length, weekday.
+  - Suggestions need at least 3 videos with 7 days of analytics.
+- **A27 Growth Analyst** (prompt v1.0 + schema): at most 7 suggestions. Every one must cite at least one fact id; one that cites none, an unknown kind or a forbidden phrase is dropped. Evidence is copied from TubeForge's own facts, never from the model's words.
+- **Jobs:** `growth.periodic` every Monday at 11:20 UTC; `growth.run` for one channel. A new run replaces only undecided suggestions; the owner is notified ("growth.ready").
+- **Owner decides:** Accept (a TOPIC with an idea creates a SUGGESTED video idea) or Reject; both are audited (ADR-0048).
+- **API:** `GET /growth/suggestions?channel_id=`, `POST /growth/suggestions/{id}/decision` (409 ALREADY_DECIDED), `POST /channels/{id}/growth/run` (409 NOT_CONNECTED / NEEDS_PERMISSION / NOT_READY / STOPPED).
+- **Growth & Optimization Center** (`/growth`, now on the real API): suggestion cards with their evidence, experiment and idea; Accept / Reject; Get suggestions now; "Decided earlier"; states for no permission and not enough data. Comments come in step D.
+- **Tests:**
+  - integration: facts, dips (end screen and gentle slopes ignored), evidence-required check, the full A27 → decide → API flow, not enough data / permission / Emergency Stop, disconnect deletion, weekly retention fetch;
+  - Vitest: 5 Growth page cases; the generic preview-page tests now use Channel Trending › Outliers, the last page on sample data;
+  - e2e: Growth is a real page in routes × states; the visual baseline moves from Growth to Channel Trending (refreshed by CI).
+
+Free-tier check: introduces no paid dependency ✔

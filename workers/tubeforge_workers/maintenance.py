@@ -47,6 +47,7 @@ PROGRESS_PURGE_CRON = "40 3 * * *"
 PUBLICATIONS_CRON = "25 */3 * * *"  # Phase 12 step C: every 3 hours, 1 unit per 50 videos
 #: Phase 13 A: own-channel analytics daily at 10:40 UTC (15:40 PKT), after the Pacific day closed.
 ANALYTICS_CRON = "40 10 * * *"
+GROWTH_CRON = "20 11 * * 1"  # Phase 13 C: Mondays 16:20 PKT, after the daily analytics fetch
 TREND_SCAN_CRON = "0 1 * * *"  # 06:00 PKT (UTC+5), CHANNEL_DISCOVERY_SPEC §5
 
 log = get_logger("tubeforge.jobs")
@@ -395,6 +396,46 @@ def trend_scan(timestamp: int) -> dict[str, int]:
     return found
 
 
+def growth_weekly(timestamp: int) -> dict[str, str]:
+    """growth.periodic (A27, Phase 13 C): weekly suggestions for every channel with analytics."""
+    from tubeforge_agents.discovery import PipelineError
+    from tubeforge_agents.growth import run_growth
+
+    from tubeforge.db.models import Channel
+    from tubeforge.youtube import analytics
+
+    done: dict[str, str] = {}
+    with _research() as (db, gateway, _fetcher):
+        for channel in db.scalars(select(Channel).where(Channel.deleted_at.is_(None))).all():
+            if not analytics.has_permission(db, channel.id):
+                continue
+            try:
+                result = run_growth(db, gateway, channel.id)
+                done[str(channel.id)] = result.skipped or f"{len(result.suggestions)} suggestions"
+            except PipelineError as exc:
+                done[str(channel.id)] = exc.status
+    log.info("growth.periodic", channels=len(done))
+    return done
+
+
+def growth_run(channel_id: str) -> str:
+    """growth.run: the owner pressed "Get suggestions now" on the Growth page."""
+    from tubeforge_agents.discovery import PipelineError
+    from tubeforge_agents.growth import run_growth
+
+    with _tracked("growth.run", channel_id=channel_id), _research() as (db, gateway, _fetcher):
+        try:
+            result = run_growth(db, gateway, uuid.UUID(channel_id))
+        except PipelineError as exc:
+            return _content_failed(db, "growth", channel_id, "/growth", exc)
+    if result.skipped:
+        progress.finish("DONE", result.skipped)
+        return result.skipped
+    status = f"{len(result.suggestions)} suggestions ({len(result.dropped)} dropped, {result.facts} facts)"
+    log.info("growth.run", channel_id=channel_id, status=status)
+    return status
+
+
 def _content_failed(db: Session, kind: str, subject_id: str, link: str, exc: Any) -> str:
     """A content job could not finish: tell the owner why (quota waits and stops are not failures)."""
     _stopped(exc)
@@ -412,6 +453,7 @@ def _content_failed(db: Session, kind: str, subject_id: str, link: str, exc: Any
         "thumbnails": "The thumbnails could not be made",
         "seo": "The title and description could not be made",
         "captions": "The captions could not be made",
+        "growth": "Growth suggestions could not be made",
     }
     hint = {
         "research": " — Open the project and press Research again.",
@@ -427,6 +469,7 @@ def _content_failed(db: Session, kind: str, subject_id: str, link: str, exc: Any
         "thumbnails": " — Open Thumbnails and press Make thumbnails again, or upload your own.",
         "seo": " — Open SEO and press Write them again.",
         "captions": " — Open Captions and press Make captions again.",
+        "growth": " — Open Growth and press Get suggestions now again later.",
     }.get(kind, "")
     reason = exc.message if len(exc.message) + len(hint) <= 300 else exc.message[: 299 - len(hint)] + "…"
     notify_owners(

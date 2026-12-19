@@ -34,11 +34,11 @@ Turn own analytics into evidence-backed suggestions (topics, hooks, length, post
 
 ## Context
 - **Depends on:** A26
-- **Events:** Consumes: `growth.periodic (weekly)` · Emits: `growth.ready`
+- **Events:** Consumes: `growth.periodic` (weekly, Mondays 11:20 UTC) and `growth.run` (owner) · Emits: `growth.ready`
 - **Owner approval gate:** Owner accepts/rejects
 
 ## Input
-`GrowthRequest{channel_id, snapshots_summary, recent_projects[]}`
+`GrowthRequest{channel_brief, facts[{id, metric, value, comparison}], recent_titles[]}` (facts measured in code from analytics and retention, ADR-0048)
 
 ## Responsibilities
 - Compute deltas (deterministic).
@@ -51,7 +51,7 @@ Turn own analytics into evidence-backed suggestions (topics, hooks, length, post
 3. Store them; never apply anything automatically.
 
 ## Output
-`Suggestions{items:[{kind, suggestion, evidence[{metric, value, comparison}]}]}`
+`Suggestions{items:[{kind, suggestion, evidence[{fact_id}], experiment, idea?}]}`; evidence stored as the cited facts
 
 ## Handoff Instructions
 Suggestions go to the owner to accept or reject.

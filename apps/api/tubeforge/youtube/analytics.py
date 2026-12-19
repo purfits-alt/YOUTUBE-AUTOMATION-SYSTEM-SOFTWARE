@@ -7,6 +7,9 @@ Daily, for every connected channel whose owner allowed the analytics permission
    duration, subscribers gained and lost, likes, comments and shares.
 2. **Traffic sources:** ``dimensions=day,insightTrafficSourceType`` (views per source per day).
 3. **Video days:** ``dimensions=video`` for one day at a time (top 200 by views, the API's limit).
+4. **Audience retention** (Phase 13 C, ADR-0048): ``dimensions=elapsedVideoTimeRatio`` with
+   ``filters=video==ID`` for each TubeForge video of the channel, at most once a week per video,
+   for videos first seen in the last 90 days (``video_retention``; A27 compares it with the hooks).
 
 Rows go to ``analytics_snapshots`` (authorised data of the owner's own channel, DP-1/DP-3): video
 NULL for the channel, else the video ID. The first fetch goes back 28 days; later fetches add the
@@ -25,7 +28,7 @@ from typing import Any
 from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
-from tubeforge.db.models import AnalyticsSnapshot, Channel
+from tubeforge.db.models import AnalyticsSnapshot, Channel, VideoProject, VideoRetention
 from tubeforge.orchestrator import controls
 from tubeforge.secrets import SecretBox
 from tubeforge.youtube import oauth, quota
@@ -42,6 +45,10 @@ VIDEO_METRICS = (*CHANNEL_METRICS, "averageViewPercentage")
 BACKFILL_DAYS = 28
 REFETCH_DAYS = 3
 TOP_VIDEOS = 200  # the API's limit for the top-videos report
+RETENTION_METRICS = "audienceWatchRatio,relativeRetentionPerformance"
+RETENTION_EVERY = timedelta(days=7)
+RETENTION_RECENT_DAYS = 90
+RETENTION_PER_RUN = 10
 
 
 @dataclass
@@ -52,6 +59,7 @@ class ChannelFetch:
     calls: int = 0
     channel_days: int = 0
     video_rows: int = 0
+    retention: int = 0
     skipped: str | None = None
 
 
@@ -135,10 +143,25 @@ def fetch_channel(
     out = ChannelFetch(channel.id)
     start, end = window(db, channel.id, now)
     out.start, out.end = start, end
+    ctx = oauth.call_context(db, box, google, channel, job_id="yt.analytics_fetch", now=now)
     if start > end:
         out.skipped = "up to date"
-        return out
-    ctx = oauth.call_context(db, box, google, channel, job_id="yt.analytics_fetch", now=now)
+    else:
+        _fetch_days(db, youtube, ctx, channel, start, end, now, out)
+    out.retention = fetch_retention(db, youtube, ctx, channel, end, now, out)
+    return out
+
+
+def _fetch_days(
+    db: Session,
+    youtube: SafeYouTubeClient,
+    ctx: CallContext,
+    channel: Channel,
+    start: date,
+    end: date,
+    now: datetime,
+    out: ChannelFetch,
+) -> None:
     span = {"ids": "channel==MINE", "startDate": start.isoformat(), "endDate": end.isoformat()}
 
     days: dict[date, dict[str, Any]] = {}
@@ -192,7 +215,92 @@ def fetch_channel(
         )  # fmt: skip
     db.flush()
     out.channel_days, out.video_rows = len(days), len(videos)
-    return out
+
+
+def retention_due(db: Session, channel_id: uuid.UUID, now: datetime) -> list[tuple[str, date]]:
+    """TubeForge videos of the channel whose retention should be (re)fetched, with the first day
+    they appear in the analytics: first seen in the last 90 days, not fetched in the last 7 days."""
+    first_seen = (
+        select(AnalyticsSnapshot.youtube_video_id, func.min(AnalyticsSnapshot.snapshot_date).label("first"))
+        .where(AnalyticsSnapshot.channel_id == channel_id, AnalyticsSnapshot.youtube_video_id.is_not(None))
+        .group_by(AnalyticsSnapshot.youtube_video_id)
+        .subquery()
+    )
+    rows = db.execute(
+        select(first_seen.c.youtube_video_id, first_seen.c.first, VideoRetention.fetched_at)
+        .join(VideoProject, VideoProject.youtube_video_id == first_seen.c.youtube_video_id)
+        .outerjoin(
+            VideoRetention,
+            (VideoRetention.channel_id == channel_id)
+            & (VideoRetention.youtube_video_id == first_seen.c.youtube_video_id),
+        )
+        .where(
+            VideoProject.channel_id == channel_id,
+            VideoProject.deleted_at.is_(None),
+            first_seen.c.first >= quota.pt_day(now) - timedelta(days=RETENTION_RECENT_DAYS),
+        )
+        .order_by(VideoRetention.fetched_at.asc().nulls_first(), first_seen.c.first.desc())
+    ).all()
+    due: list[tuple[str, date]] = []
+    for vid, first, fetched in rows:
+        if isinstance(first, date) and (
+            not isinstance(fetched, datetime) or fetched <= now - RETENTION_EVERY
+        ):
+            due.append((str(vid), first))
+    return due[:RETENTION_PER_RUN]
+
+
+def fetch_retention(
+    db: Session,
+    youtube: SafeYouTubeClient,
+    ctx: CallContext,
+    channel: Channel,
+    end: date,
+    now: datetime,
+    out: ChannelFetch,
+) -> int:
+    """One call per due video (lifetime curve, 100 points). A video YouTube refuses (400/404, e.g.
+    too few views) is stored with an empty curve so it is not asked again for a week."""
+    done = 0
+    for video_id, first in retention_due(db, channel.id, now):
+        params = {
+            "ids": "channel==MINE",
+            "startDate": first.isoformat(),
+            "endDate": max(first, end).isoformat(),
+            "dimensions": "elapsedVideoTimeRatio",
+            "metrics": RETENTION_METRICS,
+            "filters": f"video=={video_id}",
+            "sort": "elapsedVideoTimeRatio",
+        }
+        try:
+            names, rows = _query(youtube, ctx, params)
+        except YouTubeApiError as exc:
+            if exc.status not in (400, 404):
+                raise
+            names, rows = [], []
+        out.calls += 1
+        curve = []
+        for row in rows:
+            v = dict(zip(names, row, strict=False))
+            curve.append(
+                [
+                    _num(v.get("elapsedVideoTimeRatio")),
+                    _num(v.get("audienceWatchRatio")),
+                    _num(v.get("relativeRetentionPerformance")),
+                ]
+            )
+        stored = db.scalar(
+            select(VideoRetention).where(
+                VideoRetention.channel_id == channel.id, VideoRetention.youtube_video_id == video_id
+            )
+        )
+        if stored is None:
+            stored = VideoRetention(channel_id=channel.id, youtube_video_id=video_id)
+            db.add(stored)
+        stored.through_date, stored.curve, stored.fetched_at = max(first, end), curve, now
+        done += 1
+    db.flush()
+    return done
 
 
 def fetch_all(
