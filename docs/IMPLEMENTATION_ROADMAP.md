@@ -488,7 +488,7 @@ Phases 2 and 3 can run in parallel after Phase 1. Phase 14 can start any time af
 
 **Owner demo script:** Open Analytics for your test channel; read the weekly suggestions; accept one (creates an idea).
 
-**Owner actions:** None
+**Owner actions:** switch on the free "YouTube Analytics API" in the Google Cloud project, and allow the analytics permission (incremental consent) from the Analytics Dashboard (corrected 2026-12-19, ADR-0047)
 
 **Free-tier check:** This phase introduces no paid dependency: ✔
 

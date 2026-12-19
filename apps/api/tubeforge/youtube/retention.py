@@ -19,6 +19,7 @@ from sqlalchemy.orm import Session
 from tubeforge import channel_lifecycle as lifecycle
 from tubeforge.audit import SYSTEM, record
 from tubeforge.db.models import (
+    AnalyticsSnapshot,
     Channel,
     DataDeletionTask,
     OAuthConnection,
@@ -192,15 +193,18 @@ def _missing_videos(
     *,
     now: datetime,
 ) -> list[str]:
-    ids = [
-        v
-        for v in db.scalars(
-            select(VideoProject.youtube_video_id).where(
-                VideoProject.channel_id == channel.id, VideoProject.youtube_video_id.is_not(None)
-            )
+    made = db.scalars(
+        select(VideoProject.youtube_video_id).where(
+            VideoProject.channel_id == channel.id, VideoProject.youtube_video_id.is_not(None)
         )
-        if v
-    ]
+    )
+    # Phase 13: the analytics of every video of the channel are stored too (DP-3 covers them).
+    measured = db.scalars(
+        select(AnalyticsSnapshot.youtube_video_id)
+        .where(AnalyticsSnapshot.channel_id == channel.id, AnalyticsSnapshot.youtube_video_id.is_not(None))
+        .distinct()
+    )
+    ids = sorted({v for v in (*made, *measured) if v})
     if not ids:
         return []
     ctx = oauth.call_context(db, box, google, channel, now=now)

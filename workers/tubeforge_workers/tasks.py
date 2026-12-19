@@ -56,6 +56,7 @@ def make_blueprint() -> procrastinate.Blueprint:
         ("a03.trend_scan", maintenance.TREND_SCAN_CRON, maintenance.trend_scan),
         ("mnt.external_edit_watch", maintenance.EXTERNAL_WATCH_CRON, maintenance.external_edit_watch),
         ("yt.track_publications", maintenance.PUBLICATIONS_CRON, maintenance.track_publications),
+        ("yt.analytics_fetch", maintenance.ANALYTICS_CRON, maintenance.analytics_fetch),
     ]
     for name, cron, fn in periodic:
         queue = (
@@ -68,6 +69,7 @@ def make_blueprint() -> procrastinate.Blueprint:
         bp.periodic(cron=cron)(bp.task(name=name, queue=queue)(fn))
     bp.task(name="yt.upload", queue=QUEUE_YOUTUBE)(maintenance.upload)
     bp.task(name="yt.after_upload", queue=QUEUE_YOUTUBE)(maintenance.after_upload)
+    bp.task(name="yt.analytics_refresh", queue=QUEUE_YOUTUBE)(maintenance.analytics_refresh)
     bp.task(name="agent.run", queue=QUEUE_AGENTS)(maintenance.run_agent)
     bp.task(name="research.discover", queue=QUEUE_AGENTS)(maintenance.discover)
     bp.task(name="research.blueprint", queue=QUEUE_AGENTS)(maintenance.blueprint)

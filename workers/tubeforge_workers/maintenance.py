@@ -45,6 +45,8 @@ A31_CRON = "20 * * * *"
 RESEARCH_PURGE_CRON = "50 * * * *"
 PROGRESS_PURGE_CRON = "40 3 * * *"
 PUBLICATIONS_CRON = "25 */3 * * *"  # Phase 12 step C: every 3 hours, 1 unit per 50 videos
+#: Phase 13 A: own-channel analytics daily at 10:40 UTC (15:40 PKT), after the Pacific day closed.
+ANALYTICS_CRON = "40 10 * * *"
 TREND_SCAN_CRON = "0 1 * * *"  # 06:00 PKT (UTC+5), CHANNEL_DISCOVERY_SPEC §5
 
 log = get_logger("tubeforge.jobs")
@@ -81,6 +83,25 @@ def track_publications(timestamp: int) -> dict[str, Any]:
 
     return asdict(
         _run("yt.track_publications", lambda db, box, g, y: publishing.track_publications(db, box, g, y))
+    )
+
+
+def analytics_fetch(timestamp: int) -> dict[str, Any]:
+    """yt.analytics_fetch (A26, Phase 13 step A): own-channel YouTube Analytics into snapshots."""
+    from tubeforge.youtube import analytics
+
+    return asdict(_run("yt.analytics_fetch", lambda db, box, g, y: analytics.fetch_all(db, box, g, y)))
+
+
+def analytics_refresh(channel_id: str) -> dict[str, Any]:
+    """yt.analytics_refresh: the owner pressed Refresh on the Analytics Dashboard for one channel."""
+    from tubeforge.youtube import analytics
+
+    return asdict(
+        _run(
+            "yt.analytics_refresh",
+            lambda db, box, g, y: analytics.fetch_all(db, box, g, y, channel_id=uuid.UUID(channel_id)),
+        )
     )
 
 

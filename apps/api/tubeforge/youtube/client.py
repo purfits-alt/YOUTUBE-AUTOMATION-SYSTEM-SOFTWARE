@@ -40,7 +40,7 @@ from tubeforge.youtube.errors import ErrorClass, YouTubeApiError, from_response
 API_BASE = "https://www.googleapis.com/youtube/v3"
 UPLOAD_BASE = "https://www.googleapis.com/upload/youtube/v3"
 # The only hosts this module talks to (network allowlist, SYSTEM_ARCHITECTURE §11).
-ALLOWED_HOSTS = frozenset({"www.googleapis.com", "youtube.googleapis.com"})
+ALLOWED_HOSTS = frozenset({"www.googleapis.com", "youtube.googleapis.com", "youtubeanalytics.googleapis.com"})
 SCHEDULE_MIN_LEAD = timedelta(minutes=15)
 UPLOADABLE_STATES = {"CONNECTED", "ACTIVE"}
 CLOSED_JOB_STATES = ("FAILED", "REJECTED")
