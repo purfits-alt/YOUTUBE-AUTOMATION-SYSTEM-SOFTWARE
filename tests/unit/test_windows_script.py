@@ -58,3 +58,12 @@ def test_the_auditor_role_never_stops_setup() -> None:
     setup = _function("Invoke-Setup")
     upgrade = setup.index("tubeforge-db.exe') upgrade")
     assert setup.index("Initialize-Database") < upgrade < setup.index("Initialize-AuditorRole")
+
+
+def test_functions_that_return_a_value_show_what_their_programs_print() -> None:
+    # Owner report 2026-12-19: "benchmark" printed only its first line. In PowerShell a program's
+    # output inside a function becomes the function's return value, so the table was never shown.
+    bench = _function("Invoke-Benchmark")
+    assert "tubeforge-admin.exe') benchmark | Out-Host" in bench and "return $LASTEXITCODE" in bench
+    build = _function("Build-Dashboard")
+    assert "install --frozen-lockfile | Out-Host" in build and "-C $web build | Out-Host" in build

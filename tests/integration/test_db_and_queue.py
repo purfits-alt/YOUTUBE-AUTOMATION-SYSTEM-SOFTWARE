@@ -156,6 +156,40 @@ def test_migration_0011_adds_a_second_gemini_model_but_keeps_owner_chains(migrat
     engine.dispose()
 
 
+def test_migration_0032_repairs_a_database_that_ran_the_first_0030(migrated: str) -> None:
+    """Owner report 2026-12-19: the PC ran 0030 before it was changed, so it had the old trigger and
+    no tf_auditor_ready(); every audit report failed to save. 0032 puts the current guard in place."""
+    cfg = alembic_config()
+    command.downgrade(cfg, "0031")
+    engine = create_engine(migrated)
+    with engine.begin() as conn:  # the first version of 0030: no function, a role-only trigger
+        conn.execute(text("DROP TRIGGER audit_reports_auditor_only ON audit_reports"))
+        conn.execute(text("DROP FUNCTION tf_auditor_ready()"))
+        conn.execute(
+            text(
+                "CREATE OR REPLACE FUNCTION tf_auditor_only() RETURNS trigger LANGUAGE plpgsql AS $$"
+                " BEGIN IF current_user <> 'tf_auditor' THEN RAISE EXCEPTION 'old guard'; END IF;"
+                " RETURN NEW; END $$"
+            )
+        )
+        conn.execute(
+            text(
+                "CREATE TRIGGER audit_reports_auditor_only BEFORE INSERT ON audit_reports"
+                " FOR EACH ROW EXECUTE FUNCTION tf_auditor_only()"
+            )
+        )
+    command.upgrade(cfg, "head")
+    with engine.connect() as conn:
+        assert conn.scalar(text("SELECT tf_auditor_ready()")) is True
+        body = conn.scalar(text("SELECT prosrc FROM pg_proc WHERE proname = 'tf_auditor_only'"))
+        assert "tubeforge.writer" in str(body) and "old guard" not in str(body)
+    command.downgrade(cfg, "0031")  # safe both ways; 0030 still owns the guard
+    with engine.connect() as conn:
+        assert conn.scalar(text("SELECT tf_auditor_ready()")) is True
+    command.upgrade(cfg, "head")
+    engine.dispose()
+
+
 def test_readyz_ok_with_real_database(
     migrated: str, settings: Settings, monkeypatch: pytest.MonkeyPatch
 ) -> None:
