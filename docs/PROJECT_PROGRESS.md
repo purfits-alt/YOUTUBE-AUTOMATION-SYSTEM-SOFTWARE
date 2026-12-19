@@ -1990,3 +1990,20 @@ Free-tier check: introduces no paid dependency ✔.
 **Tip:** connect more than one free site in Visual Studio (all are free; Wikimedia Commons, NASA and Openverse need no key) so TubeForge has somewhere else to look.
 
 Free-tier check: introduces no paid dependency ✔.
+
+## Owner request — the missing "put the logo, banner and description on YouTube" step — 2026-12-19
+
+**Owner request:** the thumbnail and the YouTube channel set-up (banner, logo, channel creation) had no action step in the modules.
+
+**Found:** the logo, banner and description were made (Branding Studio, setup kit inside step 2), but no onboarding step asked the owner to put them on YouTube. Thumbnails already have their place: Create › Thumbnail Creator per video, at Thumbnail & SEO, uploaded with the video.
+
+**Built:**
+- New onboarding step 4 **Logo, banner and description** (`BRAND_CHANNEL`, after phone verification). Existing channels get it as "to do" automatically.
+- The step shows the picked logo, banner and watermark (Download PNG / Copy), a **Draw logo and banner** button when none is picked yet, the description with Copy, the five YouTube Studio clicks (Customization › Branding, Basic info, Publish), and where video thumbnails are made.
+- Help link: Google's "Manage your YouTube channel's profile" page (support.google.com/youtube/answer/2972003, checked 2026-12-19).
+- TubeForge still never changes the channel itself; the owner ticks the step.
+- Owner guide, deployment guide, frontend spec and roadmap now say 11 steps.
+
+**Tests:** Vitest (11 steps; the new step shows the art, description, clicks and help link), e2e counts, `test_channels_and_upload` (11 steps).
+
+Free-tier check: introduces no paid dependency ✔.

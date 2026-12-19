@@ -7589,7 +7589,7 @@ export interface components {
              * Step Code
              * @enum {string}
              */
-            step_code: "CREATE_GOOGLE_ACCOUNT" | "CREATE_CHANNEL" | "VERIFY_PHONE" | "CREATE_GCP_PROJECT" | "ENABLE_APIS" | "CONSENT_SCREEN" | "OAUTH_CLIENT" | "PRIVACY_POLICY" | "CONNECT" | "TEST_UPLOAD";
+            step_code: "CREATE_GOOGLE_ACCOUNT" | "CREATE_CHANNEL" | "VERIFY_PHONE" | "BRAND_CHANNEL" | "CREATE_GCP_PROJECT" | "ENABLE_APIS" | "CONSENT_SCREEN" | "OAUTH_CLIENT" | "PRIVACY_POLICY" | "CONNECT" | "TEST_UPLOAD";
             /** System */
             system: boolean;
         };
@@ -14773,7 +14773,7 @@ export interface operations {
             header?: never;
             path: {
                 channel_id: string;
-                step_code: "CREATE_GOOGLE_ACCOUNT" | "CREATE_CHANNEL" | "VERIFY_PHONE" | "CREATE_GCP_PROJECT" | "ENABLE_APIS" | "CONSENT_SCREEN" | "OAUTH_CLIENT" | "PRIVACY_POLICY" | "CONNECT" | "TEST_UPLOAD";
+                step_code: "CREATE_GOOGLE_ACCOUNT" | "CREATE_CHANNEL" | "VERIFY_PHONE" | "BRAND_CHANNEL" | "CREATE_GCP_PROJECT" | "ENABLE_APIS" | "CONSENT_SCREEN" | "OAUTH_CLIENT" | "PRIVACY_POLICY" | "CONNECT" | "TEST_UPLOAD";
             };
             cookie?: never;
         };

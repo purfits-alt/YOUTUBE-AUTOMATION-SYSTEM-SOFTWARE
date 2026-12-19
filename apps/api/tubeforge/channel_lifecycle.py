@@ -26,6 +26,7 @@ ONBOARDING_STEPS = (
     "CREATE_GOOGLE_ACCOUNT",
     "CREATE_CHANNEL",
     "VERIFY_PHONE",
+    "BRAND_CHANNEL",  # logo, banner and description in YouTube Studio (owner request 2026-12-19)
     "CREATE_GCP_PROJECT",
     "ENABLE_APIS",
     "CONSENT_SCREEN",

@@ -140,7 +140,7 @@ The router reads `/auth/me` permissions. Pages the user can't view show a 403 pa
 |---|---|
 | **Route** | `/channels/:id/onboarding` |
 | **Purpose** | Guided manual channel creation, Google Cloud/OAuth setup, connection, identity confirmation and test upload. |
-| **Layout — desktop** | Stepper (10 steps from onboarding_steps) with instructions, official help links, screenshots placeholders; right panel shows status and what is still missing. |
+| **Layout — desktop** | Stepper (11 steps from onboarding_steps; step 4 "Logo, banner and description" shows the picked channel art with Download, the description with Copy, and the YouTube Studio clicks — owner request 2026-12-19) with instructions, official help links, screenshots placeholders; right panel shows status and what is still missing. |
 | **Layout — mobile** | Vertical stepper, one step per screen. |
 | **Components** | OnboardingStepper, StepInstructions, OAuthClientForm, ConnectButton, IdentityConfirmCard, PrivacyPolicyChecklist, TestUploadCard |
 | **Forms & validation** | OAuth client: label (1–60), client ID (regex '^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$'), client secret (optional, write-only). Privacy policy URL (https, must be reachable — checked server-side). Step notes (≤500). |

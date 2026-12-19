@@ -160,7 +160,7 @@ Phases 2 and 3 can run in parallel after Phase 1. Phase 14 can start any time af
 **Dependencies:** Phase 3
 
 **Tasks**
-1. Onboarding stepper (10 steps) with official help links (verify links at phase start)
+1. Onboarding stepper (11 steps since 2026-12-19: logo, banner and description added) with official help links (verify links at phase start)
 2. Privacy policy & terms templates → GitHub Pages (`site/`), owner fills name/email; DP-5 content checklist
 3. OAuth client registration; PKCE loopback flow; identity confirmation; incremental scopes; revoke; token health job; Testing-mode 7-day expiry warnings
 4. YouTube service skeleton: SafeYouTubeClient with invariants I-1…I-12 (I-4/I-5 stubbed to 'test upload only' path), error classification, quota ledger (3 buckets, PT day, reservations, config table with verified costs)

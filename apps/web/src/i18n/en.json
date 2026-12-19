@@ -754,6 +754,10 @@
         "title": "Verify the channel",
         "how": "Verify by phone in YouTube. It unlocks custom thumbnails and longer videos."
       },
+      "BRAND_CHANNEL": {
+        "title": "Logo, banner and description",
+        "how": "Put the logo, banner and description TubeForge made for this channel on YouTube (YouTube Studio › Customization). Then tick this step."
+      },
       "CREATE_GCP_PROJECT": {
         "title": "Google Cloud project (no billing)",
         "how": "Create a free Google Cloud project, e.g. tubeforge-youtube. Do not add a billing account — TubeForge never needs one."
@@ -2625,5 +2629,15 @@
     "newTime": "New time (your computer's time zone)",
     "move": "Move",
     "moved": "The new time is saved on YouTube."
+  },
+  "brandChannel": {
+    "title": "Put your channel art on YouTube",
+    "intro": "TubeForge drew these from your approved blueprint. It never changes your channel itself: you upload them in YouTube Studio.",
+    "s1": "Download the logo and the banner above (Download PNG), and copy the description.",
+    "s2": "Open studio.youtube.com and choose Customization on the left.",
+    "s3": "Open Branding: upload the logo as the Picture and the banner as the Banner image.",
+    "s4": "Open Basic info: paste the description.",
+    "s5": "Press Publish (top right), then tick this step as done here.",
+    "thumbnails": "Video thumbnails are made per video in Create › Thumbnail Creator once a video reaches Thumbnail & SEO, and they upload with the video. Custom thumbnails need the phone verification step."
   }
 }
