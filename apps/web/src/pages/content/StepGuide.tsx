@@ -3,6 +3,9 @@ import { Link, useLocation } from "react-router";
 import { JobProgress } from "../../components/JobProgress";
 import { hasKey, t } from "../../i18n";
 import { api, call } from "../../lib/api/client";
+import { isProjectId } from "../../lib/lastProject";
+
+const SAMPLE_DATA = import.meta.env.MODE === "test" || import.meta.env.VITE_DEMO === "on";
 
 /** Owner report 2026-12-19: "there is no action button" on Voiceover, Thumbnails, SEO and Captions.
  * Each project page works at its own step of the production line, so every project page now shows
@@ -11,7 +14,9 @@ export function StepGuide({ id }: { id: string }) {
   const { pathname } = useLocation();
   const query = useQuery({
     queryKey: ["project", "where", id],
-    enabled: Boolean(id),
+    // Only real project ids reach the API; the unit tests and the public demo serve sample ids
+    // ("p-101") from their own sample data.
+    enabled: isProjectId(id) || SAMPLE_DATA,
     retry: false, // a project the API does not know: the page itself says so; the guide stays hidden
     queryFn: () =>
       call(() => api.GET("/api/v1/projects/{project_id}/where", { params: { path: { project_id: id } } })),
