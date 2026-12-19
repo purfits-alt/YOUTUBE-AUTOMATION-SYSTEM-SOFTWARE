@@ -365,3 +365,36 @@ def test_channel_cards_and_the_page_for_one_channel(
     assert [x["id"] for x in board["research_review"]["board"]["inbox"]] == [second]
     assert len(one["channels"]) == 3  # the cards always cover every channel
     assert [p["id"] for p in client.get(f"/api/v1/pipeline?channel_id={a}").json()["projects"]] == [first]
+
+
+def test_where_a_video_is_and_the_page_to_go_to(
+    api: tuple[TestClient, dict[str, str]], eng: Engine, env: Env
+) -> None:
+    """Owner report 2026-12-19: the thumbnail, SEO, caption and voice pages showed no button. Every
+    project page now says where the video is, whose turn it is, and links to the current step."""
+    client, h = api
+    pid = started_project(eng, client, h)
+    where = client.get(f"/api/v1/projects/{pid}/where").json()
+    assert (where["station"], where["who"], where["activity"]) == ("research", "TUBEFORGE", "QUEUED")
+    assert where["page"] == f"/projects/{pid}/script" and where["progress"]["status"] == "QUEUED"
+    steps = {s["key"]: s for s in where["steps"]}
+    assert [s["status"] for s in where["steps"][:3]] == ["current", "next", "later"]
+    assert steps["package"]["page"] == f"/projects/{pid}/thumbnails" and steps["package"]["label"]
+    assert steps["approval"]["page"] == "/approvals" and steps["analytics"]["ready"] is False
+
+    for state, station, who, activity, page in (
+        ("VOICEOVER", "voice", "TUBEFORGE", "YOUR_TURN", f"/projects/{pid}/voice"),
+        ("ROUGH_CUT_REVIEW", "cut_review", "OWNER", "YOUR_TURN", f"/projects/{pid}/studio"),
+        ("QC_AUDIT", "audit", "TUBEFORGE", "STALLED", f"/projects/{pid}/seo"),
+        ("READY_FOR_APPROVAL", "approval", "OWNER", "YOUR_TURN", "/approvals"),
+    ):
+        with Session(eng) as s:
+            s.get_one(VideoProject, uuid.UUID(pid)).state = state
+            s.commit()
+        where = client.get(f"/api/v1/projects/{pid}/where").json()
+        assert (where["station"], where["who"], where["activity"], where["page"]) == (
+            station, who, activity, page,
+        )  # fmt: skip
+        # The Pipeline page links each video to its current step too, not always to the script.
+        assert item(client, pid)["link"] == page
+    assert client.get(f"/api/v1/projects/{uuid7()}/where").status_code == 404

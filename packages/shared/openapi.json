@@ -4332,6 +4332,56 @@
         "title": "GuardOut",
         "type": "object"
       },
+      "GuideStepOut": {
+        "properties": {
+          "key": {
+            "title": "Key",
+            "type": "string"
+          },
+          "label": {
+            "title": "Label",
+            "type": "string"
+          },
+          "page": {
+            "description": "The page where this station's work is seen and done.",
+            "title": "Page",
+            "type": "string"
+          },
+          "ready": {
+            "description": "False for a station that arrives in a later phase.",
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "status": {
+            "enum": [
+              "done",
+              "current",
+              "next",
+              "later"
+            ],
+            "title": "Status",
+            "type": "string"
+          },
+          "who": {
+            "enum": [
+              "TUBEFORGE",
+              "OWNER"
+            ],
+            "title": "Who",
+            "type": "string"
+          }
+        },
+        "required": [
+          "key",
+          "label",
+          "who",
+          "status",
+          "ready",
+          "page"
+        ],
+        "title": "GuideStepOut",
+        "type": "object"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -7722,6 +7772,92 @@
           "forecast"
         ],
         "title": "ProjectQuotaOut",
+        "type": "object"
+      },
+      "ProjectWhereOut": {
+        "description": "Where one video is on the production line, for the guide on every project page.",
+        "properties": {
+          "activity": {
+            "enum": [
+              "QUEUED",
+              "WORKING",
+              "STALLED",
+              "STOPPED",
+              "WAITING",
+              "YOUR_TURN",
+              "NOT_BUILT",
+              "PAUSED",
+              "BLOCKED",
+              "DONE"
+            ],
+            "title": "Activity",
+            "type": "string"
+          },
+          "page": {
+            "description": "The page of the current station: where the next action is.",
+            "title": "Page",
+            "type": "string"
+          },
+          "progress": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/JobProgressOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "project_id": {
+            "format": "uuid",
+            "title": "Project Id",
+            "type": "string"
+          },
+          "state": {
+            "title": "State",
+            "type": "string"
+          },
+          "station": {
+            "title": "Station",
+            "type": "string"
+          },
+          "station_label": {
+            "title": "Station Label",
+            "type": "string"
+          },
+          "steps": {
+            "items": {
+              "$ref": "#/components/schemas/GuideStepOut"
+            },
+            "title": "Steps",
+            "type": "array"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          },
+          "who": {
+            "enum": [
+              "TUBEFORGE",
+              "OWNER"
+            ],
+            "title": "Who",
+            "type": "string"
+          }
+        },
+        "required": [
+          "project_id",
+          "title",
+          "state",
+          "station",
+          "station_label",
+          "who",
+          "activity",
+          "progress",
+          "page",
+          "steps"
+        ],
+        "title": "ProjectWhereOut",
         "type": "object"
       },
       "ProviderOut": {
@@ -40374,6 +40510,140 @@
         "summary": "Put Value Add",
         "tags": [
           "content"
+        ]
+      }
+    },
+    "/api/v1/projects/{project_id}/where": {
+      "get": {
+        "description": "Where this video is now, whose turn it is, and the page to go to (owner report 2026-12-19).",
+        "operationId": "project_where_api_v1_projects__project_id__where_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "project_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Project Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ProjectWhereOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR (field errors in errors[]) or a bad header"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "State conflict (e.g. IDEMPOTENCY_IN_PROGRESS)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_READY (master key or database missing)"
+          }
+        },
+        "summary": "Project Where",
+        "tags": [
+          "pipeline"
         ]
       }
     },

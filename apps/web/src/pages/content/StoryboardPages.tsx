@@ -18,6 +18,7 @@ import { inputCls, problemText } from "../channels/common";
 import { LoadingSkeleton, PageTitle } from "../PageView";
 import { getPage } from "../registry";
 import { OtherChannelNote, ProjectProblem, ProjectSwitcher, useRememberProject } from "./ProjectMissing";
+import { StepGuide } from "./StepGuide";
 import { StockFirst, StockPicker } from "./StockPicker";
 
 const STYLES = [
@@ -225,6 +226,7 @@ export function StoryboardPage() {
     <div className="space-y-4" data-testid="page-storyboard">
       <PageTitle page={getPage("storyboard")} />
       <ProjectSwitcher id={id} page="storyboard" />
+      <StepGuide id={id} />
       <OtherChannelNote projectChannel={projectChannel} />
       {query.isPending && <LoadingSkeleton />}
       {query.isError && (
@@ -740,6 +742,7 @@ export function VisualsPage() {
     <div className="space-y-4" data-testid="page-visuals">
       <PageTitle page={getPage("visuals")} />
       <ProjectSwitcher id={id} page="visuals" />
+      <StepGuide id={id} />
       <OtherChannelNote projectChannel={projectChannel} />
       {query.isPending && <LoadingSkeleton />}
       {query.isError && (
