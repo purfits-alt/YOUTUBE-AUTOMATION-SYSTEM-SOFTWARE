@@ -36,7 +36,7 @@ from tubeforge.db.repository import VersionConflictError, update_versioned
 from tubeforge.orchestrator.engine import TransitionRejected
 from tubeforge.queue import defer_in_transaction
 from tubeforge.secrets import SecretBox
-from tubeforge.youtube import oauth, uploads
+from tubeforge.youtube import oauth, retention, uploads
 from tubeforge.youtube.client import PreflightRefused
 
 router = APIRouter(tags=["channels"])
@@ -850,7 +850,7 @@ def delete_api_data(channel_id: uuid.UUID, request: Request, db: Db, p: ChannelM
         id=uuid7(),
         channel_id=channel.id,
         reason="OWNER_REQUEST",
-        scope={"tables": ["analytics_snapshots", "comment_suggestions"]},
+        scope={"tables": list(retention.CHANNEL_DATA_TABLES)},
         due_at=datetime.now(UTC) + timedelta(days=7),
     )
     db.add(task)

@@ -24,6 +24,7 @@ from tubeforge.db.models import (
     QuotaLedger,
     SystemSettings,
     VideoProject,
+    VideoRetention,
 )
 from tubeforge.main import create_app
 from tubeforge.youtube import analytics, oauth, retention
@@ -32,6 +33,7 @@ from tubeforge.youtube.client import CallContext, SafeYouTubeClient
 pytestmark = pytest.mark.integration
 NOW = datetime(2026, 12, 19, 12, 0, tzinfo=UTC)  # 04:00 PT: yesterday in PT is 2026-12-18
 VIDEOS = ("vidOURS00001", "vidOTHER0002")
+RETENTION_METRICS = ["audienceWatchRatio", "relativeRetentionPerformance"]
 
 
 @dataclass
@@ -69,6 +71,13 @@ class FakeAnalytics:
             return [base[m] for m in metrics]
 
         rows: list[list[Any]] = []
+        if dims == ["elapsedVideoTimeRatio"]:
+            assert p["filters"].startswith("video==") and metrics == RETENTION_METRICS
+            # 100 points: falls from 1.0 to 0.5, with a sharp drop just after 30 % (a re-hook dip).
+            for i in range(1, 101):
+                watch = 1.0 - 0.005 * i - (0.1 if i > 30 else 0)
+                rows.append([round(i / 100, 2), round(watch, 3), 0.5])
+            return httpx.Response(200, json={"columnHeaders": headers, "rows": rows})
         if dims == ["day"]:
             rows = [[d.isoformat(), *values(i)] for i, d in enumerate(days)]
         elif dims == ["day", "insightTrafficSourceType"]:
@@ -208,13 +217,7 @@ def test_dashboard_api_totals_series_sources_and_top_videos(world: World) -> Non
     cid = w.channel.id
     empty = w.client.get(f"/api/v1/channels/{cid}/analytics", headers=w.headers).json()
     assert (empty["connected"], empty["permission"], empty["end"], empty["daily"]) == (True, True, None, [])
-    project = VideoProject(
-        id=uuid7(), channel_id=cid, working_title="Local code completion explained", state="PUBLISHED",
-        format="LONG", target_duration_s=600, render_profile={},
-        youtube_video_id=VIDEOS[0],
-    )  # fmt: skip
-    w.db.add(project)
-    w.db.commit()
+    project = _project(w, VIDEOS[0])
     w.fetch()
     resp = w.client.get(f"/api/v1/channels/{cid}/analytics?days=7", headers=w.headers)
     assert resp.status_code == 200, resp.text
@@ -243,6 +246,32 @@ def test_dashboard_api_totals_series_sources_and_top_videos(world: World) -> Non
     assert w.client.get(f"/api/v1/channels/{cid}/analytics?days=5", headers=w.headers).status_code == 400
 
 
+def _project(w: World, video_id: str, title: str = "Local code completion explained") -> VideoProject:
+    project = VideoProject(
+        id=uuid7(), channel_id=w.channel.id, working_title=title, state="PUBLISHED", format="LONG",
+        target_duration_s=600, render_profile={}, youtube_video_id=video_id,
+    )  # fmt: skip
+    w.db.add(project)
+    w.db.commit()
+    return project
+
+
+def test_retention_of_tubeforge_videos_is_fetched_weekly(world: World) -> None:
+    """Phase 13 C (ADR-0048): one retention call per TubeForge video, at most once a week; a video
+    made elsewhere gets none."""
+    w = world
+    _project(w, VIDEOS[0])
+    [one] = w.fetch().channels
+    assert (one.calls, one.retention) == (30 + 1, 1)
+    query = next(p for p in w.yt.params if p.get("dimensions") == "elapsedVideoTimeRatio")
+    assert query["filters"] == f"video=={VIDEOS[0]}" and query["startDate"] == "2026-11-21"
+    stored = w.db.scalars(select(VideoRetention).where(VideoRetention.channel_id == w.channel.id)).all()
+    assert [r.youtube_video_id for r in stored] == [VIDEOS[0]] and len(stored[0].curve) == 100
+    assert stored[0].curve[0] == [0.01, 0.995, 0.5] and stored[0].through_date == date(2026, 12, 18)
+    assert w.fetch(NOW + timedelta(days=1)).channels[0].retention == 0  # fetched this week
+    assert w.fetch(NOW + timedelta(days=8)).channels[0].retention == 1
+
+
 def test_refresh_queues_one_job_and_needs_the_permission(world: World) -> None:
     w = world
     url = f"/api/v1/channels/{w.channel.id}/analytics/refresh"
@@ -261,7 +290,9 @@ def test_refresh_queues_one_job_and_needs_the_permission(world: World) -> None:
 def test_the_30_day_check_covers_videos_known_only_from_analytics(world: World) -> None:
     """DP-3: the analytics of a video removed from YouTube are deleted, even one not made in TubeForge."""
     w = world
+    _project(w, VIDEOS[1], "Made in TubeForge, later removed from YouTube")
     w.fetch()
+    assert w.db.scalar(select(func.count()).select_from(VideoRetention)) == 1
     seen: list[str] = []
 
     def videos(req: httpx.Request) -> httpx.Response:
@@ -282,6 +313,7 @@ def test_the_30_day_check_covers_videos_known_only_from_analytics(world: World) 
         .where(AnalyticsSnapshot.youtube_video_id == VIDEOS[1])
     )
     assert left == 0 and len(_rows(w, video=True)) == 28
+    assert w.db.scalar(select(func.count()).select_from(VideoRetention)) == 0  # its retention too
 
 
 def test_the_analytics_quota_row_keeps_an_owner_row(world: World) -> None:

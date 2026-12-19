@@ -266,7 +266,9 @@ def test_schema_v1_tables_constraints_and_seeds(migrated: str) -> None:
         settings_rows = conn.execute(text("SELECT count(*) FROM system_settings")).scalar_one()
     engine.dispose()
     assert {"users", "sessions", "audit_log", "channels", "upload_jobs", "provider_registry"} <= tables
-    assert len(tables - {"alembic_version"}) == 83  # + job_progress, channel_art, recording_tokens
+    assert (
+        len(tables - {"alembic_version"}) == 84
+    )  # + job_progress, channel_art, recording_tokens, video_retention
     assert roles["OWNER"] > roles["EDITOR"] > roles["REVIEWER"] > roles["VIEWER"] > 0
     assert settings_rows == 1
 

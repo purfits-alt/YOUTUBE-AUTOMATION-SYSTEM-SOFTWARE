@@ -465,6 +465,20 @@ Legend: **Perm** = permission code (OAUTH_SECURITY §3) · 🔁 = `Idempotency-K
 | GET | `/channels/{id}/comment-suggestions` | list (feature off by default) | `comments.moderate` |
 | POST | `/comment-suggestions/{id}/decision` 🔁 | `{decision, edited_reply?}` → executes via SafeYouTubeClient if approved | `comments.moderate` |
 
+*As built (Phase 13, ADR-0047/0048; replaces the analytics and growth rows above where they differ):*
+- **Analytics:** `GET /channels/{id}/analytics?days=7|28|90` and `POST /channels/{id}/analytics/refresh` (see the Analytics Dashboard note in §4).
+- **`GET /growth/suggestions?channel_id=`** (`analytics.view`) returns `GrowthOut`:
+  - `permission`;
+  - `ready` and `reason` (3 videos with 7 days of data are needed);
+  - `last_run_at`;
+  - `items`: undecided suggestions first, then the 20 latest decided ones. Each has `kind`, `suggestion`, `evidence` [{`fact_id`, `metric`, `value`, `comparison`}], `experiment`, `idea`, `idea_id`, `project_id`, `state`, `created_at` and `decided_at`.
+- **`POST /growth/suggestions/{id}/decision`** 🔁 (`content.approve`) takes `{decision: ACCEPT|REJECT}`.
+  - It answers 409 `ALREADY_DECIDED` when the suggestion was decided before.
+  - ACCEPT on a suggestion with an `idea` creates that idea (state SUGGESTED) and returns its `idea_id`.
+  - Nothing is applied to YouTube.
+- **`POST /channels/{id}/growth/run`** (`content.approve`) queues `growth.run`, one waiting run per channel; `job_id` is null when a run is already waiting.
+  - It answers 409 with `NOT_CONNECTED`, `NEEDS_PERMISSION`, `NOT_READY` or `STOPPED`.
+
 ### 4.15 Notifications
 
 | Method | Path | Request → Response | Perm |

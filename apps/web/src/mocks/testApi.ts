@@ -22,6 +22,8 @@ import type {
 } from "../lib/api/client";
 
 type AnalyticsOut = Schemas["AnalyticsOut"];
+type GrowthOut = Schemas["GrowthOut"];
+type GrowthSuggestionOut = Schemas["GrowthSuggestionOut"];
 
 const OWNER: Me = {
   user: {
@@ -61,6 +63,10 @@ interface State {
   /** Analytics Dashboard (Phase 13 B): what the channel's analytics answer looks like. */
   analytics: "ready" | "permission" | "notConnected" | "empty";
   analyticsRefreshes: number;
+  /** Growth & Optimization Center (Phase 13 C): what the suggestions answer looks like. */
+  growth: "ready" | "permission" | "notReady";
+  growthItems: GrowthSuggestionOut[];
+  growthRuns: number;
 }
 
 export function testSettings(): SettingsOut {
@@ -219,6 +225,9 @@ function initial(): State {
     reauthUntil: 0,
     analytics: "ready",
     analyticsRefreshes: 0,
+    growth: "ready",
+    growthItems: growthSuggestionsMock(),
+    growthRuns: 0,
     settings: {
       night_render_start: "01:00",
       night_render_end: "07:00",
@@ -282,6 +291,76 @@ const posture: PostureOut = {
     anomalies: [],
   },
 };
+
+/** Sample A27 suggestions (Phase 13 C): a retention dip against a re-hook, and a topic with an idea. */
+export function growthSuggestionsMock(): GrowthSuggestionOut[] {
+  const base = {
+    experiment: null,
+    idea: null,
+    idea_id: null,
+    project_id: null,
+    state: "NEW" as const,
+    created_at: "2026-12-14T11:20:00Z",
+    decided_at: null,
+  };
+  return [
+    {
+      ...base,
+      id: "gs-1",
+      kind: "HOOK",
+      suggestion:
+        "Move the first re-hook earlier: viewers leave around 31% of the morning-routine video, just before it.",
+      evidence: [
+        {
+          fact_id: "F2",
+          metric: "audience drop at 31% of 'How a calm morning routine changes your focus'",
+          value: "-9.5 points of viewers",
+          comparison: "nearest re-hook at 35% (open loop); a typical step on this video loses 1.2 points",
+        },
+      ],
+      experiment: "In the next script, place a re-hook at about 25% and compare the curve.",
+      project_id: "p-101",
+    },
+    {
+      ...base,
+      id: "gs-2",
+      kind: "TOPIC",
+      suggestion: "Make another sleep-science video: it is your best video by views in its first 7 days.",
+      evidence: [
+        {
+          fact_id: "F7",
+          metric: "views in the first 7 days of 'Why you wake up at 3 a.m.'",
+          value: "2,140",
+          comparison: "median of your videos: 860",
+        },
+      ],
+      idea: {
+        title: "The 90-minute sleep cycle, explained",
+        angle: "Follow one night hour by hour.",
+        format: "LONG",
+      },
+    },
+  ];
+}
+
+/** A Growth & Optimization Center answer (shape: GrowthOut); also used by the e2e fixtures. */
+export function growthMock(
+  channelId: string,
+  access: State["growth"] = "ready",
+  items: GrowthSuggestionOut[] = growthSuggestionsMock(),
+): GrowthOut {
+  return {
+    channel_id: channelId,
+    permission: access !== "permission",
+    ready: access === "ready",
+    reason:
+      access === "ready"
+        ? null
+        : "Suggestions need at least 3 videos with 7 days of analytics each (1 so far).",
+    last_run_at: access === "ready" && items.length > 0 ? "2026-12-14T11:20:00Z" : null,
+    items: access === "ready" ? items : [],
+  };
+}
 
 /** A sample Analytics Dashboard answer (shape: AnalyticsOut); also used by the e2e fixtures. */
 export function analyticsMock(
@@ -623,6 +702,29 @@ export const testApiHandlers: HttpHandler[] = [
       );
     state.analyticsRefreshes += 1;
     return HttpResponse.json({ job_id: state.analyticsRefreshes === 1 ? 41 : null });
+  }),
+  http.get("/api/v1/growth/suggestions", ({ request }) => {
+    const channelId = new URL(request.url).searchParams.get("channel_id") ?? "";
+    return HttpResponse.json(growthMock(channelId, state.growth, state.growthItems));
+  }),
+  http.post("/api/v1/growth/suggestions/:id/decision", async ({ params, request }) => {
+    const body = (await request.json()) as { decision: "ACCEPT" | "REJECT" };
+    const item = state.growthItems.find((i) => i.id === params.id);
+    if (!item) return problem(404, "NOT_FOUND", "Not found", "No such growth suggestion.");
+    if (item.state !== "NEW")
+      return problem(409, "ALREADY_DECIDED", "Already decided", "This suggestion was already decided.");
+    item.state = body.decision === "ACCEPT" ? "ACCEPTED" : "REJECTED";
+    item.decided_at = "2026-12-19T12:00:00Z";
+    if (body.decision === "ACCEPT" && item.idea) item.idea_id = "idea-77";
+    return HttpResponse.json(item);
+  }),
+  http.post("/api/v1/channels/:id/growth/run", () => {
+    if (state.growth === "permission")
+      return problem(409, "NEEDS_PERMISSION", "Analytics permission needed", "Allow analytics first.");
+    if (state.growth === "notReady")
+      return problem(409, "NOT_READY", "Not enough data yet", "Not enough data yet.");
+    state.growthRuns += 1;
+    return HttpResponse.json({ job_id: state.growthRuns === 1 ? 52 : null }, { status: 202 });
   }),
   http.post("/api/v1/channels/:id/oauth/incremental", () =>
     HttpResponse.json({

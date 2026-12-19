@@ -623,13 +623,13 @@ flowchart LR
 | **ID / Name / Version** | `A27` / Growth Optimization / 1.0.0 · Group: Grow · Kind: **LLM** |
 | **Purpose** | Turn own analytics into evidence-backed suggestions (topics, hooks, length, posting time). |
 | **Responsibilities** | Compute deltas (deterministic); LLM writes suggestions citing metrics; never auto-apply. |
-| **Inputs (schema)** | `GrowthRequest{channel_id, snapshots_summary, recent_projects[]}` |
-| **Outputs (schema, JSON-validated)** | `Suggestions{items:[{kind, suggestion, evidence[{metric, value, comparison}]}]}` |
+| **Inputs (schema)** | `GrowthRequest{channel_brief, facts[{id, metric, value, comparison}], recent_titles[]}` (facts measured in code from analytics and retention, ADR-0048) |
+| **Outputs (schema, JSON-validated)** | `Suggestions{items:[{kind, suggestion, evidence[{fact_id}], experiment, idea?}]}`; evidence stored as the cited facts |
 | **Allowed tools** | Gateway.text |
 | **Disallowed actions** | Common list + Applying changes; growth promises |
 | **Permissions** | W: growth_suggestions |
 | **Dependencies** | A26 |
-| **Communication** | Consumes: `growth.periodic (weekly)` · Emits: `growth.ready` |
+| **Communication** | Consumes: `growth.periodic` (weekly, Mondays 11:20 UTC) and `growth.run` (owner) · Emits: `growth.ready` |
 | **Model & provider preference** | gemini-flash-lite (F) → groq gpt-oss-20b (F) → ollama ≤3B (L) |
 | **Error handling / Retry** | Common rules |
 | **Logging** | Common rules |

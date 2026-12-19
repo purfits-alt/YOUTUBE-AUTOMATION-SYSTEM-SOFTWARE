@@ -194,7 +194,7 @@ Each phase lists its steps and **your part** for that module.
 |---|---|
 | Analytics fetch and snapshots; 30-day re-auth checks | ✅ step A (ADR-0047) |
 | Analytics Dashboard | ✅ step B (Allow analytics button, Refresh, 7/28/90 days) |
-| Growth suggestions (retention vs hooks) | ⬜ |
+| Growth suggestions (retention vs hooks) | ✅ step C (ADR-0048; Growth & Optimization Center, Accept adds the idea) |
 | Comment moderation (you approve every action) | ⬜ |
 | Own-channel outliers (Channel Trending) | ⬜ |
 | Your part: allow the analytics permission for Open Node AI and switch on the free YouTube Analytics API in your Google Cloud project (steps on the Analytics page) | ⬜ your turn now |

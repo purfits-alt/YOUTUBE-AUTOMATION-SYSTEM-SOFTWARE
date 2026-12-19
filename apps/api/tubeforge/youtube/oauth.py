@@ -683,6 +683,8 @@ def _try_revoke(google: GoogleOAuth, token: str) -> bool:
 DELETION_SCOPE = [
     "oauth_connections",
     "analytics_snapshots",
+    "video_retention",
+    "growth_suggestions",
     "youtube_api_cache",
     "comment_suggestions",
 ]

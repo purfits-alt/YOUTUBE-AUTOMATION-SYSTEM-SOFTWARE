@@ -503,6 +503,39 @@ class AnalyticsSnapshot(Base):
     fetched_at: Mapped[datetime] = _ts()
 
 
+class VideoRetention(Base):
+    """Audience retention of one own TubeForge video (Phase 13 C, ADR-0048): ``curve`` holds
+    ``[elapsedVideoTimeRatio, audienceWatchRatio, relativeRetentionPerformance]`` points."""
+
+    __tablename__ = "video_retention"
+    id: Mapped[uuid.UUID] = _id()
+    channel_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("channels.id"))
+    youtube_video_id: Mapped[str] = mapped_column(Text)
+    through_date: Mapped[date] = mapped_column(Date)
+    curve: Mapped[list[Any]] = mapped_column(JSONB)
+    fetched_at: Mapped[datetime] = _ts()
+
+
+class GrowthSuggestion(Base):
+    """A27's evidence-backed suggestion; the owner accepts or rejects it (Phase 13 C)."""
+
+    __tablename__ = "growth_suggestions"
+    id: Mapped[uuid.UUID] = _id()
+    channel_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("channels.id"))
+    project_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    kind: Mapped[str] = mapped_column(Text)
+    suggestion: Mapped[str] = mapped_column(Text)
+    evidence: Mapped[list[Any]] = mapped_column(JSONB)
+    experiment: Mapped[str | None] = mapped_column(Text)
+    idea: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    idea_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    state: Mapped[str] = mapped_column(Text, default="NEW")
+    decided_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    agent_run_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
+
+
 class WorkflowTransition(Base):
     __tablename__ = "workflow_transitions"
     id: Mapped[int] = mapped_column(BigInteger, primary_key=True, autoincrement=True)

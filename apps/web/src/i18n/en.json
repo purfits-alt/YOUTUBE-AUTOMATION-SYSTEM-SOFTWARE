@@ -345,6 +345,7 @@
     "runBackup": "Run backup",
     "exportKeyFile": "Export key file",
     "refreshAnalytics": "Refresh analytics",
+    "getSuggestions": "Get suggestions now",
     "replicateThis": "Replicate this"
   },
   "pages": {
@@ -489,8 +490,8 @@
     "growth": {
       "title": "Growth & Optimization Center",
       "purpose": "Data-backed suggestions (topics, hooks, length, upload time) and comment moderation assistant — owner decides.",
-      "empty": "No suggestions yet. They need at least 3 published videos with 7 days of data.",
-      "emptyAction": "Open Analytics"
+      "empty": "No suggestions yet. Press Get suggestions now, or wait for Monday's run.",
+      "emptyAction": "Get suggestions now"
     },
     "assets": {
       "title": "Asset Library",
@@ -2752,6 +2753,47 @@
       "approval": "Choose private, unlisted, public or a time, and approve publishing in the Approval Center.",
       "audit": "A final check found a problem. Open YouTube SEO Studio to see the list and fix it."
     }
+  },
+  "growth": {
+    "howItWorks": "Every Monday the Growth Analyst (A27) reads this channel's own analytics and the scripts of your TubeForge videos, and suggests what to try next. Each suggestion shows the measured numbers it is based on. Nothing changes until you accept it.",
+    "noChannel": "Add a channel first: suggestions come from a channel's own analytics.",
+    "permission": "Suggestions need your channel's analytics. Open the Analytics page and press Allow analytics first.",
+    "openAnalytics": "Open Analytics",
+    "notReady": "Not enough data yet: {reason}",
+    "runQueued": "The Growth Analyst is working. Suggestions appear here in a minute or two.",
+    "runWaiting": "A run for this channel is already waiting.",
+    "lastRun": "Last suggestions: {when}",
+    "waiting": "Waiting for your decision ({n})",
+    "decided": "Decided earlier",
+    "basedOn": "Based on",
+    "comparedWith": "compared with {comparison}",
+    "experiment": "Try this:",
+    "idea": "Suggested next video",
+    "ideaFormat": {
+      "LONG": "Long video",
+      "SHORT": "Short"
+    },
+    "acceptIdea": "Accept: add to Ideas",
+    "accepted": "Accepted.",
+    "acceptedIdea": "Accepted. The video idea is in Ideas.",
+    "rejected": "Rejected.",
+    "openIdeas": "Open Ideas",
+    "kind": {
+      "TOPIC": "Topic",
+      "HOOK": "Hook & retention",
+      "LENGTH": "Length",
+      "THUMBNAIL": "Thumbnail",
+      "TITLE": "Title",
+      "SCHEDULE": "Upload time",
+      "FORMAT": "Format"
+    },
+    "state": {
+      "NEW": "New",
+      "ACCEPTED": "Accepted",
+      "REJECTED": "Rejected",
+      "APPLIED": "Applied"
+    },
+    "commentsLater": "Comment moderation (suggested replies and spam flags) is added to this page in the next step."
   },
   "analytics": {
     "period": "Period",

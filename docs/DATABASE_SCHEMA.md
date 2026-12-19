@@ -659,12 +659,23 @@ CREATE TABLE analytics_snapshots (                    -- own channels only (auth
   UNIQUE (channel_id, youtube_video_id, snapshot_date)
 );
 
+CREATE TABLE video_retention (                        -- Phase 13 C (ADR-0048): audience retention of the owner's own TubeForge videos (DP-3)
+  id uuid PRIMARY KEY, channel_id uuid NOT NULL REFERENCES channels,
+  youtube_video_id text NOT NULL, through_date date NOT NULL,
+  curve jsonb NOT NULL,                               -- [[elapsedVideoTimeRatio, audienceWatchRatio, relativeRetentionPerformance], …]; [] = no data yet
+  fetched_at timestamptz NOT NULL,
+  UNIQUE (channel_id, youtube_video_id)
+);
+
 CREATE TABLE growth_suggestions (
   id uuid PRIMARY KEY, channel_id uuid NOT NULL REFERENCES channels, project_id uuid NULL,
   kind text NOT NULL, suggestion text NOT NULL, evidence jsonb NOT NULL,
+  experiment text NULL, idea jsonb NULL,              -- Phase 13 C: A27's experiment; {title, angle, format} for a TOPIC suggestion
+  idea_id uuid NULL REFERENCES video_ideas,           -- the idea created when the owner accepted it
   state text NOT NULL DEFAULT 'NEW' CHECK (state IN ('NEW','ACCEPTED','REJECTED','APPLIED')),
   decided_by uuid NULL, decided_at timestamptz NULL, agent_run_id uuid NULL, created_at
 );
+CREATE INDEX ON growth_suggestions (channel_id, state);
 
 CREATE TABLE comment_suggestions (                    -- comment moderation assistant (US-10.3), off by default
   id uuid PRIMARY KEY, channel_id uuid NOT NULL REFERENCES channels, youtube_comment_id text NOT NULL,

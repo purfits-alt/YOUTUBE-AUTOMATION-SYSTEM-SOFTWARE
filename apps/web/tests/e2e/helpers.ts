@@ -8,7 +8,7 @@ import {
   thumbnailsMock,
   timelineMock,
 } from "../../src/mocks/contentApi";
-import { analyticsMock } from "../../src/mocks/testApi";
+import { analyticsMock, growthMock } from "../../src/mocks/testApi";
 import { SUCCESS_FIXTURES } from "./fixtures";
 import { SEED_FILE } from "./global-setup";
 import en from "../../src/i18n/en.json" with { type: "json" };
@@ -61,6 +61,7 @@ const EMPTY_BODIES: Record<string, unknown> = {
   policy: { items: [], next_cursor: null, summary: { blocked: 0, warnings_30d: 0, overrides_30d: 0 } },
   approvals: { items: [], next_cursor: null, pending: 0 },
   analytics: analyticsMock("ch-1", 28, "empty"),
+  growth: growthMock("ch-1", "ready", []),
   studio: { ...timelineMock("p-101"), project_state: "ASSEMBLY", editable: false, current: null, scenes: [] },
 };
 
@@ -121,9 +122,14 @@ async function interceptRealPage(page: Page, def: PageDef, state: State): Promis
   );
   const showsData = state === "success" || (NO_EMPTY_STATE.has(def.id) && state === "empty");
   const path = `/api/v1${def.api.replace("{id}", apiId(def))}`;
-  // The seeded channel is never connected in e2e, so its analytics come from here (Phase 13 B).
+  // The seeded channel is never connected in e2e, so its analytics and growth suggestions come from
+  // here (Phase 13 B and C).
   const fixtures =
-    def.id === "analytics" ? { [path]: analyticsMock(seed().channelId) } : SUCCESS_FIXTURES[def.id];
+    def.id === "analytics"
+      ? { [path]: analyticsMock(seed().channelId) }
+      : def.id === "growth"
+        ? { [path]: growthMock(seed().channelId) }
+        : SUCCESS_FIXTURES[def.id];
   if (fixtures) {
     // Supporting data (e.g. the project above Script Studio) is served in every state; the page's
     // main request gets the state below unless the page shows data.

@@ -634,6 +634,14 @@ The router reads `/auth/me` permissions. Pages the user can't view show a 403 pa
 | **Error state** | — |
 | **Success state** | Accepted suggestions linked to new ideas/tasks. |
 
+*As built (Phase 13 step C, 2026-12-19, ADR-0048; this replaces the rows above where they differ — comments arrive in step D):*
+- **Channel:** the page follows the channel chosen in the top bar. A short line explains the weekly run (Mondays) and that nothing changes until the owner accepts.
+- **Suggestion card:** kind badge, the suggestion, **Based on** (each cited fact: metric, value, "compared with …"), an optional **Try this:** experiment, and for a TOPIC an optional **Suggested next video** (title, long/short, angle).
+- **Buttons:** **Accept** (on a card with an idea: **Accept: add to Ideas**) and **Reject** (`POST /growth/suggestions/{id}/decision` with an Idempotency-Key; 409 ALREADY_DECIDED refreshes the list). **Get suggestions now** (`POST /channels/{id}/growth/run`) is enabled only with the analytics permission and enough data.
+- **Lists:** "Waiting for your decision (n)", then "Decided earlier" (the 20 latest, with their state and an **Open Ideas** link when an idea was created).
+- **States:** no permission → a card that sends the owner to the Analytics page; not enough data → the empty state with the server's reason ("… (1 so far)"); ready but none yet → the empty state with Get suggestions now; error → problem display with Retry; loading → skeleton.
+- **API calls:** `GET /growth/suggestions?channel_id=`.
+
 **Phase 8 step A — Channel art (owner request 2026-11-15).** When the blueprint belongs to a channel, the Branding Studio has a **Channel art** card:
 - an optional banner tagline (default: a line from the positioning) and **Draw logo and banner** / **Draw new choices**;
 - the live job bar;
