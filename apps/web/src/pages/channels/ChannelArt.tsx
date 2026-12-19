@@ -9,6 +9,7 @@ import { t } from "../../i18n";
 import { api, call, idempotencyKey } from "../../lib/api/client";
 import type { components } from "../../lib/api/schema";
 import { asProblem, LoadingSkeleton } from "../PageView";
+import { BannerDesigner, CanvaBox } from "./BannerDesigner";
 import { inputCls, problemText } from "./common";
 
 type ChannelArtOut = components["schemas"]["ChannelArtOut"];
@@ -333,6 +334,8 @@ export function ChannelArtPanel({ channelId }: { channelId: string }) {
                 </ul>
               </div>
             )}
+            <BannerDesigner channelId={channelId} data={data} />
+            <CanvaBox channelId={channelId} data={data} />
             <WatermarkBox channelId={channelId} data={data} />
             <p className="rounded-lg bg-info-soft px-3 py-2 text-sm text-info-text">
               {t("channelArt.howTo")}

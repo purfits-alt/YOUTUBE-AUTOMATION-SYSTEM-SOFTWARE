@@ -82,3 +82,54 @@ def test_search_words_come_from_the_blueprint_then_the_name() -> None:
         "Open Node AI",
     ]
     assert brand_terms({}, "The Official Channel") == []
+
+
+@pytest.mark.parametrize(("layout", "align"), [("centre", "centre"), ("band", "right"), ("left", "centre")])
+def test_owner_banner_text_boxes_stay_in_the_area_every_device_shows(layout: str, align: str) -> None:
+    """Owner request 2026-12-19: their photo, 1–3 text boxes, readable on phone, tablet, PC and TV."""
+    brand = ca.brand_from(AI, "Open Node AI", None)
+    boxes = [ca.TextBox("Open Node AI"), ca.TextBox("Run AI on your own PC", "subtitle"),
+             ca.TextBox("New video every Friday", "small")]  # fmt: skip
+    drawn = ca.designed_banner(brand, _pic("#FFFFFF"), layout, boxes, align)
+    x0, y0, x1, y1 = ca.BANNER_SAFE
+    assert drawn.image.size == ca.BANNER_SIZE and drawn.style == f"Your design · {layout}"
+    assert len(drawn.text_boxes) == 3 and drawn.text_contrast >= ca.MIN_CONTRAST
+    assert all(x0 <= b[0] and b[2] <= x1 and y0 <= b[1] and b[3] <= y1 for b in drawn.text_boxes)
+    tops = [b[1] for b in drawn.text_boxes]
+    assert tops == sorted(tops)  # stacked in the order written
+    heights = [b[3] - b[1] for b in drawn.text_boxes]
+    assert heights[0] > heights[1] > heights[2]  # title > subtitle > small
+    lefts = [b[0] for b in drawn.text_boxes]
+    if layout == "left":
+        assert max(lefts) - min(lefts) <= 12  # all start at the left edge of the safe area
+    if align == "right":
+        rights = [b[2] for b in drawn.text_boxes]
+        assert max(rights) - min(rights) <= 12
+
+
+def test_owner_banner_needs_one_to_three_boxes_and_a_known_layout() -> None:
+    brand = ca.brand_from(AI, "Open Node AI", None)
+    with pytest.raises(ca.ArtError, match="1 to 3"):
+        ca.designed_banner(brand, _pic("#000000"), "centre", [ca.TextBox("  ")])
+    with pytest.raises(ca.ArtError, match="1 to 3"):
+        ca.designed_banner(brand, _pic("#000000"), "centre", [ca.TextBox("a")] * 4)
+    with pytest.raises(ca.ArtError, match="layouts"):
+        ca.designed_banner(brand, _pic("#000000"), "diagonal", [ca.TextBox("a")])
+
+
+def _png(w: int, h: int) -> bytes:
+    import io
+
+    buf = io.BytesIO()
+    Image.new("RGB", (w, h), "#336699").save(buf, "PNG")
+    return buf.getvalue()
+
+
+def test_an_uploaded_design_is_fitted_to_youtubes_size() -> None:
+    assert ca.fit_upload(_png(2560, 1440), "BANNER").size == (2560, 1440)
+    assert ca.fit_upload(_png(3000, 2000), "BANNER").size == (2560, 1440)  # centre-cropped
+    assert ca.fit_upload(_png(500, 300), "LOGO").size == (800, 800)
+    with pytest.raises(ca.ArtError, match="at least 2048 × 1152"):
+        ca.fit_upload(_png(1546, 423), "BANNER")
+    with pytest.raises(ca.ArtError, match="could not be read"):
+        ca.fit_upload(b"\x89PNG\r\n\x1a\nnot really", "LOGO")

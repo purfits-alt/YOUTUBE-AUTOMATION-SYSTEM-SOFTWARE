@@ -326,3 +326,92 @@ def test_related_free_photos_become_banner_and_logo_backgrounds(
     # The new batch's design 1 (the photo banner) is not picked over the earlier pick for this blueprint.
     art = client.get(f"/api/v1/channels/{ch.id}/channel-art").json()
     assert art["banners"][0]["style"] == "Photo centre" and art["chosen_banner"]["style"] == "Bold centre"
+
+
+def test_owner_designs_a_banner_from_a_free_photo_and_uploads_a_canva_design(
+    owner_client: tuple[TestClient, dict[str, str]], db: Session, env: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Owner request 2026-12-19: pick a free photo + text boxes, or bring a design made in Canva."""
+    from dataclasses import replace
+
+    from tubeforge_agents import brand_pictures as bpics
+
+    from tests.integration.test_stock_first import FakePexels, _connect
+    from tubeforge import stock
+
+    client, h = owner_client
+    box = client.app.state.secret_box  # type: ignore[attr-defined]
+    data_dir: Path = client.app.state.settings.resolved_data_dir  # type: ignore[attr-defined]
+    ch = channel(db)
+    base = f"/api/v1/channels/{ch.id}/channel-art"
+    texts = [{"text": "Open Node AI"}, {"text": "New video every Friday", "size": "small"}]
+    body = {"provider": "pexels", "item_id": "501", "layout": "band", "align": "centre", "confirm": True,
+            "texts": texts}  # fmt: skip
+    r = client.post(f"{base}/design", json={**body, "confirm": False}, headers=idem(h))
+    assert (r.status_code, r.json()["code"]) == (422, "CONFIRM_OWNERSHIP")
+    r = client.post(f"{base}/design", json=body, headers=idem(h))
+    assert (r.status_code, r.json()["code"]) == (409, "STOCK_OFF")  # the site is not switched on yet
+
+    fake = FakePexels()
+    monkeypatch.setattr(stock, "StockHttp", fake.http)
+    _connect(db, box)
+    r = client.post(f"{base}/design", json=body, headers=idem(h))
+    assert r.status_code == 202
+    (args,) = env.sql("SELECT args FROM procrastinate_jobs WHERE task_name LIKE '%media.banner_design'")[0]
+    assert args["texts"] == [  # type: ignore[index]
+        {"text": "Open Node AI", "size": "title"},
+        {"text": "New video every Friday", "size": "small"},
+    ]
+
+    boxes = [ca.TextBox("Open Node AI"), ca.TextBox("New video every Friday", "small")]
+    row = bpics.design_banner(db, box, data_dir, ch.id, "pexels", "501", "band", boxes, user_id="owner-1")
+    db.commit()
+    art = client.get(base).json()
+    assert art["chosen_banner"]["id"] == str(row.id) and art["chosen_banner"]["style"] == "Your design · band"
+    assert "photo: Photo by Photographer 501 on Pexels" in art["chosen_banner"]["licence"]
+    rights = db.get_one(AssetRights, row.asset_id)
+    photo = db.get_one(AssetRights, uuid.UUID(rights.lineage["photo"]["asset_id"]))
+    assert (photo.rights_basis, photo.source_asset_id, photo.lineage["chosen_by"]) == (
+        "STOCK_FREE_LICENCE",
+        "501",
+        "owner-1",
+    )
+    assert rights.lineage["texts"] == ["Open Node AI", "New video every Friday"]
+
+    # A photo whose licence asks for a credit line cannot become a banner.
+    real_item = stock.item
+    monkeypatch.setattr(
+        stock, "item", lambda *a, **k: replace(real_item(*a, **k), credit_required=True, licence="CC BY 4.0")
+    )
+    with pytest.raises(ca.ArtError, match="credit"):
+        bpics.design_banner(db, box, data_dir, ch.id, "pexels", "502", "centre", boxes, user_id="owner-1")
+    db.rollback()
+
+    # A design made in Canva: confirm the rights, then a worker fits it.
+    up = f"{base}/upload?role=BANNER&made_with=Canva"
+    png_h = {**idem(h), "Content-Type": "image/png"}
+    big = io.BytesIO()
+    Image.new("RGB", (3000, 1688), "#7C2D12").save(big, "PNG")
+    r = client.post(up, content=big.getvalue(), headers=png_h)
+    assert (r.status_code, r.json()["code"]) == (422, "CONFIRM_OWNERSHIP")
+    r = client.post(f"{up}&confirm_rights=true", content=big.getvalue(), headers=idem(png_h))
+    assert r.status_code == 202
+    (args,) = env.sql("SELECT args FROM procrastinate_jobs WHERE task_name LIKE '%media.art_upload'")[0]
+    assert args["role"] == "BANNER"  # type: ignore[index]
+    source_id = uuid.UUID(args["source_asset_id"])  # type: ignore[index]
+    up_row = ca.add_uploaded_art(db, data_dir, ch.id, source_id, "BANNER")
+    db.commit()
+    art = client.get(base).json()
+    assert art["chosen_banner"]["id"] == str(up_row.id) and art["chosen_banner"]["style"] == "Your upload"
+    assert (art["chosen_banner"]["width"], art["chosen_banner"]["height"]) == (2560, 1440)
+    assert "Canva" in art["chosen_banner"]["licence"]
+    # Too small for a banner: refused with what to do.
+    small = io.BytesIO()
+    Image.new("RGB", (1546, 423), "#000000").save(small, "PNG")
+    r = client.post(f"{up}&confirm_rights=true", content=small.getvalue(), headers=idem(png_h))
+    (args,) = env.sql(
+        "SELECT args FROM procrastinate_jobs WHERE task_name LIKE '%media.art_upload' "
+        "ORDER BY id DESC LIMIT 1"
+    )[0]
+    with pytest.raises(ca.ArtError, match="at least 2048"):
+        ca.add_uploaded_art(db, data_dir, ch.id, uuid.UUID(args["source_asset_id"]), "BANNER")  # type: ignore[index]

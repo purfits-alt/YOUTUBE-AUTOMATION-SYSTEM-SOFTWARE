@@ -304,7 +304,9 @@ Legend: **Perm** = permission code (OAUTH_SECURITY §3) · 🔁 = `Idempotency-K
 | Method | Path | Request → Response | Perm |
 |---|---|---|---|
 | GET | `/channels/{id}/channel-art` | ChannelArtOut: newest batch of logos and banners, the picks, the watermark, the blueprint brand and the live job (Phase 8 A) | `asset.view` |
-| POST | `/channels/{id}/channel-art/generate` 🔁⚙ | `{tagline?}` → 202; heavy job `media.channel_art` draws 3 logos (800×800) + 3 banners (2560×1440) from the blueprint. 409 `NO_BLUEPRINT` | `asset.edit` |
+| POST | `/channels/{id}/channel-art/generate` 🔁⚙ | `{tagline?, colours?}` → 202; heavy job `media.channel_art` draws 3 logos (800×800) + 3 banners (2560×1440) from the blueprint, or from `colours` (#RRGGBB, ≤ 4) for a channel without one; topic pattern and related free photos (ADR-0046) | `asset.edit` |
+| POST | `/channels/{id}/channel-art/design` 🔁⚙ | `{provider, item_id, layout: centre\|band\|left, align, texts: [{text, size: title\|subtitle\|small}] (1–3), confirm}` → 202; heavy job `media.banner_design` stores the owner's picked free photo with its rights and draws their banner (picked). 409 `STOCK_OFF`/`STOCK_KEY`, 422 `CONFIRM_OWNERSHIP` (owner request 2026-12-19) | `asset.edit` |
+| POST | `/channels/{id}/channel-art/upload?role=BANNER\|LOGO&confirm_rights=true&made_with=` 🔁⚙ | raw PNG/JPEG/WebP ≤ 10 MB (e.g. made in the owner's free Canva account) → 202; heavy job `media.art_upload` fits it to 2560×1440 / 800×800 and makes it the pick. 413, 415, 422 `CONFIRM_OWNERSHIP` | `asset.edit` |
 | POST | `/channels/{id}/channel-art/{art_id}/choose` | the owner's pick (one per role) → ChannelArtOut | `asset.edit` |
 | POST | `/channels/{id}/watermark?confirm_owned=true` 🔁⚙ | raw body: the owner's logo (PNG/JPEG/WebP ≤ 5 MB) → 202; heavy job `media.watermark` makes the 150×150 PNG. 422 `CONFIRM_OWNERSHIP`, 413 `TOO_LARGE`, 415 `UNSUPPORTED_TYPE` | `asset.edit` |
 | GET | `/assets/{id}/download` | the file as an attachment; 404 when it has no rights record or is deleted/quarantined (Phase 8 A) | `asset.view` |

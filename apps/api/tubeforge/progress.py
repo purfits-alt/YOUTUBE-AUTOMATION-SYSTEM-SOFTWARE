@@ -57,6 +57,8 @@ TRACKED: dict[str, str] = {
     "research.blueprint": "Channel blueprint",
     "media.channel_art": "Channel art",
     "media.watermark": "Video watermark",
+    "media.banner_design": "Your banner",
+    "media.art_upload": "Your uploaded design",
 }
 
 #: Job argument → the entity the job works on.

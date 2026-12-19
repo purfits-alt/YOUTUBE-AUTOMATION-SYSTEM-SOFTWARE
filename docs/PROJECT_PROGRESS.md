@@ -2042,3 +2042,31 @@ Free-tier check: introduces no paid dependency ✔.
 - Vitest: photo credit shown.
 
 Free-tier check: introduces no paid dependency ✔.
+
+## Owner request — design your own banner, free images, Canva — 2026-12-19
+
+**Owner request:** add a free Canva account and the free image sites (the same as the images module); auto-edit a banner from a selected image, with text boxes in the banner areas and previews for mobile, PC and tablet.
+
+**Owner choice (2026-12-19):** "Open in Canva". TubeForge links to Canva and takes the finished file back; it never signs in to Canva. A Canva developer-app connection was not chosen.
+
+**Built (Branding Studio › Channel art, every channel):**
+- **Design your own banner:**
+  - Search the connected free photo sites (the same `/stock/search` as video scenes; the site picker shows every switched-on site, keyless ones included) and pick one photo.
+  - Write 1–3 text boxes (big, medium, small) and choose a layout: whole photo shaded, photo bright with a text band, or text on the left. Choose a text position: left, centre or right.
+  - **Make my banner** queues `media.banner_design`. The worker stores the photo with its own rights record, draws 2560 × 1440 with the text inside the area every device shows (≥ 4.5:1 contrast), and makes it the pick. Photos whose licence asks for a credit line are refused, since a banner cannot show one.
+- **Previews:** live tabs for Phone (centre 1546 × 423), Tablet (1855 × 423), PC (2560 × 423) and TV (the whole 2560 × 1440), with the text boxes drawn over the picked photo.
+- **Edit in your free Canva account:**
+  1. Download the picked banner or logo.
+  2. **Open Canva** (canva.com), edit, and download a PNG.
+  3. Upload it back, confirming you made it or may use every element in it.
+  4. `media.art_upload` fits it (banner 2560 × 1440, at least 2048 × 1152; logo 800 × 800) and makes it the pick. Too small is refused, with what to do.
+- **API:** `POST /channels/{id}/channel-art/design`, `POST /channels/{id}/channel-art/upload?role=BANNER|LOGO&confirm_rights=true&made_with=Canva` (raw image, ≤ 10 MB).
+
+**Not verified:** Canva's site and licence pages could not be opened from the build environment (not on the network allowlist). The link goes to Canva's home page, and the owner confirms the rights on upload.
+
+**Tests:**
+- Unit: text boxes stay in the safe area, are stacked in order with sizes and alignment, and meet contrast over a white photo; 1–3 boxes; uploads are fitted, too-small and unreadable files refused.
+- Integration: design endpoint (confirm, site off, job args), the worker draws and picks it with photo rights, a credit-required photo is refused, Canva upload confirm, fit, pick and size refusal.
+- Vitest: search, pick, text boxes, the four device previews, Make my banner, the Canva link and upload.
+
+Free-tier check: introduces no paid dependency ✔ (Canva is used only through the owner's own free account in their browser).

@@ -280,6 +280,51 @@ def channel_art(channel_id: str, tagline: str | None = None, colours: list[str] 
     return f"{len(rows)} files"
 
 
+def banner_design(
+    channel_id: str,
+    provider: str,
+    item_id: str,
+    layout: str,
+    texts: list[dict[str, str]],
+    align: str,
+    user_id: str,
+) -> str:
+    """media.banner_design: the owner's banner from a free photo they picked (owner request 2026-12-19)."""
+    from tubeforge_agents.brand_pictures import design_banner
+    from tubeforge_media.channel_art import ArtError, TextBox
+
+    data_dir = get_settings().resolved_data_dir
+    boxes = [TextBox(str(t.get("text", "")), str(t.get("size", "title"))) for t in texts]
+    with _tracked("media.banner_design", channel_id=channel_id), _deps() as (db, box, *_):
+        try:
+            design_banner(
+                db, box, data_dir, uuid.UUID(channel_id), provider, item_id, layout, boxes, align,
+                user_id=user_id,
+            )  # fmt: skip
+        except ArtError as exc:
+            db.rollback()
+            return _art_failed(db, channel_id, "Your banner could not be made", str(exc))
+        db.commit()
+    log.info("media.banner_design", channel_id=channel_id)
+    return "banner ready"
+
+
+def art_upload(channel_id: str, source_asset_id: str, role: str) -> str:
+    """media.art_upload: a logo or banner the owner made elsewhere (e.g. Canva), fitted to size."""
+    from tubeforge_media.channel_art import ArtError, add_uploaded_art
+
+    data_dir = get_settings().resolved_data_dir
+    with _tracked("media.art_upload", channel_id=channel_id), _deps() as (db, *_):
+        try:
+            add_uploaded_art(db, data_dir, uuid.UUID(channel_id), uuid.UUID(source_asset_id), role)
+        except ArtError as exc:
+            db.rollback()
+            return _art_failed(db, channel_id, f"Your {role.lower()} could not be used", str(exc))
+        db.commit()
+    log.info("media.art_upload", channel_id=channel_id, role=role)
+    return f"{role.lower()} ready"
+
+
 def watermark(channel_id: str, source_asset_id: str) -> str:
     """media.watermark: the 150 × 150 video watermark from the owner's uploaded brand logo."""
     from tubeforge_media.channel_art import ArtError, make_watermark

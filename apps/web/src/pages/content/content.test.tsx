@@ -535,6 +535,75 @@ describe("Channel art (Phase 8 step A)", () => {
     );
   });
 
+  it("designs a banner from a free photo with text boxes, previews every device, and takes a Canva design", async () => {
+    content.stockReady = true;
+    content.bannerDesigns = [];
+    content.artUploads = [];
+    renderAt("/strategies/st-9");
+    const designer = await screen.findByTestId("banner-designer");
+    fireEvent.change(await within(designer).findByLabelText("Search free photos"), {
+      target: { value: "desert night" },
+    });
+    fireEvent.click(within(designer).getByRole("button", { name: "Search" }));
+    const photo = await within(designer).findByRole("button", { name: /Night sky over the valley/ });
+    fireEvent.click(photo);
+    fireEvent.change(within(designer).getByLabelText("Text box 3"), {
+      target: { value: "New video every Friday" },
+    });
+    fireEvent.change(within(designer).getByLabelText("Layout"), { target: { value: "band" } });
+    // Live previews: phone first, then tablet, PC and TV, each with the text boxes.
+    const tabs = within(designer).getByTestId("device-tabs");
+    expect(within(tabs).getByTestId("preview-phone")).toHaveTextContent("New video every Friday");
+    expect(within(tabs).getByTestId("preview-phone")).toHaveTextContent("Phone shows the centre 1546 × 423");
+    for (const [tab, caption] of [
+      ["Tablet", "1855 × 423"],
+      ["PC", "2560 × 423"],
+      ["TV", "whole 2560 × 1440"],
+    ] as const) {
+      fireEvent.click(within(tabs).getByRole("tab", { name: tab }));
+      expect(within(tabs).getByRole("tab", { name: tab })).toHaveAttribute("aria-selected", "true");
+      expect(tabs).toHaveTextContent(caption);
+    }
+    const make = within(designer).getByRole("button", { name: "Make my banner" });
+    expect(make).toBeDisabled();
+    fireEvent.click(within(designer).getByLabelText(/I chose this photo and accept its licence/));
+    fireEvent.click(make);
+    await waitFor(() => expect(content.bannerDesigns).toHaveLength(1));
+    expect(content.bannerDesigns[0]).toMatchObject({
+      provider: "pexels",
+      item_id: "1002",
+      layout: "band",
+      align: "centre",
+      confirm: true,
+      texts: [
+        { text: "Calm Science", size: "title" },
+        { text: "Calm science, explained in plain words", size: "subtitle" },
+        { text: "New video every Friday", size: "small" },
+      ],
+    });
+    const panel = screen.getByTestId("channel-art");
+    expect(await within(panel).findByText("Your design · band")).toBeInTheDocument();
+
+    // Canva: download the pick, edit in Canva, bring the PNG back.
+    const canva = screen.getByTestId("canva-box");
+    expect(within(canva).getByRole("link", { name: "Open Canva" })).toHaveAttribute(
+      "href",
+      "https://www.canva.com/",
+    );
+    expect(within(canva).getByRole("link", { name: "Download the picked banner" })).toHaveAttribute(
+      "download",
+    );
+    const file = new File([new Uint8Array([137, 80, 78, 71])], "canva.png", { type: "image/png" });
+    fireEvent.change(within(canva).getByLabelText("Your finished file"), { target: { files: [file] } });
+    const upload = within(canva).getByRole("button", { name: "Upload my design" });
+    expect(upload).toBeDisabled();
+    fireEvent.click(within(canva).getByLabelText(/I made this design, or may use every element/));
+    fireEvent.click(upload);
+    await waitFor(() =>
+      expect(content.artUploads).toEqual([{ role: "BANNER", confirmed: true, madeWith: "Canva" }]),
+    );
+  });
+
   it("Asset Library is empty until files are made", async () => {
     content.art = { ...content.art, logos: [], banners: [] };
     content.licensed = [];
