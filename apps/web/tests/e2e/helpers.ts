@@ -61,7 +61,7 @@ const EMPTY_BODIES: Record<string, unknown> = {
   policy: { items: [], next_cursor: null, summary: { blocked: 0, warnings_30d: 0, overrides_30d: 0 } },
   approvals: { items: [], next_cursor: null, pending: 0 },
   analytics: analyticsMock("ch-1", 28, "empty"),
-  growth: growthMock("ch-1", "notReady"),
+  growth: growthMock("ch-1", "ready", []),
   studio: { ...timelineMock("p-101"), project_state: "ASSEMBLY", editable: false, current: null, scenes: [] },
 };
 

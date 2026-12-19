@@ -198,7 +198,7 @@ export function GrowthPage() {
       )}
       {data?.permission && data.items.length === 0 && (
         <StateCard
-          message={data.ready ? t("growth.emptyReady") : t("growth.notReady", { reason: data.reason ?? "" })}
+          message={data.ready ? t("pages.growth.empty") : t("growth.notReady", { reason: data.reason ?? "" })}
           actionLabel={data.ready ? t("actions.getSuggestions") : undefined}
           onAction={data.ready ? () => run.mutate() : undefined}
         />

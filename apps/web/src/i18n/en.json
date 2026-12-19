@@ -490,8 +490,8 @@
     "growth": {
       "title": "Growth & Optimization Center",
       "purpose": "Data-backed suggestions (topics, hooks, length, upload time) and comment moderation assistant — owner decides.",
-      "empty": "No suggestions yet. They need at least 3 published videos with 7 days of data.",
-      "emptyAction": "Open Analytics"
+      "empty": "No suggestions yet. Press Get suggestions now, or wait for Monday's run.",
+      "emptyAction": "Get suggestions now"
     },
     "assets": {
       "title": "Asset Library",
@@ -2760,7 +2760,6 @@
     "permission": "Suggestions need your channel's analytics. Open the Analytics page and press Allow analytics first.",
     "openAnalytics": "Open Analytics",
     "notReady": "Not enough data yet: {reason}",
-    "emptyReady": "No suggestions yet. Press Get suggestions now, or wait for Monday's run.",
     "runQueued": "The Growth Analyst is working. Suggestions appear here in a minute or two.",
     "runWaiting": "A run for this channel is already waiting.",
     "lastRun": "Last suggestions: {when}",
