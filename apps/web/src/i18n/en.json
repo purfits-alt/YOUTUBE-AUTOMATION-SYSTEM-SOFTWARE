@@ -482,9 +482,9 @@
     },
     "analytics": {
       "title": "Analytics Dashboard",
-      "purpose": "Own-channel performance over time (views, engaged views, watch time, AVD, CTR, subs) per channel and video.",
-      "empty": "No analytics yet. Data appears about 48 hours after your first publish.",
-      "emptyAction": "Check analytics scope"
+      "purpose": "Your own channel's numbers over time: views, engaged views, watch time, average view duration, subscribers, traffic sources and top videos.",
+      "empty": "No analytics yet. YouTube needs about 2 days after a day ends to report it; press Refresh analytics, or wait for the daily fetch.",
+      "emptyAction": "Refresh analytics"
     },
     "growth": {
       "title": "Growth & Optimization Center",
@@ -2752,5 +2752,65 @@
       "approval": "Choose private, unlisted, public or a time, and approve publishing in the Approval Center.",
       "audit": "A final check found a problem. Open YouTube SEO Studio to see the list and fix it."
     }
+  },
+  "analytics": {
+    "period": "Period",
+    "days": "{n} days",
+    "range": "{start} to {end}",
+    "fetched": "last fetched {when}",
+    "notReported": "YouTube did not report it",
+    "subscribersHint": "{gained} gained, {lost} lost",
+    "tiles": {
+      "views": "Views",
+      "engagedViews": "Engaged views",
+      "watchHours": "Watch time (h)",
+      "avd": "Avg. view duration",
+      "subscribers": "Subscribers",
+      "likes": "Likes"
+    },
+    "viewsNote": "Views count every play. Engaged views count only plays past the first few seconds (YouTube's own measure), so they are lower.",
+    "dailyViews": "Views per day",
+    "sources": "Where views came from",
+    "noSources": "No traffic sources in this period.",
+    "source": {
+      "YT_SEARCH": "YouTube search",
+      "RELATED_VIDEO": "Suggested videos",
+      "SUBSCRIBER": "Browse & subscriptions",
+      "NO_LINK_OTHER": "Direct or unknown",
+      "EXT_URL": "External sites",
+      "PLAYLIST": "Playlists",
+      "YT_CHANNEL": "Channel pages",
+      "YT_OTHER_PAGE": "Other YouTube pages",
+      "NOTIFICATION": "Notifications",
+      "SHORTS": "Shorts feed",
+      "END_SCREEN": "End screens",
+      "ANNOTATION": "Cards",
+      "HASHTAGS": "Hashtags",
+      "ADVERTISING": "Ads",
+      "CAMPAIGN_CARD": "Campaign cards",
+      "LIVE_REDIRECT": "Live redirects",
+      "NO_LINK_EMBEDDED": "Embedded players",
+      "PRODUCT_PAGE": "Product pages",
+      "SOUND_PAGE": "Sound pages",
+      "VIDEO_REMIXES": "Remixes",
+      "IMMERSIVE_LIVE": "Immersive live",
+      "RELATED_VIDEO_SHORTS": "Suggested Shorts"
+    },
+    "topVideos": "Top videos",
+    "noVideos": "No video had views in this period.",
+    "viewedPct": "Avg. % viewed",
+    "madeElsewhere": "Video {id} (not made in TubeForge)",
+    "noCtr": "Thumbnail impressions and click-through rate are not in the YouTube Analytics API, so TubeForge cannot show them. See them in YouTube Studio › Analytics › Reach.",
+    "noChannel": "Add a channel first. Analytics shows your own channel's numbers.",
+    "notConnected": "This channel is not connected to YouTube yet. Connect it in Channel Setup, then come back.",
+    "openSetup": "Open Channel Setup",
+    "permissionTitle": "Allow TubeForge to read your YouTube Analytics",
+    "permissionBody": "TubeForge needs one more permission from Google: read-only access to this channel's YouTube Analytics. It cannot change anything on YouTube with it.",
+    "permissionStep1": "Once only: in Google Cloud Console (your TubeForge project) › APIs & Services › Library, search \"YouTube Analytics API\" and press Enable. It is free.",
+    "permissionStep2": "Press \"Allow analytics\" below and choose the same Google account and channel.",
+    "permissionStep3": "Come back here: the first numbers appear after the next fetch (or press Refresh analytics).",
+    "allow": "Allow analytics",
+    "refreshQueued": "Fetching the latest numbers from YouTube. This takes a minute.",
+    "refreshWaiting": "A fetch for this channel is already waiting."
   }
 }

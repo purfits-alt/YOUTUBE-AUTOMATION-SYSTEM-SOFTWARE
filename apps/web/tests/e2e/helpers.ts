@@ -8,6 +8,7 @@ import {
   thumbnailsMock,
   timelineMock,
 } from "../../src/mocks/contentApi";
+import { analyticsMock } from "../../src/mocks/testApi";
 import { SUCCESS_FIXTURES } from "./fixtures";
 import { SEED_FILE } from "./global-setup";
 import en from "../../src/i18n/en.json" with { type: "json" };
@@ -59,6 +60,7 @@ const EMPTY_BODIES: Record<string, unknown> = {
   captions: { ...captionsMock("p-101"), tracks: [], editable: false },
   policy: { items: [], next_cursor: null, summary: { blocked: 0, warnings_30d: 0, overrides_30d: 0 } },
   approvals: { items: [], next_cursor: null, pending: 0 },
+  analytics: analyticsMock("ch-1", 28, "empty"),
   studio: { ...timelineMock("p-101"), project_state: "ASSEMBLY", editable: false, current: null, scenes: [] },
 };
 
@@ -103,7 +105,8 @@ const SHELL_STUB = {
 
 /** The id in a real page's main API path: the seeded channel, or the sample id in the page URL. */
 function apiId(def: PageDef): string {
-  if (def.path.startsWith("/channels/")) return seed().channelId;
+  // The Analytics Dashboard (Phase 13 B) has no id in its URL: it shows the selected channel.
+  if (def.path.startsWith("/channels/") || def.id === "analytics") return seed().channelId;
   if (def.path.startsWith("/projects/")) return SAMPLE_IDS.project;
   return hrefFor(def).split("/").pop() ?? "";
 }
@@ -116,9 +119,11 @@ async function interceptRealPage(page: Page, def: PageDef, state: State): Promis
     (route) =>
       route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(SHELL_STUB) }),
   );
-  const fixtures = SUCCESS_FIXTURES[def.id];
   const showsData = state === "success" || (NO_EMPTY_STATE.has(def.id) && state === "empty");
   const path = `/api/v1${def.api.replace("{id}", apiId(def))}`;
+  // The seeded channel is never connected in e2e, so its analytics come from here (Phase 13 B).
+  const fixtures =
+    def.id === "analytics" ? { [path]: analyticsMock(seed().channelId) } : SUCCESS_FIXTURES[def.id];
   if (fixtures) {
     // Supporting data (e.g. the project above Script Studio) is served in every state; the page's
     // main request gets the state below unless the page shows data.

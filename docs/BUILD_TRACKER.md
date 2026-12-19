@@ -189,15 +189,15 @@ Each phase lists its steps and **your part** for that module.
 | Quota-extension audit package (optional) | — not needed in v1 |
 | Your part: the demo (one real private + scheduled upload to the test channel) | ⬜ |
 
-## Phase 13 — Analytics & optimisation ⬜
+## Phase 13 — Analytics & optimisation 🟡 started 2026-12-19 (owner: "Start Phase 13")
 | Step | Status |
 |---|---|
-| Analytics fetch and snapshots; 30-day re-auth checks | ⬜ |
-| Analytics Dashboard | ⬜ |
+| Analytics fetch and snapshots; 30-day re-auth checks | ✅ step A (ADR-0047) |
+| Analytics Dashboard | ✅ step B (Allow analytics button, Refresh, 7/28/90 days) |
 | Growth suggestions (retention vs hooks) | ⬜ |
 | Comment moderation (you approve every action) | ⬜ |
 | Own-channel outliers (Channel Trending) | ⬜ |
-| Your part: none | — |
+| Your part: allow the analytics permission for Open Node AI and switch on the free YouTube Analytics API in your Google Cloud project (steps on the Analytics page) | ⬜ your turn now |
 
 ## Phase 14 — Notifications ⬜
 | Step | Status |
