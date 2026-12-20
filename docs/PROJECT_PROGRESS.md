@@ -2173,5 +2173,11 @@ Free-tier check: introduces no paid dependency ✔
   - integration: facts, dips (end screen and gentle slopes ignored), evidence-required check, the full A27 → decide → API flow, not enough data / permission / Emergency Stop, disconnect deletion, weekly retention fetch;
   - Vitest: 5 Growth page cases; the generic preview-page tests now use Channel Trending › Outliers, the last page on sample data;
   - e2e: Growth is a real page in routes × states; the visual baseline moves from Growth to Channel Trending (refreshed by CI).
+- **Merged** 2026-12-19 (PR #91) before CI had committed the new Channel Trending baselines, so they follow in PR #92 (rendered by CI on 2026-12-19).
 
 Free-tier check: introduces no paid dependency ✔
+
+### Fix — Approval Center link opened "no page at this address" (owner report 2026-12-20)
+- **Cause:** for a rough cut, the Approval Center's "decide on its own page" link went to `/projects/<id>`, which had no page. The same address was used by the "A project needs you" notification, and `/channels/<id>` by three upload and quota notifications.
+- **Fix:** the Approval Center now links to the Video Studio (`/projects/<id>/studio`), where the cut is approved. `/projects/<id>` now opens the page where the video's next action is (the step guide's page). `/channels/<id>` opens the channel list. Older notifications that are already saved work too.
+- **Tests:** two new route tests (`App.test.tsx`); approvals integration tests pass. Introduces no paid dependency ✔.

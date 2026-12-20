@@ -92,6 +92,22 @@ describe("app shell", () => {
     expect(await within(dialog).findByRole("button", { name: /Render Manager/ })).toBeInTheDocument();
   });
 
+  it("opens the project's current page from /projects/<id> (owner report 2026-12-20)", async () => {
+    const router = createMemoryRouter(routes, { initialEntries: ["/projects/p-101"] });
+    render(<App router={router} queryClient={makeQueryClient()} />);
+    await waitFor(() =>
+      expect(router.state.location.pathname).toMatch(/^\/(projects\/p-101\/[a-z]+|approvals|uploads)$/),
+    );
+    expect(screen.queryByTestId("page-not-found")).not.toBeInTheDocument();
+  });
+
+  it("opens the channel list from /channels/<id>", async () => {
+    const router = createMemoryRouter(routes, { initialEntries: ["/channels/ch-1"] });
+    render(<App router={router} queryClient={makeQueryClient()} />);
+    await waitFor(() => expect(router.state.location.pathname).toBe("/channels"));
+    expect(screen.queryByTestId("page-not-found")).not.toBeInTheDocument();
+  });
+
   it("shows a not-found page for unknown routes", async () => {
     renderAt("/nope");
     expect(await screen.findByTestId("page-not-found")).toBeInTheDocument();

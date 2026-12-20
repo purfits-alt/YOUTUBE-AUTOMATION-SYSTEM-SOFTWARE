@@ -27,6 +27,7 @@ import { TrendsPage } from "../pages/research/TrendsPage";
 import { CalendarPage } from "../pages/content/CalendarPage";
 import { IdeasPage } from "../pages/content/IdeasPage";
 import { ProjectsIndexPage } from "../pages/content/ProjectsIndexPage";
+import { ChannelRedirect, ProjectRedirect } from "../pages/content/ProjectRedirect";
 import { ScriptStudioPage } from "../pages/content/ScriptStudioPage";
 import { StoryboardPage, VisualsPage } from "../pages/content/StoryboardPages";
 import { RendersPage } from "../pages/content/RendersPage";
@@ -93,6 +94,9 @@ export const routes: RouteObject[] = [
       { path: "/strategies", element: <BlueprintsIndexPage /> },
       { path: "/research/niches", element: <NichesIndexPage /> },
       { path: "/projects", element: <ProjectsIndexPage /> },
+      // Owner report 2026-12-20: links to these two addresses opened "no page at this address".
+      { path: "/projects/:id", element: <ProjectRedirect /> },
+      { path: "/channels/:id", element: <ChannelRedirect /> },
       { path: "*", element: <NotFound /> },
     ],
   },

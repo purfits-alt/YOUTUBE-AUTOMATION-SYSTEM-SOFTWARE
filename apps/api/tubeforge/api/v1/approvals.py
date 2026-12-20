@@ -230,7 +230,7 @@ def _detail(db: Db, row: ApprovalRequest) -> ApprovalDetailOut:
     out = ApprovalDetailOut(
         approval=_row_out(db, row), subject_sha256=row.subject_sha256,
         project_state=project.state if project else None, package=None, audits=[], stale=False,
-        can_decide=False, why_not=None, decide_href=f"/projects/{row.subject_id}" if project else None,
+        can_decide=False, why_not=None, decide_href=f"/projects/{row.subject_id}/studio" if project else None,
         private_only=bool(channel and channel.private_only_mode),
     )  # fmt: skip
     if row.subject_type != upload_package.SUBJECT or project is None:
