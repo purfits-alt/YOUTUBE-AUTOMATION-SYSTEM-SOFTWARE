@@ -473,6 +473,12 @@ Legend: **Perm** = permission code (OAUTH_SECURITY §3) · 🔁 = `Idempotency-K
   - `last_run_at`;
   - `items`: undecided suggestions first, then the 20 latest decided ones. Each has `kind`, `suggestion`, `evidence` [{`fact_id`, `metric`, `value`, `comparison`}], `experiment`, `idea`, `idea_id`, `project_id`, `state`, `created_at` and `decided_at`.
 - **`POST /growth/suggestions/{id}/decision`** 🔁 (`content.approve`) takes `{decision: ACCEPT|REJECT}`.
+
+*As built (Phase 13 step D, ADR-0049; replaces the two comment rows above):* all `comments.moderate`.
+- **`GET /channels/{id}/comment-suggestions`** → `CommentsOut` {`enabled`, `connected`, `permission`, `last_fetched_at`, `items`: undecided first, then the 30 latest decided}. Each item: `youtube_comment_id`, `youtube_video_id`, `video_title` (when TubeForge made the video), `author`, `text` (untrusted, plain text), `published_at`, `like_count`, `comment_kind`, `suggestion_kind`, `suggested_reply`, `reason`, `state` (NEW, EXECUTED, REJECTED), `executed_action`, `executed_reply`, `last_error`, `fetched_at`, `expires_at`, `decided_at`.
+- **`PUT /channels/{id}/comment-assistant`** `{enabled}` → `{enabled, permission}`; off deletes undecided suggestions; audit `comments.assistant_enabled|disabled`.
+- **`POST /channels/{id}/comments/run`** 🔁 → 202 `{job_id}` (`null` when a check is already waiting). 409 `NOT_ENABLED`, `NOT_CONNECTED`, `NEEDS_PERMISSION`, `STOPPED`. Audit `comments.run_requested`.
+- **`POST /comment-suggestions/{id}/decision`** 🔁 `{decision: APPROVE|REJECT, action?: REPLY|HOLD_FOR_REVIEW|MARK_SPAM, reply? ≤ 1000}` → the item. APPROVE checks in order: `NOTHING_TO_DO`, `INVALID_REPLY` (422), not ready (409), `STOPPED`, `PUBLISHING_STOPPED` (reply only); then runs the action at once via SafeYouTubeClient (`comments.insert` or `comments.setModerationStatus`, quota reserved). A YouTube, quota or OAuth error keeps the item NEW with `last_error` (502 `YOUTUBE_ERROR` or 409). 409 `ALREADY_DECIDED`. Audit `comments.reply_posted|held_for_review|removed_as_spam|suggestion_rejected`. (No `yt.comment_action` job: the owner's click runs it directly.)
   - It answers 409 `ALREADY_DECIDED` when the suggestion was decided before.
   - ACCEPT on a suggestion with an `idea` creates that idea (state SUGGESTED) and returns its `idea_id`.
   - Nothing is applied to YouTube.

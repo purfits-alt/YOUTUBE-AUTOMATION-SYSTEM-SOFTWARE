@@ -150,6 +150,7 @@ CREATE TABLE channels (
   is_test_channel boolean NOT NULL DEFAULT false,
   is_monetised boolean NOT NULL DEFAULT true,
   local_only boolean NOT NULL DEFAULT false,
+  comment_assistant_enabled boolean NOT NULL DEFAULT false,
   successful_private_test_uploads int NOT NULL DEFAULT 0,
   successful_private_test_runs int NOT NULL DEFAULT 0,
   public_release_test_passed boolean NOT NULL DEFAULT false,
@@ -953,6 +954,14 @@ CREATE TABLE comment_suggestions (
   decided_by uuid NULL,
   decided_at timestamptz NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
+  youtube_video_id text NULL,
+  comment_kind text NULL CHECK (comment_kind IN ('QUESTION','PRAISE','CRITICISM','SPAM','ABUSE','OTHER')),
+  reason text NULL,
+  executed_action text NULL CHECK (executed_action IN ('REPLY','HOLD_FOR_REVIEW','MARK_SPAM')),
+  executed_reply text NULL,
+  youtube_reply_id text NULL,
+  last_error text NULL,
+  agent_run_id uuid NULL,
   UNIQUE (channel_id, youtube_comment_id)
 );
 
@@ -1249,6 +1258,7 @@ CREATE INDEX ON approval_requests (state, requested_at) WHERE state = 'PENDING';
 CREATE UNIQUE INDEX upload_once ON upload_jobs (project_id, file_sha256) WHERE state NOT IN ('FAILED','REJECTED');
 CREATE INDEX ON quota_ledger (gcp_project, pt_day, bucket);
 CREATE INDEX ON growth_suggestions (channel_id, state);
+CREATE INDEX ON comment_suggestions (expires_at);
 CREATE INDEX ON agent_runs (agent_code, started_at DESC);
 CREATE INDEX ON agent_runs (project_id);
 CREATE INDEX ON workflow_transitions (entity_type, entity_id, occurred_at);
@@ -1342,6 +1352,7 @@ ALTER TABLE video_retention ADD FOREIGN KEY (channel_id) REFERENCES channels;
 ALTER TABLE growth_suggestions ADD FOREIGN KEY (channel_id) REFERENCES channels;
 ALTER TABLE growth_suggestions ADD FOREIGN KEY (idea_id) REFERENCES video_ideas;
 ALTER TABLE comment_suggestions ADD FOREIGN KEY (channel_id) REFERENCES channels;
+ALTER TABLE comment_suggestions ADD FOREIGN KEY (agent_run_id) REFERENCES agent_runs;
 ALTER TABLE agent_runs ADD FOREIGN KEY (agent_code) REFERENCES agent_configurations;
 ALTER TABLE provider_credentials ADD FOREIGN KEY (provider_code) REFERENCES provider_registry;
 ALTER TABLE usage_limits ADD FOREIGN KEY (provider_code) REFERENCES provider_registry;

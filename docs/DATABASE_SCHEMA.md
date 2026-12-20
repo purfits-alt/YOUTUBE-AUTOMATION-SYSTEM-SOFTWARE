@@ -132,6 +132,7 @@ CREATE TABLE channels (                               -- (SD)
   is_test_channel boolean NOT NULL DEFAULT false,
   is_monetised boolean NOT NULL DEFAULT true,         -- "intended for monetisation" → strict licence rules
   local_only boolean NOT NULL DEFAULT false,          -- forbid providers that train on data
+  comment_assistant_enabled boolean NOT NULL DEFAULT false,  -- Phase 13 D (ADR-0049): A28 off by default
   successful_private_test_uploads int NOT NULL DEFAULT 0,
   successful_private_test_runs int NOT NULL DEFAULT 0,
   public_release_test_passed boolean NOT NULL DEFAULT false,
@@ -684,8 +685,16 @@ CREATE TABLE comment_suggestions (                    -- comment moderation assi
   suggested_reply text NULL,
   state text NOT NULL DEFAULT 'NEW' CHECK (state IN ('NEW','APPROVED','REJECTED','EXECUTED')),
   decided_by uuid NULL, decided_at timestamptz NULL, created_at,
+  -- Phase 13 D (ADR-0049): A28's classification, the action the owner approved, and YouTube's answer
+  youtube_video_id text NULL,
+  comment_kind text NULL CHECK (comment_kind IN ('QUESTION','PRAISE','CRITICISM','SPAM','ABUSE','OTHER')),
+  reason text NULL,
+  executed_action text NULL CHECK (executed_action IN ('REPLY','HOLD_FOR_REVIEW','MARK_SPAM')),
+  executed_reply text NULL, youtube_reply_id text NULL, last_error text NULL,
+  agent_run_id uuid NULL REFERENCES agent_runs,
   UNIQUE (channel_id, youtube_comment_id)
 );
+CREATE INDEX ON comment_suggestions (expires_at);
 
 CREATE TABLE data_deletion_tasks (                    -- DP-4 deadlines
   id uuid PRIMARY KEY, channel_id uuid NULL, reason text NOT NULL CHECK (reason IN ('DISCONNECT','OWNER_REQUEST','RETENTION','REVOCATION_DETECTED')),

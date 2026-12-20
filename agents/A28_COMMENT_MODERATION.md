@@ -34,8 +34,8 @@ Suggest replies / spam flags for own-channel comments (feature off by default).
 
 ## Context
 - **Depends on:** —
-- **Events:** Consumes: `comments.fetched` · Emits: `comments.suggested`
-- **Owner approval gate:** Owner approves each action
+- **Events:** Runs in job `comments.run` (daily `comments.periodic` 11:50 UTC + Check comments now) · Emits: notification `comments.suggested`
+- **Owner approval gate:** Owner approves each action (reply, hold for review, remove as spam); the API carries it out via SafeYouTubeClient
 
 ## Input
 `CommentBatch{channel_id, comments[]}`
@@ -51,7 +51,7 @@ Suggest replies / spam flags for own-channel comments (feature off by default).
 3. Store suggestions; take no action itself.
 
 ## Output
-`CommentSuggestions{items:[{comment_id, kind, reply?}]}`
+`CommentSuggestions{items:[{comment_id, kind, suggestion, reply?, reason}]}` — checked in code (no links, e-mail, phone, prize lines; reply ≤ 300) — ADR-0049
 
 ## Handoff Instructions
 The owner approves each reply or flag before anything is done.

@@ -1,18 +1,22 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { ProblemDisplay } from "../components/ProblemDisplay";
 import { StateCard } from "../components/StateCard";
+import { Tabs } from "../components/Tabs";
 import { useToast } from "../components/Toasts";
 import { Badge, Button, Card, type Tone } from "../components/ui";
 import { t } from "../i18n";
 import { api, call, idempotencyKey, type Schemas } from "../lib/api/client";
 import { useSelectedChannel } from "../lib/channel";
 import { useChannels } from "../lib/useBackend";
+import { CommentsTab } from "./CommentsTab";
 import { asProblem, LoadingSkeleton, PageTitle, SafetyNote } from "./PageView";
 import { getPage } from "./registry";
 
 type Suggestion = Schemas["GrowthSuggestionOut"];
 type Decision = Schemas["GrowthDecisionIn"]["decision"];
+type Tab = "suggestions" | "comments";
+const TABS: readonly Tab[] = ["suggestions", "comments"];
 
 const STATE_TONE: Record<Suggestion["state"], Tone> = {
   NEW: "info",
@@ -103,10 +107,14 @@ function SuggestionCard({
   );
 }
 
-/** Page 24 — Growth & Optimization Center (real since Phase 13 step C): A27's evidence-backed suggestions. */
+/** Page 24 — Growth & Optimization Center: A27's evidence-backed suggestions (Phase 13 step C) and
+ * the A28 comment assistant (step D, `?tab=comments`). */
 export function GrowthPage() {
   const page = getPage("growth");
   const { channelId } = useSelectedChannel();
+  const [params, setParams] = useSearchParams();
+  const tab: Tab = params.get("tab") === "comments" ? "comments" : "suggestions";
+  const setTab = (next: Tab) => setParams(next === "comments" ? { tab: "comments" } : {}, { replace: true });
   const channels = useChannels();
   const toast = useToast();
   const qc = useQueryClient();
@@ -170,62 +178,82 @@ export function GrowthPage() {
   return (
     <div className="space-y-4" data-testid="page-growth">
       <PageTitle page={page}>
-        <Button
-          variant="primary"
-          onClick={() => run.mutate()}
-          disabled={!canRun || run.isPending}
-          data-testid="run-growth"
-        >
-          {t("actions.getSuggestions")}
-        </Button>
+        {tab === "suggestions" && (
+          <Button
+            variant="primary"
+            onClick={() => run.mutate()}
+            disabled={!canRun || run.isPending}
+            data-testid="run-growth"
+          >
+            {t("actions.getSuggestions")}
+          </Button>
+        )}
       </PageTitle>
       {page.safety && <SafetyNote />}
-      <p className="text-sm text-muted">{t("growth.howItWorks")}</p>
       {channels.isSuccess && channelId === undefined && <StateCard message={t("growth.noChannel")} />}
-      {(channels.isPending || (channelId !== undefined && query.isPending)) && <LoadingSkeleton />}
-      {query.isError && (
-        <ProblemDisplay problem={asProblem(query.error)} onRetry={() => void query.refetch()} />
-      )}
-      {data && !data.permission && data.items.length === 0 && (
-        <div className="space-y-2" data-testid="growth-permission">
-          <StateCard message={t("growth.permission")} />
-          <p className="text-center text-sm">
-            <Link className="text-accent underline" to="/analytics">
-              {t("growth.openAnalytics")}
-            </Link>
-          </p>
-        </div>
-      )}
-      {data?.permission && data.items.length === 0 && (
-        <StateCard
-          message={data.ready ? t("pages.growth.empty") : t("growth.notReady", { reason: data.reason ?? "" })}
-          actionLabel={data.ready ? t("actions.getSuggestions") : undefined}
-          onAction={data.ready ? () => run.mutate() : undefined}
-        />
-      )}
-      {data && data.items.length > 0 && (
-        <div data-testid="state-success" className="space-y-4">
-          {data.last_run_at && (
-            <p className="text-xs text-muted">{t("growth.lastRun", { when: when(data.last_run_at) })}</p>
+      {channelId !== undefined && (
+        <Tabs
+          tabs={TABS}
+          value={tab}
+          onChange={setTab}
+          label={t("growth.tabs")}
+          labelOf={(x) => t(`growth.tab.${x}`)}
+        >
+          {tab === "comments" ? (
+            <CommentsTab channelId={channelId} />
+          ) : (
+            <>
+              <p className="text-sm text-muted">{t("growth.howItWorks")}</p>
+              {query.isPending && <LoadingSkeleton />}
+              {query.isError && (
+                <ProblemDisplay problem={asProblem(query.error)} onRetry={() => void query.refetch()} />
+              )}
+              {data && !data.permission && data.items.length === 0 && (
+                <div className="space-y-2" data-testid="growth-permission">
+                  <StateCard message={t("growth.permission")} />
+                  <p className="text-center text-sm">
+                    <Link className="text-accent underline" to="/analytics">
+                      {t("growth.openAnalytics")}
+                    </Link>
+                  </p>
+                </div>
+              )}
+              {data?.permission && data.items.length === 0 && (
+                <StateCard
+                  message={
+                    data.ready ? t("pages.growth.empty") : t("growth.notReady", { reason: data.reason ?? "" })
+                  }
+                  actionLabel={data.ready ? t("actions.getSuggestions") : undefined}
+                  onAction={data.ready ? () => run.mutate() : undefined}
+                />
+              )}
+              {data && data.items.length > 0 && (
+                <div data-testid="state-success" className="space-y-4">
+                  {data.last_run_at && (
+                    <p className="text-xs text-muted">
+                      {t("growth.lastRun", { when: when(data.last_run_at) })}
+                    </p>
+                  )}
+                  {!data.ready && data.reason && (
+                    <p className="text-sm text-muted">{t("growth.notReady", { reason: data.reason })}</p>
+                  )}
+                  {open.length > 0 && (
+                    <Card title={t("growth.waiting", { n: open.length })}>
+                      <div className="grid gap-3 lg:grid-cols-2">{open.map(card)}</div>
+                    </Card>
+                  )}
+                  {done.length > 0 && (
+                    <Card title={t("growth.decided")}>
+                      <div className="grid gap-3 lg:grid-cols-2">{done.map(card)}</div>
+                    </Card>
+                  )}
+                </div>
+              )}
+            </>
           )}
-          {!data.ready && data.reason && (
-            <p className="text-sm text-muted">{t("growth.notReady", { reason: data.reason })}</p>
-          )}
-          {open.length > 0 && (
-            <Card title={t("growth.waiting", { n: open.length })}>
-              <div className="grid gap-3 lg:grid-cols-2">{open.map(card)}</div>
-            </Card>
-          )}
-          {done.length > 0 && (
-            <Card title={t("growth.decided")}>
-              <div className="grid gap-3 lg:grid-cols-2">{done.map(card)}</div>
-            </Card>
-          )}
-        </div>
+        </Tabs>
       )}
-      <p className="text-xs text-muted" data-testid="comments-later">
-        {t("growth.commentsLater")}
-      </p>
+      {channels.isPending && <LoadingSkeleton />}
     </div>
   );
 }

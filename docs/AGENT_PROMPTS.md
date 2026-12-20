@@ -427,6 +427,8 @@ Validators (code, after the LLM): hook word count within the 10–15 s window at
 
 **Output:** `{"items":[{"comment_id":str,"kind":"QUESTION|PRAISE|CRITICISM|SPAM|ABUSE|OTHER","suggestion":"REPLY|HOLD_FOR_REVIEW|MARK_SPAM|NONE","reply":str≤300|null,"reason":str≤150}]}`
 
+*As built (Phase 13 step D, ADR-0049; prompt `prompts/A28_COMMENT_MODERATION/v1.0.md`):* comments arrive in one untrusted block as `C1 by @author:` followed by the text (up to 30 per run); `comment_id` is that short id (`^C[0-9]{1,2}$`). The schema allows `reason` ≤ 300 and `reply` ≤ 600; code then enforces: unknown or repeated ids dropped; unknown kind → OTHER, unknown suggestion → NONE; a reply only with REPLY; a draft over 300 characters or with a link, e-mail address, phone number, prize/giveaway line or forbidden phrase is removed and the suggestion becomes NONE ("Draft reply removed: …"); a reason with a forbidden phrase is replaced. MARK_SPAM is carried out as "remove as spam" (`setModerationStatus rejected`, no ban), because `comments.markAsSpam` no longer exists. The 20-case injection set is `tests/unit/test_comment_rules.py`.
+
 ---
 
 ## Golden & adversarial test sets (Phase 7)

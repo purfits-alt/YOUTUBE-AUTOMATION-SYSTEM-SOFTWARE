@@ -31,6 +31,7 @@ from tubeforge.api.v1 import audits as audits_v1
 from tubeforge.api.v1 import auth as auth_v1
 from tubeforge.api.v1 import captions as captions_v1
 from tubeforge.api.v1 import channels as channels_v1
+from tubeforge.api.v1 import comments as comments_v1
 from tubeforge.api.v1 import events as events_v1
 from tubeforge.api.v1 import external_edits as external_edits_v1
 from tubeforge.api.v1 import growth as growth_v1
@@ -215,6 +216,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(pipeline_v1.router, prefix="/api/v1")
     app.include_router(analytics_v1.router, prefix="/api/v1")
     app.include_router(growth_v1.router, prefix="/api/v1")
+    app.include_router(comments_v1.router, prefix="/api/v1")
     app.include_router(assets_v1.router, prefix="/api/v1")
     app.include_router(storyboards_v1.router, prefix="/api/v1")
     app.include_router(voice_v1.router, prefix="/api/v1")

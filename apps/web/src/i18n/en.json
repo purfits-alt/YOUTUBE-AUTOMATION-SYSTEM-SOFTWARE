@@ -2793,7 +2793,11 @@
       "REJECTED": "Rejected",
       "APPLIED": "Applied"
     },
-    "commentsLater": "Comment moderation (suggested replies and spam flags) is added to this page in the next step."
+    "tabs": "Growth sections",
+    "tab": {
+      "suggestions": "Suggestions",
+      "comments": "Comments"
+    }
   },
   "analytics": {
     "period": "Period",
@@ -2854,5 +2858,70 @@
     "allow": "Allow analytics",
     "refreshQueued": "Fetching the latest numbers from YouTube. This takes a minute.",
     "refreshWaiting": "A fetch for this channel is already waiting."
+  },
+  "comments": {
+    "howItWorks": "Once a day the Comment Assistant (A28) reads new comments on your channel and suggests a reply, holding a comment for review, or removing spam. Nothing happens on YouTube until you approve that one comment. Comments are kept here for 30 days.",
+    "assistantTitle": "Comment Assistant",
+    "enable": "Check new comments on this channel every day",
+    "notConnected": "Connect this channel to YouTube first (Channels page).",
+    "permissionBody": "The assistant needs YouTube's comments permission. Press Allow comments, sign in with the channel's Google account, and press Allow. You come back here afterwards.",
+    "allow": "Allow comments",
+    "checkNow": "Check comments now",
+    "lastFetched": "Last checked: {when}",
+    "turnedOn": "The Comment Assistant is on for this channel.",
+    "turnedOff": "The Comment Assistant is off. Its waiting suggestions were removed.",
+    "runQueued": "Checking comments. Suggestions appear here in a minute or two.",
+    "runWaiting": "A check for this channel is already waiting.",
+    "empty": "No new comments waiting. Press Check comments now, or wait for the daily check.",
+    "waiting": "Waiting for your decision ({n})",
+    "decided": "Decided earlier",
+    "from": "Comment by {author}",
+    "onVideo": "on “{title}”",
+    "onOtherVideo": "on one of your videos",
+    "suggestion": "Suggested:",
+    "lastError": "The last try did not work: {error}",
+    "action": "What to do on YouTube",
+    "reply": "Your reply (you can edit it)",
+    "replyHint": "{n} of {max} characters. Plain text; links, e-mail addresses and phone numbers are not allowed in suggested replies.",
+    "ignore": "Ignore",
+    "ignored": "Ignored. Nothing was changed on YouTube.",
+    "yourReply": "Reply posted:",
+    "spamTitle": "Remove this comment as spam?",
+    "spamBody": "YouTube hides the comment from everyone. This cannot be undone. The author is not banned.",
+    "kind": {
+      "QUESTION": "Question",
+      "PRAISE": "Praise",
+      "CRITICISM": "Criticism",
+      "SPAM": "Spam",
+      "ABUSE": "Abuse",
+      "OTHER": "Other"
+    },
+    "suggest": {
+      "REPLY": "reply",
+      "HOLD_FOR_REVIEW": "hold for review",
+      "MARK_SPAM": "remove as spam",
+      "NONE": "no action needed"
+    },
+    "actions": {
+      "REPLY": "Post a reply",
+      "HOLD_FOR_REVIEW": "Hold for review (hide until you check it in YouTube Studio)",
+      "MARK_SPAM": "Remove as spam"
+    },
+    "approve": {
+      "REPLY": "Approve: post reply",
+      "HOLD_FOR_REVIEW": "Approve: hold for review",
+      "MARK_SPAM": "Remove as spam"
+    },
+    "done": {
+      "REPLY": "Reply posted on YouTube.",
+      "HOLD_FOR_REVIEW": "The comment is held for review in YouTube Studio.",
+      "MARK_SPAM": "The comment was removed as spam."
+    },
+    "state": {
+      "NEW": "New",
+      "APPROVED": "Approved",
+      "EXECUTED": "Done",
+      "REJECTED": "Ignored"
+    }
   }
 }
