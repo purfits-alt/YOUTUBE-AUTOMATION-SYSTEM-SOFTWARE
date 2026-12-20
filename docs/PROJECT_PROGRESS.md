@@ -2176,3 +2176,8 @@ Free-tier check: introduces no paid dependency ✔
 - **Merged** 2026-12-19 (PR #91) before CI had committed the new Channel Trending baselines, so they follow in PR #92 (rendered by CI on 2026-12-19).
 
 Free-tier check: introduces no paid dependency ✔
+
+### Fix — Approval Center link opened "no page at this address" (owner report 2026-12-20)
+- **Cause:** for a rough cut, the Approval Center's "decide on its own page" link went to `/projects/<id>`, which had no page. The same address was used by the "A project needs you" notification, and `/channels/<id>` by three upload and quota notifications.
+- **Fix:** the Approval Center now links to the Video Studio (`/projects/<id>/studio`), where the cut is approved. `/projects/<id>` now opens the page where the video's next action is (the step guide's page). `/channels/<id>` opens the channel list. Older notifications that are already saved work too.
+- **Tests:** two new route tests (`App.test.tsx`); approvals integration tests pass. Introduces no paid dependency ✔.
