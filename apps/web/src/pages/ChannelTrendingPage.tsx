@@ -65,7 +65,16 @@ function Outliers({ channelId, onReplicate }: { channelId: string; onReplicate: 
       </div>
     );
   if (!data.ready || data.items.length === 0)
-    return <StateCard message={data.reason ?? t("pages.trending.empty")} />;
+    return (
+      <div className="space-y-2">
+        <StateCard message={t("pages.trending.empty")} />
+        {data.reason && (
+          <p className="text-center text-sm text-muted" data-testid="outliers-reason">
+            {data.reason}
+          </p>
+        )}
+      </div>
+    );
   const projectVideos = new Set(data.items.filter((i) => i.project_id).map((i) => i.youtube_video_id));
   return (
     <div data-testid="state-success" className="space-y-4">
