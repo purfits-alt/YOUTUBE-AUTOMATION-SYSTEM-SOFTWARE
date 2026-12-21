@@ -599,47 +599,6 @@
           }
         }
       }
-    },
-    "/channels/{id}/outliers": {
-      "get": {
-        "operationId": "get_trending_outliers",
-        "tags": [
-          "channels"
-        ],
-        "summary": "Page 32: own-channel outliers (US-4.6; real in Phase 13)",
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "OK",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/PageData"
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Error (RFC 9457 problem+json)",
-            "content": {
-              "application/problem+json": {
-                "schema": {
-                  "$ref": "#/components/schemas/Problem"
-                }
-              }
-            }
-          }
-        }
-      }
     }
   },
   "components": {

@@ -28,7 +28,7 @@ from typing import Any
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from tubeforge import progress
+from tubeforge import outliers, progress
 from tubeforge.audit import Actor, record
 from tubeforge.content import craft, scripts, similarity
 from tubeforge.content.promise import (
@@ -147,6 +147,7 @@ def generate_ideas(
         "pillar": pillar,
         "recent_titles": [i.title for i in existing[:RECENT_TITLES]],
         "trends": [{"id": str(t.id), "term": t.topic[:120]} for t in trends],
+        "own_outliers": outliers.patterns(outliers.compute(db, channel_id)),
     }
     if variation is not None:
         data["variation_of"] = {

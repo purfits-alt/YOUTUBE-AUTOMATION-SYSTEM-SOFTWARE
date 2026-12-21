@@ -3,6 +3,7 @@ import { expect, type Page } from "@playwright/test";
 import {
   captionsMock,
   narrationMock,
+  outliersMock,
   seoMock,
   storyboardMock,
   thumbnailsMock,
@@ -62,6 +63,7 @@ const EMPTY_BODIES: Record<string, unknown> = {
   approvals: { items: [], next_cursor: null, pending: 0 },
   analytics: analyticsMock("ch-1", 28, "empty"),
   growth: growthMock("ch-1", "ready", []),
+  trending: outliersMock("ch-1", []),
   studio: { ...timelineMock("p-101"), project_state: "ASSEMBLY", editable: false, current: null, scenes: [] },
 };
 
@@ -122,14 +124,16 @@ async function interceptRealPage(page: Page, def: PageDef, state: State): Promis
   );
   const showsData = state === "success" || (NO_EMPTY_STATE.has(def.id) && state === "empty");
   const path = `/api/v1${def.api.replace("{id}", apiId(def))}`;
-  // The seeded channel is never connected in e2e, so its analytics and growth suggestions come from
-  // here (Phase 13 B and C).
+  // The seeded channel is never connected in e2e, so its analytics, growth suggestions and
+  // outliers come from here (Phase 13 B, C and E).
   const fixtures =
     def.id === "analytics"
       ? { [path]: analyticsMock(seed().channelId) }
       : def.id === "growth"
         ? { [path]: growthMock(seed().channelId) }
-        : SUCCESS_FIXTURES[def.id];
+        : def.id === "trending"
+          ? { [path]: outliersMock(seed().channelId) }
+          : SUCCESS_FIXTURES[def.id];
   if (fixtures) {
     // Supporting data (e.g. the project above Script Studio) is served in every state; the page's
     // main request gets the state below unless the page shows data.

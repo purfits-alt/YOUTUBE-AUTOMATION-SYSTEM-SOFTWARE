@@ -36,7 +36,7 @@ describe("page registry", () => {
     }
   });
 
-  it("marks the pages backed by the real API (Phase 3: Security, Settings; Phase 4: channels, bell; Phase 5: agents, usage; Phase 6: discovery; Phase 7: ideas, calendar, script; Phase 8: storyboard, visuals, assets; Phase 9: studio, renders; Phase 10: thumbnails, seo, captions; Phase 11: policy, approvals; Phase 12: uploads, schedule; Phase 13: analytics, growth)", () => {
+  it("marks the pages backed by the real API (Phase 3: Security, Settings; Phase 4: channels, bell; Phase 5: agents, usage; Phase 6: discovery; Phase 7: ideas, calendar, script; Phase 8: storyboard, visuals, assets; Phase 9: studio, renders; Phase 10: thumbnails, seo, captions; Phase 11: policy, approvals; Phase 12: uploads, schedule; Phase 13: analytics, growth, trending)", () => {
     expect(PAGES.filter((p) => p.real).map((p) => p.id)).toEqual([
       "discovery",
       "channels",
@@ -68,6 +68,7 @@ describe("page registry", () => {
       "policy",
       "security",
       "settings",
+      "trending",
       "pipeline",
     ]);
   });

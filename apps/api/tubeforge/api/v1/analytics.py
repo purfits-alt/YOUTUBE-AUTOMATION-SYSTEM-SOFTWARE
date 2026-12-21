@@ -7,6 +7,7 @@ top videos. Views and engaged views are labelled separately (YOUTUBE_API_INTEGRA
 
 from __future__ import annotations
 
+import statistics
 import uuid
 from datetime import UTC, date, datetime, timedelta
 from typing import Annotated, Any
@@ -16,6 +17,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
+from tubeforge import outliers
 from tubeforge.api.deps import Db, Principal, client_ip, request_id, require
 from tubeforge.api.errors import ProblemError, problem_doc
 from tubeforge.api.v1.channels import get_channel
@@ -266,3 +268,70 @@ def refresh_analytics(channel_id: uuid.UUID, request: Request, db: Db, p: Refres
     )  # fmt: skip
     db.commit()
     return AnalyticsRefreshOut(job_id=job)
+
+
+# ---------------------------------------------------------------------------- own outliers
+class OutlierOut(BaseModel):
+    """One own video ranked by its first-7-day views against the channel's median (US-4.6)."""
+
+    youtube_video_id: str
+    title: str | None = Field(description="The TubeForge project's title; None for a video made elsewhere.")
+    project_id: uuid.UUID | None
+    format: str | None = Field(description="LONG or SHORT for a TubeForge video; None when not known.")
+    first_day: date = Field(description="Day 1: the first day the video appears in the analytics.")
+    age_days: int
+    views_7d: int = Field(description="Views in the first 7 days.")
+    views: int = Field(description="Views on all stored days.")
+    engaged_views: int | None
+    average_view_duration_s: float | None
+    average_view_pct: float | None
+    median_7d: float = Field(description="Median first-7-day views of the videos it is compared with.")
+    compared_with: int = Field(description="How many of the channel's own videos it is compared with.")
+    same_format: bool = Field(description="False: too few videos of its format, compared with all formats.")
+    multiple: float
+    level: outliers.Level
+
+
+class OutliersOut(BaseModel):
+    channel_id: uuid.UUID
+    connected: bool
+    permission: bool
+    ready: bool
+    reason: str | None
+    last_day: date | None
+    outliers_this_month: int
+    best_multiple: float | None
+    median_views_7d: float | None
+    too_early: int = Field(description="Videos published before TubeForge started reading analytics.")
+    items: list[OutlierOut] = Field(description="Ranked by multiple, highest first (up to 100).")
+
+
+def outlier_out(r: outliers.Ranked) -> OutlierOut:
+    return OutlierOut(
+        youtube_video_id=r.youtube_video_id, title=r.title, project_id=r.project_id, format=r.format,
+        first_day=r.first_day, age_days=r.age_days, views_7d=r.views_7d, views=r.views,
+        engaged_views=r.engaged_views,
+        average_view_duration_s=round(r.avd_s, 1) if r.avd_s is not None else None,
+        average_view_pct=round(r.viewed_pct, 1) if r.viewed_pct is not None else None,
+        median_7d=r.median_7d, compared_with=r.peers, same_format=r.same_format, multiple=r.multiple,
+        level=r.level,
+    )  # fmt: skip
+
+
+@router.get("/channels/{channel_id}/outliers", response_model=OutliersOut)
+def get_outliers(channel_id: uuid.UUID, db: Db, p: View) -> OutliersOut:
+    """Channel Trending › Outliers: the channel's own videos ranked by their first-7-day views
+    against the median of its last 30 other videos of the same format (ADR-0025, ADR-0050). Only
+    this channel's own stored analytics; no YouTube call and no other channel."""
+    get_channel(db, channel_id)
+    result = outliers.compute(db, channel_id)
+    items = [outlier_out(r) for r in result.items]
+    first_week = [r.views_7d for r in result.items]
+    return OutliersOut(
+        channel_id=channel_id, connected=oauth.current_connection(db, channel_id) is not None,
+        permission=analytics.has_permission(db, channel_id), ready=result.ready, reason=result.reason,
+        last_day=result.last_day, outliers_this_month=outliers.month_outliers(result),
+        best_multiple=max((r.multiple for r in result.outliers), default=None),
+        median_views_7d=float(statistics.median(first_week)) if first_week else None,
+        too_early=result.too_early, items=items,
+    )  # fmt: skip

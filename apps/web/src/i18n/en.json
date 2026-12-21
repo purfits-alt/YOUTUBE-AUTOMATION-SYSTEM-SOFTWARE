@@ -655,12 +655,30 @@
       "SERIES": "Start a series"
     },
     "source": "Your video",
-    "outliersLater": "Outliers need your channel's own analytics (Phase 13). Until then this tab shows sample data.",
     "queued": "Variations of “{title}” are being written. They appear under Variations shortly; any too close to the original are dropped.",
     "winners": "Your published videos",
     "noWinners": "No published videos yet. Once your channel publishes, its videos appear here to replicate.",
     "variations": "Variations",
-    "toSource": "{value}% alike to the original"
+    "toSource": "{value}% alike to the original",
+    "howOutliers": "Each of your videos is compared with your own channel only: its views in its first 7 days against the median of your last 30 other videos of the same format. ×2 or more is an outlier, ×5 or more a big outlier.",
+    "needsAnalytics": "Outliers come from your channel's own analytics. Open the Analytics page and press Allow analytics first.",
+    "notConnected": "Connect this channel to YouTube first; outliers come from its own analytics.",
+    "firstWeek": "First 7 days",
+    "dayOne": "Day 1",
+    "vsMedian": "median {median} of {n} videos like it",
+    "vsMedianAll": "median {median} of {n} videos (all formats)",
+    "tooEarly": "{n} older videos are not ranked: they were published before TubeForge started reading your analytics, so their first 7 days are not known.",
+    "level": {
+      "BIG_OUTLIER": "big outlier",
+      "OUTLIER": "outlier",
+      "NORMAL": "usual"
+    },
+    "tiles": {
+      "month": "Outliers in the last 30 days",
+      "best": "Best multiple",
+      "median": "Median first-7-day views",
+      "medianHint": "your ranked videos"
+    }
   },
   "channelStates": {
     "PROPOSED": "Proposed",

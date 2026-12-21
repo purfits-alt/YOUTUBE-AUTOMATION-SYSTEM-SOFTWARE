@@ -41,6 +41,12 @@ class VariationSource(BaseModel):
     kind: VariationKind
 
 
+class OwnOutlier(BaseModel):
+    title: str = Field(max_length=200)
+    format: str = Field(default="", max_length=10)
+    multiple: str = Field(max_length=12)
+
+
 # ------------------------------------------------------------------------------------------ A08
 class IdeaInput(BaseModel):
     language: Language = "en"
@@ -51,6 +57,8 @@ class IdeaInput(BaseModel):
     pillar: str | None = None
     recent_titles: list[str] = Field(default_factory=list, max_length=80)
     trends: list[TrendIn] = Field(default_factory=list, max_length=20)
+    # Phase 13 E (US-4.6 AC4): the channel's own biggest outliers, a pattern to learn from.
+    own_outliers: list[OwnOutlier] = Field(default_factory=list, max_length=5)
     variation_of: VariationSource | None = None
     fix_notes: FixNotes = ""
 
@@ -74,6 +82,9 @@ class IdeaGenerationAgent(AgentTask):
             "Channel pillars: {{ pillars | untrusted('pillars') }}\n"
             "Recent titles on this channel (do not repeat them): {{ recent | untrusted('recent_titles') }}\n"
             "Trends you may use (copy the id into trend_item_id): {{ trends | untrusted('trends') }}\n"
+            "{% if outliers %}This channel's own videos that did much better than usual (views in the "
+            "first 7 days vs the channel's median); ideas may follow what worked, never repeat them: "
+            "{{ outliers | untrusted('own_outliers') }}\n{% endif %}"
             "{% if variation %}Variation mode. Source video of the owner's own channel: "
             "{{ variation | untrusted('variation_source') }}\nEvery idea must be a {{ kind }} variation.\n"
             "{% endif %}{{ rules }}",
@@ -85,6 +96,11 @@ class IdeaGenerationAgent(AgentTask):
                 "brief": data.channel_brief or "(not given)",
                 "recent": json.dumps(data.recent_titles, ensure_ascii=False),
                 "trends": json.dumps([t.model_dump() for t in data.trends], ensure_ascii=False),
+                "outliers": (
+                    json.dumps([o.model_dump() for o in data.own_outliers], ensure_ascii=False)
+                    if data.own_outliers
+                    else ""
+                ),
                 "variation": data.variation_of.model_dump_json() if data.variation_of else "",
                 "kind": data.variation_of.kind if data.variation_of else "",
                 "rules": _rules_and_fixes(data.fix_notes),

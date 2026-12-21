@@ -1106,6 +1106,28 @@ export interface paths {
         patch: operations["patch_step_api_v1_channels__channel_id__onboarding__step_code__patch"];
         trace?: never;
     };
+    "/api/v1/channels/{channel_id}/outliers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Outliers
+         * @description Channel Trending › Outliers: the channel's own videos ranked by their first-7-day views
+         *     against the median of its last 30 other videos of the same format (ADR-0025, ADR-0050). Only
+         *     this channel's own stored analytics; no YouTube call and no other channel.
+         */
+        get: operations["get_outliers_api_v1_channels__channel_id__outliers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/channels/{channel_id}/playlists": {
         parameters: {
             query?: never;
@@ -1187,8 +1209,8 @@ export interface paths {
         };
         /**
          * Replicate Overview
-         * @description The channel's own videos (winners) and the variations made from them. Outlier analytics
-         *     (views, multiple) arrive with Phase 13; the list is the channel's own uploads only (ADR-0015).
+         * @description The channel's own videos (winners, biggest outliers first) and the variations made from them.
+         *     The channel's own uploads and analytics only (ADR-0015).
          */
         get: operations["replicate_overview_api_v1_channels__channel_id__replicate_get"];
         put?: never;
@@ -6552,6 +6574,106 @@ export interface components {
              */
             opened: boolean;
         };
+        /**
+         * OutlierOut
+         * @description One own video ranked by its first-7-day views against the channel's median (US-4.6).
+         */
+        OutlierOut: {
+            /** Age Days */
+            age_days: number;
+            /** Average View Duration S */
+            average_view_duration_s: number | null;
+            /** Average View Pct */
+            average_view_pct: number | null;
+            /**
+             * Compared With
+             * @description How many of the channel's own videos it is compared with.
+             */
+            compared_with: number;
+            /** Engaged Views */
+            engaged_views: number | null;
+            /**
+             * First Day
+             * Format: date
+             * @description Day 1: the first day the video appears in the analytics.
+             */
+            first_day: string;
+            /**
+             * Format
+             * @description LONG or SHORT for a TubeForge video; None when not known.
+             */
+            format: string | null;
+            /**
+             * Level
+             * @enum {string}
+             */
+            level: "BIG_OUTLIER" | "OUTLIER" | "NORMAL";
+            /**
+             * Median 7D
+             * @description Median first-7-day views of the videos it is compared with.
+             */
+            median_7d: number;
+            /** Multiple */
+            multiple: number;
+            /** Project Id */
+            project_id: string | null;
+            /**
+             * Same Format
+             * @description False: too few videos of its format, compared with all formats.
+             */
+            same_format: boolean;
+            /**
+             * Title
+             * @description The TubeForge project's title; None for a video made elsewhere.
+             */
+            title: string | null;
+            /**
+             * Views
+             * @description Views on all stored days.
+             */
+            views: number;
+            /**
+             * Views 7D
+             * @description Views in the first 7 days.
+             */
+            views_7d: number;
+            /** Youtube Video Id */
+            youtube_video_id: string;
+        };
+        /** OutliersOut */
+        OutliersOut: {
+            /** Best Multiple */
+            best_multiple: number | null;
+            /**
+             * Channel Id
+             * Format: uuid
+             */
+            channel_id: string;
+            /** Connected */
+            connected: boolean;
+            /**
+             * Items
+             * @description Ranked by multiple, highest first (up to 100).
+             */
+            items: components["schemas"]["OutlierOut"][];
+            /** Last Day */
+            last_day: string | null;
+            /** Median Views 7D */
+            median_views_7d: number | null;
+            /** Outliers This Month */
+            outliers_this_month: number;
+            /** Permission */
+            permission: boolean;
+            /** Ready */
+            ready: boolean;
+            /** Reason */
+            reason: string | null;
+            /**
+             * Too Early
+             * @description Videos published before TubeForge started reading analytics.
+             */
+            too_early: number;
+        };
         /** OverrideOut */
         OverrideOut: {
             /**
@@ -9517,9 +9639,17 @@ export interface components {
         };
         /**
          * WinnerOut
-         * @description One of the channel's own published videos. Analytics fields arrive with Phase 13.
+         * @description One of the channel's own published videos, with its outlier numbers once it has 7 days of
+         *     analytics (Phase 13 E, ADR-0050).
          */
         WinnerOut: {
+            /**
+             * First Day
+             * @description Day 1 in the analytics.
+             */
+            first_day?: string | null;
+            /** Level */
+            level?: ("BIG_OUTLIER" | "OUTLIER" | "NORMAL") | null;
             /** Multiple */
             multiple?: number | null;
             /**
@@ -9527,8 +9657,6 @@ export interface components {
              * Format: uuid
              */
             project_id: string;
-            /** Published At */
-            published_at?: string | null;
             /** Title */
             title: string;
             /** Views */
@@ -16383,6 +16511,97 @@ export interface operations {
                 content: {
                     "application/json": components["schemas"]["Problem"];
                     "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_READY (master key or database missing) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_outliers_api_v1_channels__channel_id__outliers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channel_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["OutliersOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR (field errors in errors[]) or a bad header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description State conflict (e.g. IDEMPOTENCY_IN_PROGRESS) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
             /** @description NOT_READY (master key or database missing) */
