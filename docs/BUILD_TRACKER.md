@@ -197,8 +197,9 @@ Each phase lists its steps and **your part** for that module.
 | Growth suggestions (retention vs hooks) | ✅ step C (ADR-0048; Growth & Optimization Center, Accept adds the idea) |
 | Comment moderation (you approve every action) | ✅ step D (ADR-0049; Growth & Optimization Center › Comments tab) |
 | Own-channel outliers (Channel Trending) | ✅ step E (ADR-0050; Channel Trending › Outliers, winners ranked, A08 learns from them) |
-| Your part: allow the analytics permission for Open Node AI and switch on the free YouTube Analytics API in your Google Cloud project (steps on the Analytics page) | ⬜ your turn now |
-| Your part: on the Comments tab, tick the daily check and press Allow comments for your channel | ⬜ your turn now |
+| Your part: allow the analytics permission for Open Node AI and switch on the free YouTube Analytics API in your Google Cloud project (steps on the Analytics page) | ✅ done 2026-12-21 (charts show the test channel's real data) |
+| Your part: on the Comments tab, tick the daily check and press Allow comments for your channel | ✅ done 2026-12-21 |
+| Your part: Phase 13 demo (update to the newest version, then check suggestions, comments and Channel Trending › Outliers) and reply "approved" | ⬜ your turn now |
 
 ## Phase 14 — Notifications ⬜
 | Step | Status |
