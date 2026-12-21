@@ -189,7 +189,7 @@ Each phase lists its steps and **your part** for that module.
 | Quota-extension audit package (optional) | — not needed in v1 |
 | Your part: the demo (one real private + scheduled upload to the test channel) | ⬜ |
 
-## Phase 13 — Analytics & optimisation 🟡 started 2026-12-19 (owner: "Start Phase 13")
+## Phase 13 — Analytics & optimisation ✅ approved 2026-12-21 (owner: "Approved")
 | Step | Status |
 |---|---|
 | Analytics fetch and snapshots; 30-day re-auth checks | ✅ step A (ADR-0047) |
@@ -199,7 +199,7 @@ Each phase lists its steps and **your part** for that module.
 | Own-channel outliers (Channel Trending) | ✅ step E (ADR-0050; Channel Trending › Outliers, winners ranked, A08 learns from them) |
 | Your part: allow the analytics permission for Open Node AI and switch on the free YouTube Analytics API in your Google Cloud project (steps on the Analytics page) | ✅ done 2026-12-21 (charts show the test channel's real data) |
 | Your part: on the Comments tab, tick the daily check and press Allow comments for your channel | ✅ done 2026-12-21 |
-| Your part: Phase 13 demo (update to the newest version, then check suggestions, comments and Channel Trending › Outliers) and reply "approved" | ⬜ your turn now |
+| Your part: Phase 13 demo (update to the newest version, then check suggestions, comments and Channel Trending › Outliers) and reply "approved" | ✅ approved 2026-12-21 |
 
 ## Phase 14 — Notifications ⬜
 | Step | Status |

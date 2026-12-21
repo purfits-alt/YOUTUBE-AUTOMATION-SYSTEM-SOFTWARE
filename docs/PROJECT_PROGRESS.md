@@ -2102,7 +2102,7 @@ Before that, each page showed only a one-line note, which was easy to miss. The 
 
 Free-tier check: introduces no paid dependency ✔
 
-## Phase 13 — Analytics & optimisation (started 2026-12-19, owner: "Start Phase 13")
+## Phase 13 — Analytics & optimisation (started 2026-12-19, owner: "Start Phase 13"; approved 2026-12-21)
 
 The owner asked to start Phase 13 while their parts of Phase 9 (benchmark table) and Phase 12 (the demo and "approved") are still open. Their latest instruction takes precedence, so both stay listed as open in BUILD_TRACKER.
 
@@ -2207,3 +2207,5 @@ Free-tier check: introduces no paid dependency ✔
 - **CI note:** the Channel Trending screenshot test now opens the page through the shared e2e fixtures with the mock worker blocked (a service worker hides requests from `page.route`); new baselines came from CI.
 - **Free-tier check:** introduces no paid dependency ✔
 - **Phase 13:** every step is built. Your part is still open: allow analytics (and comments) for your channel and switch on the free YouTube Analytics API. Then the demo: charts with real test-channel data.
+
+**Phase 13 approved (2026-12-21, owner: "Approved").** The owner switched on the YouTube Analytics API, allowed analytics and comments for the test channel, and saw charts with the channel's real data. Suggestions, Comments and Channel Trending › Outliers were checked on version ba8204c. Next in order: Phase 14 (Notifications), to start when the owner says so.
