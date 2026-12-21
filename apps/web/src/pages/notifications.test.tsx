@@ -83,4 +83,103 @@ describe("Notification Center", () => {
     await waitFor(() => expect(screen.getAllByTestId("notification")).toHaveLength(1));
     expect(await screen.findByText("2 read notifications deleted.")).toBeInTheDocument();
   });
+
+  it("sets up Telegram in two steps: token, then the code sent to the bot", async () => {
+    resetTestApi();
+    renderAt("/notifications?tab=channels");
+    const card = await screen.findByTestId("notify-card-TELEGRAM");
+    expect(within(card).getByTestId("notify-status-TELEGRAM")).toHaveTextContent("Not set up");
+    fireEvent.change(within(card).getByLabelText("Bot token from @BotFather"), {
+      target: { value: "bad-token-123" },
+    });
+    fireEvent.click(within(card).getByRole("button", { name: "Add bot" }));
+    expect(await screen.findByText("Paste the token @BotFather gave you.")).toBeInTheDocument();
+    fireEvent.change(within(card).getByLabelText("Bot token from @BotFather"), {
+      target: { value: "123456789:not-a-real-bot-token-just-for-tests" },
+    });
+    fireEvent.click(within(card).getByRole("button", { name: "Add bot" }));
+    const code = await screen.findByTestId("notify-telegram-code");
+    expect(code).toHaveTextContent("/start TF1234ABCD");
+    expect(within(code).getByRole("link", { name: "Open the bot in Telegram" })).toHaveAttribute(
+      "href",
+      "https://t.me/tf_test_bot?start=TF1234ABCD",
+    );
+    fireEvent.click(screen.getByTestId("notify-telegram-check"));
+    await waitFor(() => expect(screen.getByTestId("notify-status-TELEGRAM")).toHaveTextContent("Working"));
+    expect(screen.getByTestId("notify-test-TELEGRAM")).toBeInTheDocument();
+  });
+
+  it("e-mail and SEMRS: checks the form, then saves and tests", async () => {
+    resetTestApi();
+    renderAt("/notifications?tab=channels");
+    const email = await screen.findByTestId("notify-card-EMAIL");
+    fireEvent.change(within(email).getByLabelText("SMTP server"), { target: { value: "smtp.example.com" } });
+    fireEvent.change(within(email).getByLabelText("From address"), { target: { value: "me@example.com" } });
+    fireEvent.change(within(email).getByLabelText("Send to"), { target: { value: "me@example.com" } });
+    fireEvent.change(within(email).getByLabelText("Password or app password"), {
+      target: { value: "right" },
+    });
+    fireEvent.click(within(email).getByRole("button", { name: "Save and send a test" }));
+    await waitFor(() => expect(screen.getByTestId("notify-status-EMAIL")).toHaveTextContent("Working"));
+
+    const semrs = screen.getByTestId("notify-card-SEMRS");
+    expect(semrs).toHaveTextContent("Send-only, to cs.semrs.com (ADR-0051)");
+    fireEvent.change(within(semrs).getByLabelText("Push notification address"), {
+      target: { value: "https://example.com/push" },
+    });
+    fireEvent.click(within(semrs).getByRole("button", { name: "Save and send a test" }));
+    expect(await within(semrs).findByRole("alert")).toHaveTextContent("Only https://cs.semrs.com/");
+    fireEvent.change(within(semrs).getByLabelText("Push notification address"), {
+      target: { value: "https://cs.semrs.com/push" },
+    });
+    fireEvent.click(within(semrs).getByRole("button", { name: "Save and send a test" }));
+    await waitFor(() => expect(screen.getByTestId("notify-status-SEMRS")).toHaveTextContent("Working"));
+  });
+
+  it("what goes where: CRITICAL is locked, others change and save; quiet hours save", async () => {
+    resetTestApi();
+    renderAt("/notifications?tab=events");
+    const rows = await screen.findAllByTestId("notify-event-row");
+    expect(rows).toHaveLength(3);
+    expect(within(item(rows, 2)).getAllByText("Always, at once")).toHaveLength(3);
+    const choice = screen.getByLabelText("Growth suggestions ready on Telegram");
+    expect(choice).toHaveValue("DAILY");
+    expect(screen.getByTestId("notify-events-save")).toBeDisabled();
+    fireEvent.change(choice, { target: { value: "NONE" } });
+    fireEvent.click(screen.getByTestId("notify-events-save"));
+    await waitFor(() =>
+      expect(screen.getByLabelText("Growth suggestions ready on Telegram")).toHaveValue("NONE"),
+    );
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "22:00" } });
+    fireEvent.click(screen.getByRole("button", { name: "Save quiet hours" }));
+    expect(await screen.findByText("Saved.")).toBeInTheDocument();
+  });
+
+  it("deliveries: empty state, then the log with failures", async () => {
+    resetTestApi();
+    renderAt("/notifications?tab=deliveries");
+    expect(await screen.findByText(/Nothing sent outside TubeForge yet/)).toBeInTheDocument();
+    resetTestApi({
+      deliveries: [
+        {
+          id: "d-1",
+          channel: "TELEGRAM",
+          state: "FAILED",
+          attempts: 5,
+          last_error: "Telegram had a problem (HTTP 502).",
+          sent_at: null,
+          next_attempt_at: null,
+          title: "Video failed",
+          event_type: "render.failed",
+          severity: "WARNING",
+          created_at: "2026-12-21T07:00:00Z",
+        },
+      ],
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Refresh" }));
+    const row = await screen.findByTestId("notify-delivery-row");
+    expect(row).toHaveTextContent("Failed");
+    expect(row).toHaveTextContent("5 tries");
+    expect(row).toHaveTextContent("HTTP 502");
+  });
 });

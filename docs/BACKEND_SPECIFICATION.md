@@ -495,11 +495,17 @@ Legend: **Perm** = permission code (OAUTH_SECURITY §3) · 🔁 = `Idempotency-K
 | POST | `/notifications/{id}/read` · `/notifications/read-all` | | session |
 | POST | `/notifications/{id}/delete` | 204; only a **read** notification (unread → 409 `NOTIFICATION_UNREAD`); its delivery rows go with it | session |
 | POST | `/notifications/delete-read` | `{deleted}`: removes every read notification of the user; unread stay | session |
-| GET/PUT | `/notifications/preferences` | matrix event_type × channel {enabled, digest} | session |
-| PUT | `/notifications/targets/telegram` | `{bot_token, chat_id}` (write-only, encrypted) | `settings.manage` |
-| POST | `/notifications/targets/telegram/test` | sends a test message | `settings.manage` |
-| PUT | `/notifications/targets/email` | `{smtp_host, port, username, password, from, to}` (write-only) | `settings.manage` |
-| GET | `/notifications/deliveries?notification_id=` | delivery tracking | `settings.manage` |
+| GET | `/notification-settings` | `{quiet_hours, digest_time, channels[], events[]}`: each channel's state without secrets (Telegram code + start link while not linked) and the event × channel matrix `{enabled, digest, custom, locked}` (Phase 14; own paths so they never clash with `/notifications/{id}`) | `settings.manage` |
+| PUT | `/notification-settings/quiet-hours` | `{start, end}` "HH:MM" in the owner's time zone (system_settings) | `settings.manage` |
+| PUT | `/notification-settings/preferences` | `{items:[{event_type, channel, enabled, digest}], reset}`; CRITICAL rows are ignored (always on, at once) | `settings.manage` |
+| POST | `/notification-channels/telegram/connect` | `{token}` → checked with getMe, stored encrypted; returns the code to send to the bot | `settings.manage` |
+| POST | `/notification-channels/telegram/verify` | finds the private chat that sent `/start <code>` (getUpdates), links it and sends a welcome message | `settings.manage` |
+| POST | `/notification-channels/email` | `{host, port 465/587, username, password?, from_addr, to_addr}`; saved, then a test e-mail; used only once a test works | `settings.manage` |
+| POST | `/notification-channels/semrs` | `{push_url, data_url?, key?, daily_summary}`; https://cs.semrs.com only (ADR-0051); saved, then a test push | `settings.manage` |
+| POST | `/notification-channels/{TELEGRAM\|EMAIL\|SEMRS}/test` · `/disconnect` | test message · forget the settings and cancel waiting messages | `settings.manage` |
+| GET | `/notification-deliveries?channel=&limit=` | recent outside deliveries: state, attempts, last error, title | session |
+
+Delivery (A29, `tubeforge.notify`): `notify.dispatch` every minute (notify queue) sends due messages and digests; `notify.semrs_summary` daily 09:05 PKT (ADR-0051).
 
 ### 4.16 Agents
 

@@ -713,15 +713,15 @@ The onboarding **setup kit** (step 2) shows the picked logo, banner and watermar
 | Item | Specification |
 |---|---|
 | **Route** | `/notifications` |
-| **Purpose** | Inbox of notifications; preferences per event × channel; targets setup (Telegram, email); delivery tracking. |
-| **Layout — desktop** | Tabs: Inbox, Preferences (matrix), Targets, Deliveries. |
+| **Purpose** | Inbox of notifications; preferences per event × channel; targets setup (Telegram, email, SEMRS push — ADR-0051); quiet hours; delivery tracking. |
+| **Layout — desktop** | Tabs (as built, Phase 14): **Inbox** · **Channels** (`?tab=channels`: Telegram, E-mail, SEMRS push cards with a Working / Not finished / Not set up badge) · **What goes where** (`?tab=events`: quiet hours + the event × channel matrix; each cell At once / Daily digest / Weekly digest / Off; CRITICAL rows read *Always, at once*) · **Deliveries** (`?tab=deliveries`). |
 | **Layout — mobile** | Inbox list; matrix as per-event list. |
 | **Components** | NotificationList, PreferenceMatrix, TelegramSetup (BotFather guide), EmailSetup, DeliveryTable |
-| **Forms & validation** | Telegram bot token (regex '^[0-9]+:[A-Za-z0-9_-]{30,}$'), chat ID (integer); SMTP host/port/user/password/from/to; quiet hours shown read-only (edit in Settings). |
-| **Buttons & actions** | Mark read · Mark all read · **Delete** (a read notification) · **Delete all read** (with a confirmation; unread ones stay) · Save preferences · Send test message. |
+| **Forms & validation** | Telegram: bot token only (checked by the API with getMe); the chat is found from `/start <code>` sent to the bot (no chat ID typed). E-mail: SMTP host, port 465/587, user, password (empty keeps the saved one), from, to. SEMRS: push address and data center address must start with `https://cs.semrs.com/`; the data address is needed when *daily summary* is ticked; key (empty keeps the saved one). Quiet hours: two `HH:MM` times, saved here (Phase 14). Secrets are never shown again. |
+| **Buttons & actions** | Mark read · Mark all read · **Delete** (a read notification) · **Delete all read** (with a confirmation; unread ones stay) · Add bot · Check · Save and send a test · Send a test · Disconnect · Save (matrix) · Back to TubeForge's defaults · Save quiet hours. |
 | **Inbox paging (owner, 2026-12-06)** | The inbox loads **10 at a time**. Each group of 10 has a fold button ("Notifications 1–10 (page 1)") that shows or hides it; a folded group says how many are unread. **Show the next 10** adds the next group below, open. An unread notification has no Delete button: read it first, so no alert disappears unseen. |
 | **Tables** | Deliveries: notification, channel, state, attempts, last error, sent at. |
-| **API calls** | GET /notifications (limit 10, cursor), POST read, POST /notifications/{id}/delete, POST /notifications/delete-read, GET/PUT preferences, PUT targets/*, POST test, GET deliveries |
+| **API calls** | GET /notifications (limit 10, cursor), POST read, POST /notifications/{id}/delete, POST /notifications/delete-read; GET /notification-settings, PUT /notification-settings/quiet-hours and /preferences, POST /notification-channels/telegram/connect and /verify, POST /notification-channels/email and /semrs, POST /notification-channels/{channel}/test and /disconnect, GET /notification-deliveries (BACKEND §4.15) |
 | **Real-time events** | notification.created |
 | **Permissions** | session; targets settings.manage |
 | **Empty state** | Inbox zero. |

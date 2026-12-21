@@ -821,7 +821,7 @@ CREATE TABLE cost_budgets (                           -- includes stock budget (
 ```sql
 CREATE TABLE notification_preferences (
   id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES users,
-  event_type text NOT NULL, channel text NOT NULL CHECK (channel IN ('IN_APP','TELEGRAM','EMAIL','WHATSAPP')),
+  event_type text NOT NULL, channel text NOT NULL CHECK (channel IN ('IN_APP','TELEGRAM','EMAIL','WHATSAPP','SEMRS')), -- SEMRS: ADR-0051
   enabled boolean NOT NULL, digest text NOT NULL DEFAULT 'NONE' CHECK (digest IN ('NONE','DAILY','WEEKLY')),
   UNIQUE (user_id, event_type, channel)
 );
@@ -846,6 +846,7 @@ CREATE TABLE notification_deliveries (
   attempts int NOT NULL DEFAULT 0, next_attempt_at timestamptz NULL, provider_message_id text NULL,
   last_error text NULL, sent_at timestamptz NULL, UNIQUE (notification_id, channel)
 );
+CREATE INDEX ON notification_deliveries (state, next_attempt_at);  -- dispatcher: what is due (Phase 14)
 ```
 
 ## 12. Operations

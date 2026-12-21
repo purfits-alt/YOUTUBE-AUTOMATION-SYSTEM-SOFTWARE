@@ -2102,7 +2102,7 @@ Before that, each page showed only a one-line note, which was easy to miss. The 
 
 Free-tier check: introduces no paid dependency ✔
 
-## Phase 13 — Analytics & optimisation (started 2026-12-19, owner: "Start Phase 13")
+## Phase 13 — Analytics & optimisation (started 2026-12-19, owner: "Start Phase 13"; approved 2026-12-21)
 
 The owner asked to start Phase 13 while their parts of Phase 9 (benchmark table) and Phase 12 (the demo and "approved") are still open. Their latest instruction takes precedence, so both stay listed as open in BUILD_TRACKER.
 
@@ -2207,3 +2207,51 @@ Free-tier check: introduces no paid dependency ✔
 - **CI note:** the Channel Trending screenshot test now opens the page through the shared e2e fixtures with the mock worker blocked (a service worker hides requests from `page.route`); new baselines came from CI.
 - **Free-tier check:** introduces no paid dependency ✔
 - **Phase 13:** every step is built. Your part is still open: allow analytics (and comments) for your channel and switch on the free YouTube Analytics API. Then the demo: charts with real test-channel data.
+
+**Phase 13 approved (2026-12-21, owner: "Approved").** The owner switched on the YouTube Analytics API, allowed analytics and comments for the test channel, and saw charts with the channel's real data. Suggestions, Comments and Channel Trending › Outliers were checked on version ba8204c. Next in order: Phase 14 (Notifications), to start when the owner says so.
+
+## Phase 14 — Notifications (started 2026-12-21, owner: "Start Phase 14")
+
+**Owner request while starting (2026-12-21):** also send notifications to the push notification module at cs.semrs.com and update the SEMRS data center there automatically. The standalone rule forbids this, so the owner was asked and chose **send-only push**, **summary numbers only** for the data center, and a TubeForge-defined message format (no SEMRS API documentation yet). Recorded as ADR-0051, a third narrow exception next to ADR-0028 and ADR-0044.
+
+**Plan:** A, the A29 dispatcher with the Telegram, e-mail and SEMRS senders and the settings API; B, the Notification Center tabs. Both are in one PR, because the owner needs the screens to do their part.
+
+**Step A — dispatcher (done):**
+- **Migration 0036:**
+  - `notification_preferences.channel` also allows `SEMRS`;
+  - new index `notification_deliveries (state, next_attempt_at)`.
+- **Models:** `NotificationPreference`, `NotificationTarget`.
+- **`tubeforge/notify/` (A29):**
+  - `rules.py`: the event catalogue and default routes. CRITICAL goes out at once everywhere and cannot be switched off. Also quiet hours, the daily and weekly digest times, backoff of 2ⁿ × 5 s (never sooner than `retry_after`), content safety (secrets, e-mails and user paths removed), and digest lines (at most 30, plus "+N more").
+  - `senders.py`: Telegram Bot API (getMe, getUpdates code match, sendMessage); SMTP with SSL on 465 or STARTTLS on 587 only; SEMRS JSON POST with a Bearer key, `https://cs.semrs.com` only. All HTTPS goes through the address guard, with no redirects, no system proxy and a 1 MB limit. Error messages never contain the token.
+  - `targets.py`: settings stored AES-GCM-encrypted per user and channel.
+  - `dispatch.py`:
+    - `plan`: every notification gets an IN_APP row plus one row per connected channel, each QUEUED, DEFERRED or DIGEST_PENDING;
+    - `dispatch_due`, `send_digests`;
+    - `semrs_daily_summary` (summary numbers only).
+- `notify_owners` now plans the deliveries.
+- **Worker jobs:** `notify.dispatch` every minute and `notify.semrs_summary` at 09:05 PKT, both on the notify queue.
+- **API `notify_settings.py`:**
+  - `/notification-settings` (GET), plus `/quiet-hours` and `/preferences`;
+  - `/notification-channels/telegram/connect|verify`, `/email`, `/semrs`, `/{channel}/test|disconnect`;
+  - `/notification-deliveries`.
+
+**Step B — Notification Center (done):**
+- **Notifications page tabs:** Inbox · Channels · What goes where · Deliveries (`?tab=`).
+- **Channels tab:**
+  - Telegram in two steps: paste the token → send `/start <code>` to the bot (t.me link) → Check;
+  - E-mail form;
+  - SEMRS form, cs.semrs.com only, with an optional daily summary.
+- **What goes where tab:** quiet hours plus the event × channel matrix (At once / Daily / Weekly / Off; CRITICAL locked).
+- **Deliveries tab:** state, tries and problem for each message.
+- **Other web changes:** `Card` accepts a `testId`.
+
+**Tests:**
+- Python unit `test_notify_rules.py` (12): routing, quiet hours, digest time, backoff, redaction, 50 → 30 digest lines, Telegram 429/retry_after without the token, code match, SEMRS host lock and Bearer key, SMTP.
+- Integration `test_notify_dispatch.py` (9): in-app only until a channel is linked, dedup, quiet hours versus CRITICAL, retry then FAILED after 5, daily digest, SEMRS push and summary keys, the Telegram setup flow, preferences, quiet hours, deliveries and disconnect, e-mail and SEMRS setup.
+- The old deletion test now expects the remaining in-app delivery row.
+- Web `notifications.test.tsx` (+4): Telegram setup, e-mail and SEMRS forms, the matrix and quiet hours, the deliveries log.
+
+**Docs:** ADR-0051, NOTIFICATION_SPEC 1.1 (§6 as built, SEMRS row), BACKEND §4.15, FRONTEND §27, DATABASE_SCHEMA, BUILD_TRACKER, CLAUDE.md (exception and layout).
+
+**Free-tier check:** introduces no paid dependency ✔. The Telegram Bot API is free, SMTP uses the owner's own account, cs.semrs.com is the owner's own service, and only Python's standard `smtplib` and the existing `httpx` are used.

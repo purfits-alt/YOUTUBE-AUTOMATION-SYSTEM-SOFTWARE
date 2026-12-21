@@ -1141,7 +1141,7 @@ CREATE TABLE notification_preferences (
   id uuid PRIMARY KEY,
   user_id uuid NOT NULL,
   event_type text NOT NULL,
-  channel text NOT NULL CHECK (channel IN ('IN_APP','TELEGRAM','EMAIL','WHATSAPP')),
+  channel text NOT NULL CHECK (channel IN ('IN_APP','TELEGRAM','EMAIL','WHATSAPP','SEMRS')),
   enabled boolean NOT NULL,
   digest text NOT NULL DEFAULT 'NONE' CHECK (digest IN ('NONE','DAILY','WEEKLY')),
   UNIQUE (user_id, event_type, channel)
@@ -1268,6 +1268,7 @@ CREATE INDEX ON job_progress (status, updated_at DESC);
 CREATE INDEX ON usage_records (provider_code, period_key, metric);
 CREATE INDEX ON notifications (user_id, read_at, created_at DESC);
 CREATE INDEX ON notifications (dedup_key, created_at DESC);
+CREATE INDEX ON notification_deliveries (state, next_attempt_at);
 CREATE INDEX ON idempotency_keys (expires_at);
 
 ALTER TABLE role_permissions ADD FOREIGN KEY (role_id) REFERENCES roles;

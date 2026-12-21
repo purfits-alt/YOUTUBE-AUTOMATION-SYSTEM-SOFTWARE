@@ -49,6 +49,8 @@ PUBLICATIONS_CRON = "25 */3 * * *"  # Phase 12 step C: every 3 hours, 1 unit per
 ANALYTICS_CRON = "40 10 * * *"
 GROWTH_CRON = "20 11 * * 1"  # Phase 13 C: Mondays 16:20 PKT, after the daily analytics fetch
 COMMENTS_CRON = "50 11 * * *"  # Phase 13 D: daily 16:50 PKT, only channels with the assistant on
+NOTIFY_CRON = "* * * * *"  # Phase 14: send due Telegram / e-mail / SEMRS messages and digests
+SEMRS_SUMMARY_CRON = "5 4 * * *"  # Phase 14: 09:05 PKT, yesterday's numbers to cs.semrs.com (ADR-0051)
 TREND_SCAN_CRON = "0 1 * * *"  # 06:00 PKT (UTC+5), CHANNEL_DISCOVERY_SPEC §5
 
 log = get_logger("tubeforge.jobs")
@@ -1057,3 +1059,42 @@ def after_upload(upload_job_id: str) -> str:
         )
     log.info("yt.after_upload", upload_job_id=upload_job_id, state=out.state)
     return out.state
+
+
+# ------------------------------------------------------------------ Phase 14: notification delivery
+@contextmanager
+def _notify_deps() -> Iterator[tuple[Session, SecretBox, Any]]:
+    from tubeforge.notify.dispatch import Senders
+    from tubeforge.notify.senders import SEMRS_HOSTS, TELEGRAM_HOST, Email, GuardedHttp, Semrs, Telegram
+
+    settings = get_settings()
+    with (
+        GuardedHttp((TELEGRAM_HOST,)) as tg_http,
+        GuardedHttp(SEMRS_HOSTS) as semrs_http,
+        Session(get_engine(settings.database_url), expire_on_commit=False) as db,
+    ):
+        yield (
+            db,
+            SecretBox(default_store(settings.env)),
+            Senders(Telegram(tg_http), Email(), Semrs(semrs_http)),
+        )
+
+
+def notify_dispatch(timestamp: int) -> dict[str, int]:
+    """notify.dispatch (A29, every minute): due messages first, then due digests."""
+    from tubeforge.notify import dispatch
+
+    with _notify_deps() as (db, box, senders):
+        counts = dispatch.dispatch_due(db, box, senders)
+        counts.update(dispatch.send_digests(db, box, senders))
+    if any(counts.values()):
+        log.info("notify.dispatch", **counts)
+    return counts
+
+
+def semrs_summary(timestamp: int) -> str:
+    """notify.semrs_summary (daily): summary numbers to the SEMRS data center, if switched on."""
+    from tubeforge.notify import dispatch
+
+    with _notify_deps() as (db, box, senders):
+        return dispatch.semrs_daily_summary(db, box, senders)

@@ -40,6 +40,7 @@ from tubeforge.api.v1 import lookups as lookups_v1
 from tubeforge.api.v1 import music as music_v1
 from tubeforge.api.v1 import niches as niches_v1
 from tubeforge.api.v1 import notifications as notifications_v1
+from tubeforge.api.v1 import notify_settings as notify_settings_v1
 from tubeforge.api.v1 import oauth as oauth_v1
 from tubeforge.api.v1 import packaging as packaging_v1
 from tubeforge.api.v1 import pipeline as pipeline_v1
@@ -205,6 +206,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(oauth_v1.router, prefix="/api/v1")
     app.include_router(uploads_v1.router, prefix="/api/v1")
     app.include_router(notifications_v1.router, prefix="/api/v1")
+    app.include_router(notify_settings_v1.router, prefix="/api/v1")
     app.include_router(agents_v1.router, prefix="/api/v1")
     app.include_router(providers_v1.router, prefix="/api/v1")
     app.include_router(research_v1.router, prefix="/api/v1")

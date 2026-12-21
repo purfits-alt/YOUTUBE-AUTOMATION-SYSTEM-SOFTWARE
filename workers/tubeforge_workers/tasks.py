@@ -10,7 +10,14 @@ from __future__ import annotations
 
 import procrastinate
 
-from tubeforge.queue import QUEUE_AGENTS, QUEUE_HEAVY, QUEUE_MAINTENANCE, QUEUE_ORCHESTRATOR, QUEUE_YOUTUBE
+from tubeforge.queue import (
+    QUEUE_AGENTS,
+    QUEUE_HEAVY,
+    QUEUE_MAINTENANCE,
+    QUEUE_NOTIFY,
+    QUEUE_ORCHESTRATOR,
+    QUEUE_YOUTUBE,
+)
 from tubeforge_workers import maintenance
 
 
@@ -59,6 +66,8 @@ def make_blueprint() -> procrastinate.Blueprint:
         ("yt.analytics_fetch", maintenance.ANALYTICS_CRON, maintenance.analytics_fetch),
         ("growth.periodic", maintenance.GROWTH_CRON, maintenance.growth_weekly),
         ("comments.periodic", maintenance.COMMENTS_CRON, maintenance.comments_daily),
+        ("notify.dispatch", maintenance.NOTIFY_CRON, maintenance.notify_dispatch),
+        ("notify.semrs_summary", maintenance.SEMRS_SUMMARY_CRON, maintenance.semrs_summary),
     ]
     for name, cron, fn in periodic:
         queue = (
@@ -68,6 +77,8 @@ def make_blueprint() -> procrastinate.Blueprint:
             if name.startswith("yt.")
             else QUEUE_AGENTS
             if name.startswith(("growth.", "comments."))
+            else QUEUE_NOTIFY
+            if name.startswith("notify.")
             else QUEUE_MAINTENANCE
         )
         bp.periodic(cron=cron)(bp.task(name=name, queue=queue)(fn))

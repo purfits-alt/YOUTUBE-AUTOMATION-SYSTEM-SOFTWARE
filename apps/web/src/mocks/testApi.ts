@@ -13,6 +13,9 @@ import type {
   Controls,
   Me,
   NotificationOut,
+  NotifyChannelOut,
+  NotifyDeliveryOut,
+  NotifySettingsOut,
   OAuthClientOut,
   PostureOut,
   Problem,
@@ -72,6 +75,9 @@ interface State {
   /** Comment Assistant (Phase 13 D): switched on, permission, waiting suggestions. */
   comments: "on" | "off" | "permission";
   commentItems: CommentItem[];
+  /** Notification Center (Phase 14): channels, event matrix, quiet hours and the delivery log. */
+  notify: NotifySettingsOut;
+  deliveries: NotifyDeliveryOut[];
   commentRuns: number;
 }
 
@@ -236,6 +242,8 @@ function initial(): State {
     growthRuns: 0,
     comments: "on",
     commentItems: commentSuggestionsMock(),
+    notify: notifySettingsMock(),
+    deliveries: [],
     commentRuns: 0,
     settings: {
       night_render_start: "01:00",
@@ -519,6 +527,57 @@ export function analyticsMock(
 }
 
 const unauth = () => problem(401, "UNAUTHENTICATED", "Not signed in", "Please sign in.");
+
+function notifyChannel(channel: NotifyChannelOut["channel"]): NotifyChannelOut {
+  const labels = { TELEGRAM: "Telegram", EMAIL: "E-mail", SEMRS: "SEMRS push (cs.semrs.com)" } as const;
+  return { channel, label: labels[channel], connected: false, verified: false, summary: null };
+}
+
+/** Notification Center settings as the API returns them before any channel is set up (Phase 14). */
+export function notifySettingsMock(): NotifySettingsOut {
+  const channels = (["TELEGRAM", "EMAIL", "SEMRS"] as const).map(notifyChannel);
+  const route = (channel: NotifyChannelOut["channel"], severity: string, digest: "NONE" | "DAILY") => ({
+    channel,
+    enabled: severity !== "INFO" || channel === "TELEGRAM",
+    digest: severity === "CRITICAL" ? ("NONE" as const) : digest,
+    custom: false,
+    locked: severity === "CRITICAL",
+  });
+  const event = (
+    event_type: string,
+    group: string,
+    label: string,
+    severity: "INFO" | "WARNING" | "CRITICAL",
+  ) => ({
+    event_type,
+    group,
+    label,
+    severity,
+    routes: [
+      route("TELEGRAM", severity, severity === "INFO" ? "DAILY" : "NONE"),
+      route("EMAIL", severity, "DAILY"),
+      route("SEMRS", severity, "NONE"),
+    ],
+  });
+  return {
+    quiet_hours: { start: "23:00", end: "08:00", timezone: "Asia/Karachi" },
+    digest_time: "09:00",
+    channels,
+    events: [
+      event("growth.ready", "Growth", "Growth suggestions ready", "INFO"),
+      event("render.failed", "Video", "Video failed", "WARNING"),
+      event("oauth.revoked", "Channels", "Channel needs re-authorisation", "CRITICAL"),
+    ],
+  };
+}
+
+function setNotifyChannel(ch: NotifyChannelOut): NotifyChannelOut {
+  state.notify = {
+    ...state.notify,
+    channels: state.notify.channels.map((c) => (c.channel === ch.channel ? ch : c)),
+  };
+  return ch;
+}
 
 export const testApiHandlers: HttpHandler[] = [
   http.get("/api/v1/auth/me", () => (state.signedIn ? HttpResponse.json(OWNER) : unauth())),
@@ -948,6 +1007,108 @@ export const testApiHandlers: HttpHandler[] = [
     state.notifications = state.notifications.map((n) => ({ ...n, read_at: "2026-11-08T10:00:00Z" }));
     return new HttpResponse(null, { status: 204 });
   }),
+  http.get("/api/v1/notification-settings", () => HttpResponse.json(state.notify)),
+  http.put("/api/v1/notification-settings/quiet-hours", async ({ request }) => {
+    const body = (await request.json()) as { start: string; end: string };
+    state.notify = { ...state.notify, quiet_hours: { ...state.notify.quiet_hours, ...body } };
+    return HttpResponse.json(state.notify);
+  }),
+  http.put("/api/v1/notification-settings/preferences", async ({ request }) => {
+    const body = (await request.json()) as Schemas["NotifyPreferencesIn"];
+    const base = body.reset ? notifySettingsMock().events : state.notify.events;
+    const events = base.map((e) => ({
+      ...e,
+      routes: e.routes.map((r) => {
+        const it = body.items.find((i) => i.event_type === e.event_type && i.channel === r.channel);
+        return it && !r.locked ? { ...r, enabled: it.enabled, digest: it.digest ?? "NONE", custom: true } : r;
+      }),
+    }));
+    state.notify = { ...state.notify, events };
+    return HttpResponse.json(state.notify);
+  }),
+  http.post("/api/v1/notification-channels/telegram/connect", async ({ request }) => {
+    const { token } = (await request.json()) as { token: string };
+    if (!/^\d{6,12}:[A-Za-z0-9_-]{30,}$/.test(token.trim()))
+      return problem(422, "TELEGRAM_TOKEN", "Not a bot token", "Paste the token @BotFather gave you.");
+    const channel = setNotifyChannel({
+      ...notifyChannel("TELEGRAM"),
+      connected: true,
+      summary: "@tf_test_bot · waiting for your code",
+      code: "TF1234ABCD",
+      start_link: "https://t.me/tf_test_bot?start=TF1234ABCD",
+    });
+    return HttpResponse.json({
+      ok: true,
+      message: "Now open @tf_test_bot in Telegram and send it: /start TF1234ABCD",
+      channel,
+    });
+  }),
+  http.post("/api/v1/notification-channels/telegram/verify", () => {
+    const channel = setNotifyChannel({
+      ...notifyChannel("TELEGRAM"),
+      connected: true,
+      verified: true,
+      summary: "@tf_test_bot · linked to your chat",
+    });
+    return HttpResponse.json({
+      ok: true,
+      message: "Telegram is linked. A test message was sent to Telegram.",
+      channel,
+    });
+  }),
+  http.post("/api/v1/notification-channels/email", async ({ request }) => {
+    const b = (await request.json()) as Schemas["NotifyEmailIn"];
+    const ok = b.password !== "wrong";
+    const channel = setNotifyChannel({
+      ...notifyChannel("EMAIL"),
+      connected: true,
+      verified: ok,
+      summary: `${b.host}:${b.port} → ${b.to_addr}`,
+      email_host: b.host,
+      email_port: b.port,
+      email_username: b.username ?? "",
+      email_from: b.from_addr,
+      email_to: b.to_addr,
+    });
+    return HttpResponse.json({
+      ok,
+      message: ok ? "A test message was sent to E-mail." : "Saved, but the test did not go through.",
+      channel,
+    });
+  }),
+  http.post("/api/v1/notification-channels/semrs", async ({ request }) => {
+    const b = (await request.json()) as Schemas["NotifySemrsIn"];
+    if (!b.push_url.startsWith("https://cs.semrs.com/"))
+      return problem(
+        422,
+        "SEMRS_URL",
+        "Address not allowed",
+        "Only https://cs.semrs.com/… addresses are allowed.",
+      );
+    const channel = setNotifyChannel({
+      ...notifyChannel("SEMRS"),
+      connected: true,
+      verified: true,
+      summary: b.push_url,
+      push_url: b.push_url,
+      data_url: b.data_url ?? null,
+      daily_summary: b.daily_summary ?? false,
+    });
+    return HttpResponse.json({
+      ok: true,
+      message: "A test message was sent to SEMRS push (cs.semrs.com).",
+      channel,
+    });
+  }),
+  http.post("/api/v1/notification-channels/:channel/test", ({ params }) => {
+    const channel = state.notify.channels.find((c) => c.channel === params.channel);
+    return HttpResponse.json({ ok: true, message: `A test message was sent to ${channel?.label}.`, channel });
+  }),
+  http.post("/api/v1/notification-channels/:channel/disconnect", ({ params }) => {
+    setNotifyChannel(notifyChannel(params.channel as NotifyChannelOut["channel"]));
+    return new HttpResponse(null, { status: 204 });
+  }),
+  http.get("/api/v1/notification-deliveries", () => HttpResponse.json({ items: state.deliveries })),
   http.get("/api/v1/quota", () =>
     HttpResponse.json([
       {

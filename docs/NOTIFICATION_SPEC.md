@@ -1,6 +1,6 @@
 # Notification Specification
 
-**Version:** 1.0 (approved at C5, 2026-11-08) · **Date:** 2026-11-08
+**Version:** 1.1 (Phase 14 as built, ADR-0051) · **Date:** 2026-12-21
 **Agent:** A29 · **ADR:** 0014 · **State machine:** WORKFLOW_STATE_MACHINE §6 · **Tables:** notifications, notification_deliveries, notification_preferences, notification_targets
 
 ## 1. Channels
@@ -10,6 +10,7 @@
 | Telegram Bot API | On after setup (C0 default) | Free (verified: bots message users "at no cost"; ≈ 1 msg/s per chat) | Owner creates a bot with @BotFather, pastes the token, sends /start to the bot, and TubeForge captures the chat ID (verification code shown in the dashboard) |
 | Email (SMTP) | Off | Free with the owner's mail provider | Host, port, TLS, user, password (encrypted), from, to |
 | WhatsApp | **Disabled** (Tier P) | Paid (unverified) | Two-step paid activation required |
+| SEMRS push (cs.semrs.com) | Off until set up (owner exception, ADR-0051) | Free (owner's own service) | Owner pastes the push address (https://cs.semrs.com/… only) and key; a test push must work. Optional: daily summary numbers to the SEMRS data center address |
 
 ## 2. Event catalogue (event_type → default severity, channels, dedup window)
 
@@ -67,3 +68,14 @@ The owner can change channels and digest mode per event (`notification_preferenc
 - Telegram 429 with retry_after=3 → retried after ≥ 3 s.
 - A secret-bearing payload → redacted in the message text.
 - Digest groups 50 events into ≤ 30 lines with a "+N more" line.
+
+## 6. As built (Phase 14 step A, 2026-12-21, ADR-0051)
+- **Event names** follow the code (the catalogue in `tubeforge/notify/rules.py`, shown in the Notification Center), e.g. `approval.requested`, `render.ready`, `upload.published`, `oauth.revoked`.
+- **Defaults per channel:**
+  - CRITICAL: at once, every connected channel; cannot be switched off.
+  - WARNING: at once on Telegram and SEMRS, daily digest by e-mail.
+  - INFO: at once on Telegram and SEMRS for approval needed, script ready, video finished, upload complete, published, record your narration and edit returned; the other INFO events go into the daily Telegram digest (provider re-checks weekly); no INFO by e-mail.
+- **Dedup** stays at creation (`notify_owners` with the event's window): a repeat within the window creates no notification and no delivery.
+- **Telegram setup:** paste the token → TubeForge shows a code and a t.me link → send `/start <code>` to the bot → *Check* links the chat and sends a welcome message saying links open on this PC only.
+- **E-mail:** encrypted only (465 SSL or 587 STARTTLS), used after a test e-mail works.
+- **Failure:** after 5 attempts the delivery is FAILED with the reason; the in-app notification is always there.
