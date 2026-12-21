@@ -69,14 +69,19 @@ export function Card({
   children,
   actions,
   className = "",
+  testId,
 }: {
   title?: string;
   children: ReactNode;
   actions?: ReactNode;
   className?: string;
+  testId?: string;
 }) {
   return (
-    <section className={`tf-card tf-rise rounded-xl border border-line bg-surface p-5 ${className}`}>
+    <section
+      className={`tf-card tf-rise rounded-xl border border-line bg-surface p-5 ${className}`}
+      data-testid={testId}
+    >
       {(title ?? actions) && (
         <div className="mb-3 flex items-center justify-between gap-2">
           {title && <h2 className="text-base font-semibold">{title}</h2>}

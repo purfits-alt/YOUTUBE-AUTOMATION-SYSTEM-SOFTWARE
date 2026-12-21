@@ -55,3 +55,6 @@ def test_research_jobs_run_on_the_agents_queue_and_trends_daily() -> None:
     assert crons["comments.periodic"] == "50 11 * * *"  # Phase 13 D: daily, only channels switched on
     assert app.tasks[task_name("comments.periodic")].queue == "agents"
     assert app.tasks[task_name("comments.run")].queue == "agents"
+    assert crons["notify.dispatch"] == "* * * * *"  # Phase 14: due messages and digests
+    assert app.tasks[task_name("notify.dispatch")].queue == "notify"
+    assert crons["notify.semrs_summary"] == "5 4 * * *"  # ADR-0051: 09:05 PKT

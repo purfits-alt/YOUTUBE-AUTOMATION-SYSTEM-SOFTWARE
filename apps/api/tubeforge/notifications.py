@@ -1,4 +1,5 @@
-"""Minimal in-app notifications (NOTIFICATION_SPEC; Telegram/email delivery arrives in Phase 12)."""
+"""In-app notifications (NOTIFICATION_SPEC). Each one also gets its delivery rows for Telegram,
+e-mail and SEMRS push (Phase 14, :mod:`tubeforge.notify.dispatch`)."""
 
 from __future__ import annotations
 
@@ -47,24 +48,27 @@ def notify_owners(
         )
         if recent is not None:
             return 0
+    from tubeforge.notify.dispatch import plan
+
     added = 0
     for user_id in owner_ids(db):
-        db.add(
-            Notification(
-                id=uuid7(),
-                user_id=user_id,
-                channel_id=channel_id,
-                event_type=event_type,
-                severity=severity,
-                title=title,
-                body=body,
-                link=link,
-                entity_type=entity_type,
-                entity_id=entity_id,
-                dedup_key=dedup_key,
-                created_at=now,
-            )
+        n = Notification(
+            id=uuid7(),
+            user_id=user_id,
+            channel_id=channel_id,
+            event_type=event_type,
+            severity=severity,
+            title=title,
+            body=body,
+            link=link,
+            entity_type=entity_type,
+            entity_id=entity_id,
+            dedup_key=dedup_key,
+            created_at=now,
         )
+        db.add(n)
+        db.flush()
+        plan(db, n, now)
         added += 1
     db.flush()
     return added

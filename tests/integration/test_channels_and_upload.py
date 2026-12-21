@@ -589,4 +589,6 @@ def test_old_notifications_can_be_deleted(world: World, add_user) -> None:  # ty
     assert r.json() == {"deleted": 1}
     assert [i["title"] for i in world.client.get("/api/v1/notifications").json()["items"]] == ["N1"]
     with world.db() as db:
-        assert db.scalar(select(func.count()).select_from(NotificationDelivery)) == 0
+        # Only the remaining notification's own in-app delivery row is left (Phase 14).
+        left = db.scalars(select(NotificationDelivery)).all()
+        assert [(d.channel, d.state) for d in left] == [("IN_APP", "SENT")]

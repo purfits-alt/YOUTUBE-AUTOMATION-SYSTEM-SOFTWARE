@@ -2941,5 +2941,107 @@
       "EXECUTED": "Done",
       "REJECTED": "Ignored"
     }
+  },
+  "notifyCenter": {
+    "tabs": "Notification Center sections",
+    "tab": {
+      "inbox": "Inbox",
+      "channels": "Channels",
+      "events": "What goes where",
+      "deliveries": "Deliveries"
+    },
+    "status": {
+      "on": "Working",
+      "pending": "Not finished",
+      "off": "Not set up"
+    },
+    "sendTest": "Send a test",
+    "disconnect": "Disconnect",
+    "disconnected": "{channel} is disconnected. Its saved settings and secrets are deleted.",
+    "keepSaved": "Leave empty to keep the saved one",
+    "saveAndTest": "Save and send a test",
+    "save": "Save",
+    "saved": "Saved.",
+    "telegram": {
+      "step1": "In Telegram, open @BotFather, send /newbot and follow the steps. It gives you a token like 123456789:AA…",
+      "step2": "Paste the token here and press Add bot. TubeForge checks it with Telegram and stores it encrypted.",
+      "token": "Bot token from @BotFather",
+      "tokenNeeded": "Paste the token @BotFather gave you.",
+      "add": "Add bot",
+      "step3": "Now open your bot in Telegram and send it this message: /start {code}. Then press Check.",
+      "openBot": "Open the bot in Telegram",
+      "check": "Check",
+      "localLinks": "Links in messages open TubeForge on this PC only (127.0.0.1)."
+    },
+    "email": {
+      "intro": "Optional. Uses your own mail account, always encrypted. E-mail is used only after the test e-mail arrives. Many providers need an app password.",
+      "host": "SMTP server",
+      "hostNeeded": "Enter your mail provider's SMTP server, for example smtp.gmail.com.",
+      "port": "Port",
+      "username": "User name",
+      "password": "Password or app password",
+      "from": "From address",
+      "to": "Send to",
+      "addressNeeded": "Enter a valid e-mail address."
+    },
+    "semrs": {
+      "intro": "Send-only, to cs.semrs.com (ADR-0051). Nothing is read back from SEMRS. The data center gets summary numbers only: views, watch minutes, subscribers, uploads, approvals waiting.",
+      "pushUrl": "Push notification address",
+      "key": "Key",
+      "daily": "Also send yesterday's summary numbers to the SEMRS data center every morning (09:05)",
+      "dataUrl": "Data center address",
+      "onlyHost": "Only https://cs.semrs.com/… addresses are allowed.",
+      "dataNeeded": "Paste the data center address to send the daily numbers.",
+      "last": "Last data summary: {last}"
+    },
+    "quiet": {
+      "title": "Quiet hours",
+      "intro": "Between these times ({tz}) only CRITICAL messages are sent; the rest wait until the end. Digests arrive at {digest}.",
+      "start": "From",
+      "end": "Until",
+      "save": "Save quiet hours"
+    },
+    "events": {
+      "title": "What goes where",
+      "intro": "The in-app inbox always gets everything. Choose for each event: at once, in the daily or weekly digest, or off. CRITICAL events always go out at once on every working channel.",
+      "event": "Event",
+      "always": "Always, at once",
+      "choice": "{event} on {channel}",
+      "reset": "Back to TubeForge's defaults",
+      "resetDone": "Back to the defaults."
+    },
+    "mode": {
+      "NONE": "At once",
+      "DAILY": "Daily digest",
+      "WEEKLY": "Weekly digest",
+      "OFF": "Off"
+    },
+    "deliveries": {
+      "empty": "Nothing sent outside TubeForge yet. Set up a channel, then messages show here.",
+      "refresh": "Refresh",
+      "when": "When",
+      "channel": "Channel",
+      "message": "Message",
+      "state": "State",
+      "error": "Problem",
+      "attempts": "{count} tries"
+    },
+    "channel": {
+      "TELEGRAM": "Telegram",
+      "EMAIL": "E-mail",
+      "SEMRS": "SEMRS push",
+      "IN_APP": "In-app"
+    },
+    "state": {
+      "CREATED": "Created",
+      "SUPPRESSED": "Skipped",
+      "DEFERRED": "Waiting (quiet hours)",
+      "DIGEST_PENDING": "In next digest",
+      "QUEUED": "Sending",
+      "SENT": "Sent",
+      "RETRYING": "Trying again",
+      "FAILED": "Failed",
+      "READ": "Read"
+    }
   }
 }

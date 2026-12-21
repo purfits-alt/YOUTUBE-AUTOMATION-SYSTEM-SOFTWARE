@@ -980,6 +980,30 @@ class NotificationDelivery(Base):
     sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class NotificationPreference(Base):
+    """The owner's choice per event type and channel (Phase 14): on/off and digest mode."""
+
+    __tablename__ = "notification_preferences"
+    id: Mapped[uuid.UUID] = _id()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    event_type: Mapped[str] = mapped_column(Text)
+    channel: Mapped[str] = mapped_column(Text)
+    enabled: Mapped[bool] = mapped_column(Boolean)
+    digest: Mapped[str] = mapped_column(Text, default="NONE")
+
+
+class NotificationTarget(Base):
+    """Where a channel delivers (Telegram bot + chat, SMTP account, SEMRS address), encrypted JSON."""
+
+    __tablename__ = "notification_targets"
+    id: Mapped[uuid.UUID] = _id()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    channel: Mapped[str] = mapped_column(Text)
+    target_enc: Mapped[bytes]
+    key_id: Mapped[str] = mapped_column(Text)
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
 # --------------------------------------------------------------- Phase 5: AI Provider Gateway
 class ProviderRegistry(Base):
     __tablename__ = "provider_registry"
@@ -1184,6 +1208,8 @@ __all__ = [
     "NarrationSegment",
     "Notification",
     "NotificationDelivery",
+    "NotificationPreference",
+    "NotificationTarget",
     "OAuthClient",
     "OAuthConnection",
     "OAuthPendingFlow",
