@@ -2204,5 +2204,6 @@ Free-tier check: introduces no paid dependency ✔
   - A08 gets `own_outliers` (≤ 5, untrusted block).
 - **Web:** the Outliers tab is real: tiles, the ranked table with "median of n videos like it", and **Replicate this** for TubeForge videos. Winners show ×multiple. The Overview is now the only page on sample data, so the scenario tests use it.
 - **Tests:** `tests/integration/test_outliers.py` (measure, same-format and all-formats comparison, too-early and too-young videos, API, winners order, not ready, no permission, A08 untrusted block); web tests for the tab; e2e fixtures (routes × states, visual).
+- **CI note:** the Channel Trending screenshot test now opens the page through the shared e2e fixtures with the mock worker blocked (a service worker hides requests from `page.route`); new baselines came from CI.
 - **Free-tier check:** introduces no paid dependency ✔
 - **Phase 13:** every step is built. Your part is still open: allow analytics (and comments) for your channel and switch on the free YouTube Analytics API. Then the demo: charts with real test-channel data.
