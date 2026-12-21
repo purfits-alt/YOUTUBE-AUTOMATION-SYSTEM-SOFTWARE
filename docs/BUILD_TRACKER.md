@@ -207,9 +207,9 @@ Each phase lists its steps and **your part** for that module.
 | Dispatcher, Telegram, e-mail (SMTP), digests, quiet hours | ✅ step A (ADR-0051; every minute, retries with backoff, secrets removed from messages) |
 | SEMRS push to cs.semrs.com and daily summary numbers to the SEMRS data center (owner request 2026-12-21) | ✅ step A (ADR-0051: send-only, cs.semrs.com only, off until you set it up) |
 | Notification Center | ✅ step B (Notifications › Channels, What goes where, Deliveries) |
-| Your part: create a Telegram bot with @BotFather, paste the token in Notifications › Channels, send the code to the bot and press Check | ⬜ your turn now |
+| Your part: create a Telegram bot with @BotFather, paste the token in Notifications › Channels, send the code to the bot and press Check | ✅ done 2026-12-21 (test message arrived on Telegram) |
 | Your part (optional): e-mail settings; the cs.semrs.com push address and key (the SEMRS side must accept the message format in ADR-0051) | ⬜ when you want |
-| Your part: Phase 14 demo (test message on Telegram; an approval alert) and reply "approved" | ⬜ |
+| Your part: Phase 14 demo (test message on Telegram ✅; an approval alert) and reply "approved" | 🟡 your turn now |
 
 ## Phase 15 — Security, testing & deployment hardening ⬜
 | Step | Status |
