@@ -843,6 +843,13 @@ The onboarding **setup kit** (step 2) shows the picked logo, banner and watermar
 - **New Ideas** lists the channel's suggested ideas, with Generate.
 - **Outliers** stays sample data until Phase 13 (own analytics) and says so on the page.
 
+*As built (Phase 13 step E, 2026-12-21, ADR-0050):* **Outliers** uses `GET /channels/{id}/outliers`.
+- **Tiles:** Outliers in the last 30 days · Best multiple · Median first-7-day views.
+- **Table** (highest multiple first): title ("Video <id> (not made in TubeForge)" for others), multiple badge (×n · big outlier / outlier), first 7 days with "median m of n videos like it" (or "(all formats)"), views, engaged views, average view duration, day 1, and **Replicate this** (TubeForge videos; opens the Replicate dialog for that video).
+- **Notes:** how outliers are measured; how many older videos are not ranked; CTR is not in the API.
+- **States:** not connected or no analytics permission → a card linking to the Analytics page; not enough data → the server's reason; loading skeleton; error with Retry.
+- **Replicate:** each winner shows ×multiple and its level; the biggest outliers come first.
+
 ## 33. Pipeline
 *Owner request, 2026-11-18 (ADR-0031): "there is no proper pipeline for the workflow of the whole system". The page shows the whole production line, live.*
 

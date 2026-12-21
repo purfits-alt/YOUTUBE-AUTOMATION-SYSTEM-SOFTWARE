@@ -7030,6 +7030,250 @@
         "title": "OpenedOut",
         "type": "object"
       },
+      "OutlierOut": {
+        "description": "One own video ranked by its first-7-day views against the channel's median (US-4.6).",
+        "properties": {
+          "age_days": {
+            "title": "Age Days",
+            "type": "integer"
+          },
+          "average_view_duration_s": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average View Duration S"
+          },
+          "average_view_pct": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Average View Pct"
+          },
+          "compared_with": {
+            "description": "How many of the channel's own videos it is compared with.",
+            "title": "Compared With",
+            "type": "integer"
+          },
+          "engaged_views": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Engaged Views"
+          },
+          "first_day": {
+            "description": "Day 1: the first day the video appears in the analytics.",
+            "format": "date",
+            "title": "First Day",
+            "type": "string"
+          },
+          "format": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "LONG or SHORT for a TubeForge video; None when not known.",
+            "title": "Format"
+          },
+          "level": {
+            "enum": [
+              "BIG_OUTLIER",
+              "OUTLIER",
+              "NORMAL"
+            ],
+            "title": "Level",
+            "type": "string"
+          },
+          "median_7d": {
+            "description": "Median first-7-day views of the videos it is compared with.",
+            "title": "Median 7D",
+            "type": "number"
+          },
+          "multiple": {
+            "title": "Multiple",
+            "type": "number"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "same_format": {
+            "description": "False: too few videos of its format, compared with all formats.",
+            "title": "Same Format",
+            "type": "boolean"
+          },
+          "title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The TubeForge project's title; None for a video made elsewhere.",
+            "title": "Title"
+          },
+          "views": {
+            "description": "Views on all stored days.",
+            "title": "Views",
+            "type": "integer"
+          },
+          "views_7d": {
+            "description": "Views in the first 7 days.",
+            "title": "Views 7D",
+            "type": "integer"
+          },
+          "youtube_video_id": {
+            "title": "Youtube Video Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "youtube_video_id",
+          "title",
+          "project_id",
+          "format",
+          "first_day",
+          "age_days",
+          "views_7d",
+          "views",
+          "engaged_views",
+          "average_view_duration_s",
+          "average_view_pct",
+          "median_7d",
+          "compared_with",
+          "same_format",
+          "multiple",
+          "level"
+        ],
+        "title": "OutlierOut",
+        "type": "object"
+      },
+      "OutliersOut": {
+        "properties": {
+          "best_multiple": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Best Multiple"
+          },
+          "channel_id": {
+            "format": "uuid",
+            "title": "Channel Id",
+            "type": "string"
+          },
+          "connected": {
+            "title": "Connected",
+            "type": "boolean"
+          },
+          "items": {
+            "description": "Ranked by multiple, highest first (up to 100).",
+            "items": {
+              "$ref": "#/components/schemas/OutlierOut"
+            },
+            "title": "Items",
+            "type": "array"
+          },
+          "last_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Last Day"
+          },
+          "median_views_7d": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Median Views 7D"
+          },
+          "outliers_this_month": {
+            "title": "Outliers This Month",
+            "type": "integer"
+          },
+          "permission": {
+            "title": "Permission",
+            "type": "boolean"
+          },
+          "ready": {
+            "title": "Ready",
+            "type": "boolean"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          },
+          "too_early": {
+            "description": "Videos published before TubeForge started reading analytics.",
+            "title": "Too Early",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "channel_id",
+          "connected",
+          "permission",
+          "ready",
+          "reason",
+          "last_day",
+          "outliers_this_month",
+          "best_multiple",
+          "median_views_7d",
+          "too_early",
+          "items"
+        ],
+        "title": "OutliersOut",
+        "type": "object"
+      },
       "OverrideOut": {
         "properties": {
           "created_at": {
@@ -14694,8 +14938,37 @@
         "type": "object"
       },
       "WinnerOut": {
-        "description": "One of the channel's own published videos. Analytics fields arrive with Phase 13.",
+        "description": "One of the channel's own published videos, with its outlier numbers once it has 7 days of\nanalytics (Phase 13 E, ADR-0050).",
         "properties": {
+          "first_day": {
+            "anyOf": [
+              {
+                "format": "date",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Day 1 in the analytics.",
+            "title": "First Day"
+          },
+          "level": {
+            "anyOf": [
+              {
+                "enum": [
+                  "BIG_OUTLIER",
+                  "OUTLIER",
+                  "NORMAL"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Level"
+          },
           "multiple": {
             "anyOf": [
               {
@@ -14711,18 +14984,6 @@
             "format": "uuid",
             "title": "Project Id",
             "type": "string"
-          },
-          "published_at": {
-            "anyOf": [
-              {
-                "format": "date-time",
-                "type": "string"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Published At"
           },
           "title": {
             "title": "Title",
@@ -25886,6 +26147,140 @@
         ]
       }
     },
+    "/api/v1/channels/{channel_id}/outliers": {
+      "get": {
+        "description": "Channel Trending \u203a Outliers: the channel's own videos ranked by their first-7-day views\nagainst the median of its last 30 other videos of the same format (ADR-0025, ADR-0050). Only\nthis channel's own stored analytics; no YouTube call and no other channel.",
+        "operationId": "get_outliers_api_v1_channels__channel_id__outliers_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Channel Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OutliersOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR (field errors in errors[]) or a bad header"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "State conflict (e.g. IDEMPOTENCY_IN_PROGRESS)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_READY (master key or database missing)"
+          }
+        },
+        "summary": "Get Outliers",
+        "tags": [
+          "analytics"
+        ]
+      }
+    },
     "/api/v1/channels/{channel_id}/playlists": {
       "get": {
         "description": "The channel's own playlists, to choose one when approving (playlists.list mine=true, 1 unit).",
@@ -26707,7 +27102,7 @@
     },
     "/api/v1/channels/{channel_id}/replicate": {
       "get": {
-        "description": "The channel's own videos (winners) and the variations made from them. Outlier analytics\n(views, multiple) arrive with Phase 13; the list is the channel's own uploads only (ADR-0015).",
+        "description": "The channel's own videos (winners, biggest outliers first) and the variations made from them.\nThe channel's own uploads and analytics only (ADR-0015).",
         "operationId": "replicate_overview_api_v1_channels__channel_id__replicate_get",
         "parameters": [
           {

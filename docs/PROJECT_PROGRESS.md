@@ -2193,3 +2193,17 @@ Free-tier check: introduces no paid dependency ✔
 - **Tests:** 20-case injection set + reply rules (`tests/unit/test_comment_rules.py`), integration (`tests/integration/test_comments.py`: off by default, run, approve each action, stops, permission, YouTube errors, run now, expiry and deletion), queue config, 4 new web tests.
 - **Free-tier check:** introduces no paid dependency ✔ (free YouTube quota; free AI chain).
 - **Your part:** open Grow › Growth & Optimization Center › Comments, tick the daily check, press **Allow comments** and allow in Google.
+
+### Step E — done 2026-12-21 (owner: "Start next step") · own-channel outliers, ADR-0050
+- **Plan:** rank the channel's own videos from the stored analytics (no YouTube call). Show them on Channel Trending › Outliers, rank the Replicate winners by them, and give A08 the best ones.
+- **Rule:** day 1 = the first day a video appears in the analytics. The video's first-7-day views are divided by the median of the channel's last 30 other videos of the same format (all formats when fewer than 3). ≥ 2× = outlier, ≥ 5× = big outlier. It needs 4 videos with 7 days. Videos already there when the analytics started are not ranked (their first days are unknown). No CTR (not in the API).
+- **Code:**
+  - `tubeforge/outliers.py`;
+  - `GET /channels/{id}/outliers` (`analytics.view`);
+  - `GET /channels/{id}/replicate` winners now carry `first_day`, `views`, `multiple` and `level`, biggest first;
+  - A08 gets `own_outliers` (≤ 5, untrusted block).
+- **Web:** the Outliers tab is real: tiles, the ranked table with "median of n videos like it", and **Replicate this** for TubeForge videos. Winners show ×multiple. The Overview is now the only page on sample data, so the scenario tests use it.
+- **Tests:** `tests/integration/test_outliers.py` (measure, same-format and all-formats comparison, too-early and too-young videos, API, winners order, not ready, no permission, A08 untrusted block); web tests for the tab; e2e fixtures (routes × states, visual).
+- **CI note:** the Channel Trending screenshot test now opens the page through the shared e2e fixtures with the mock worker blocked (a service worker hides requests from `page.route`); new baselines came from CI.
+- **Free-tier check:** introduces no paid dependency ✔
+- **Phase 13:** every step is built. Your part is still open: allow analytics (and comments) for your channel and switch on the free YouTube Analytics API. Then the demo: charts with real test-channel data.

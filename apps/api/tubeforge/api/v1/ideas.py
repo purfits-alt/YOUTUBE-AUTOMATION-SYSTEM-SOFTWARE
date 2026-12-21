@@ -19,6 +19,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from tubeforge import outliers
 from tubeforge.api.deps import Db, Principal, client_ip, request_id, require
 from tubeforge.api.errors import ProblemError, not_found, problem_doc
 from tubeforge.api.idempotency import Idempotency
@@ -145,14 +146,16 @@ class DateIn(BaseModel):
 
 
 class WinnerOut(BaseModel):
-    """One of the channel's own published videos. Analytics fields arrive with Phase 13."""
+    """One of the channel's own published videos, with its outlier numbers once it has 7 days of
+    analytics (Phase 13 E, ADR-0050)."""
 
     youtube_video_id: str
     title: str
     project_id: uuid.UUID
-    published_at: datetime | None = None
+    first_day: Day | None = Field(default=None, description="Day 1 in the analytics.")
     views: int | None = None
     multiple: float | None = None
+    level: Literal["BIG_OUTLIER", "OUTLIER", "NORMAL"] | None = None
 
 
 class ReplicateOut(BaseModel):
@@ -513,6 +516,8 @@ def move_calendar_item(
 
 # ---------------------------------------------------------------------------------- replicate
 def _winners(db: Session, channel_id: uuid.UUID) -> list[WinnerOut]:
+    """The channel's own published videos; with analytics (Phase 13 E) each carries its views and
+    outlier multiple, and the biggest outliers come first."""
     rows = db.scalars(
         select(VideoProject)
         .where(
@@ -524,16 +529,29 @@ def _winners(db: Session, channel_id: uuid.UUID) -> list[WinnerOut]:
         .order_by(VideoProject.updated_at.desc())
         .limit(50)
     )
-    return [
-        WinnerOut(youtube_video_id=str(r.youtube_video_id), title=r.working_title, project_id=r.id)
-        for r in rows
-    ]
+    ranked = outliers.by_video(outliers.compute(db, channel_id))
+    out = []
+    for r in rows:
+        hit = ranked.get(str(r.youtube_video_id))
+        out.append(
+            WinnerOut(
+                youtube_video_id=str(r.youtube_video_id),
+                title=r.working_title,
+                project_id=r.id,
+                first_day=hit.first_day if hit else None,
+                views=hit.views if hit else None,
+                multiple=hit.multiple if hit else None,
+                level=hit.level if hit else None,
+            )
+        )
+    out.sort(key=lambda w: -(w.multiple or 0.0))
+    return out
 
 
 @router.get("/channels/{channel_id}/replicate", response_model=ReplicateOut)
 def replicate_overview(channel_id: uuid.UUID, db: Db, p: View) -> ReplicateOut:
-    """The channel's own videos (winners) and the variations made from them. Outlier analytics
-    (views, multiple) arrive with Phase 13; the list is the channel's own uploads only (ADR-0015)."""
+    """The channel's own videos (winners, biggest outliers first) and the variations made from them.
+    The channel's own uploads and analytics only (ADR-0015)."""
     get_channel(db, channel_id)
     variations = db.scalars(
         select(VideoIdea)

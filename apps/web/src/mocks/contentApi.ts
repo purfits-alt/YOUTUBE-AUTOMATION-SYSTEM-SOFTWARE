@@ -102,6 +102,71 @@ const longScript = {
 };
 
 type JobProgressOut = components["schemas"]["JobProgressOut"];
+type OutliersOut = components["schemas"]["OutliersOut"];
+type OutlierOut = components["schemas"]["OutlierOut"];
+
+/** Channel Trending › Outliers (Phase 13 E): sample own videos ranked by their first-7-day views
+ * against the channel median; also used by the e2e fixtures and the public demo. */
+export function outliersMock(channelId: string, items?: OutlierOut[]): OutliersOut {
+  const row = (o: Partial<OutlierOut> & Pick<OutlierOut, "youtube_video_id" | "views_7d" | "multiple">) => ({
+    title: null,
+    project_id: null,
+    format: null,
+    first_day: "2026-11-20",
+    age_days: 30,
+    views: o.views_7d * 3,
+    engaged_views: Math.round(o.views_7d * 1.8),
+    average_view_duration_s: 212,
+    average_view_pct: 41.5,
+    median_7d: 860,
+    compared_with: 12,
+    same_format: true,
+    level:
+      o.multiple >= 5
+        ? ("BIG_OUTLIER" as const)
+        : o.multiple >= 2
+          ? ("OUTLIER" as const)
+          : ("NORMAL" as const),
+    ...o,
+  });
+  const list = items ?? [
+    row({
+      youtube_video_id: "abcDEF12345",
+      title: "My 30-day student budget",
+      project_id: "p-9",
+      format: "LONG",
+      first_day: "2026-11-02",
+      views_7d: 4820,
+      multiple: 5.6,
+    }),
+    row({
+      youtube_video_id: "ghiJKL67890",
+      title: "Why you wake up at 3 a.m.",
+      project_id: "p-12",
+      format: "LONG",
+      views_7d: 2140,
+      multiple: 2.5,
+    }),
+    row({ youtube_video_id: "mnoPQR13579", views_7d: 900, multiple: 1.0, same_format: false }),
+  ];
+  const ranked = list.filter((i) => i.level !== "NORMAL");
+  return {
+    channel_id: channelId,
+    connected: true,
+    permission: true,
+    ready: list.length > 0,
+    reason:
+      list.length > 0
+        ? null
+        : "Outliers need at least 4 of your videos with 7 days of analytics counted from their first day; 1 so far.",
+    last_day: "2026-12-19",
+    outliers_this_month: ranked.filter((i) => i.first_day >= "2026-11-20").length,
+    best_multiple: ranked.length > 0 ? Math.max(...ranked.map((i) => i.multiple)) : null,
+    median_views_7d: list.length > 0 ? 2140 : null,
+    too_early: 4,
+    items: list,
+  };
+}
 type ChannelArtOut = components["schemas"]["ChannelArtOut"];
 type ArtOut = components["schemas"]["ArtOut"];
 type AssetOut = components["schemas"]["AssetOut"];
@@ -1109,9 +1174,10 @@ function initial(): ContentState {
           youtube_video_id: "abcDEF12345",
           title: "My 30-day student budget",
           project_id: "p-9",
-          published_at: null,
-          views: null,
-          multiple: null,
+          first_day: "2026-11-02",
+          views: 4820,
+          multiple: 3.4,
+          level: "OUTLIER",
         },
       ],
       variations: [
@@ -1730,6 +1796,9 @@ export const contentHandlers: HttpHandler[] = [
     return HttpResponse.json(created, { status: 201 });
   }),
   http.get("/api/v1/channels/:id/replicate", () => HttpResponse.json(content.replicate)),
+  http.get("/api/v1/channels/:id/outliers", ({ params }) =>
+    HttpResponse.json(outliersMock(String(params.id))),
+  ),
   http.post("/api/v1/ideas/:id/commands/:cmd", async ({ params, request }) => {
     const body = (await request.json().catch(() => ({}))) as {
       date?: string | null;

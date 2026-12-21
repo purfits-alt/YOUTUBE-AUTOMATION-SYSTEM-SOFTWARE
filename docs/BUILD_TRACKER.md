@@ -196,7 +196,7 @@ Each phase lists its steps and **your part** for that module.
 | Analytics Dashboard | ✅ step B (Allow analytics button, Refresh, 7/28/90 days) |
 | Growth suggestions (retention vs hooks) | ✅ step C (ADR-0048; Growth & Optimization Center, Accept adds the idea) |
 | Comment moderation (you approve every action) | ✅ step D (ADR-0049; Growth & Optimization Center › Comments tab) |
-| Own-channel outliers (Channel Trending) | ⬜ |
+| Own-channel outliers (Channel Trending) | ✅ step E (ADR-0050; Channel Trending › Outliers, winners ranked, A08 learns from them) |
 | Your part: allow the analytics permission for Open Node AI and switch on the free YouTube Analytics API in your Google Cloud project (steps on the Analytics page) | ⬜ your turn now |
 | Your part: on the Comments tab, tick the daily check and press Allow comments for your channel | ⬜ your turn now |
 

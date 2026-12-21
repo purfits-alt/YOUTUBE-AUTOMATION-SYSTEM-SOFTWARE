@@ -26,14 +26,15 @@ describe("app shell", () => {
   });
 
   it("shows the empty state", async () => {
+    // The Overview is the last page on sample data (every other page is on the real API).
     setScenario("empty");
-    renderAt("/channels/ch-1/trending");
-    expect(await screen.findByTestId("state-empty")).toHaveTextContent("No outliers yet");
+    renderAt("/");
+    expect(await screen.findByTestId("state-empty")).toBeInTheDocument();
   });
 
   it("shows problem+json errors with code and request id, and retries", async () => {
     setScenario("error");
-    renderAt("/channels/ch-1/trending");
+    renderAt("/");
     const error = await screen.findByTestId("state-error");
     expect(error).toHaveTextContent("Service unavailable");
     expect(error).toHaveTextContent("MOCK_ERROR");
@@ -45,7 +46,7 @@ describe("app shell", () => {
 
   it("shows a skeleton while loading", async () => {
     setScenario("loading");
-    renderAt("/channels/ch-1/trending");
+    renderAt("/");
     expect(await screen.findByTestId("state-loading")).toBeInTheDocument();
   });
 
@@ -163,12 +164,20 @@ describe("app shell", () => {
     expect(await screen.findByTestId("login-form")).toBeInTheDocument();
   });
 
-  it("Channel Trending: sample outliers, real Replicate (own videos only) and New Ideas", async () => {
+  it("Channel Trending: own outliers, Replicate (own videos only) and New Ideas", async () => {
     renderAt("/channels/ch-1/trending");
     expect(await screen.findByRole("heading", { level: 1, name: "Channel Trending" })).toBeInTheDocument();
-    expect(await screen.findByTestId("state-success")).toHaveTextContent("Outlier ×");
+    const ok = await screen.findByTestId("state-success");
+    expect(ok).toHaveTextContent("Outlier ×");
+    const rows = screen.getAllByTestId("outlier-row");
+    expect(rows[0]).toHaveTextContent("My 30-day student budget");
+    expect(rows[0]).toHaveTextContent("×5.6 · big outlier");
+    expect(rows[0]).toHaveTextContent("median 860 of 12 videos like it");
+    expect(rows[2]).toHaveTextContent("not made in TubeForge");
+    expect(rows[2]).toHaveTextContent("(all formats)");
+    expect(within(rows[2] as HTMLElement).queryByRole("button")).not.toBeInTheDocument();
+    expect(ok).toHaveTextContent("4 older videos are not ranked");
     expect(screen.getByText(/Only your own channels/)).toBeInTheDocument();
-    expect(screen.getByText(/Outliers need your channel's own analytics/)).toBeInTheDocument();
     // Exactly one menu item is active (Channel Manager "/channels" must not match this page too).
     const nav = screen.getAllByRole("navigation", { name: "Main navigation" })[0];
     expect(

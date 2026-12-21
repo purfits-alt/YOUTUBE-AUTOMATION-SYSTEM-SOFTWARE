@@ -230,8 +230,9 @@ Legend: **Perm** = permission code (OAUTH_SECURITY §3) · 🔁 = `Idempotency-K
   - A scheduled idea is approved with the `approve_scheduled` edge.
 - **Generating ideas.** `POST /channels/{id}/ideas/generate` queues `content.ideas` (409 `STOPPED` under Emergency Stop or a kill switch).
 - **Calendar.** `GET /calendar` returns scheduled ideas with their project state. A range longer than 120 days is cut to 120 days, and `to` before `from` gives an empty list (never a 400, so every request that matches the contract is accepted). `PATCH /calendar/items/{idea_id}` moves one.
+- **Outliers** (as built, Phase 13 step E, ADR-0050; replaces the outliers row above): `GET /channels/{id}/outliers` (`analytics.view`) → `OutliersOut` {`connected`, `permission`, `ready`, `reason`, `last_day`, `outliers_this_month`, `best_multiple`, `median_views_7d`, `too_early`, `items`}. Each item: `youtube_video_id`, `title` (TubeForge videos), `project_id`, `format`, `first_day`, `age_days`, `views_7d`, `views`, `engaged_views`, `average_view_duration_s`, `average_view_pct`, `median_7d`, `compared_with`, `same_format`, `multiple`, `level` (BIG_OUTLIER, OUTLIER, NORMAL). Computed from the stored analytics on request; no CTR (not in the API).
 - **Replicate.**
-  - Winners are the channel's own published projects (test uploads excluded); views and outlier multiples arrive in Phase 13.
+  - Winners are the channel's own published projects (test uploads excluded), each with `first_day`, `views`, `multiple` and `level` once it has 7 days of analytics, the biggest outliers first (Phase 13 E).
   - `POST /channels/{id}/ideas/replicate` answers 404 unless the video is one of them, then queues `content.ideas` in variation mode with `count` ≤ 10.
   - Ideas at or above `variation_max` similarity to the source are dropped by the worker and listed in the job result, instead of a synchronous 422 `TOO_SIMILAR`.
 

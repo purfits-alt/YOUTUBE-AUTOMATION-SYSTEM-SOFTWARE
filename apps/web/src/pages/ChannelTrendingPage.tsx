@@ -1,7 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState } from "react";
 import { Link, useParams } from "react-router";
-import { DataTable } from "../components/DataTable";
 import { Dialog } from "../components/Dialog";
 import { ProblemDisplay } from "../components/ProblemDisplay";
 import { StatTile } from "../components/StatTile";
@@ -10,7 +9,7 @@ import { Tabs } from "../components/Tabs";
 import { useToast } from "../components/Toasts";
 import { Badge, Button, Card } from "../components/ui";
 import { t } from "../i18n";
-import { api, call, getPageData, idempotencyKey, ProblemError, type IdeaOut } from "../lib/api/client";
+import { api, call, idempotencyKey, ProblemError, type IdeaOut, type Schemas } from "../lib/api/client";
 import { useSelectedChannel } from "../lib/channel";
 import { GenerateDialog } from "./content/IdeasPage";
 import { IdeaStateBadge, pct, SimilarityBadge } from "./content/common";
@@ -21,63 +20,156 @@ type Tab = "outliers" | "replicate" | "ideas";
 const TABS: readonly Tab[] = ["outliers", "replicate", "ideas"];
 const KINDS = ["PART_2", "NEW_ANGLE", "UPDATE", "SHORT_FROM_LONG", "LONG_FROM_SHORT", "SERIES"] as const;
 type Kind = (typeof KINDS)[number];
-const OUTLIER_COLUMNS = ["title", "published", "views", "multiple", "engagedViews", "ctr", "avd"];
+type Outlier = Schemas["OutlierOut"];
 
-/** Outliers need the channel's own analytics (Phase 13); until then the tab shows sample data. */
-function Outliers({ channelId }: { channelId: string }) {
-  const page = getPage("trending");
-  const outliers = useQuery({
-    queryKey: ["page", "trending", "outliers", channelId],
-    queryFn: () => getPageData(page.api, channelId, SAMPLE_IDS.channel),
-  });
-  const data = outliers.data;
+const num = (n: number) => n.toLocaleString("en-US");
+const duration = (s: number) =>
+  `${String(Math.floor(s / 60))}:${String(Math.round(s % 60)).padStart(2, "0")}`;
+const day = (iso: string) =>
+  new Date(`${iso}T00:00:00Z`).toLocaleDateString("en-GB", { dateStyle: "medium", timeZone: "UTC" });
+
+function LevelBadge({ item }: { item: Outlier }) {
+  const tone = item.level === "BIG_OUTLIER" ? "ok" : item.level === "OUTLIER" ? "info" : "neutral";
   return (
-    <>
-      <p className="rounded-lg bg-warn-soft px-3 py-2 text-sm text-warn-text">
-        {t("trending.outliersLater")}
-      </p>
-      {outliers.isPending && <LoadingSkeleton />}
-      {outliers.isError && (
-        <ProblemDisplay problem={asProblem(outliers.error)} onRetry={() => void outliers.refetch()} />
-      )}
-      {data && data.rows.length === 0 && (
-        <StateCard
-          message={t("pages.trending.empty")}
-          actionLabel={t("pages.trending.emptyAction")}
-          onAction={() => undefined}
+    <Badge tone={tone}>
+      ×{item.multiple.toFixed(1)}
+      {item.level !== "NORMAL" && ` · ${t(`trending.level.${item.level}`)}`}
+    </Badge>
+  );
+}
+
+/** Own-channel outliers (Phase 13 step E, ADR-0050): each own video's first-7-day views against the
+ * median of the channel's last 30 other videos of the same format. Own analytics only. */
+function Outliers({ channelId, onReplicate }: { channelId: string; onReplicate: (videoId: string) => void }) {
+  const query = useQuery({
+    queryKey: ["page", "trending", "outliers", channelId],
+    queryFn: () =>
+      call(() =>
+        api.GET("/api/v1/channels/{channel_id}/outliers", { params: { path: { channel_id: channelId } } }),
+      ),
+  });
+  const data = query.data;
+  if (query.isPending) return <LoadingSkeleton />;
+  if (query.isError)
+    return <ProblemDisplay problem={asProblem(query.error)} onRetry={() => void query.refetch()} />;
+  if (!data) return null;
+  if (!data.connected || !data.permission)
+    return (
+      <div className="space-y-2" data-testid="outliers-permission">
+        <StateCard message={data.connected ? t("trending.needsAnalytics") : t("trending.notConnected")} />
+        <p className="text-center text-sm">
+          <Link className="text-accent underline" to="/analytics">
+            {t("growth.openAnalytics")}
+          </Link>
+        </p>
+      </div>
+    );
+  if (!data.ready || data.items.length === 0)
+    return (
+      <div className="space-y-2">
+        <StateCard message={t("pages.trending.empty")} />
+        {data.reason && (
+          <p className="text-center text-sm text-muted" data-testid="outliers-reason">
+            {data.reason}
+          </p>
+        )}
+      </div>
+    );
+  const projectVideos = new Set(data.items.filter((i) => i.project_id).map((i) => i.youtube_video_id));
+  return (
+    <div data-testid="state-success" className="space-y-4">
+      <div
+        className="tf-stagger flex gap-3 overflow-x-auto pb-1"
+        role="group"
+        aria-label={t("states.summary")}
+        tabIndex={0}
+      >
+        <StatTile label={t("trending.tiles.month")} value={num(data.outliers_this_month)} icon="grow" />
+        <StatTile
+          label={t("trending.tiles.best")}
+          value={data.best_multiple === null ? "—" : `×${data.best_multiple.toFixed(1)}`}
+          icon="grow"
         />
+        <StatTile
+          label={t("trending.tiles.median")}
+          value={data.median_views_7d === null ? "—" : num(Math.round(data.median_views_7d))}
+          hint={t("trending.tiles.medianHint")}
+          icon="grow"
+        />
+      </div>
+      <p className="text-sm text-muted">{t("trending.howOutliers")}</p>
+      <div className="overflow-x-auto rounded-xl border border-line">
+        <table className="w-full text-sm" data-testid="outliers-table">
+          <caption className="sr-only">{t("trending.outliers")}</caption>
+          <thead className="bg-surface-2 text-left text-xs text-muted uppercase">
+            <tr>
+              <th scope="col" className="px-3 py-2">
+                {t("columns.title")}
+              </th>
+              <th scope="col" className="px-3 py-2">
+                {t("columns.multiple")}
+              </th>
+              <th scope="col" className="px-3 py-2">
+                {t("trending.firstWeek")}
+              </th>
+              <th scope="col" className="px-3 py-2">
+                {t("columns.views")}
+              </th>
+              <th scope="col" className="px-3 py-2">
+                {t("columns.engagedViews")}
+              </th>
+              <th scope="col" className="px-3 py-2">
+                {t("columns.avd")}
+              </th>
+              <th scope="col" className="px-3 py-2">
+                {t("trending.dayOne")}
+              </th>
+              <th scope="col" className="px-3 py-2">
+                <span className="sr-only">{t("actions.replicateThis")}</span>
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            {data.items.map((i) => (
+              <tr key={i.youtube_video_id} className="border-t border-line" data-testid="outlier-row">
+                <td className="px-3 py-2" dir="auto">
+                  {i.title ?? t("analytics.madeElsewhere", { id: i.youtube_video_id })}
+                </td>
+                <td className="px-3 py-2">
+                  <LevelBadge item={i} />
+                </td>
+                <td className="px-3 py-2">
+                  {num(i.views_7d)}
+                  <span className="block text-xs text-muted">
+                    {t(i.same_format ? "trending.vsMedian" : "trending.vsMedianAll", {
+                      median: num(Math.round(i.median_7d)),
+                      n: i.compared_with,
+                    })}
+                  </span>
+                </td>
+                <td className="px-3 py-2">{num(i.views)}</td>
+                <td className="px-3 py-2">{i.engaged_views === null ? "—" : num(i.engaged_views)}</td>
+                <td className="px-3 py-2">
+                  {i.average_view_duration_s === null ? "—" : duration(i.average_view_duration_s)}
+                </td>
+                <td className="px-3 py-2">{day(i.first_day)}</td>
+                <td className="px-3 py-2 text-right">
+                  {projectVideos.has(i.youtube_video_id) && (
+                    <Button onClick={() => onReplicate(i.youtube_video_id)}>
+                      {t("actions.replicateThis")}
+                    </Button>
+                  )}
+                </td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      {data.too_early > 0 && (
+        <p className="text-xs text-muted">{t("trending.tooEarly", { n: data.too_early })}</p>
       )}
-      {data && data.rows.length > 0 && (
-        <div data-testid="state-success" className="space-y-4">
-          {data.stats.length > 0 && (
-            <div
-              className="tf-stagger flex gap-3 overflow-x-auto pb-1"
-              role="group"
-              aria-label={t("states.summary")}
-              tabIndex={0}
-            >
-              {data.stats.map((s) => (
-                <StatTile
-                  key={s.key}
-                  label={s.label}
-                  value={s.value}
-                  hint={s.hint}
-                  delta={s.delta}
-                  deltaGood={s.delta_good}
-                  trend={s.trend}
-                  icon="grow"
-                />
-              ))}
-            </div>
-          )}
-          <DataTable
-            caption={t("trending.outliers")}
-            columns={OUTLIER_COLUMNS.map((c) => ({ key: c, label: t(`columns.${c}`) }))}
-            rows={data.rows}
-          />
-        </div>
-      )}
-    </>
+      <p className="text-xs text-muted">{t("analytics.noCtr")}</p>
+    </div>
   );
 }
 
@@ -247,7 +339,15 @@ export function ChannelTrendingPage() {
         label={t("trending.tabs")}
         labelOf={(n) => t(`trending.${n}`)}
       >
-        {tab === "outliers" && <Outliers channelId={channelId} />}
+        {tab === "outliers" && (
+          <Outliers
+            channelId={channelId}
+            onReplicate={(videoId) => {
+              setTab("replicate");
+              setDialog(videoId);
+            }}
+          />
+        )}
         {tab === "replicate" && (
           <>
             {replicate.isPending && <LoadingSkeleton />}
@@ -266,7 +366,15 @@ export function ChannelTrendingPage() {
                           key={w.youtube_video_id}
                           className="flex flex-wrap items-center justify-between gap-2 text-sm"
                         >
-                          <span dir="auto">{w.title}</span>
+                          <span dir="auto">
+                            {w.title}
+                            {w.multiple !== null && w.multiple !== undefined && (
+                              <span className="ms-2 text-xs text-muted">
+                                ×{w.multiple.toFixed(1)}
+                                {w.level && w.level !== "NORMAL" && ` · ${t(`trending.level.${w.level}`)}`}
+                              </span>
+                            )}
+                          </span>
                           <Button onClick={() => setDialog(w.youtube_video_id)}>
                             {t("actions.replicateThis")}
                           </Button>
