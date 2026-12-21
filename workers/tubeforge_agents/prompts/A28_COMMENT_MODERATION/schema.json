@@ -1,0 +1,21 @@
+{
+  "type": "object",
+  "required": ["items"],
+  "additionalProperties": false,
+  "properties": {
+    "items": {
+      "type": "array", "minItems": 1, "maxItems": 30,
+      "items": {
+        "type": "object",
+        "required": ["comment_id", "kind", "suggestion", "reply", "reason"],
+        "properties": {
+          "comment_id": { "type": "string", "pattern": "^C[0-9]{1,2}$" },
+          "kind": { "enum": ["QUESTION", "PRAISE", "CRITICISM", "SPAM", "ABUSE", "OTHER"] },
+          "suggestion": { "enum": ["REPLY", "HOLD_FOR_REVIEW", "MARK_SPAM", "NONE"] },
+          "reply": { "type": ["string", "null"], "maxLength": 600 },
+          "reason": { "type": "string", "maxLength": 300 }
+        }
+      }
+    }
+  }
+}

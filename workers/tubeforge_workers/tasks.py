@@ -58,6 +58,7 @@ def make_blueprint() -> procrastinate.Blueprint:
         ("yt.track_publications", maintenance.PUBLICATIONS_CRON, maintenance.track_publications),
         ("yt.analytics_fetch", maintenance.ANALYTICS_CRON, maintenance.analytics_fetch),
         ("growth.periodic", maintenance.GROWTH_CRON, maintenance.growth_weekly),
+        ("comments.periodic", maintenance.COMMENTS_CRON, maintenance.comments_daily),
     ]
     for name, cron, fn in periodic:
         queue = (
@@ -66,7 +67,7 @@ def make_blueprint() -> procrastinate.Blueprint:
             else QUEUE_YOUTUBE
             if name.startswith("yt.")
             else QUEUE_AGENTS
-            if name.startswith("growth.")
+            if name.startswith(("growth.", "comments."))
             else QUEUE_MAINTENANCE
         )
         bp.periodic(cron=cron)(bp.task(name=name, queue=queue)(fn))
@@ -80,6 +81,7 @@ def make_blueprint() -> procrastinate.Blueprint:
     bp.task(name="research.trend_scan", queue=QUEUE_AGENTS)(maintenance.trend_scan_one)
     bp.task(name="content.ideas", queue=QUEUE_AGENTS)(maintenance.content_ideas)
     bp.task(name="growth.run", queue=QUEUE_AGENTS)(maintenance.growth_run)
+    bp.task(name="comments.run", queue=QUEUE_AGENTS)(maintenance.comments_run)
     bp.task(name="content.research", queue=QUEUE_AGENTS)(maintenance.content_research)
     bp.task(name="content.script", queue=QUEUE_AGENTS)(maintenance.content_script)
     bp.task(name="content.fact_check", queue=QUEUE_AGENTS)(maintenance.content_fact_check)

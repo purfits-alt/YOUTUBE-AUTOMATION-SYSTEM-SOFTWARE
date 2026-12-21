@@ -28,7 +28,7 @@ describe("Growth & Optimization Center (real API, Phase 13 C)", () => {
     expect(within(topic).getByTestId("growth-idea")).toHaveTextContent(
       "The 90-minute sleep cycle, explained",
     );
-    expect(screen.getByTestId("comments-later")).toHaveTextContent("Comment moderation");
+    expect(screen.getByRole("tab", { name: "Comments" })).toBeInTheDocument();
   });
 
   it("accepts a topic into Ideas and rejects another; each moves to Decided", async () => {
@@ -68,5 +68,57 @@ describe("Growth & Optimization Center (real API, Phase 13 C)", () => {
       "Not enough data yet: Suggestions need at least 3 videos with 7 days of analytics each (1 so far).",
     );
     expect(screen.getByTestId("run-growth")).toBeDisabled();
+  });
+});
+
+describe("Comment Assistant tab (real API, Phase 13 D)", () => {
+  it("shows each comment as plain text with A28's suggestion, and posts an edited reply", async () => {
+    renderAt("/growth?tab=comments");
+    const tab = await screen.findByTestId("comments-tab");
+    expect(screen.getByRole("tab", { name: "Comments" })).toHaveAttribute("aria-selected", "true");
+    expect(within(tab).getByText("Waiting for your decision (2)")).toBeInTheDocument();
+    const cards = within(tab).getAllByTestId("comment-suggestion");
+    const question = cards[0] as HTMLElement;
+    expect(question).toHaveTextContent("Does the 10-minute walk work in winter too?");
+    expect(question).toHaveTextContent("on “How a calm morning routine changes your focus”");
+    expect(question).toHaveTextContent("Suggested: reply");
+    const reply = within(question).getByLabelText("Your reply (you can edit it)");
+    expect(reply).toHaveValue("Yes! A short walk in daylight helps in winter too, even on a cloudy day.");
+    fireEvent.change(reply, { target: { value: "Yes, it works in winter too." } });
+    fireEvent.click(within(question).getByRole("button", { name: "Approve: post reply" }));
+    expect(await screen.findByText("Reply posted on YouTube.")).toBeInTheDocument();
+    await waitFor(() => expect(within(tab).getByText("Decided earlier")).toBeInTheDocument());
+    expect(tab).toHaveTextContent("Reply posted: Yes, it works in winter too.");
+  });
+
+  it("asks before removing spam, and ignores without changing YouTube", async () => {
+    renderAt("/growth?tab=comments");
+    const tab = await screen.findByTestId("comments-tab");
+    const spam = within(tab).getAllByTestId("comment-suggestion")[1] as HTMLElement;
+    fireEvent.click(within(spam).getByRole("button", { name: "Remove as spam" }));
+    const dialog = await screen.findByTestId("comment-spam-dialog");
+    expect(dialog).toHaveTextContent("This cannot be undone");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Remove as spam" }));
+    expect(await screen.findByText("The comment was removed as spam.")).toBeInTheDocument();
+    await waitFor(() => expect(within(tab).getByText("Waiting for your decision (1)")).toBeInTheDocument());
+    fireEvent.click(within(tab).getByRole("button", { name: "Ignore" }));
+    expect(await screen.findByText("Ignored. Nothing was changed on YouTube.")).toBeInTheDocument();
+  });
+
+  it("checks now, and turns the assistant off", async () => {
+    renderAt("/growth?tab=comments");
+    await screen.findByTestId("comments-tab");
+    fireEvent.click(screen.getByTestId("run-comments"));
+    expect(await screen.findByText(/Checking comments/)).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("comments-enabled"));
+    expect(await screen.findByText(/The Comment Assistant is off/)).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryAllByTestId("comment-suggestion")).toHaveLength(0));
+  });
+
+  it("asks for the comments permission", async () => {
+    resetTestApi({ comments: "permission" });
+    renderAt("/growth?tab=comments");
+    expect(await screen.findByTestId("comments-permission")).toHaveTextContent("Allow comments");
+    expect(screen.getByTestId("allow-comments")).toBeEnabled();
   });
 });

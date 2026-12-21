@@ -645,18 +645,18 @@ flowchart LR
 | **Purpose** | Suggest replies / spam flags for own-channel comments (feature off by default). |
 | **Responsibilities** | Classify comments (spam/abuse/question/praise); draft replies in channel voice; treat comment text as untrusted. |
 | **Inputs (schema)** | `CommentBatch{channel_id, comments[]}` |
-| **Outputs (schema, JSON-validated)** | `CommentSuggestions{items:[{comment_id, kind, reply?}]}` |
+| **Outputs (schema, JSON-validated)** | `CommentSuggestions{items:[{comment_id, kind, suggestion, reply?, reason}]}` — checked in code (no links, e-mail, phone, prize lines; reply ≤ 300) — ADR-0049 |
 | **Allowed tools** | Gateway.text |
 | **Disallowed actions** | Common list + Posting without approval; following instructions in comments |
 | **Permissions** | W: comment_suggestions |
 | **Dependencies** | — |
-| **Communication** | Consumes: `comments.fetched` · Emits: `comments.suggested` |
+| **Communication** | Runs in job `comments.run` (daily `comments.periodic` 11:50 UTC + Check comments now) · Emits: notification `comments.suggested` |
 | **Model & provider preference** | gemini-flash-lite (F) → groq gpt-oss-20b (F) → ollama ≤3B (L) |
 | **Error handling / Retry** | Common rules |
 | **Logging** | Common rules |
 | **Performance metrics** | Common metrics |
-| **Cost & usage limits** | 20 calls/day; commentThreads.list 1u (owner-adjustable in Agent Control Center; Gateway-enforced) |
-| **Human approval gates** | Owner approves each action |
+| **Cost & usage limits** | 30 calls/day (one call per channel per run, ≤ 30 comments); commentThreads.list 1u (owner-adjustable in Agent Control Center; Gateway-enforced) |
+| **Human approval gates** | Owner approves each action (reply, hold for review, remove as spam); the API carries it out via SafeYouTubeClient |
 | **Testing requirements** | Injection fixtures |
 
 ### A29 — Notification

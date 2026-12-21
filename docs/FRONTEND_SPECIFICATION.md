@@ -642,6 +642,12 @@ The router reads `/auth/me` permissions. Pages the user can't view show a 403 pa
 - **States:** no permission → a card that sends the owner to the Analytics page; not enough data → the empty state with the server's reason ("… (1 so far)"); ready but none yet → the empty state with Get suggestions now; error → problem display with Retry; loading → skeleton.
 - **API calls:** `GET /growth/suggestions?channel_id=`.
 
+*As built (Phase 13 step D, 2026-12-20, ADR-0049):* the page has two tabs, **Suggestions** and **Comments** (`/growth?tab=comments`; notifications `comments.suggested` link there). **Get suggestions now** shows on the Suggestions tab only.
+- **Comment Assistant card:** the checkbox "Check new comments on this channel every day" (off by default; `PUT /channels/{id}/comment-assistant`); without a YouTube connection a hint to the Channels page; without the comments permission **Allow comments** (incremental consent, feature `comments`, like Allow analytics); when on, **Check comments now** (`POST /channels/{id}/comments/run`) and "Last checked".
+- **Comment card:** kind badge, the video ("on “title”" or "on one of your videos"), author, the comment as plain text, "Suggested: … — reason", an earlier error if the last try failed, **What to do on YouTube** (Post a reply · Hold for review · Remove as spam; starts at A28's suggestion), the editable reply (≤ 1000, counter), **Approve: post reply / Approve: hold for review / Remove as spam** (the last asks to confirm: "cannot be undone; the author is not banned") and **Ignore**.
+- **Lists:** "Waiting for your decision (n)", then "Decided earlier" (state badge, the reply posted).
+- **States:** loading skeleton; error with Retry; on with nothing waiting → "No new comments waiting…".
+
 **Phase 8 step A — Channel art (owner request 2026-11-15).** When the blueprint belongs to a channel, the Branding Studio has a **Channel art** card:
 - an optional banner tagline (default: a line from the positioning) and **Draw logo and banner** / **Draw new choices**;
 - the live job bar;

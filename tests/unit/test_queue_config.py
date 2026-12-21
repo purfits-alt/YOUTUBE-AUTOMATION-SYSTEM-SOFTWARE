@@ -52,3 +52,6 @@ def test_research_jobs_run_on_the_agents_queue_and_trends_daily() -> None:
     assert crons["growth.periodic"] == "20 11 * * 1"  # Phase 13 C: weekly, after the fetch
     assert app.tasks[task_name("growth.periodic")].queue == "agents"
     assert app.tasks[task_name("growth.run")].queue == "agents"
+    assert crons["comments.periodic"] == "50 11 * * *"  # Phase 13 D: daily, only channels switched on
+    assert app.tasks[task_name("comments.periodic")].queue == "agents"
+    assert app.tasks[task_name("comments.run")].queue == "agents"

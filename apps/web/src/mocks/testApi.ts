@@ -23,6 +23,8 @@ import type {
 
 type AnalyticsOut = Schemas["AnalyticsOut"];
 type GrowthOut = Schemas["GrowthOut"];
+type CommentItem = Schemas["CommentSuggestionOut"];
+type CommentsOut = Schemas["CommentsOut"];
 type GrowthSuggestionOut = Schemas["GrowthSuggestionOut"];
 
 const OWNER: Me = {
@@ -67,6 +69,10 @@ interface State {
   growth: "ready" | "permission" | "notReady";
   growthItems: GrowthSuggestionOut[];
   growthRuns: number;
+  /** Comment Assistant (Phase 13 D): switched on, permission, waiting suggestions. */
+  comments: "on" | "off" | "permission";
+  commentItems: CommentItem[];
+  commentRuns: number;
 }
 
 export function testSettings(): SettingsOut {
@@ -228,6 +234,9 @@ function initial(): State {
     growth: "ready",
     growthItems: growthSuggestionsMock(),
     growthRuns: 0,
+    comments: "on",
+    commentItems: commentSuggestionsMock(),
+    commentRuns: 0,
     settings: {
       night_render_start: "01:00",
       night_render_end: "07:00",
@@ -341,6 +350,63 @@ export function growthSuggestionsMock(): GrowthSuggestionOut[] {
       },
     },
   ];
+}
+
+/** Sample A28 comment suggestions (Phase 13 D): a question with a reply draft, and spam. */
+export function commentSuggestionsMock(): CommentItem[] {
+  const base = {
+    youtube_video_id: "vid-1",
+    video_title: "How a calm morning routine changes your focus",
+    published_at: "2026-12-19T10:00:00Z",
+    like_count: 2,
+    state: "NEW" as const,
+    executed_action: null,
+    executed_reply: null,
+    last_error: null,
+    fetched_at: "2026-12-20T11:50:00Z",
+    expires_at: "2027-01-19T11:50:00Z",
+    decided_at: null,
+  };
+  return [
+    {
+      ...base,
+      id: "cs-1",
+      youtube_comment_id: "Ugx-1",
+      author: "@sleepyreader",
+      text: "Does the 10-minute walk work in winter too?",
+      comment_kind: "QUESTION",
+      suggestion_kind: "REPLY",
+      suggested_reply: "Yes! A short walk in daylight helps in winter too, even on a cloudy day.",
+      reason: "A direct question about the video.",
+    },
+    {
+      ...base,
+      id: "cs-2",
+      youtube_comment_id: "Ugx-2",
+      author: "@prize-bot",
+      text: "Free giveaway!! Claim your prize at my channel",
+      comment_kind: "SPAM",
+      suggestion_kind: "MARK_SPAM",
+      suggested_reply: null,
+      reason: "Prize bait that sends viewers away.",
+    },
+  ];
+}
+
+/** A Comment Assistant answer (shape: CommentsOut); also used by the e2e fixtures. */
+export function commentsMock(
+  channelId: string,
+  access: State["comments"] = "on",
+  items: CommentItem[] = commentSuggestionsMock(),
+): CommentsOut {
+  return {
+    channel_id: channelId,
+    enabled: access === "on",
+    connected: true,
+    permission: access !== "permission",
+    last_fetched_at: access === "on" ? "2026-12-20T11:50:00Z" : null,
+    items: access === "on" ? items : [],
+  };
 }
 
 /** A Growth & Optimization Center answer (shape: GrowthOut); also used by the e2e fixtures. */
@@ -725,6 +791,41 @@ export const testApiHandlers: HttpHandler[] = [
       return problem(409, "NOT_READY", "Not enough data yet", "Not enough data yet.");
     state.growthRuns += 1;
     return HttpResponse.json({ job_id: state.growthRuns === 1 ? 52 : null }, { status: 202 });
+  }),
+  http.get("/api/v1/channels/:id/comment-suggestions", ({ params }) =>
+    HttpResponse.json(commentsMock(String(params.id), state.comments, state.commentItems)),
+  ),
+  http.put("/api/v1/channels/:id/comment-assistant", async ({ request }) => {
+    const body = (await request.json()) as { enabled: boolean };
+    if (state.comments !== "permission") state.comments = body.enabled ? "on" : "off";
+    if (!body.enabled) state.commentItems = state.commentItems.filter((i) => i.state !== "NEW");
+    return HttpResponse.json({ enabled: body.enabled, permission: state.comments !== "permission" });
+  }),
+  http.post("/api/v1/channels/:id/comments/run", () => {
+    if (state.comments === "off")
+      return problem(409, "NOT_ENABLED", "Comment assistant is off", "Switch it on first.");
+    state.commentRuns += 1;
+    return HttpResponse.json({ job_id: state.commentRuns === 1 ? 61 : null }, { status: 202 });
+  }),
+  http.post("/api/v1/comment-suggestions/:id/decision", async ({ params, request }) => {
+    const body = (await request.json()) as {
+      decision: "APPROVE" | "REJECT";
+      action?: CommentItem["executed_action"];
+      reply?: string;
+    };
+    const item = state.commentItems.find((i) => i.id === params.id);
+    if (!item) return problem(404, "NOT_FOUND", "Not found", "No such comment suggestion.");
+    if (item.state !== "NEW")
+      return problem(409, "ALREADY_DECIDED", "Already decided", "This suggestion was already decided.");
+    item.decided_at = "2026-12-20T12:00:00Z";
+    if (body.decision === "REJECT") item.state = "REJECTED";
+    else {
+      item.state = "EXECUTED";
+      item.executed_action =
+        body.action ?? (item.suggestion_kind === "NONE" ? "REPLY" : item.suggestion_kind);
+      item.executed_reply = item.executed_action === "REPLY" ? (body.reply ?? item.suggested_reply) : null;
+    }
+    return HttpResponse.json(item);
   }),
   http.post("/api/v1/channels/:id/oauth/incremental", () =>
     HttpResponse.json({

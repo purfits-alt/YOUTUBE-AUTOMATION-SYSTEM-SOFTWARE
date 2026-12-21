@@ -2181,3 +2181,15 @@ Free-tier check: introduces no paid dependency ✔
 - **Cause:** for a rough cut, the Approval Center's "decide on its own page" link went to `/projects/<id>`, which had no page. The same address was used by the "A project needs you" notification, and `/channels/<id>` by three upload and quota notifications.
 - **Fix:** the Approval Center now links to the Video Studio (`/projects/<id>/studio`), where the cut is approved. `/projects/<id>` now opens the page where the video's next action is (the step guide's page). `/channels/<id>` opens the channel list. Older notifications that are already saved work too.
 - **Tests:** two new route tests (`App.test.tsx`); approvals integration tests pass. Introduces no paid dependency ✔.
+
+### Step D — done 2026-12-20 (owner: "Start step D") · comment moderation (A28), ADR-0049
+- **Plan:** off by default per channel; fetch new comments daily and on demand; A28 suggests, code checks; the owner approves each action, which runs at once through SafeYouTubeClient.
+- **Data:** migration 0035: `channels.comment_assistant_enabled` (default off); `comment_suggestions` gains the video id, kind, reason, executed action and reply, YouTube reply id, last error, agent run; an `expires_at` index; quota cost `comments.setModerationStatus` 50. Kept 30 days; deleted on disconnect, by the DP-3 check for removed videos, and (undecided) when the assistant is turned off.
+- **YouTube** (`youtube/comments.py`): `commentThreads.list` (1 unit, newest 50; skips known, own and already-answered threads); reply = `comments.insert`; hold = `setModerationStatus heldForReview`; remove as spam = `setModerationStatus rejected` without ban (`comments.markAsSpam` no longer exists, checked 2026-12-20).
+- **A28** (`workers/tubeforge_agents/comments.py`, prompt v1.0): comments in an untrusted block (≤ 30 per run); code drops unknown ids and removes reply drafts with links, e-mail, phone numbers, prize lines or forbidden phrases.
+- **Jobs:** `comments.periodic` daily 11:50 UTC (16:50 PKT) and `comments.run` (Check comments now), queue `agents`; Emergency Stop and the A28 kill switch stop them.
+- **API:** `GET /channels/{id}/comment-suggestions`, `PUT /channels/{id}/comment-assistant`, `POST /channels/{id}/comments/run`, `POST /comment-suggestions/{id}/decision` (audited; publishing kill switch blocks replies).
+- **Web:** Growth & Optimization Center › **Comments** tab: switch, Allow comments, Check comments now, comment cards with an editable reply, an action choice, Approve / Remove as spam (asks first) / Ignore.
+- **Tests:** 20-case injection set + reply rules (`tests/unit/test_comment_rules.py`), integration (`tests/integration/test_comments.py`: off by default, run, approve each action, stops, permission, YouTube errors, run now, expiry and deletion), queue config, 4 new web tests.
+- **Free-tier check:** introduces no paid dependency ✔ (free YouTube quota; free AI chain).
+- **Your part:** open Grow › Growth & Optimization Center › Comments, tick the daily check, press **Allow comments** and allow in Google.

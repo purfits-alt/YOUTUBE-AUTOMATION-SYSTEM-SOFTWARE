@@ -191,6 +191,7 @@ class Channel(Base):
     is_test_channel: Mapped[bool] = mapped_column(Boolean, default=False)
     is_monetised: Mapped[bool] = mapped_column(Boolean, default=True)
     local_only: Mapped[bool] = mapped_column(Boolean, default=False)
+    comment_assistant_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
     successful_private_test_uploads: Mapped[int] = mapped_column(Integer, default=0)
     successful_private_test_runs: Mapped[int] = mapped_column(Integer, default=0)
     public_release_test_passed: Mapped[bool] = mapped_column(Boolean, default=False)
@@ -533,6 +534,33 @@ class GrowthSuggestion(Base):
     decided_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     agent_run_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
+
+
+class CommentSuggestion(Base):
+    """A28's suggestion for one comment on the owner's own videos; the owner approves each action
+    (Phase 13 D, ADR-0049). The comment snapshot expires 30 days after the fetch."""
+
+    __tablename__ = "comment_suggestions"
+    id: Mapped[uuid.UUID] = _id()
+    channel_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("channels.id"))
+    youtube_comment_id: Mapped[str] = mapped_column(Text)
+    youtube_video_id: Mapped[str | None] = mapped_column(Text)
+    comment_snapshot: Mapped[dict[str, Any]] = mapped_column(JSONB)
+    fetched_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    comment_kind: Mapped[str | None] = mapped_column(Text)
+    suggestion_kind: Mapped[str] = mapped_column(Text)
+    suggested_reply: Mapped[str | None] = mapped_column(Text)
+    reason: Mapped[str | None] = mapped_column(Text)
+    state: Mapped[str] = mapped_column(Text, default="NEW")
+    executed_action: Mapped[str | None] = mapped_column(Text)
+    executed_reply: Mapped[str | None] = mapped_column(Text)
+    youtube_reply_id: Mapped[str | None] = mapped_column(Text)
+    last_error: Mapped[str | None] = mapped_column(Text)
+    agent_run_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    decided_by: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
 
 

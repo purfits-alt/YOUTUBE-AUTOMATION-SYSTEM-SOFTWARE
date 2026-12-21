@@ -48,6 +48,7 @@ PUBLICATIONS_CRON = "25 */3 * * *"  # Phase 12 step C: every 3 hours, 1 unit per
 #: Phase 13 A: own-channel analytics daily at 10:40 UTC (15:40 PKT), after the Pacific day closed.
 ANALYTICS_CRON = "40 10 * * *"
 GROWTH_CRON = "20 11 * * 1"  # Phase 13 C: Mondays 16:20 PKT, after the daily analytics fetch
+COMMENTS_CRON = "50 11 * * *"  # Phase 13 D: daily 16:50 PKT, only channels with the assistant on
 TREND_SCAN_CRON = "0 1 * * *"  # 06:00 PKT (UTC+5), CHANNEL_DISCOVERY_SPEC §5
 
 log = get_logger("tubeforge.jobs")
@@ -122,7 +123,13 @@ def deletion_deadlines(timestamp: int) -> dict[str, Any]:
 
 
 def purge_api_cache(timestamp: int) -> int:
-    return _run("mnt.retention.purge_api_cache", lambda db, *_: retention.purge_api_cache(db))
+    """Expired API cache rows, and comment snapshots 30 days after their fetch (ADR-0049)."""
+    from tubeforge.youtube import comments
+
+    return _run(
+        "mnt.retention.purge_api_cache",
+        lambda db, *_: retention.purge_api_cache(db) + comments.purge_expired(db, datetime.now(UTC)),
+    )
 
 
 def purge_pending_flows(timestamp: int) -> int:
@@ -436,6 +443,74 @@ def growth_run(channel_id: str) -> str:
     return status
 
 
+def _comment_channels() -> list[str]:
+    from tubeforge.db.models import Channel
+
+    with _deps() as (db, *_):
+        return [
+            str(c.id)
+            for c in db.scalars(
+                select(Channel).where(
+                    Channel.deleted_at.is_(None), Channel.comment_assistant_enabled.is_(True)
+                )
+            )
+        ]
+
+
+def _comments_one(channel_id: str) -> str:
+    from tubeforge_agents.comments import run_comments
+
+    with _deps() as (db, box, google, youtube), _research() as (_db2, gateway, _fetcher):
+        result = run_comments(db, box, google, youtube, gateway, uuid.UUID(channel_id))
+    if result.skipped:
+        return result.skipped
+    kept, dropped = len(result.suggestions), len(result.dropped)
+    return f"{kept} suggestions from {result.fetched} new comments ({dropped} dropped)"
+
+
+def comments_daily(timestamp: int) -> dict[str, str]:
+    """comments.periodic (A28, Phase 13 D): suggestions for channels whose owner switched it on."""
+    from tubeforge_agents.discovery import PipelineError
+
+    from tubeforge.youtube.errors import YouTubeApiError
+    from tubeforge.youtube.quota import QuotaExhausted
+
+    done: dict[str, str] = {}
+    for channel_id in _comment_channels():
+        try:
+            done[channel_id] = _comments_one(channel_id)
+        except PipelineError as exc:
+            done[channel_id] = exc.status
+        except (YouTubeApiError, QuotaExhausted, oauth.OAuthFlowError) as exc:
+            done[channel_id] = type(exc).__name__
+    log.info("comments.periodic", channels=len(done))
+    return done
+
+
+def comments_run(channel_id: str) -> str:
+    """comments.run: the owner pressed "Check comments now" on the Growth page."""
+    from tubeforge_agents.discovery import PipelineError
+
+    from tubeforge.youtube.errors import YouTubeApiError
+    from tubeforge.youtube.quota import QuotaExhausted
+
+    with _tracked("comments.run", channel_id=channel_id):
+        try:
+            status = _comments_one(channel_id)
+        except PipelineError as exc:
+            with _deps() as (db, *_):
+                return _content_failed(db, "comments", channel_id, "/growth?tab=comments", exc)
+        except QuotaExhausted as exc:
+            progress.finish("WAITING", f"No YouTube quota left ({exc.bucket}); try again after the reset.")
+            return "WAITING_QUOTA"
+        except (YouTubeApiError, oauth.OAuthFlowError) as exc:
+            progress.finish("FAILED", f"YouTube refused the comment check: {exc}")
+            return "FAILED"
+        progress.finish("DONE", status)
+    log.info("comments.run", channel_id=channel_id, status=status)
+    return status
+
+
 def _content_failed(db: Session, kind: str, subject_id: str, link: str, exc: Any) -> str:
     """A content job could not finish: tell the owner why (quota waits and stops are not failures)."""
     _stopped(exc)
@@ -454,6 +529,7 @@ def _content_failed(db: Session, kind: str, subject_id: str, link: str, exc: Any
         "seo": "The title and description could not be made",
         "captions": "The captions could not be made",
         "growth": "Growth suggestions could not be made",
+        "comments": "Comment suggestions could not be made",
     }
     hint = {
         "research": " — Open the project and press Research again.",

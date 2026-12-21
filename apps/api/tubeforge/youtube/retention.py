@@ -35,7 +35,8 @@ from tubeforge.youtube.errors import ErrorClass, YouTubeApiError
 
 REAUTH_CHECK_EVERY = timedelta(days=25)
 # Tables holding YouTube API data per channel. Fixed allowlist: names never come from task rows.
-# Phase 13 C: retention curves and the growth suggestions derived from the analytics (ADR-0048).
+# Phase 13 C: retention curves and the growth suggestions derived from the analytics (ADR-0048);
+# Phase 13 D: comment snapshots (ADR-0049).
 CHANNEL_DATA_TABLES = ("analytics_snapshots", "video_retention", "growth_suggestions", "comment_suggestions")
 
 
@@ -58,18 +59,32 @@ def _rowcount(result: object) -> int:
 
 
 def _delete_channel_api_data(db: Session, channel_id: object, video_ids: list[str] | None = None) -> int:
-    """All API data of a channel, or (``video_ids``) the analytics of videos that no longer exist."""
+    """All API data of a channel, or (``video_ids``) the analytics and comments of videos that no
+    longer exist."""
     if video_ids is not None:
         params = {"c": channel_id, "v": video_ids}
-        return _rowcount(
-            db.execute(
-                text("DELETE FROM analytics_snapshots WHERE channel_id = :c AND youtube_video_id = ANY(:v)"),
-                params,
+        return (
+            _rowcount(
+                db.execute(
+                    text(
+                        "DELETE FROM analytics_snapshots WHERE channel_id = :c AND youtube_video_id = ANY(:v)"
+                    ),
+                    params,
+                )
             )
-        ) + _rowcount(
-            db.execute(
-                text("DELETE FROM video_retention WHERE channel_id = :c AND youtube_video_id = ANY(:v)"),
-                params,
+            + _rowcount(
+                db.execute(
+                    text("DELETE FROM video_retention WHERE channel_id = :c AND youtube_video_id = ANY(:v)"),
+                    params,
+                )
+            )
+            + _rowcount(
+                db.execute(
+                    text(
+                        "DELETE FROM comment_suggestions WHERE channel_id = :c AND youtube_video_id = ANY(:v)"
+                    ),
+                    params,
+                )
             )
         )
     total = 0

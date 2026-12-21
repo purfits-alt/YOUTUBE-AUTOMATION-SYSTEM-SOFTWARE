@@ -12,7 +12,7 @@ Full table with sources: `FREE_TIER_PROVIDER_MATRIX.md` §1–§2. Summary of wh
 |---|---|---|
 | Y1 | Unverified API projects are **no longer** restricted to private uploads (since 2 Nov 2026). An omitted `privacyStatus` defaults to **public**. | [Revision history](https://developers.google.com/youtube/v3/revision_history) |
 | Y2 | Quota buckets per project per day: `videos.insert` 100 calls (1 unit each) · `search.list` 100 calls (1 unit each) · all other methods 10,000 units. Reset at midnight PT. | [Quota calculator](https://developers.google.com/youtube/v3/determine_quota_cost) |
-| Y3 | Costs: `thumbnails.set` ≈ 50 · `captions.insert` 400 · `captions.update` 450 · `captions.list` 50 · `videos.update` 50 · `videos.list` 1 · `channels.list` 1 · `playlistItems.insert` 50 · `playlists.list` 1 · `playlistItems.list` 1 · `comments.insert` 50 · `commentThreads.list` 1. Every request, even an invalid one, costs ≥ 1. | Quota calculator |
+| Y3 | Costs: `thumbnails.set` ≈ 50 · `captions.insert` 400 · `captions.update` 450 · `captions.list` 50 · `videos.update` 50 · `videos.list` 1 · `channels.list` 1 · `playlistItems.insert` 50 · `playlists.list` 1 · `playlistItems.list` 1 · `comments.insert` 50 · `comments.setModerationStatus` 50 · `commentThreads.list` 1. Every request, even an invalid one, costs ≥ 1. | Quota calculator |
 | Y4 | `videos.insert`: max 256 GB, MIME `video/*` or `application/octet-stream`. Scopes: `youtube.upload`, `youtube`, `youtubepartner`, `youtube.force-ssl`. | [videos.insert](https://developers.google.com/youtube/v3/docs/videos/insert) |
 | Y5 | `thumbnails.set`: max **50 MB** (raised from 2 MB on 14 Sep 2026), JPEG/PNG. Custom thumbnails for **Shorts** supported via API since 3 Nov 2026: the same call, made only after processing has succeeded (re-checked 2026-12-13: there is no `shortsAspectRatio` parameter). The channel must be verified. | [thumbnails.set](https://developers.google.com/youtube/v3/docs/thumbnails/set), [Help](https://support.google.com/youtube/answer/72431) |
 | Y6 | `captions.insert`: max 20 MiB per file (re-checked 2026-12-13; earlier 100 MB), cost 400, needs the `youtube.force-ssl` scope. | [captions.insert](https://developers.google.com/youtube/v3/docs/captions/insert) |
@@ -170,3 +170,12 @@ Every refusal → `audit_log` + `security_events` (WARNING) + a notification. Un
 - [ ] No aggregation across channels (code review checklist item + unit test that lookup results never join).
 - [ ] API project kept active (warning after 60 days without calls, DP-9).
 - [ ] Optional: compliance audit package (only if a quota extension is ever needed).
+
+## Comments (Phase 13 step D, ADR-0049)
+
+*Checked 2026-12-20 on developers.google.com:* the comments resource has `delete`, `insert`, `list`, `setModerationStatus` and `update`; **`comments.markAsSpam` no longer exists**.
+- **Fetch:** `commentThreads.list` (1 unit), `part=snippet,replies`, `allThreadsRelatedToChannelId=<own channel>`, `moderationStatus=published`, `order=time`, `maxResults=50`, `textFormat=plainText`. Once a day (11:50 UTC) and on **Check comments now**, only for channels with the assistant on and the `youtube.force-ssl` scope (incremental feature `comments`).
+- **Reply:** `comments.insert` (50 units), body `snippet.parentId` + `snippet.textOriginal`.
+- **Hold for review / remove as spam:** `comments.setModerationStatus` (50 units), `moderationStatus=heldForReview` or `rejected`, `banAuthor=false`. A rejected comment cannot be published again.
+- Every call goes through SafeYouTubeClient with the quota reserved first, only after the owner's approval of that comment.
+
