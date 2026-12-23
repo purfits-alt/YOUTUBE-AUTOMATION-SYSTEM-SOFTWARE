@@ -2255,3 +2255,5 @@ Free-tier check: introduces no paid dependency ✔
 **Docs:** ADR-0051, NOTIFICATION_SPEC 1.1 (§6 as built, SEMRS row), BACKEND §4.15, FRONTEND §27, DATABASE_SCHEMA, BUILD_TRACKER, CLAUDE.md (exception and layout).
 
 **Free-tier check:** introduces no paid dependency ✔. The Telegram Bot API is free, SMTP uses the owner's own account, cs.semrs.com is the owner's own service, and only Python's standard `smtplib` and the existing `httpx` are used.
+
+**Phase 14 approved (2026-12-23, owner: "Approved").** Telegram could not be used: its sign-up does not verify in Pakistan. The owner chose Gmail e-mail as the phone channel instead: an app password, smtp.gmail.com on port 587, and *Approval needed* set to E-mail: At once. The test e-mail and the approval alert arrived. The SEMRS push stays optional until the cs.semrs.com side accepts the ADR-0051 format. Open idea, not built: start e-mail with the phone-style defaults when Telegram is not set up. Next in order: Phase 15 (security, testing and deployment hardening), to start when the owner says so.
