@@ -6773,6 +6773,11 @@ export interface components {
             /** Label */
             label: string;
             /**
+             * Last Problem
+             * @description Why the last test did not go through (while not working yet).
+             */
+            last_problem?: string | null;
+            /**
              * Last Summary
              * @description SEMRS: when the last data summary went, and how.
              */

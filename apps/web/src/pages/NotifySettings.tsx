@@ -73,8 +73,13 @@ function ChannelActions({ ch }: { ch: NotifyChannelOut }) {
     await qc.invalidateQueries({ queryKey: ["notify"] });
   };
   return (
-    <div className="flex flex-wrap gap-2">
-      {ch.verified && (
+    <div className="flex flex-wrap items-center gap-2">
+      {!ch.verified && ch.last_problem ? (
+        <p role="alert" data-testid={`notify-problem-${ch.channel}`} className="w-full text-sm text-danger">
+          {t("notifyCenter.lastProblem", { problem: ch.last_problem })}
+        </p>
+      ) : null}
+      {(ch.verified || ch.channel !== "TELEGRAM") && (
         <Button
           data-testid={`notify-test-${ch.channel}`}
           onClick={() =>

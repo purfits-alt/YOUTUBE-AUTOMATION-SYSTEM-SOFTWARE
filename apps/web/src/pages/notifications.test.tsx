@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { App, makeQueryClient } from "../app/App";
 import { routes } from "../app/routes";
 import type { NotificationOut } from "../lib/api/client";
-import { resetTestApi } from "../mocks/testApi";
+import { notifySettingsMock, resetTestApi } from "../mocks/testApi";
 
 const fold = (i: number): HTMLElement => {
   const el = screen.getAllByTestId("notification-fold")[i];
@@ -146,6 +146,29 @@ describe("Notification Center", () => {
     fireEvent.click(within(box).getByRole("button", { name: "Allow Gmail" }));
     await waitFor(() => expect(assign).toHaveBeenCalledWith(expect.stringContaining("gmail.send")));
     vi.unstubAllGlobals();
+  });
+
+  it("e-mail: a Gmail sign-in whose test failed shows why and can be tested again", async () => {
+    const notify = notifySettingsMock();
+    notify.channels = notify.channels.map((c) =>
+      c.channel === "EMAIL"
+        ? {
+            ...c,
+            connected: true,
+            summary: "Gmail sign-in → o…@gmail.com",
+            email_mode: "GMAIL" as const,
+            email_to: "owner@gmail.com",
+            last_problem: "Could not reach Gmail (ConnectError).",
+          }
+        : c,
+    );
+    resetTestApi({ notify });
+    renderAt("/notifications?tab=channels");
+    expect(await screen.findByTestId("notify-problem-EMAIL")).toHaveTextContent(
+      "Last test did not go through: Could not reach Gmail (ConnectError).",
+    );
+    expect(screen.getByRole("button", { name: "Allow Gmail again" })).toBeInTheDocument();
+    expect(screen.getByTestId("notify-test-EMAIL")).toHaveTextContent("Send a test");
   });
 
   it("what goes where: CRITICAL is locked, others change and save; quiet hours save", async () => {

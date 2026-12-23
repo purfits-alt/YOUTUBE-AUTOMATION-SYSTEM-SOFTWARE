@@ -86,6 +86,9 @@ class NotifyChannelOut(BaseModel):
     email_username: str | None = None
     email_from: str | None = None
     email_to: str | None = None
+    last_problem: str | None = Field(
+        default=None, description="Why the last test did not go through (while not working yet)."
+    )
     email_mode: Literal["SMTP", "GMAIL"] | None = Field(
         default=None, description="E-mail: your mail server (SMTP) or Gmail sign-in (ADR-0052)."
     )
@@ -199,6 +202,8 @@ def _channel_out(db: Session, box: SecretBox, user_id: uuid.UUID, ch: ChannelNam
     if row is None:
         return out
     cfg = targets.load(box, row)
+    problem = cfg.get("last_problem")
+    out.last_problem = str(problem) if problem and not row.verified_at else None
     if ch == "TELEGRAM":
         bot = str(cfg.get("bot") or "")
         out.summary = f"@{bot}" + (
@@ -532,6 +537,8 @@ def gmail_callback(
     db.commit()
     ok, msg = _test_send("EMAIL", cfg)
     if not ok:
+        targets.save(db, box, user_id, "EMAIL", {**cfg, "last_problem": msg}, verified_at=None)
+        db.commit()
         return 200, "Gmail allowed, test not sent", f"{msg} Messages are not sent until a test works."
     targets.save(db, box, user_id, "EMAIL", cfg, verified_at=datetime.now(UTC))
     record(
@@ -592,11 +599,18 @@ def _verify_by_test(
     db: Session, box: SecretBox, p: Principal, ch: ChannelName, cfg: dict[str, Any]
 ) -> NotifyResultOut:
     ok, msg = _test_send(ch, cfg)
+    row = targets.get_row(db, p.user.id, ch)
     if ok:
+        cfg.pop("last_problem", None)
         targets.save(db, box, p.user.id, ch, cfg, verified_at=datetime.now(UTC))
         _audit(db, p, "notify.channel_verified", ch)
         db.commit()
     else:
+        # Keep the reason on the card, so it can be read after the pop-up message is gone.
+        targets.save(
+            db, box, p.user.id, ch, {**cfg, "last_problem": msg}, verified_at=row.verified_at if row else None
+        )
+        db.commit()
         msg = f"Saved, but the test did not go through: {msg} Messages are not sent until a test works."
     return NotifyResultOut(ok=ok, message=msg, channel=_channel_out(db, box, p.user.id, ch))
 

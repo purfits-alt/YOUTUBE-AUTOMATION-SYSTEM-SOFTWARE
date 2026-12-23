@@ -2265,3 +2265,5 @@ Free-tier check: introduces no paid dependency ✔
 - Clearer errors: Gmail API switched off (says where to enable it), and SMTP cut before sign-in (says mail ports are blocked).
 - Disconnecting gives the sign-in back to Google.
 - Tests: 6 unit, 5 integration, 1 web. Introduces no paid dependency ✔
+
+**Fix (2026-12-23, owner: Gmail allowed but no test e-mail, and no Send a test button).** *Send a test* now shows for e-mail and SEMRS as soon as they are set up, not only once they work. The reason the last test failed is kept and shown on the card ("Last test did not go through: …") until a test works.
