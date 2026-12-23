@@ -1065,19 +1065,26 @@ def after_upload(upload_job_id: str) -> str:
 @contextmanager
 def _notify_deps() -> Iterator[tuple[Session, SecretBox, Any]]:
     from tubeforge.notify.dispatch import Senders
+    from tubeforge.notify.gmail import GMAIL_HOST, Gmail
     from tubeforge.notify.senders import SEMRS_HOSTS, TELEGRAM_HOST, Email, GuardedHttp, Semrs, Telegram
+    from tubeforge.youtube.oauth import GoogleOAuth
 
     settings = get_settings()
-    with (
-        GuardedHttp((TELEGRAM_HOST,)) as tg_http,
-        GuardedHttp(SEMRS_HOSTS) as semrs_http,
-        Session(get_engine(settings.database_url), expire_on_commit=False) as db,
-    ):
-        yield (
-            db,
-            SecretBox(default_store(settings.env)),
-            Senders(Telegram(tg_http), Email(), Semrs(semrs_http)),
-        )
+    google = GoogleOAuth()
+    try:
+        with (
+            GuardedHttp((TELEGRAM_HOST,)) as tg_http,
+            GuardedHttp(SEMRS_HOSTS) as semrs_http,
+            GuardedHttp((GMAIL_HOST,)) as gmail_http,
+            Session(get_engine(settings.database_url), expire_on_commit=False) as db,
+        ):
+            yield (
+                db,
+                SecretBox(default_store(settings.env)),
+                Senders(Telegram(tg_http), Email(), Semrs(semrs_http), Gmail(gmail_http, google)),
+            )
+    finally:
+        google.close()
 
 
 def notify_dispatch(timestamp: int) -> dict[str, int]:

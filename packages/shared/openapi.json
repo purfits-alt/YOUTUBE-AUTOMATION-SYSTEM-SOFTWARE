@@ -6978,6 +6978,22 @@
             ],
             "title": "Email Host"
           },
+          "email_mode": {
+            "anyOf": [
+              {
+                "enum": [
+                  "SMTP",
+                  "GMAIL"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "E-mail: your mail server (SMTP) or Gmail sign-in (ADR-0052).",
+            "title": "Email Mode"
+          },
           "email_port": {
             "anyOf": [
               {
@@ -6988,6 +7004,19 @@
               }
             ],
             "title": "Email Port"
+          },
+          "email_signin_ends": {
+            "anyOf": [
+              {
+                "format": "date-time",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Gmail sign-in in testing mode: about when Google will end it.",
+            "title": "Email Signin Ends"
           },
           "email_to": {
             "anyOf": [
@@ -7272,6 +7301,25 @@
           "routes"
         ],
         "title": "NotifyEventOut",
+        "type": "object"
+      },
+      "NotifyGmailStartOut": {
+        "properties": {
+          "authorization_url": {
+            "title": "Authorization Url",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "authorization_url",
+          "expires_at"
+        ],
+        "title": "NotifyGmailStartOut",
         "type": "object"
       },
       "NotifyPreferenceIn": {
@@ -34194,6 +34242,118 @@
           }
         },
         "summary": "Email Save",
+        "tags": [
+          "notifications"
+        ]
+      }
+    },
+    "/api/v1/notification-channels/email/gmail": {
+      "post": {
+        "description": "Start \"Allow Gmail\": e-mail alerts through the Gmail API with Google sign-in, no mail ports\n(ADR-0052). Open the returned address; Google sends you back to TubeForge.",
+        "operationId": "gmail_start_api_v1_notification_channels_email_gmail_post",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/NotifyGmailStartOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR (field errors in errors[]) or a bad header"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "State conflict (e.g. IDEMPOTENCY_IN_PROGRESS)"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_READY (master key or database missing)"
+          }
+        },
+        "summary": "Gmail Start",
         "tags": [
           "notifications"
         ]

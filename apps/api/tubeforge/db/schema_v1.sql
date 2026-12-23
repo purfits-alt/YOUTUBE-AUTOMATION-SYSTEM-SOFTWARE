@@ -232,10 +232,13 @@ CREATE TABLE oauth_pending_flows (
   state char(43) PRIMARY KEY,
   code_verifier_enc bytea NOT NULL,
   key_id text NOT NULL,
-  channel_id uuid NOT NULL,
+  channel_id uuid NULL,
   scopes text[] NOT NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
-  expires_at timestamptz NOT NULL
+  expires_at timestamptz NOT NULL,
+  purpose text NOT NULL DEFAULT 'YOUTUBE' CHECK (purpose IN ('YOUTUBE','NOTIFY_GMAIL')),
+  user_id uuid NULL,
+  CONSTRAINT oauth_pending_flows_target_check CHECK ((purpose = 'YOUTUBE' AND channel_id IS NOT NULL) OR (purpose = 'NOTIFY_GMAIL' AND user_id IS NOT NULL))
 );
 
 CREATE TABLE channel_strategies (
@@ -1285,6 +1288,7 @@ ALTER TABLE onboarding_steps ADD FOREIGN KEY (channel_id) REFERENCES channels;
 ALTER TABLE oauth_connections ADD FOREIGN KEY (channel_id) REFERENCES channels;
 ALTER TABLE oauth_connections ADD FOREIGN KEY (oauth_client_id) REFERENCES oauth_clients;
 ALTER TABLE oauth_pending_flows ADD FOREIGN KEY (channel_id) REFERENCES channels;
+ALTER TABLE oauth_pending_flows ADD FOREIGN KEY (user_id) REFERENCES users;
 ALTER TABLE channel_strategies ADD FOREIGN KEY (channel_id) REFERENCES channels;
 ALTER TABLE channel_strategies ADD FOREIGN KEY (niche_candidate_id) REFERENCES niche_candidates;
 ALTER TABLE channel_strategies ADD FOREIGN KEY (agent_run_id) REFERENCES agent_runs;

@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { createMemoryRouter } from "react-router";
-import { describe, expect, it } from "vitest";
+import { describe, expect, it, vi } from "vitest";
 import { App, makeQueryClient } from "../app/App";
 import { routes } from "../app/routes";
 import type { NotificationOut } from "../lib/api/client";
@@ -134,6 +134,18 @@ describe("Notification Center", () => {
     });
     fireEvent.click(within(semrs).getByRole("button", { name: "Save and send a test" }));
     await waitFor(() => expect(screen.getByTestId("notify-status-SEMRS")).toHaveTextContent("Working"));
+  });
+
+  it("e-mail: Allow Gmail opens Google's sign-in (no mail ports needed)", async () => {
+    resetTestApi();
+    const assign = vi.fn();
+    vi.stubGlobal("location", { ...window.location, assign });
+    renderAt("/notifications?tab=channels");
+    const box = await screen.findByTestId("notify-gmail");
+    expect(box).toHaveTextContent("Gmail API › Enable");
+    fireEvent.click(within(box).getByRole("button", { name: "Allow Gmail" }));
+    await waitFor(() => expect(assign).toHaveBeenCalledWith(expect.stringContaining("gmail.send")));
+    vi.unstubAllGlobals();
   });
 
   it("what goes where: CRITICAL is locked, others change and save; quiet hours save", async () => {

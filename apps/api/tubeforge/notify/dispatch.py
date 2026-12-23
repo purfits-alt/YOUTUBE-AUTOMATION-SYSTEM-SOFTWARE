@@ -36,7 +36,8 @@ from tubeforge.db.models import (
     UploadJob,
 )
 from tubeforge.logging import get_logger
-from tubeforge.notify import rules, targets
+from tubeforge.notify import gmail, rules, targets
+from tubeforge.notify.gmail import Gmail
 from tubeforge.notify.senders import Email, EmailConfig, Semrs, SendError, Sent, Telegram
 from tubeforge.secrets import SecretBox
 
@@ -101,6 +102,7 @@ class Senders:
     telegram: Telegram
     email: Email
     semrs: Semrs
+    gmail: Gmail | None = None
     sleep: Callable[[float], None] = time.sleep
     _last_telegram: float | None = field(default=None, init=False)
 
@@ -123,6 +125,10 @@ def deliver(
             raise SendError("Telegram is not linked to your chat yet.", permanent=True)
         senders.pace_telegram()
         return senders.telegram.send(str(cfg.get("token", "")), chat_id, text)
+    if channel == "EMAIL" and cfg.get("mode") == gmail.MODE:
+        if senders.gmail is None:
+            raise SendError("Gmail sending is not available here.")
+        return senders.gmail.send(cfg, subject, text)
     if channel == "EMAIL":
         return senders.email.send(email_config(cfg), subject, text)
     if channel == "SEMRS":
@@ -178,6 +184,28 @@ class _Configs:
             self._cache[key] = targets.load(self._box, row) if row and row.verified_at else None
         return self._cache[key]
 
+    def needs_signin(self, user_id: uuid.UUID, channel: str, now: datetime) -> None:
+        """Google ended the sign-in: stop using the channel and tell the owner in the app."""
+        self._cache[(user_id, channel)] = None
+        row = targets.get_row(self._db, user_id, channel)
+        if row is None or row.verified_at is None:
+            return
+        row.verified_at = None
+        self._db.flush()
+        from tubeforge.notifications import notify_owners
+
+        notify_owners(
+            self._db,
+            event_type="notify.signin_needed",
+            severity="CRITICAL",
+            title="E-mail alerts stopped: allow Gmail again",
+            body=gmail.REAUTH,
+            dedup_key=f"notify.signin_needed:{user_id}:{channel}",
+            dedup_window=timedelta(hours=12),
+            link="/notifications?tab=channels",
+            now=now,
+        )
+
 
 def dispatch_due(
     db: Session, box: SecretBox, senders: Senders, now: datetime | None = None
@@ -219,6 +247,8 @@ def dispatch_due(
             counts["sent"] += 1
         except SendError as exc:
             counts[_fail(d, exc, now)] += 1
+            if exc.reauth:
+                configs.needs_signin(n.user_id, d.channel, now)
         db.commit()
     return counts
 
@@ -279,6 +309,8 @@ def send_digests(
                     d.state, d.next_attempt_at = "FAILED", None
                 else:
                     d.next_attempt_at = now + rules.backoff(d.attempts, exc.retry_after)
+            if exc.reauth:
+                configs.needs_signin(user_id, channel, now)
             counts["failed"] += 1
         db.commit()
     return counts

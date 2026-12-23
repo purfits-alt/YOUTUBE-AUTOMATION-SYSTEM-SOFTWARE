@@ -2974,7 +2974,7 @@
       "localLinks": "Links in messages open TubeForge on this PC only (127.0.0.1)."
     },
     "email": {
-      "intro": "Optional. Uses your own mail account, always encrypted. E-mail is used only after the test e-mail arrives. Many providers need an app password.",
+      "intro": "Uses your own mail account, always encrypted. Many providers need an app password. If the test says the connection was cut before sign-in, your PC or internet provider is blocking mail ports: use Allow Gmail above instead.",
       "host": "SMTP server",
       "hostNeeded": "Enter your mail provider's SMTP server, for example smtp.gmail.com.",
       "port": "Port",
@@ -2982,7 +2982,8 @@
       "password": "Password or app password",
       "from": "From address",
       "to": "Send to",
-      "addressNeeded": "Enter a valid e-mail address."
+      "addressNeeded": "Enter a valid e-mail address.",
+      "smtpTitle": "Or use a mail server (SMTP) instead"
     },
     "semrs": {
       "intro": "Send-only, to cs.semrs.com (ADR-0051). Nothing is read back from SEMRS. The data center gets summary numbers only: views, watch minutes, subscribers, uploads, approvals waiting.",
@@ -3042,6 +3043,17 @@
       "RETRYING": "Trying again",
       "FAILED": "Failed",
       "READ": "Read"
+    },
+    "gmail": {
+      "title": "Gmail with Google sign-in (recommended)",
+      "intro": "Sends alerts to your own Gmail over normal secure web traffic, so blocked mail ports don't matter. TubeForge can only send e-mail: it cannot read, list or delete your mail.",
+      "step1": "Once: in console.cloud.google.com, in the same project you use for YouTube, open APIs & Services › Library › Gmail API › Enable.",
+      "step2": "Press Allow Gmail, choose your Gmail account and tick “Send email on your behalf”.",
+      "step3": "Google brings you back here and TubeForge sends a test e-mail to that Gmail address.",
+      "allow": "Allow Gmail",
+      "again": "Allow Gmail again",
+      "using": "Sending alerts to {to} through Gmail sign-in.",
+      "ends": "Google may end this sign-in around {date} (testing mode); TubeForge will tell you, then press Allow Gmail again."
     }
   }
 }

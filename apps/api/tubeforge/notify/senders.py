@@ -42,9 +42,17 @@ SMTP_PORTS = {465: "SSL", 587: "STARTTLS"}
 class SendError(Exception):
     """Delivery failed. ``permanent`` errors are not retried (wrong token, address refused)."""
 
-    def __init__(self, message: str, *, permanent: bool = False, retry_after: float | None = None) -> None:
+    def __init__(
+        self,
+        message: str,
+        *,
+        permanent: bool = False,
+        retry_after: float | None = None,
+        reauth: bool = False,
+    ) -> None:
         super().__init__(message)
         self.message, self.permanent, self.retry_after = message, permanent, retry_after
+        self.reauth = reauth  # the owner must sign in again (Gmail, ADR-0052)
 
 
 @dataclass(frozen=True)
@@ -258,6 +266,12 @@ class Email:
             raise SendError("The mail server refused the user name or password.", permanent=True) from exc
         except smtplib.SMTPRecipientsRefused as exc:
             raise SendError("The mail server refused the To address.", permanent=True) from exc
+        except (smtplib.SMTPServerDisconnected, ConnectionError, TimeoutError, ssl.SSLError) as exc:
+            raise SendError(
+                f"Could not send the e-mail ({type(exc).__name__}): the connection to {cfg.host} port "
+                f"{cfg.port} was cut before sign-in. An antivirus mail shield or your internet provider "
+                "is probably blocking mail ports. For Gmail, use Allow Gmail instead (no mail ports)."
+            ) from exc
         except (smtplib.SMTPException, OSError) as exc:
             raise SendError(f"Could not send the e-mail ({type(exc).__name__}).") from exc
         return Sent(None)

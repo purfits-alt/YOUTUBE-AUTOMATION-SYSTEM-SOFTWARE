@@ -201,15 +201,18 @@ Each phase lists its steps and **your part** for that module.
 | Your part: on the Comments tab, tick the daily check and press Allow comments for your channel | ✅ done 2026-12-21 |
 | Your part: Phase 13 demo (update to the newest version, then check suggestions, comments and Channel Trending › Outliers) and reply "approved" | ✅ approved 2026-12-21 |
 
-## Phase 14 — Notifications 🟡 started 2026-12-21 (owner: "Start Phase 14")
+## Phase 14 — Notifications 🟡 demo open (mail ports blocked; Allow Gmail built 2026-12-23)
 | Step | Status |
 |---|---|
 | Dispatcher, Telegram, e-mail (SMTP), digests, quiet hours | ✅ step A (ADR-0051; every minute, retries with backoff, secrets removed from messages) |
 | SEMRS push to cs.semrs.com and daily summary numbers to the SEMRS data center (owner request 2026-12-21) | ✅ step A (ADR-0051: send-only, cs.semrs.com only, off until you set it up) |
 | Notification Center | ✅ step B (Notifications › Channels, What goes where, Deliveries) |
-| Your part: create a Telegram bot with @BotFather, paste the token in Notifications › Channels, send the code to the bot and press Check | ⬜ your turn now |
-| Your part (optional): e-mail settings; the cs.semrs.com push address and key (the SEMRS side must accept the message format in ADR-0051) | ⬜ when you want |
-| Your part: Phase 14 demo (test message on Telegram; an approval alert) and reply "approved" | ⬜ |
+| Your part: create a Telegram bot with @BotFather, paste the token in Notifications › Channels, send the code to the bot and press Check | ⛔ blocked 2026-12-21: Telegram sign-up does not verify in Pakistan (owner). Owner chose Gmail e-mail instead (next row) |
+| Your part: Gmail e-mail as your phone channel (owner choice 2026-12-21): app password, smtp.gmail.com 587, test e-mail; set *Approval needed* → E-mail: At once | ⛔ 2026-12-23: SMTPServerDisconnected on 587 and 465 (mail ports blocked on your PC or network) |
+| Allow Gmail: e-mail through the Gmail API with Google sign-in, no mail ports (owner choice 2026-12-23, ADR-0052) | ✅ built |
+| Your part: enable the Gmail API in your Google Cloud project, press Allow Gmail in Notifications › Channels › E-mail, check the test e-mail; *Approval needed* → E-mail: At once | ⬜ your turn now |
+| Your part (optional): the cs.semrs.com push address and key (the SEMRS side must accept the message format in ADR-0051) | ⬜ when you want |
+| Your part: Phase 14 demo (a test message and an approval alert on a working channel) and reply "approved" | ⬜ waiting for a working channel |
 
 ## Phase 15 — Security, testing & deployment hardening ⬜
 | Step | Status |

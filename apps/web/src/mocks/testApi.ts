@@ -1069,6 +1069,7 @@ export const testApiHandlers: HttpHandler[] = [
       email_username: b.username ?? "",
       email_from: b.from_addr,
       email_to: b.to_addr,
+      email_mode: "SMTP",
     });
     return HttpResponse.json({
       ok,
@@ -1076,6 +1077,12 @@ export const testApiHandlers: HttpHandler[] = [
       channel,
     });
   }),
+  http.post("/api/v1/notification-channels/email/gmail", () =>
+    HttpResponse.json({
+      authorization_url: "https://accounts.google.com/o/oauth2/v2/auth?scope=openid%20gmail.send",
+      expires_at: "2026-12-23T10:10:00Z",
+    }),
+  ),
   http.post("/api/v1/notification-channels/semrs", async ({ request }) => {
     const b = (await request.json()) as Schemas["NotifySemrsIn"];
     if (!b.push_url.startsWith("https://cs.semrs.com/"))
