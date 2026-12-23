@@ -7044,6 +7044,18 @@
             "title": "Label",
             "type": "string"
           },
+          "last_problem": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why the last test did not go through (while not working yet).",
+            "title": "Last Problem"
+          },
           "last_summary": {
             "anyOf": [
               {

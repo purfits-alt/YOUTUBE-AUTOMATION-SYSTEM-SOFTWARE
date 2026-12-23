@@ -170,10 +170,13 @@ def test_api_switched_off_is_saved_but_not_verified(ctx: Ctx) -> None:
     page = ctx.allow()
     assert page.status_code == 200 and "Gmail API" in page.text
     ch = _email_channel(ctx)
-    assert ch["connected"] and not ch["verified"]
+    assert ch["connected"] and not ch["verified"] and "Gmail API" in ch["last_problem"]
+    r = ctx.client.post("/api/v1/notification-channels/EMAIL/test", headers=ctx.headers)
+    assert r.json()["ok"] is False and "Gmail API" in _email_channel(ctx)["last_problem"]
     ctx.google.api_off = False
     r = ctx.client.post("/api/v1/notification-channels/EMAIL/test", headers=ctx.headers)
-    assert r.json()["ok"] is True and _email_channel(ctx)["verified"]
+    ch = _email_channel(ctx)
+    assert r.json()["ok"] is True and ch["verified"] and ch["last_problem"] is None
 
 
 def test_alerts_go_by_gmail_and_expired_signin_stops_email_and_warns(ctx: Ctx) -> None:

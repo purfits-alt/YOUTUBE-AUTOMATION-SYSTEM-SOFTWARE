@@ -3054,6 +3054,7 @@
       "again": "Allow Gmail again",
       "using": "Sending alerts to {to} through Gmail sign-in.",
       "ends": "Google may end this sign-in around {date} (testing mode); TubeForge will tell you, then press Allow Gmail again."
-    }
+    },
+    "lastProblem": "Last test did not go through: {problem}"
   }
 }

@@ -18,7 +18,7 @@
 | Paid providers | Accidental spend | Tier P disabled. Two-step activation. Per-purchase confirmation. Budget cap 0. |
 | Model files | Malicious pickles or custom nodes | safetensors/ONNX only, SHA-256 pinned, no arbitrary plugins |
 | Research fetcher | SSRF into the local network | Host allowlist, private-IP and loopback blocking after DNS resolution, size and time caps, no redirects to non-allowlisted hosts |
-| Supply chain | Compromised dependency | Lockfiles, hash-checked installs (`uv`), `pip-audit` + `pnpm audit` in CI, Dependabot alerts |
+| Supply chain | Compromised dependency | Lockfiles, hash-checked installs (`uv`), `pip-audit` + `pnpm audit` in CI, Dependabot alerts. Open exception (owner, 2026-12-23): Pillow CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9 (ImageMath divide crash) is skipped until Pillow releases a fix; TubeForge never imports ImageMath, and a test keeps it that way |
 | Unpatched Windows 10 | OS exploit | Owner enrols in free consumer ESU (to Oct 2027). `doctor` warns if Windows Update is stale. |
 | Repudiation | "I didn't approve that" | Hash-chained audit log and approval records with content hashes |
 

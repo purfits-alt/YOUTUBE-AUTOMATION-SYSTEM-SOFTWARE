@@ -51,7 +51,9 @@ jobs:
       - name: Traceability check
         run: uv run python tools/check_traceability.py
       - name: Dependency audit (Python)
-        run: uv run pip-audit --skip-editable --progress-spinner off
+        # Temporary skip (owner decision 2026-12-23): Pillow ImageMath crash, no fixed release yet;
+        # TubeForge never uses ImageMath (tests/unit/test_dependency_exceptions.py). Remove when fixed.
+        run: uv run pip-audit --skip-editable --progress-spinner off --ignore-vuln CVE-2026-137940 --ignore-vuln GHSA-rr9w-vmjp-9cg9
       - name: Licence check (Python)
         run: |
           uv run pip-licenses --format=json > py-licences.json
