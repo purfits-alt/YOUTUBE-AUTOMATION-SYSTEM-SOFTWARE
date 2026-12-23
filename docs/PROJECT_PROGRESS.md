@@ -2267,3 +2267,5 @@ Free-tier check: introduces no paid dependency ✔
 - Tests: 6 unit, 5 integration, 1 web. Introduces no paid dependency ✔
 
 **Fix (2026-12-23, owner: Gmail allowed but no test e-mail, and no Send a test button).** *Send a test* now shows for e-mail and SEMRS as soon as they are set up, not only once they work. The reason the last test failed is kept and shown on the card ("Last test did not go through: …") until a test works.
+
+**Dependency audit exception (2026-12-23, owner: "PR with Pillow skip").** A new advisory for Pillow 13.0.0 (CVE-2026-137940 / GHSA-rr9w-vmjp-9cg9: ImageMath integer divide crash) has no fixed release yet, so pip-audit turned CI red. It is skipped in CI until Pillow ships a fix. TubeForge never uses ImageMath, and `tests/unit/test_dependency_exceptions.py` fails if it ever does. To do: remove the skip and upgrade Pillow when the fix is released.
