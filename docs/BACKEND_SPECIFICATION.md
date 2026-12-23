@@ -501,6 +501,7 @@ Legend: **Perm** = permission code (OAUTH_SECURITY §3) · 🔁 = `Idempotency-K
 | POST | `/notification-channels/telegram/connect` | `{token}` → checked with getMe, stored encrypted; returns the code to send to the bot | `settings.manage` |
 | POST | `/notification-channels/telegram/verify` | finds the private chat that sent `/start <code>` (getUpdates), links it and sends a welcome message | `settings.manage` |
 | POST | `/notification-channels/email` | `{host, port 465/587, username, password?, from_addr, to_addr}`; saved, then a test e-mail; used only once a test works | `settings.manage` |
+| POST | `/notification-channels/email/gmail` | starts **Allow Gmail** (ADR-0052): returns Google's sign-in address (`gmail.send` + `openid email`, PKCE, 10-min state); `/oauth/callback` saves it encrypted and sends a test e-mail | `settings.manage` |
 | POST | `/notification-channels/semrs` | `{push_url, data_url?, key?, daily_summary}`; https://cs.semrs.com only (ADR-0051); saved, then a test push | `settings.manage` |
 | POST | `/notification-channels/{TELEGRAM\|EMAIL\|SEMRS}/test` · `/disconnect` | test message · forget the settings and cancel waiting messages | `settings.manage` |
 | GET | `/notification-deliveries?channel=&limit=` | recent outside deliveries: state, attempts, last error, title | session |

@@ -2257,3 +2257,11 @@ Free-tier check: introduces no paid dependency ✔
 **Free-tier check:** introduces no paid dependency ✔. The Telegram Bot API is free, SMTP uses the owner's own account, cs.semrs.com is the owner's own service, and only Python's standard `smtplib` and the existing `httpx` are used.
 
 **Phase 14 demo (2026-12-23).** The owner wrote "Approved" and then, right after, "but gmail account not configuring", so the approval is on hold. Telegram could not be used: its sign-up does not verify in Pakistan. The owner chose Gmail e-mail, which does not configure yet; the cause is being investigated. The SEMRS push stays optional until the cs.semrs.com side accepts the ADR-0051 format. Open idea, not built: start e-mail with the phone-style defaults when Telegram is not set up. Next in order: Phase 15 (security, testing and deployment hardening), to start when the owner says so.
+
+**Allow Gmail (2026-12-23, owner choice "Gmail via Google sign-in", ADR-0052).** The Gmail test failed with `SMTPServerDisconnected` on both 587 and 465: the PC or network blocks mail ports before sign-in. Plan and result:
+- Notifications › Channels › E-mail now starts with **Allow Gmail**. It uses Google sign-in with the owner's own OAuth client (`gmail.send` + `openid email`, PKCE, single-use 10-minute state; migration 0037 lets `oauth_pending_flows` hold this sign-in). Alerts go to the signed-in Gmail through the Gmail API over HTTPS, so no mail ports are needed.
+- A test e-mail is sent right after sign-in; e-mail is used only after it works.
+- When Google ends a testing-mode sign-in (about 7 days), e-mail stops and the CRITICAL in-app alert *Alert channel needs sign-in again* appears.
+- Clearer errors: Gmail API switched off (says where to enable it), and SMTP cut before sign-in (says mail ports are blocked).
+- Disconnecting gives the sign-in back to Google.
+- Tests: 6 unit, 5 integration, 1 web. Introduces no paid dependency ✔

@@ -190,8 +190,12 @@ CREATE UNIQUE INDEX ON oauth_connections (channel_id) WHERE status <> 'REVOKED';
 
 CREATE TABLE oauth_pending_flows (                    -- PKCE state, TTL 10 min
   state char(43) PRIMARY KEY, code_verifier_enc bytea NOT NULL, key_id text NOT NULL,
-  channel_id uuid NOT NULL REFERENCES channels, scopes text[] NOT NULL,
-  created_at timestamptz NOT NULL DEFAULT now(), expires_at timestamptz NOT NULL
+  channel_id uuid NULL REFERENCES channels, scopes text[] NOT NULL,   -- channel: YouTube sign-ins only
+  created_at timestamptz NOT NULL DEFAULT now(), expires_at timestamptz NOT NULL,
+  purpose text NOT NULL DEFAULT 'YOUTUBE' CHECK (purpose IN ('YOUTUBE','NOTIFY_GMAIL')),  -- ADR-0052
+  user_id uuid NULL REFERENCES users,                 -- NOTIFY_GMAIL: the owner who started it
+  CONSTRAINT oauth_pending_flows_target_check CHECK ((purpose = 'YOUTUBE' AND channel_id IS NOT NULL)
+    OR (purpose = 'NOTIFY_GMAIL' AND user_id IS NOT NULL))
 );
 
 CREATE TABLE channel_strategies (                     -- blueprint versions

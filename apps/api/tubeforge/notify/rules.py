@@ -85,6 +85,7 @@ CATALOGUE: tuple[EventInfo, ...] = (
     EventInfo("cost.statement_check", "Costs", "Check your provider statement", "WARNING"),
     EventInfo("security.report", "Security", "Security report", "WARNING"),
     EventInfo("system.report", "Security", "System report", "WARNING"),
+    EventInfo("notify.signin_needed", "Security", "Alert channel needs sign-in again", "CRITICAL"),
 )
 EVENTS: dict[str, EventInfo] = {e.event_type: e for e in CATALOGUE}
 

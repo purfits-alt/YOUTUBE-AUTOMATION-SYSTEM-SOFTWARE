@@ -191,17 +191,57 @@ const emailSchema = z.object({
 });
 type EmailForm = z.infer<typeof emailSchema>;
 
+function GmailSignIn({ ch }: { ch: NotifyChannelOut }) {
+  const toast = useToast();
+  const [busy, setBusy] = useState(false);
+  const gmail = ch.email_mode === "GMAIL";
+  const allow = async () => {
+    setBusy(true);
+    try {
+      const r = await call(() => api.POST("/api/v1/notification-channels/email/gmail"));
+      window.location.assign(r.authorization_url); // Google's consent page; it returns to /oauth/callback
+    } catch (e) {
+      toast(problemText(e), "danger");
+      setBusy(false);
+    }
+  };
+  const ends = ch.email_signin_ends ? new Date(ch.email_signin_ends).toLocaleDateString() : null;
+  return (
+    <div data-testid="notify-gmail" className="mt-3 space-y-2 rounded-md border border-line p-3 text-sm">
+      <h3 className="font-semibold">{t("notifyCenter.gmail.title")}</h3>
+      {gmail ? (
+        <p>
+          {t("notifyCenter.gmail.using", { to: ch.email_to ?? "" })}
+          {ends ? ` ${t("notifyCenter.gmail.ends", { date: ends })}` : ""}
+        </p>
+      ) : (
+        <>
+          <p>{t("notifyCenter.gmail.intro")}</p>
+          <ol className="list-decimal space-y-1 ps-5">
+            <li>{t("notifyCenter.gmail.step1")}</li>
+            <li>{t("notifyCenter.gmail.step2")}</li>
+            <li>{t("notifyCenter.gmail.step3")}</li>
+          </ol>
+        </>
+      )}
+      <Button variant={gmail ? "secondary" : "primary"} disabled={busy} onClick={() => void allow()}>
+        {gmail ? t("notifyCenter.gmail.again") : t("notifyCenter.gmail.allow")}
+      </Button>
+    </div>
+  );
+}
+
 function EmailCard({ ch }: { ch: NotifyChannelOut }) {
   const result = useResult();
   const form = useForm<EmailForm>({
     resolver: zodResolver(emailSchema),
     defaultValues: {
-      host: ch.email_host ?? "",
+      host: ch.email_host ?? "smtp.gmail.com",
       port: ch.email_port === 465 ? "465" : "587",
       username: ch.email_username ?? "",
       password: "",
       from_addr: ch.email_from ?? "",
-      to_addr: ch.email_to ?? "",
+      to_addr: ch.email_mode === "SMTP" ? (ch.email_to ?? "") : "",
     },
   });
   const save = form.handleSubmit((v) =>
@@ -220,75 +260,79 @@ function EmailCard({ ch }: { ch: NotifyChannelOut }) {
         <h2 className="text-lg font-semibold">{ch.label}</h2>
         <Status ch={ch} />
       </div>
-      <p className="mt-1 text-sm text-muted">{t("notifyCenter.email.intro")}</p>
-      <form className="mt-3 grid gap-3 sm:grid-cols-2" onSubmit={(e) => void save(e)}>
-        <div>
-          <label htmlFor="notify-email-host" className="text-sm font-medium">
-            {t("notifyCenter.email.host")}
-          </label>
-          <input
-            id="notify-email-host"
-            className={inputCls}
-            placeholder="smtp.gmail.com"
-            {...form.register("host")}
-          />
-        </div>
-        <div>
-          <label htmlFor="notify-email-port" className="text-sm font-medium">
-            {t("notifyCenter.email.port")}
-          </label>
-          <select id="notify-email-port" className={inputCls} {...form.register("port")}>
-            <option value="587">587 (STARTTLS)</option>
-            <option value="465">465 (SSL)</option>
-          </select>
-        </div>
-        <div>
-          <label htmlFor="notify-email-user" className="text-sm font-medium">
-            {t("notifyCenter.email.username")}
-          </label>
-          <input
-            id="notify-email-user"
-            className={inputCls}
-            autoComplete="off"
-            {...form.register("username")}
-          />
-        </div>
-        <div>
-          <label htmlFor="notify-email-password" className="text-sm font-medium">
-            {t("notifyCenter.email.password")}
-          </label>
-          <input
-            id="notify-email-password"
-            type="password"
-            autoComplete="new-password"
-            className={inputCls}
-            placeholder={ch.connected ? t("notifyCenter.keepSaved") : ""}
-            {...form.register("password")}
-          />
-        </div>
-        <div>
-          <label htmlFor="notify-email-from" className="text-sm font-medium">
-            {t("notifyCenter.email.from")}
-          </label>
-          <input id="notify-email-from" className={inputCls} {...form.register("from_addr")} />
-        </div>
-        <div>
-          <label htmlFor="notify-email-to" className="text-sm font-medium">
-            {t("notifyCenter.email.to")}
-          </label>
-          <input id="notify-email-to" className={inputCls} {...form.register("to_addr")} />
-        </div>
-        {errors.length > 0 && (
-          <p role="alert" className="text-sm text-danger sm:col-span-2">
-            {errors[0]?.message}
-          </p>
-        )}
-        <div className="sm:col-span-2">
-          <Button type="submit" variant="primary" disabled={form.formState.isSubmitting}>
-            {t("notifyCenter.saveAndTest")}
-          </Button>
-        </div>
-      </form>
+      <GmailSignIn ch={ch} />
+      <details className="mt-3" open={ch.email_mode === "SMTP"}>
+        <summary className="cursor-pointer text-sm font-medium">{t("notifyCenter.email.smtpTitle")}</summary>
+        <p className="mt-1 text-sm text-muted">{t("notifyCenter.email.intro")}</p>
+        <form className="mt-3 grid gap-3 sm:grid-cols-2" onSubmit={(e) => void save(e)}>
+          <div>
+            <label htmlFor="notify-email-host" className="text-sm font-medium">
+              {t("notifyCenter.email.host")}
+            </label>
+            <input
+              id="notify-email-host"
+              className={inputCls}
+              placeholder="smtp.gmail.com"
+              {...form.register("host")}
+            />
+          </div>
+          <div>
+            <label htmlFor="notify-email-port" className="text-sm font-medium">
+              {t("notifyCenter.email.port")}
+            </label>
+            <select id="notify-email-port" className={inputCls} {...form.register("port")}>
+              <option value="587">587 (STARTTLS)</option>
+              <option value="465">465 (SSL)</option>
+            </select>
+          </div>
+          <div>
+            <label htmlFor="notify-email-user" className="text-sm font-medium">
+              {t("notifyCenter.email.username")}
+            </label>
+            <input
+              id="notify-email-user"
+              className={inputCls}
+              autoComplete="off"
+              {...form.register("username")}
+            />
+          </div>
+          <div>
+            <label htmlFor="notify-email-password" className="text-sm font-medium">
+              {t("notifyCenter.email.password")}
+            </label>
+            <input
+              id="notify-email-password"
+              type="password"
+              autoComplete="new-password"
+              className={inputCls}
+              placeholder={ch.connected ? t("notifyCenter.keepSaved") : ""}
+              {...form.register("password")}
+            />
+          </div>
+          <div>
+            <label htmlFor="notify-email-from" className="text-sm font-medium">
+              {t("notifyCenter.email.from")}
+            </label>
+            <input id="notify-email-from" className={inputCls} {...form.register("from_addr")} />
+          </div>
+          <div>
+            <label htmlFor="notify-email-to" className="text-sm font-medium">
+              {t("notifyCenter.email.to")}
+            </label>
+            <input id="notify-email-to" className={inputCls} {...form.register("to_addr")} />
+          </div>
+          {errors.length > 0 && (
+            <p role="alert" className="text-sm text-danger sm:col-span-2">
+              {errors[0]?.message}
+            </p>
+          )}
+          <div className="sm:col-span-2">
+            <Button type="submit" variant="primary" disabled={form.formState.isSubmitting}>
+              {t("notifyCenter.saveAndTest")}
+            </Button>
+          </div>
+        </form>
+      </details>
       <div className="mt-3">
         <ChannelActions ch={ch} />
       </div>

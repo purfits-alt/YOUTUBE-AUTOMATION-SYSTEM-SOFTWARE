@@ -9,6 +9,7 @@
 | In-app (SSE + Notification Center) | Always on (cannot be disabled for CRITICAL) | Free | — |
 | Telegram Bot API | On after setup (C0 default) | Free (verified: bots message users "at no cost"; ≈ 1 msg/s per chat) | Owner creates a bot with @BotFather, pastes the token, sends /start to the bot, and TubeForge captures the chat ID (verification code shown in the dashboard) |
 | Email (SMTP) | Off | Free with the owner's mail provider | Host, port, TLS, user, password (encrypted), from, to |
+| Email (Gmail sign-in, ADR-0052) | Off | Free (Gmail API) | Enable the Gmail API in the owner's Google Cloud project, press **Allow Gmail**, tick "Send email". Sends to the signed-in Gmail over HTTPS (no mail ports). Testing mode: allow again about weekly |
 | WhatsApp | **Disabled** (Tier P) | Paid (unverified) | Two-step paid activation required |
 | SEMRS push (cs.semrs.com) | Off until set up (owner exception, ADR-0051) | Free (owner's own service) | Owner pastes the push address (https://cs.semrs.com/… only) and key; a test push must work. Optional: daily summary numbers to the SEMRS data center address |
 
@@ -77,5 +78,5 @@ The owner can change channels and digest mode per event (`notification_preferenc
   - INFO: at once on Telegram and SEMRS for approval needed, script ready, video finished, upload complete, published, record your narration and edit returned; the other INFO events go into the daily Telegram digest (provider re-checks weekly); no INFO by e-mail.
 - **Dedup** stays at creation (`notify_owners` with the event's window): a repeat within the window creates no notification and no delivery.
 - **Telegram setup:** paste the token → TubeForge shows a code and a t.me link → send `/start <code>` to the bot → *Check* links the chat and sends a welcome message saying links open on this PC only.
-- **E-mail:** encrypted only (465 SSL or 587 STARTTLS), used after a test e-mail works.
+- **E-mail:** encrypted only (465 SSL or 587 STARTTLS), used after a test e-mail works. Or **Allow Gmail** (ADR-0052): the Gmail API over HTTPS with `gmail.send`, for PCs where mail ports are blocked; when Google ends the sign-in, e-mail stops and the CRITICAL in-app event `notify.signin_needed` asks to allow it again.
 - **Failure:** after 5 attempts the delivery is FAILED with the reason; the in-app notification is always there.

@@ -111,6 +111,7 @@ class TokenResponse:
     expires_in: int
     refresh_token: str | None
     scopes: list[str]
+    id_token: str | None = None
 
 
 class GoogleOAuth:
@@ -141,6 +142,7 @@ class GoogleOAuth:
             expires_in=int(body.get("expires_in", 3600)),
             refresh_token=body.get("refresh_token"),
             scopes=str(body.get("scope", "")).split(),
+            id_token=body.get("id_token") if isinstance(body.get("id_token"), str) else None,
         )
 
     def exchange(
@@ -335,6 +337,8 @@ def complete_flow(
         raise OAuthFlowError("STATE_EXPIRED", "The sign-in took longer than 10 minutes. Start again.")
     if error or not code:
         raise OAuthFlowError("CONSENT_DENIED", "Google sign-in was cancelled. Nothing was connected.")
+    if pending.purpose != "YOUTUBE" or pending.channel_id is None:
+        raise OAuthFlowError("STATE_INVALID", "This sign-in link is not for a YouTube channel.")
     channel = db.get(Channel, pending.channel_id)
     if channel is None or channel.state not in CONNECTABLE_STATES:
         raise OAuthFlowError("CHANNEL_STATE", "This channel can no longer be connected.")

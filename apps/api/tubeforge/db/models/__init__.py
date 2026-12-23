@@ -287,10 +287,12 @@ class OAuthPendingFlow(Base):
     state: Mapped[str] = mapped_column(String(43), primary_key=True)
     code_verifier_enc: Mapped[bytes]
     key_id: Mapped[str] = mapped_column(Text)
-    channel_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("channels.id"))
+    channel_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("channels.id"))
     scopes: Mapped[list[str]] = mapped_column(ARRAY(Text))
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
     expires_at: Mapped[datetime] = _ts()
+    purpose: Mapped[str] = mapped_column(Text, default="YOUTUBE", server_default="YOUTUBE")
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
 
 
 class VideoProject(Base):

@@ -23,9 +23,10 @@ from tubeforge.db.models import (
     Notification,
     NotificationDelivery,
     NotificationPreference,
+    OAuthPendingFlow,
     SystemSettings,
 )
-from tubeforge.notify import dispatch, rules, targets
+from tubeforge.notify import dispatch, gmail, rules, targets
 from tubeforge.notify.senders import (
     SEMRS_HOSTS,
     TELEGRAM_HOST,
@@ -38,6 +39,7 @@ from tubeforge.notify.senders import (
     email_problem,
 )
 from tubeforge.secrets import SecretBox
+from tubeforge.youtube.oauth import GoogleOAuth, redirect_uri
 
 router = APIRouter(tags=["notifications"])
 Manage = Annotated[Principal, Depends(require("settings.manage"))]
@@ -84,6 +86,12 @@ class NotifyChannelOut(BaseModel):
     email_username: str | None = None
     email_from: str | None = None
     email_to: str | None = None
+    email_mode: Literal["SMTP", "GMAIL"] | None = Field(
+        default=None, description="E-mail: your mail server (SMTP) or Gmail sign-in (ADR-0052)."
+    )
+    email_signin_ends: datetime | None = Field(
+        default=None, description="Gmail sign-in in testing mode: about when Google will end it."
+    )
 
 
 class NotifyQuietOut(BaseModel):
@@ -127,6 +135,11 @@ class NotifyEmailIn(BaseModel):
     password: str | None = Field(default=None, max_length=500, description="Empty keeps the saved one.")
     from_addr: str = Field(max_length=254)
     to_addr: str = Field(max_length=254)
+
+
+class NotifyGmailStartOut(BaseModel):
+    authorization_url: str
+    expires_at: datetime
 
 
 class NotifySemrsIn(BaseModel):
@@ -194,7 +207,12 @@ def _channel_out(db: Session, box: SecretBox, user_id: uuid.UUID, ch: ChannelNam
         if not row.verified_at:
             out.code = str(cfg.get("code") or "")
             out.start_link = f"https://t.me/{bot}?start={out.code}"
+    elif ch == "EMAIL" and cfg.get("mode") == gmail.MODE:
+        out.email_mode, out.email_to = "GMAIL", str(cfg.get("to_addr", ""))
+        out.email_signin_ends = gmail.expires_hint(cfg)
+        out.summary = f"Gmail sign-in → {_mask(out.email_to)}"
     elif ch == "EMAIL":
+        out.email_mode = "SMTP"
         out.email_host, out.email_port = str(cfg.get("host", "")), int(cfg.get("port", 587))
         out.email_username = str(cfg.get("username", ""))
         out.email_from, out.email_to = str(cfg.get("from_addr", "")), str(cfg.get("to_addr", ""))
@@ -255,9 +273,20 @@ def _audit(
     )
 
 
-def _senders() -> tuple[GuardedHttp, GuardedHttp, dispatch.Senders]:
-    tg, sm = GuardedHttp((TELEGRAM_HOST,)), GuardedHttp(SEMRS_HOSTS)
-    return tg, sm, dispatch.Senders(Telegram(tg), Email(), Semrs(sm))
+class _Closer:
+    def __init__(self, *items: GuardedHttp | GoogleOAuth) -> None:
+        self._items = items
+
+    def close(self) -> None:
+        for item in self._items:
+            item.close()
+
+
+def _senders() -> tuple[GuardedHttp, _Closer, dispatch.Senders]:
+    tg, sm, gm = GuardedHttp((TELEGRAM_HOST,)), GuardedHttp(SEMRS_HOSTS), GuardedHttp((gmail.GMAIL_HOST,))
+    google = GoogleOAuth()
+    senders = dispatch.Senders(Telegram(tg), Email(), Semrs(sm), gmail.Gmail(gm, google))
+    return tg, _Closer(sm, gm, google), senders
 
 
 SENDERS = _senders  # replaced in tests
@@ -426,6 +455,9 @@ def email_save(body: NotifyEmailIn, request: Request, db: Db, p: Manage) -> Noti
 
     box = _box(request)
     old = targets.read(db, box, p.user.id, "EMAIL") or {}
+    if old.get("mode") == gmail.MODE:
+        gmail.revoke(request.app.state.google_oauth, old)  # switching from Gmail sign-in to SMTP
+        old = {}
     password = body.password if body.password else str(old.get("password", ""))
     cfg = {
         "host": body.host.strip(),
@@ -444,6 +476,78 @@ def email_save(body: NotifyEmailIn, request: Request, db: Db, p: Manage) -> Noti
         security_event(db, "NOTIFY_SECRET_SET", "INFO", user_id=p.user.id, details={"channel": "EMAIL"})
     db.commit()
     return _verify_by_test(db, box, p, "EMAIL", cfg)
+
+
+@router.post("/notification-channels/email/gmail", response_model=NotifyGmailStartOut)
+def gmail_start(request: Request, db: Db, p: Manage) -> NotifyGmailStartOut:
+    """Start "Allow Gmail": e-mail alerts through the Gmail API with Google sign-in, no mail ports
+    (ADR-0052). Open the returned address; Google sends you back to TubeForge."""
+    try:
+        url, expires = gmail.start(
+            db, _box(request), user_id=p.user.id, redirect=redirect_uri(request.app.state.settings.port)
+        )
+    except gmail.GmailFlowError as exc:
+        raise ProblemError(409, "NO_OAUTH_CLIENT", "Google client needed", exc.message) from exc
+    _audit(db, p, "notify.gmail_signin_started", "EMAIL")
+    db.commit()
+    return NotifyGmailStartOut(authorization_url=url, expires_at=expires)
+
+
+def gmail_callback(
+    request: Request, db: Session, pending: OAuthPendingFlow, code: str | None, error: str | None
+) -> tuple[int, str, str]:
+    """Google came back from "Allow Gmail" (called by ``/oauth/callback``): save, then send a test.
+
+    Returns (HTTP status, title, message) for the small page the browser shows.
+    """
+    from tubeforge.audit import SYSTEM, record, security_event
+
+    box = _box(request)
+    try:
+        user_id, cfg = gmail.complete(
+            db,
+            box,
+            request.app.state.google_oauth,
+            pending,
+            code=code,
+            error=error,
+            redirect=redirect_uri(request.app.state.settings.port),
+        )
+    except gmail.GmailFlowError as exc:
+        db.commit()  # the state is used up either way
+        return 400, "Gmail not connected", exc.message
+    old = targets.read(db, box, user_id, "EMAIL")
+    if old and old.get("mode") == gmail.MODE and old.get("refresh_token") != cfg["refresh_token"]:
+        gmail.revoke(request.app.state.google_oauth, old)
+    targets.save(db, box, user_id, "EMAIL", cfg, verified_at=None)
+    record(
+        db,
+        actor=SYSTEM,
+        action="notify.channel_connected",
+        entity_type="notification_channel",
+        entity_id="EMAIL",
+        details={"mode": gmail.MODE, "user_id": str(user_id)},
+    )
+    security_event(db, "NOTIFY_SECRET_SET", "INFO", user_id=user_id, details={"channel": "EMAIL"})
+    db.commit()
+    ok, msg = _test_send("EMAIL", cfg)
+    if not ok:
+        return 200, "Gmail allowed, test not sent", f"{msg} Messages are not sent until a test works."
+    targets.save(db, box, user_id, "EMAIL", cfg, verified_at=datetime.now(UTC))
+    record(
+        db,
+        actor=SYSTEM,
+        action="notify.channel_verified",
+        entity_type="notification_channel",
+        entity_id="EMAIL",
+        details={"mode": gmail.MODE},
+    )
+    db.commit()
+    return (
+        200,
+        "Gmail connected",
+        f"A test e-mail was sent to {_mask(str(cfg['to_addr']))}. Check your Gmail.",
+    )
 
 
 @router.post("/notification-channels/semrs", response_model=NotifyResultOut)
@@ -516,8 +620,12 @@ def test_channel(channel: ChannelName, request: Request, db: Db, p: Manage) -> N
 
 
 @router.post("/notification-channels/{channel}/disconnect", status_code=204)
-def disconnect(channel: ChannelName, db: Db, p: Manage) -> Response:
+def disconnect(channel: ChannelName, request: Request, db: Db, p: Manage) -> Response:
     """Forget the channel's settings and secrets; messages still waiting for it are cancelled."""
+    if channel == "EMAIL":
+        old = targets.read(db, _box(request), p.user.id, "EMAIL")
+        if old and old.get("mode") == gmail.MODE:
+            gmail.revoke(request.app.state.google_oauth, old)  # give the Gmail sign-in back to Google
     if targets.remove(db, p.user.id, channel):
         mine = select(Notification.id).where(Notification.user_id == p.user.id)
         db.execute(

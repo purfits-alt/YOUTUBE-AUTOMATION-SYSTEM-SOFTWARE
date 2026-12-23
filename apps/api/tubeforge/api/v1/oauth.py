@@ -21,7 +21,7 @@ from tubeforge.api.deps import Db, Principal, client_ip, public, request_id, req
 from tubeforge.api.errors import ProblemError, not_found, problem_doc
 from tubeforge.api.idempotency import Idempotency
 from tubeforge.audit import record
-from tubeforge.db.models import Channel, OAuthClient, OAuthConnection
+from tubeforge.db.models import Channel, OAuthClient, OAuthConnection, OAuthPendingFlow
 from tubeforge.secrets import SecretBox
 from tubeforge.youtube import oauth
 from tubeforge.youtube.client import SafeYouTubeClient
@@ -344,6 +344,12 @@ def callback(
     code: Annotated[str | None, Query(max_length=2048)] = None,
     error: Annotated[str | None, Query(max_length=200)] = None,
 ) -> HTMLResponse:
+    pending = db.scalar(select(OAuthPendingFlow).where(OAuthPendingFlow.state == state).with_for_update())
+    if pending is not None and pending.purpose == "NOTIFY_GMAIL":
+        from tubeforge.api.v1.notify_settings import gmail_callback  # "Allow Gmail" (ADR-0052)
+
+        status, title, message = gmail_callback(request, db, pending, code, error)
+        return _page(status, title, message, "/notifications?tab=channels")
     try:
         channel, _ = oauth.complete_flow(
             db,
