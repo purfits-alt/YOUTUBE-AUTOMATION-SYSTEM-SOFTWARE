@@ -121,6 +121,11 @@ describe("Notification Center", () => {
     });
     fireEvent.click(within(email).getByRole("button", { name: "Save and send a test" }));
     await waitFor(() => expect(screen.getByTestId("notify-status-EMAIL")).toHaveTextContent("Working"));
+    // The test button says which way it sends, and the Gmail box says that the mail server is in use.
+    expect(screen.getByTestId("notify-test-EMAIL")).toHaveTextContent("Send a test (mail server)");
+    expect(await screen.findByTestId("notify-gmail-smtp-in-use")).toHaveTextContent(
+      "still uses the mail server",
+    );
 
     const semrs = screen.getByTestId("notify-card-SEMRS");
     expect(semrs).toHaveTextContent("Send-only, to cs.semrs.com (ADR-0051)");
@@ -233,7 +238,8 @@ describe("Notification Center", () => {
     await waitFor(() =>
       expect(screen.getByTestId("notify-gmail-account-other@gmail.com")).toHaveTextContent("Sends alerts"),
     );
-    expect(screen.getByTestId("notify-test-EMAIL")).toHaveTextContent("Send a test");
+    expect(screen.getByTestId("notify-test-EMAIL")).toHaveTextContent("Send a test (Gmail)");
+    expect(screen.queryByTestId("notify-gmail-smtp-in-use")).toBeNull();
   });
 
   it("what goes where: CRITICAL is locked, others change and save; quiet hours save", async () => {
@@ -253,6 +259,18 @@ describe("Notification Center", () => {
     fireEvent.change(screen.getByLabelText("From"), { target: { value: "22:00" } });
     fireEvent.click(screen.getByRole("button", { name: "Save quiet hours" }));
     expect(await screen.findByText("Saved.")).toBeInTheDocument();
+  });
+
+  it("what goes where: one button sends every alert by e-mail at once", async () => {
+    resetTestApi();
+    renderAt("/notifications?tab=events");
+    expect(await screen.findByLabelText("Growth suggestions ready on E-mail")).toHaveValue("OFF");
+    expect(screen.getByLabelText("Video failed on E-mail")).toHaveValue("DAILY");
+    fireEvent.click(screen.getByTestId("notify-all-email"));
+    expect(await screen.findByText("Every alert now goes by e-mail at once.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Growth suggestions ready on E-mail")).toHaveValue("NONE");
+    expect(screen.getByLabelText("Video failed on E-mail")).toHaveValue("NONE");
+    expect(screen.getByLabelText("Growth suggestions ready on Telegram")).toHaveValue("DAILY"); // others untouched
   });
 
   it("deliveries: empty state, then the log with failures", async () => {

@@ -57,7 +57,7 @@ function Status({ ch }: { ch: NotifyChannelOut }) {
   );
 }
 
-function ChannelActions({ ch }: { ch: NotifyChannelOut }) {
+function ChannelActions({ ch, testLabel }: { ch: NotifyChannelOut; testLabel?: string }) {
   const result = useResult();
   const qc = useQueryClient();
   const toast = useToast();
@@ -95,7 +95,7 @@ function ChannelActions({ ch }: { ch: NotifyChannelOut }) {
             )
           }
         >
-          {t("notifyCenter.sendTest")}
+          {testLabel ?? t("notifyCenter.sendTest")}
         </Button>
       )}
       <Button
@@ -445,7 +445,7 @@ function GmailAccountRow({ a }: { a: NotifyGmailAccountOut }) {
   );
 }
 
-function GmailSignIn() {
+function GmailSignIn({ smtpInUse }: { smtpInUse: boolean }) {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
   const q = useQuery({
@@ -465,6 +465,11 @@ function GmailSignIn() {
     <div data-testid="notify-gmail" className="mt-3 space-y-3 rounded-md border border-line p-3 text-sm">
       <h3 className="font-semibold">{t("notifyCenter.gmail.title")}</h3>
       <p>{t("notifyCenter.gmail.intro")}</p>
+      {smtpInUse ? (
+        <p role="status" data-testid="notify-gmail-smtp-in-use" className="text-warn-text">
+          {t("notifyCenter.gmail.smtpInUse")}
+        </p>
+      ) : null}
       {q.isPending ? <LoadingSkeleton /> : null}
       {q.isError ? <ProblemDisplay problem={asProblem(q.error)} /> : null}
       {q.data ? (
@@ -525,9 +530,17 @@ function EmailCard({ ch }: { ch: NotifyChannelOut }) {
         <h2 className="text-lg font-semibold">{ch.label}</h2>
         <Status ch={ch} />
       </div>
-      <GmailSignIn />
-      <details className="mt-3" open={ch.email_mode === "SMTP"}>
-        <summary className="cursor-pointer text-sm font-medium">{t("notifyCenter.email.smtpTitle")}</summary>
+      {ch.email_mode === "GMAIL" ? (
+        <div className="mt-3">
+          <ChannelActions ch={ch} testLabel={t("notifyCenter.email.testGmail")} />
+        </div>
+      ) : null}
+      <GmailSignIn smtpInUse={ch.email_mode === "SMTP"} />
+      <details className="mt-3">
+        <summary className="cursor-pointer text-sm font-medium">
+          {t("notifyCenter.email.smtpTitle")}
+          {ch.email_mode === "SMTP" ? ` (${t("notifyCenter.email.inUse")})` : ""}
+        </summary>
         <p className="mt-1 text-sm text-muted">{t("notifyCenter.email.intro")}</p>
         <form className="mt-3 grid gap-3 sm:grid-cols-2" onSubmit={(e) => void save(e)}>
           <div>
@@ -597,10 +610,12 @@ function EmailCard({ ch }: { ch: NotifyChannelOut }) {
             </Button>
           </div>
         </form>
+        {ch.email_mode === "SMTP" ? (
+          <div className="mt-3">
+            <ChannelActions ch={ch} testLabel={t("notifyCenter.email.testSmtp")} />
+          </div>
+        ) : null}
       </details>
-      <div className="mt-3">
-        <ChannelActions ch={ch} />
-      </div>
     </Card>
   );
 }
@@ -822,6 +837,28 @@ export function NotifyEventsTab() {
       toast(problemText(e), "danger");
     }
   };
+  /** One Gmail for everything (owner request 2026-12-25): every alert goes to e-mail at once. */
+  const allByEmail = async () => {
+    const items = s.events.flatMap((e) =>
+      e.routes
+        .filter((r) => r.channel === "EMAIL" && !r.locked)
+        .map((r) => ({
+          event_type: e.event_type,
+          channel: r.channel,
+          enabled: true,
+          digest: "NONE" as const,
+        })),
+    );
+    try {
+      const out = await call(() =>
+        api.PUT("/api/v1/notification-settings/preferences", { body: { items, reset: false } }),
+      );
+      qc.setQueryData(KEY, out);
+      toast(t("notifyCenter.events.allEmailDone"), "ok");
+    } catch (e) {
+      toast(problemText(e), "danger");
+    }
+  };
   const labels = Object.fromEntries(s.channels.map((c) => [c.channel, c.label]));
   return (
     <div className="space-y-4" data-testid="notify-events">
@@ -829,6 +866,12 @@ export function NotifyEventsTab() {
       <Card>
         <h2 className="text-lg font-semibold">{t("notifyCenter.events.title")}</h2>
         <p className="mt-1 text-sm text-muted">{t("notifyCenter.events.intro")}</p>
+        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-md border border-line p-3 text-sm">
+          <p className="w-full">{t("notifyCenter.events.allEmailIntro")}</p>
+          <Button data-testid="notify-all-email" onClick={() => void allByEmail()}>
+            {t("notifyCenter.events.allEmail")}
+          </Button>
+        </div>
         <div className="mt-3 overflow-x-auto">
           <table className="w-full min-w-[640px] text-sm">
             <thead>

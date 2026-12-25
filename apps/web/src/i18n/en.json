@@ -2983,7 +2983,10 @@
       "from": "From address",
       "to": "Send to",
       "addressNeeded": "Enter a valid e-mail address.",
-      "smtpTitle": "Or use a mail server (SMTP) instead"
+      "smtpTitle": "Or use a mail server (SMTP) instead",
+      "testGmail": "Send a test (Gmail)",
+      "testSmtp": "Send a test (mail server)",
+      "inUse": "in use now"
     },
     "semrs": {
       "intro": "Send-only, to cs.semrs.com (ADR-0051). Nothing is read back from SEMRS. The data center gets summary numbers only: views, watch minutes, subscribers, uploads, approvals waiting.",
@@ -3009,7 +3012,10 @@
       "always": "Always, at once",
       "choice": "{event} on {channel}",
       "reset": "Back to TubeForge's defaults",
-      "resetDone": "Back to the defaults."
+      "resetDone": "Back to the defaults.",
+      "allEmailIntro": "One Gmail for everything: the Gmail account that sends alerts gets them for all your YouTube channels. Press the button to send every kind of alert there at once (no daily summary, nothing switched off). Quiet hours still hold back non-urgent alerts until morning; Back to TubeForge's defaults undoes it.",
+      "allEmail": "Send every alert by e-mail at once",
+      "allEmailDone": "Every alert now goes by e-mail at once."
     },
     "mode": {
       "NONE": "At once",
@@ -3078,7 +3084,8 @@
         "NOT_TESTED": "Not tested yet",
         "RECONNECT": "Reconnect required",
         "DISCONNECTED": "Disconnected"
-      }
+      },
+      "smtpInUse": "E-mail still uses the mail server (SMTP). It switches to Gmail when a Gmail account connects and its test works."
     },
     "lastProblem": "Last test did not go through: {problem}"
   }
