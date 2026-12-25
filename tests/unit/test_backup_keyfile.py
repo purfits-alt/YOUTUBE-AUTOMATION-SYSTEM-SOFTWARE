@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import sys
 import uuid
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
@@ -98,27 +99,33 @@ def test_next_daily_backup_is_03_00_pkt() -> None:
 
 
 def test_tools_newer_than_the_server_are_skipped(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    # CI 2026-12-25: pg_dump 17 against a PostgreSQL 16 server wrote "SET transaction_timeout",
+    # CI 2026-12-25: pg_dump 17+ against a PostgreSQL 16 server wrote "SET transaction_timeout",
     # which the 16 server refused during the restore. The server's own version is chosen instead.
-    def fake(folder: Path, version: str) -> Path:
+    exe = "pg_restore.exe" if sys.platform == "win32" else "pg_restore"
+    versions: dict[str, int] = {}
+
+    def fake(folder: Path, major: int) -> Path:
         folder.mkdir(parents=True)
-        tool = folder / "pg_restore"
-        tool.write_text(f"#!/bin/sh\necho 'pg_restore (PostgreSQL) {version}'\n")
-        tool.chmod(0o755)
+        tool = folder / exe
+        tool.write_bytes(b"")
+        versions[str(tool)] = major
         return tool
 
-    new = fake(tmp_path / "17", "17.2")
-    monkeypatch.setenv("TUBEFORGE_PG_BIN", str(new.parent))
+    monkeypatch.setattr(backup, "_tool_major", lambda path: versions.get(path))
+    monkeypatch.setattr(backup, "LINUX_PG_ROOT", tmp_path / "none-linux")
+    monkeypatch.setattr(backup, "WINDOWS_PG_ROOT", tmp_path / "none-windows")
     monkeypatch.setattr(backup.shutil, "which", lambda name: None)
-    monkeypatch.setattr(backup, "LINUX_PG_ROOT", tmp_path / "no-versions")
+    new = fake(tmp_path / "17", 17)
+    monkeypatch.setenv("TUBEFORGE_PG_BIN", str(new.parent))
     with pytest.raises(backup.BackupError, match="newer than the database \\(PostgreSQL 16\\)"):
         backup.pg_tool("pg_restore", 16)
     assert backup.pg_tool("pg_restore", 17) == str(new)
     assert backup.pg_tool("pg_restore") == str(new)  # server unknown: no check
-    old = fake(tmp_path / "16", "16.6")
+    old = fake(tmp_path / "16", 16)
     monkeypatch.setattr(backup.shutil, "which", lambda name: str(old))
     assert backup.pg_tool("pg_restore", 16) == str(old)
-    versions = tmp_path / "versions"
-    matching = fake(versions / "15" / "bin", "15.9")
-    monkeypatch.setattr(backup, "LINUX_PG_ROOT", versions)
+    root = tmp_path / "versions"
+    monkeypatch.setattr(backup, "LINUX_PG_ROOT", root)
+    monkeypatch.setattr(backup, "WINDOWS_PG_ROOT", root)
+    matching = fake(root / "15" / "bin", 15)
     assert backup.pg_tool("pg_restore", 15) == str(matching)  # the server's own version folder
