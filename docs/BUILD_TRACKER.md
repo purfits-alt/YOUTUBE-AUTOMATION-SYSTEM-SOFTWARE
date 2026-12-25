@@ -212,9 +212,9 @@ Each phase lists its steps and **your part** for that module.
 | Allow Gmail: e-mail through the Gmail API with Google sign-in, no mail ports (owner choice 2026-12-23, ADR-0052) | ✅ built |
 | Your part: enable the Gmail API in your Google Cloud project, press Allow Gmail in Notifications › Channels › E-mail, check the test e-mail; *Approval needed* → E-mail: At once | ⛔ 2026-12-25: SERVICE_DISABLED: Gmail used YouTube's client, which is in another Google Cloud project (next row) |
 | Gmail gets its own Google client and several Gmail accounts; tokens tied to their client ("Reconnect required"); clear Google error messages; database backup before every update (owner task 2026-12-25, ADR-0053). YouTube's sign-in unchanged | ✅ built |
-| Your part: in Notifications › Channels › E-mail, enter the Google client for Gmail (Client ID, secret, project ID of the project where the Gmail API is on), press Connect a Gmail account for each address, check the test e-mails, choose the sender; *Approval needed* → E-mail: At once | ⬜ your turn now |
+| Your part: in Notifications › Channels › E-mail, enter the Google client for Gmail (Client ID, secret, project ID of the project where the Gmail API is on), press Connect a Gmail account for each address, check the test e-mails, choose the sender; *Approval needed* → E-mail: At once | ✅ 2026-12-25: Gmail connected, test e-mail arrived (owner). Optional: connect more accounts; press *Send every alert by e-mail at once* in What goes where |
 | Your part (optional): the cs.semrs.com push address and key (the SEMRS side must accept the message format in ADR-0051) | ⬜ when you want |
-| Your part: Phase 14 demo (a test message and an approval alert on a working channel) and reply "approved" | ⬜ waiting for a working channel |
+| Your part: Phase 14 demo (a test message and an approval alert on a working channel) and reply "approved" | ⬜ your turn now (e-mail works) |
 
 ## Phase 15 — Security, testing & deployment hardening ⬜
 | Step | Status |
