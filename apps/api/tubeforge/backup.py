@@ -56,6 +56,7 @@ SCRATCH_DB = "tubeforge_restore_test"
 LABELS = ("DAILY", "MANUAL", "BEFORE_RESTORE", "KEY_EXPORT")
 PG_TIMEOUT_S = 3 * 3600
 LINUX_PG_ROOT = Path("/usr/lib/postgresql")  # Debian/Ubuntu keep each version's tools here
+WINDOWS_PG_ROOT = Path("C:/Program Files/PostgreSQL")  # the EDB installer's folder, one per version
 
 WRONG_PASSPHRASE = "The passphrase is wrong, or the key file was changed."  # noqa: S105 - a message
 NOT_A_KEY_FILE = "This is not a TubeForge key file."
@@ -191,7 +192,7 @@ def pg_tool(name: str, major: int | None = None) -> str:
         candidates.append(Path(folder) / exe)
     if major is not None:
         candidates.append(
-            Path(f"C:/Program Files/PostgreSQL/{major}/bin/{exe}")
+            WINDOWS_PG_ROOT / str(major) / "bin" / exe
             if sys.platform == "win32"
             else LINUX_PG_ROOT / str(major) / "bin" / exe
         )
@@ -199,7 +200,7 @@ def pg_tool(name: str, major: int | None = None) -> str:
     if found:
         candidates.append(Path(found))
     if sys.platform == "win32":
-        candidates += sorted(Path("C:/Program Files/PostgreSQL").glob(f"*/bin/{exe}"), reverse=True)
+        candidates += sorted(WINDOWS_PG_ROOT.glob(f"*/bin/{exe}"), reverse=True)
     for path in candidates:
         if not path.is_file():
             continue
