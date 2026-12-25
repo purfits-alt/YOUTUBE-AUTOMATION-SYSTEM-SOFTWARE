@@ -26,7 +26,7 @@
   4. Puts the key file's key into Credential Manager. A different key already there is first saved as `key-before-restore-<time>.tfkey` with the same passphrase.
   5. Opens the restored secrets.
   6. Runs the database upgrade and starts TubeForge.
-- **Tools and passwords:** pg_dump / pg_restore / psql are run as argv lists (the install path has spaces), found through `TUBEFORGE_PG_BIN` (set by tubeforge.ps1 to psql's folder), PATH or `C:\Program Files\PostgreSQL\*\bin`. The database password is read from the database URL or pgpass.conf and passed only in the child's `PGPASSWORD`, never on a command line, in a log or in the repository.
+- **Tools and passwords:** pg_dump / pg_restore / psql are run as argv lists (the install path has spaces), found through `TUBEFORGE_PG_BIN` (set by tubeforge.ps1 to psql's folder), the server's own version folder (`C:\Program Files\PostgreSQL\<major>\bin`, `/usr/lib/postgresql/<major>/bin`), PATH or `C:\Program Files\PostgreSQL\*\bin`. A tool newer than the server is skipped (and refused with a clear message if it is the only one): PostgreSQL 17's pg_dump writes `SET transaction_timeout`, which a 16 server rejects during a restore (seen in CI, 2026-12-25). The database password is read from the database URL or pgpass.conf and passed only in the child's `PGPASSWORD`, never on a command line, in a log or in the repository.
 
 ## Consequences
 - The owner needs the key file **and** its passphrase to bring backups to a new PC. Losing both means a new install with new sign-ins (the data in the dump is still readable, the secrets are not).

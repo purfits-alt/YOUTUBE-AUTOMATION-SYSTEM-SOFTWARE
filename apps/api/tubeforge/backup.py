@@ -22,6 +22,7 @@ import base64
 import hashlib
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -54,6 +55,7 @@ WEEKLY_KEEP = 8
 SCRATCH_DB = "tubeforge_restore_test"
 LABELS = ("DAILY", "MANUAL", "BEFORE_RESTORE", "KEY_EXPORT")
 PG_TIMEOUT_S = 3 * 3600
+LINUX_PG_ROOT = Path("/usr/lib/postgresql")  # Debian/Ubuntu keep each version's tools here
 
 WRONG_PASSPHRASE = "The passphrase is wrong, or the key file was changed."  # noqa: S105 - a message
 NOT_A_KEY_FILE = "This is not a TubeForge key file."
@@ -165,20 +167,67 @@ def backups_dir(settings: Settings) -> Path:
     return folder
 
 
-def pg_tool(name: str) -> str:
-    """pg_dump / pg_restore / psql: TUBEFORGE_PG_BIN, then PATH, then PostgreSQL's Windows folder."""
+def _tool_major(path: str) -> int | None:
+    try:
+        out = subprocess.run(  # noqa: S603 - argv list, no shell
+            [path, "--version"], capture_output=True, text=True, timeout=30, check=False
+        ).stdout
+    except (OSError, subprocess.TimeoutExpired):
+        return None
+    found = re.search(r"(\d+)(?:\.\d+)?", out)
+    return int(found.group(1)) if found else None
+
+
+def pg_tool(name: str, major: int | None = None) -> str:
+    """pg_dump / pg_restore: TUBEFORGE_PG_BIN, then the server's version folder, PATH, PostgreSQL's folder.
+
+    A tool newer than the server is refused: PostgreSQL 17's pg_dump writes settings (for example
+    ``transaction_timeout``) that a PostgreSQL 16 server rejects during a restore.
+    """
     exe = f"{name}.exe" if sys.platform == "win32" else name
+    candidates: list[Path] = []
     folder = os.environ.get("TUBEFORGE_PG_BIN")
-    if folder and (Path(folder) / exe).is_file():
-        return str(Path(folder) / exe)
+    if folder:
+        candidates.append(Path(folder) / exe)
+    if major is not None:
+        candidates.append(
+            Path(f"C:/Program Files/PostgreSQL/{major}/bin/{exe}")
+            if sys.platform == "win32"
+            else LINUX_PG_ROOT / str(major) / "bin" / exe
+        )
     found = shutil.which(name)
     if found:
-        return found
+        candidates.append(Path(found))
     if sys.platform == "win32":
-        candidates = sorted(Path("C:/Program Files/PostgreSQL").glob(f"*/bin/{exe}"), reverse=True)
-        if candidates:
-            return str(candidates[0])
+        candidates += sorted(Path("C:/Program Files/PostgreSQL").glob(f"*/bin/{exe}"), reverse=True)
+    for path in candidates:
+        if not path.is_file():
+            continue
+        if major is not None:
+            tool = _tool_major(str(path))
+            if tool is not None and tool > major:
+                continue
+        return str(path)
+    if major is not None and any(p.is_file() for p in candidates):
+        raise BackupError(
+            f"{name} on this PC is newer than the database (PostgreSQL {major}). "
+            f"Install the PostgreSQL {major} tools, or set TUBEFORGE_PG_BIN to their bin folder."
+        )
     raise BackupError(f"{name} was not found. Install PostgreSQL 16 (its bin folder must be on PATH).")
+
+
+def server_major(settings: Settings) -> int | None:
+    """The database server's major version (16 for 16.x), or None if it cannot be reached."""
+    try:
+        engine = create_engine(PgTarget.from_settings(settings).sqlalchemy_url())
+        try:
+            with engine.connect() as conn:
+                num = conn.execute(text("SHOW server_version_num")).scalar()
+        finally:
+            engine.dispose()
+        return int(str(num)) // 10000
+    except Exception:
+        return None
 
 
 def _pgpass_file() -> Path:
@@ -308,18 +357,20 @@ def run_backup(
     db.add(row)
     db.commit()
     target = PgTarget.from_settings(settings)
-    argv = [
-        pg_tool("pg_dump"),
-        *target.args(),
-        "-d",
-        target.url.database or "tubeforge",
-        "-Fc",
-        "-f",
-        str(path),
-    ]
     try:
+        argv = [
+            pg_tool("pg_dump", server_major(settings)),
+            *target.args(),
+            "-d",
+            target.url.database or "tubeforge",
+            "-Fc",
+            "-f",
+            str(path),
+        ]
         done = runner(argv, target.env())
         ok, problem = done.returncode == 0 and path.is_file(), _tail(done.stderr)
+    except BackupError as exc:
+        ok, problem = False, str(exc)
     except (OSError, subprocess.TimeoutExpired) as exc:
         ok, problem = False, type(exc).__name__
     row.finished_at = datetime.now(UTC)
@@ -543,7 +594,13 @@ def restore_test(
         ):
             return report
     target = PgTarget.from_settings(settings, SCRATCH_DB)
-    listed = runner([pg_tool("pg_restore"), "--list", str(dump)], target.env())
+    major = server_major(settings)
+    try:
+        restore_tool = pg_tool("pg_restore", major)
+    except BackupError as exc:
+        report.add("TOOLS", False, str(exc))
+        return report
+    listed = runner([restore_tool, "--list", str(dump)], target.env())
     if not report.add(
         "READABLE",
         listed.returncode == 0,
@@ -565,7 +622,7 @@ def restore_test(
         return report
     try:
         argv = [
-            pg_tool("pg_restore"),
+            restore_tool,
             *target.args(),
             "-d",
             SCRATCH_DB,
@@ -636,8 +693,13 @@ def restore(
     ):
         return report
     target = PgTarget.from_settings(settings)
+    try:
+        tool = pg_tool("pg_restore", server_major(settings))
+    except BackupError as exc:
+        report.add("TOOLS", False, f"{exc} Nothing was changed.")
+        return report
     argv = [
-        pg_tool("pg_restore"),
+        tool,
         *target.args(),
         "-d",
         target.url.database or "tubeforge",
