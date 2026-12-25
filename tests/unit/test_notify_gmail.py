@@ -98,6 +98,19 @@ def test_gmail_expired_signin_asks_to_allow_again() -> None:
     with pytest.raises(SendError) as err:
         sender.send(_cfg("rt-expired"), "s", "t")
     assert err.value.reauth and err.value.permanent and "Allow Gmail again" in err.value.message
+    assert "invalid_grant" in err.value.message  # Google's own reason, for the owner to pass on
+
+
+def test_gmail_refusing_the_token_shows_what_gmail_said() -> None:
+    body = {
+        "error": {"code": 401, "status": "UNAUTHENTICATED", "message": "Request had invalid credentials."}
+    }
+    sender = _sender(lambda req: httpx.Response(401, json=body), Google())
+    with pytest.raises(SendError) as err:
+        sender.send(_cfg("rt-refused"), "s", "t")
+    msg = err.value.message
+    assert err.value.reauth and "HTTP 401 · UNAUTHENTICATED · Request had invalid credentials." in msg
+    assert "at-" not in msg  # never the token
 
 
 def test_gmail_api_switched_off_explains_where_to_enable_it() -> None:

@@ -250,6 +250,25 @@ def _reason(data: Any) -> str:
     return ""
 
 
+def _google_said(status: int, data: Any) -> str:
+    """Google's own error words, short and without anything we sent (for the owner to pass on)."""
+    parts = [f"HTTP {status}"]
+    err = data.get("error") if isinstance(data, dict) else None
+    if isinstance(err, dict):
+        if isinstance(err.get("status"), str):
+            parts.append(err["status"])
+        reasons: list[str] = [
+            str(d["reason"])
+            for d in [*(err.get("details") or []), *(err.get("errors") or [])]
+            if isinstance(d, dict) and isinstance(d.get("reason"), str)
+        ]
+        if reasons:
+            parts.append(reasons[0])
+        if isinstance(err.get("message"), str):
+            parts.append(err["message"][:200])
+    return " · ".join(parts)
+
+
 class Gmail:
     """Send one plain-text e-mail to the owner's own Gmail address through the Gmail API."""
 
@@ -271,8 +290,10 @@ class Gmail:
         except YouTubeApiError as exc:
             if exc.error_class is ErrorClass.AUTH_EXPIRED:
                 _CACHE.drop(refresh)
-                raise SendError(REAUTH, permanent=True, reauth=True) from exc
-            raise SendError(f"Google sign-in did not answer as expected ({exc.error_class}).") from exc
+                raise SendError(
+                    f"{REAUTH} (Google, renewing the sign-in: {exc.detail})", permanent=True, reauth=True
+                ) from exc
+            raise SendError(f"Google sign-in did not answer as expected ({exc.detail}).") from exc
         _CACHE.put(refresh, tokens.access_token, tokens.expires_in)
         return tokens.access_token
 
@@ -301,10 +322,16 @@ class Gmail:
             mid = data.get("id") if isinstance(data, dict) else None
             return Sent(str(mid)[:200] if mid is not None else None)
         reason = _reason(data)
+        said = _google_said(status, data)
         if reason == "api_off":
-            raise SendError(API_OFF, permanent=True)
+            raise SendError(f"{API_OFF} ({said})", permanent=True)
         if status == 401 or reason == "scope":
-            raise SendError(REAUTH, permanent=True, reauth=True)
+            raise SendError(
+                "Gmail did not accept the sign-in. Press Allow Gmail again and tick every box. "
+                f"(Gmail said: {said})",
+                permanent=True,
+                reauth=True,
+            )
         if status == 429:
             value = headers.get("retry-after", "")
             raise SendError(
@@ -313,4 +340,4 @@ class Gmail:
             )
         if status >= 500:
             raise SendError(f"Gmail had a problem (HTTP {status}); it will be tried again.")
-        raise SendError(f"Gmail refused the message (HTTP {status}).", permanent=True)
+        raise SendError(f"Gmail refused the message ({said}).", permanent=True)
