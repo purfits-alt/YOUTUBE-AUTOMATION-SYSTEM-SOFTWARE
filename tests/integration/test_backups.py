@@ -216,7 +216,7 @@ def test_worker_jobs_back_up_test_and_alert_on_failure(env: Env, monkeypatch: py
         folder = backup.backups_dir(get_settings())
         assert len(list(folder.glob("restore-test-*.json"))) == 1  # A30 reads its date
 
-        monkeypatch.setattr(backup, "pg_tool", lambda name: "/bin/false")
+        monkeypatch.setattr(backup, "pg_tool", lambda name, major=None: "/bin/false")
         assert maintenance.backup_db("MANUAL")["status"] == "FAILED"
         with _session(env) as db:
             note = db.scalars(select(Notification).where(Notification.event_type == "backup.failed")).one()
