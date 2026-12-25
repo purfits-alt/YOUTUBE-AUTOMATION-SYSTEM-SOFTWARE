@@ -197,5 +197,8 @@ export type NotifyRouteOut = Schemas["NotifyRouteOut"];
 export type NotifyResultOut = Schemas["NotifyResultOut"];
 export type NotifyDeliveryOut = Schemas["NotifyDeliveryOut"];
 export type NotifyGmailOut = Schemas["NotifyGmailOut"];
+// Phase 15 step A: backups
+export type BackupOut = Schemas["BackupOut"];
+export type BackupsOut = Schemas["BackupsOut"];
 export type NotifyGmailAccountOut = Schemas["NotifyGmailAccountOut"];
 export type NotifyGmailResultOut = Schemas["NotifyGmailResultOut"];

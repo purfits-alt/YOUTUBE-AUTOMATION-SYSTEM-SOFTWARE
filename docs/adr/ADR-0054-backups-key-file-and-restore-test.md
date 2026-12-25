@@ -1,0 +1,34 @@
+# ADR-0054: Database backups, a passphrase key file and a restore test
+
+**Status:** Accepted (Phase 15 step A; follows DEPLOYMENT_GUIDE §7 and OAUTH_SECURITY §5) · **Date:** 2026-12-25 · **Deciders:** Owner (Phase 15 started 2026-12-25)
+
+## Context
+- Phase 15 asks for daily backups at 03:00 PKT, a key export protected by a passphrase, and a restore test (roadmap Phase 15 tasks 2; acceptance "restore on a clean install works").
+- Secrets in the database (YouTube and Gmail sign-ins, client secrets, alert targets, provider keys, the 2FA secret) are AES-256-GCM ciphertext. The master key lives only in Windows Credential Manager. A database dump on its own can therefore not be used on another PC.
+- The owner's rule (2026-12-25): back up every database before it is changed, delete no files.
+
+## Decision
+- **Database backup:** `pg_dump -Fc` into `data\backups\db-<label>-<time>.dump`, recorded in `backups` (migration 0039 adds `label`, `key_fingerprint`, `restore_test`). Labels: DAILY (worker job `mnt.backup`, 03:00 PKT), MANUAL (Settings › Backups › Back up now, `tubeforge.ps1 backup`), BEFORE_RESTORE (made automatically before a restore). The update's `db-before-update-*.dump` (ADR-0053) stays as it is.
+  - **Retention:** only DAILY files are pruned: the newest 14, plus the newest of each of the 8 weeks before them. Their rows stay (status PRUNED). MANUAL, BEFORE_RESTORE and before-update copies are never removed.
+  - A failed dump is recorded (status FAILED) and raises the WARNING event `backup.failed`; earlier backups are untouched.
+  - Media (`data\media`) is not in the dump; the owner copies that folder (DEPLOYMENT_GUIDE §7).
+- **Key file (`.tfkey`):** the 32-byte master key sealed with the owner's passphrase: scrypt (n = 2^17, r = 8, p = 1, 16-byte salt) → AES-256-GCM, the JSON header (format, key id, fingerprint, KDF, nonce) authenticated as associated data. Passphrase ≥ 12 characters, typed twice.
+  - Made in the browser (Settings › Backups › Download key file, password re-entry first, `Cache-Control: no-store`, TubeForge keeps no copy) or with `tubeforge.ps1 export-key -Out E:\tubeforge.tfkey`.
+  - Only a row is kept (label KEY_EXPORT, fingerprint, time) so the page can say when a key file was last made.
+  - The **fingerprint** is the first 16 hex digits of SHA-256("tubeforge-master-key-fingerprint:" + key): it matches a key file to a backup and reveals nothing about the key.
+- **Restore test:** the dump is restored with `pg_restore --no-owner --no-privileges` into a scratch database `tubeforge_restore_test`. Then every sealed secret found there (up to 50 per table) is opened with the key, and the scratch database is dropped. Checks: file present, checksum unchanged, readable, restored, schema version, an owner exists, secrets open. The result (no secret material) is stored on the row and written to `restore-test-<time>.json`, whose date A30 reads (< 30 days).
+  - In the browser it uses this PC's key (worker job `mnt.backup_restore_test`). `tubeforge.ps1 restore-test -KeyFile E:\tubeforge.tfkey` proves the USB key file itself works.
+  - The `tubeforge` database role needs CREATEDB for the scratch database. New installs create the role with it. Older installs grant it once in setup with the "postgres" password, which is optional (Enter skips; backups still run).
+- **Restore:** `tubeforge.ps1 restore -File <dump> -KeyFile <key file>`:
+  1. Stops TubeForge.
+  2. Backs up the current database (BEFORE_RESTORE).
+  3. Runs `pg_restore --clean --if-exists --no-owner --single-transaction`. If this fails, nothing changes and TubeForge stays stopped.
+  4. Puts the key file's key into Credential Manager. A different key already there is first saved as `key-before-restore-<time>.tfkey` with the same passphrase.
+  5. Opens the restored secrets.
+  6. Runs the database upgrade and starts TubeForge.
+- **Tools and passwords:** pg_dump / pg_restore / psql are run as argv lists (the install path has spaces), found through `TUBEFORGE_PG_BIN` (set by tubeforge.ps1 to psql's folder), PATH or `C:\Program Files\PostgreSQL\*\bin`. The database password is read from the database URL or pgpass.conf and passed only in the child's `PGPASSWORD`, never on a command line, in a log or in the repository.
+
+## Consequences
+- The owner needs the key file **and** its passphrase to bring backups to a new PC. Losing both means a new install with new sign-ins (the data in the dump is still readable, the secrets are not).
+- A30's backup check is a warning until the first backup exists (it was INFO "comes in Phase 15").
+- Introduces no paid dependency ✔ (PostgreSQL's own tools, `cryptography` already in use).

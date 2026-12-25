@@ -78,7 +78,7 @@ def test_posture_flags_sign_ins_paid_and_keyring_once_a_day(db: Session, tmp_pat
     assert by["OUTBOUND"].status == "OK"  # 19 < 20
     assert by["PAID_PROVIDERS"].status == "OK"
     assert by["YOUTUBE_TOKENS"].status == "INFO"
-    assert by["BACKUPS"].status == "INFO"
+    assert by["BACKUPS"].status == "WARN"  # no database backup yet (Phase 15 step A)
     assert by["WINDOWS"].status == "OK"
     assert report.worst == "FAIL"
 

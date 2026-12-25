@@ -77,3 +77,28 @@ def test_the_database_is_backed_up_before_every_migration() -> None:
     assert "pg_dump" in body and "-Fc" in body and "$Paths.Backups" in body
     assert "$LASTEXITCODE -ne 0) { throw" in body  # a failed backup stops before the migration
     assert "Remove-Item" not in body
+
+
+def test_backup_commands_show_their_output_and_restore_is_safe() -> None:
+    # Phase 15 step A (ADR-0054): backup, export-key, restore-test and restore.
+    text = SCRIPT.read_text(encoding="utf-8")
+    for cmd in ("backup", "export-key", "restore-test", "restore"):
+        assert f"'{cmd}'" in text.split("[string]$Command")[0]  # allowed in ValidateSet
+    admin = _function("Invoke-Admin")
+    assert "@AdminArgs | Out-Host" in admin and "TUBEFORGE_PG_BIN" in admin
+    restore = _function("Invoke-Restore")
+    order = [
+        restore.index(s)
+        for s in ("Invoke-Stop", "Invoke-Admin $adminArgs", "tubeforge-db.exe') upgrade", "Invoke-Start")
+    ]
+    assert order == sorted(order)
+    assert "return 1" in restore.split("tubeforge-db.exe')")[0]  # a failed restore does not start TubeForge
+    assert "Remove-Item" not in restore and "Remove-Item" not in _function("Invoke-Backup")
+
+
+def test_restore_test_right_is_optional_and_new_roles_get_it() -> None:
+    setup = _function("Invoke-Setup")
+    assert setup.index("Initialize-AuditorRole") < setup.index("Initialize-RestoreTestRight")
+    right = _function("Initialize-RestoreTestRight")
+    assert "-Optional" in right and "ALTER ROLE tubeforge CREATEDB" in right and "throw" not in right
+    assert "CREATE ROLE tubeforge LOGIN CREATEDB" in _function("Initialize-Database")

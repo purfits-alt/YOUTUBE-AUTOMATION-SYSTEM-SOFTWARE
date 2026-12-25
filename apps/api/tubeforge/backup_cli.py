@@ -1,0 +1,178 @@
+"""``tubeforge-admin backup | export-key | restore-test | restore`` (Phase 15 step A, ADR-0054).
+
+tubeforge.ps1 runs these as ``backup``, ``export-key``, ``restore-test`` and ``restore``. The passphrase
+is typed twice, hidden (CI: ``TUBEFORGE_KEY_PASSPHRASE``); it is never printed or saved.
+"""
+
+from __future__ import annotations
+
+import getpass
+import os
+from datetime import UTC, datetime
+from pathlib import Path
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from tubeforge import backup
+from tubeforge.audit import SYSTEM, record
+from tubeforge.config import get_settings
+from tubeforge.db.models import Backup
+from tubeforge.db.session import get_engine
+from tubeforge.secrets import SecretBox, default_store
+
+ENV_PASSPHRASE = "TUBEFORGE_KEY_PASSPHRASE"  # noqa: S105 - a variable name
+
+
+def _passphrase(*, confirm: bool) -> str:
+    env = os.environ.get(ENV_PASSPHRASE)
+    if env:
+        return env
+    first = getpass.getpass("Key file passphrase: ")
+    if confirm:
+        problem = backup.passphrase_problem(first)
+        if problem:
+            raise SystemExit(problem)
+        if getpass.getpass("Type it again: ") != first:
+            raise SystemExit("The two passphrases are different. Nothing was saved.")
+    return first
+
+
+def _print_report(report: backup.Report) -> None:
+    for c in report.checks:
+        print(f"  [{'OK' if c.ok else 'FAIL':4}] {c.code:<10} {c.detail}")
+
+
+def run_backup(label: str) -> int:
+    settings = get_settings()
+    box = SecretBox(default_store(settings.env))
+    with Session(get_engine(settings.database_url), expire_on_commit=False) as db:
+        row = backup.run_backup(db, box, settings, label=label)
+    if row.status != "OK":
+        print(f"Backup FAILED: {row.error}")
+        return 1
+    print(f"Backup OK: {row.path} ({(row.size_bytes or 0) / 1_048_576:.1f} MB)")
+    return 0
+
+
+def export_key(out: str) -> int:
+    settings = get_settings()
+    box = SecretBox(default_store(settings.env))
+    now = datetime.now(UTC)
+    path = (
+        Path(out)
+        if out
+        else backup.backups_dir(settings) / f"tubeforge-key-{now:%Y%m%d}{backup.KEY_FILE_SUFFIX}"
+    )
+    if path.exists():
+        raise SystemExit(f"{path} already exists. Choose another --out file; nothing was overwritten.")
+    blob = backup.export_key(box.master_key(), _passphrase(confirm=True), key_id=box.key_id, now=now)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    path.write_bytes(blob)
+    with Session(get_engine(settings.database_url), expire_on_commit=False) as db:
+        row = backup.record_key_export(db, box, str(path), now=now)
+        record(db, actor=SYSTEM, action="backup.key_exported", entity_type="backup", entity_id=str(row.id))
+        db.commit()
+    print(f"Key file saved: {path}")
+    print("Copy it to a USB stick and keep the passphrase somewhere safe (not on this PC).")
+    print("Without both, no backup can be opened on another PC.")
+    return 0
+
+
+def _key(key_file: str, box: SecretBox) -> tuple[str, bytes, str]:
+    """(key_id, master key, passphrase) from a key file, or this PC's key with an empty passphrase."""
+    if key_file:
+        passphrase = _passphrase(confirm=False)
+        key_id, master = backup.read_key_file(Path(key_file).read_bytes(), passphrase)
+        return key_id, master, passphrase
+    return box.key_id, box.master_key(), ""
+
+
+def _pick(db: Session, file: str) -> tuple[Path, Backup | None]:
+    if file:
+        path = Path(file)
+        row = db.scalars(select(Backup).where(Backup.path == str(path))).first()
+        return path, row
+    row = backup.newest_ok(db)
+    if row is None:
+        raise SystemExit("No backup yet. Run tubeforge.ps1 backup first.")
+    return Path(row.path), row
+
+
+def restore_test(file: str, key_file: str) -> int:
+    settings = get_settings()
+    box = SecretBox(default_store(settings.env))
+    try:
+        key_id, master, _ = _key(key_file, box)
+    except backup.BackupError as exc:
+        raise SystemExit(str(exc)) from exc
+    with Session(get_engine(settings.database_url), expire_on_commit=False) as db:
+        dump, row = _pick(db, file)
+        print(f"Testing {dump.name} with {'the key file' if key_file else "this PC's key"} …")
+        report = backup.restore_test(
+            settings, dump, master, key_id=key_id, expected_sha256=row.sha256 if row else None
+        )
+        if row is not None:
+            backup.remember_test(db, row, report)
+        record(
+            db,
+            actor=SYSTEM,
+            action="backup.restore_tested",
+            entity_type="backup",
+            entity_id=str(row.id) if row else dump.name,
+            details={"ok": report.ok},
+        )
+        db.commit()
+    _print_report(report)
+    saved = backup.write_report(settings, dump, report)
+    print(("Restore test PASSED." if report.ok else "Restore test FAILED.") + f" Report: {saved}")
+    return 0 if report.ok else 1
+
+
+def restore(file: str, key_file: str, yes: bool) -> int:
+    """Stop TubeForge first (tubeforge.ps1 restore does). The current database is backed up first."""
+    settings = get_settings()
+    box = SecretBox(default_store(settings.env))
+    dump = Path(file)
+    if not dump.is_file():
+        raise SystemExit(f"{dump} not found.")
+    try:
+        key_id, master, passphrase = _key(key_file, box) if key_file else (box.key_id, box.master_key(), "")
+    except backup.BackupError as exc:
+        raise SystemExit(str(exc)) from exc
+    if not yes:
+        # The question ends with a new line: tubeforge.ps1 shows output line by line.
+        print(f"Replace the TubeForge database with {dump.name}? Type YES and press Enter:")
+    if not yes and input().strip() != "YES":
+        print("Nothing was changed.")
+        return 1
+    engine = get_engine(settings.database_url)
+    with Session(engine, expire_on_commit=False) as db:
+        before = backup.run_backup(db, box, settings, label="BEFORE_RESTORE")
+    if before.status != "OK":
+        print(f"The current database could not be backed up, so nothing was changed: {before.error}")
+        return 1
+    print(f"Current database saved first: {before.path}")
+    report = backup.restore(settings, dump)
+    if report.ok and key_file:
+        print(backup.install_key(box, key_id, master, passphrase or "", settings))
+    with Session(engine, expire_on_commit=False) as db:
+        if report.ok:
+            db.merge(before)  # the restored database did not know about the safety copy
+            backup.check_database(db, report)
+            backup.check_secrets(db, box, report)
+            record(
+                db,
+                actor=SYSTEM,
+                action="backup.restored",
+                entity_type="backup",
+                entity_id=dump.name,
+                details={"ok": report.ok, "safety_copy": Path(before.path).name},
+            )
+            db.commit()
+    _print_report(report)
+    if not report.ok:
+        print(f"Restore FAILED. Your previous database is in {before.path}.")
+        return 1
+    print("Restore OK. Run tubeforge.ps1 start (restore runs the database upgrade for you).")
+    return 0

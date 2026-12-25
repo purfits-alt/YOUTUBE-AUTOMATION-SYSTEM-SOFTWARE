@@ -1229,6 +1229,7 @@ __all__ = [
     "ApprovalRequest",
     "AssetRights",
     "AuditLog",
+    "Backup",
     "Base",
     "Channel",
     "ChannelArt",
@@ -1386,3 +1387,22 @@ class ChannelStrategy(Base):
     approved_at: Mapped[datetime | None] = _ts(nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
+
+
+class Backup(Base):
+    """A database dump or key-file export (DATABASE_SCHEMA §15, Phase 15 step A, ADR-0054)."""
+
+    __tablename__ = "backups"
+    id: Mapped[uuid.UUID] = _id()
+    kind: Mapped[str] = mapped_column(Text)
+    path: Mapped[str] = mapped_column(Text)
+    size_bytes: Mapped[int | None] = mapped_column(BigInteger)
+    sha256: Mapped[str | None] = mapped_column(String(64))
+    started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(Text)
+    error: Mapped[str | None] = mapped_column(Text)
+    restore_tested_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    label: Mapped[str] = mapped_column(Text, default="MANUAL")
+    key_fingerprint: Mapped[str | None] = mapped_column(Text)
+    restore_test: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)

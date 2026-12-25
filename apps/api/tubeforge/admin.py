@@ -5,6 +5,10 @@
   tubeforge-admin has-owner                       exit code 0 if an owner exists, 1 otherwise
   tubeforge-admin reset-password --email E         new password (prompted); unlocks; signs out everywhere
   tubeforge-admin import-brand-kit [--name semrs]  add a brand kit's pictures to the library (ADR-0044)
+  tubeforge-admin backup                          database backup into <data>/backups (ADR-0054)
+  tubeforge-admin export-key [--out F]            key file for a USB stick (passphrase prompted twice)
+  tubeforge-admin restore-test [--file D] [--key-file K]   restore into a test database and open the secrets
+  tubeforge-admin restore --file D --key-file K   replace the database (backs up the current one first)
 
 Non-interactive (CI): the password can come from TUBEFORGE_OWNER_PASSWORD.
 """
@@ -256,7 +260,27 @@ def main(argv: list[str] | None = None) -> None:
     voices.add_argument("--clone", action="store_true", help="also install your own-voice clone (~1.5 GB)")
     kit = sub.add_parser("import-brand-kit")
     kit.add_argument("--name", default="semrs", help="the folder under brand-kits/ (default semrs)")
+    sub.add_parser("backup")
+    export = sub.add_parser("export-key")
+    export.add_argument("--out", default="", help="where to save the key file (default <data>/backups)")
+    rtest = sub.add_parser("restore-test")
+    rtest.add_argument("--file", default="", help="the .dump file (default: the newest backup)")
+    rtest.add_argument("--key-file", default="", help="test with this key file instead of this PC's key")
+    rest = sub.add_parser("restore")
+    rest.add_argument("--file", required=True, help="the .dump file to restore")
+    rest.add_argument("--key-file", default="", help="the key file (needed on a new PC)")
+    rest.add_argument("--yes", action="store_true", help="do not ask to type YES")
     args = parser.parse_args(argv)
+    if args.cmd in ("backup", "export-key", "restore-test", "restore"):
+        from tubeforge import backup_cli
+
+        if args.cmd == "backup":
+            sys.exit(backup_cli.run_backup("MANUAL"))
+        if args.cmd == "export-key":
+            sys.exit(backup_cli.export_key(args.out))
+        if args.cmd == "restore-test":
+            sys.exit(backup_cli.restore_test(args.file, args.key_file))
+        sys.exit(backup_cli.restore(args.file, args.key_file, args.yes))
     if args.cmd == "import-brand-kit":
         sys.exit(import_brand_kit(args.name))
     if args.cmd == "fetch-models":

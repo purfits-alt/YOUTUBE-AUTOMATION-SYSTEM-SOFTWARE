@@ -176,4 +176,4 @@ Implementation rules (Phase 4, `youtube/oauth.py`):
 | anti-scrape | Request to `https://www.youtube.com/watch?...` from any adapter → blocked |
 | secret scanning | gitleaks clean |
 | dependency audit | no HIGH/CRITICAL |
-| backup/restore | Restore on a clean DB + key file → tokens decrypt |
+| backup/restore | Restore on a clean DB + key file → tokens decrypt (**built, Phase 15 A, ADR-0054:** `tests/integration/test_backups.py` restores into a scratch DB and the main DB and opens the secrets; key file = scrypt + AES-256-GCM, wrong passphrase or changed header refused) |

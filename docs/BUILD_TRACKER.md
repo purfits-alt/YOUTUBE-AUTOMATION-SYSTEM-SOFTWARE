@@ -216,14 +216,15 @@ Each phase lists its steps and **your part** for that module.
 | Your part (optional): the cs.semrs.com push address and key (the SEMRS side must accept the message format in ADR-0051) | ⬜ when you want |
 | Your part: Phase 14 demo (a test message and an approval alert on a working channel) and reply "approved" | ✅ "approved" 2026-12-25 (Gmail e-mail) |
 
-## Phase 15 — Security, testing & deployment hardening ⬜
+## Phase 15 — Security, testing & deployment hardening 🟡 started 2026-12-25
 | Step | Status |
 |---|---|
 | Threat-model review and fixes | ⬜ |
-| Backups, key export, restore test | ⬜ |
+| Backups, key export, restore test | ✅ built 2026-12-25 (step A, ADR-0054): daily 03:00 PKT, Settings › Backups, key file, restore test, `tubeforge.ps1 backup/export-key/restore-test/restore` |
 | Full end-to-end test on the test channel | ⬜ |
 | Deployment guide verified on a clean Windows machine; installer (G5) | ⬜ |
 | Performance tuning | ⬜ |
+| Your part (step A): download the key file to a USB stick, press Test restore once | ⬜ after the update |
 | Your part: none (a clean-machine check if you have one) | — |
 
 ## Phase 16 — Launch & monitoring ⬜

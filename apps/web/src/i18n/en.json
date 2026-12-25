@@ -3088,5 +3088,42 @@
       "smtpInUse": "E-mail still uses the mail server (SMTP). It switches to Gmail when a Gmail account connects and its test works."
     },
     "lastProblem": "Last test did not go through: {problem}"
+  },
+  "backupsCard": {
+    "title": "Backups",
+    "intro": "TubeForge backs up its database every night at 03:00. The saved sign-ins and keys inside are encrypted; only your key file (or this PC) can open them. Videos and pictures in data\\media are not in it: copy that folder yourself.",
+    "last": "Last backup: {when}.",
+    "none": "No backup yet.",
+    "next": "Next automatic backup: {when}.",
+    "folder": "Folder: {folder}",
+    "keeps": "Keeps {keeps}.",
+    "now": "Back up now",
+    "test": "Test restore",
+    "testPassed": "Restore test passed",
+    "testFailed": "Restore test failed",
+    "testedOn": "Tested {when}.",
+    "label": {
+      "DAILY": "daily",
+      "MANUAL": "made by you",
+      "BEFORE_RESTORE": "saved before a restore",
+      "KEY_EXPORT": "key file"
+    },
+    "status": {
+      "OK": "Done",
+      "FAILED": "Failed",
+      "RUNNING": "Running",
+      "PRUNED": "Removed (old)"
+    },
+    "keyTitle": "Key file (for a USB stick)",
+    "keyHelp": "Your backups can only be opened with TubeForge's master key. Save it here as a file locked with a passphrase, copy it to a USB stick and keep the passphrase somewhere safe (not on this PC). If this PC breaks, the key file, its passphrase and a backup bring everything back on a new PC.",
+    "keyLast": "Last key file made {when}.",
+    "keyNever": "No key file made yet: make one now.",
+    "keyId": "key {id}",
+    "passphrase": "Passphrase (12+ characters)",
+    "repeat": "Type the passphrase again",
+    "passphraseShort": "Use at least 12 characters.",
+    "passphraseDiffer": "The two passphrases are different.",
+    "keySave": "Download key file",
+    "keySaved": "Key file downloaded. Copy it to a USB stick, then delete it from Downloads."
   }
 }

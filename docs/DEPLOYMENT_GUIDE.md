@@ -57,10 +57,28 @@ Removes the 7-day token expiry. In Google Cloud Console › OAuth consent screen
 - Without `pnpm`, the build uses Node.js's `corepack`.
 - The API sends `index.html` with `Cache-Control: no-cache` (assets with a hash in their name: one year, immutable), so a normal reload shows the new version.
 
-## 7. Backup & restore
-- Automatic daily backup 03:00 PKT: DB dump (`pg_dump -Fc`) + encrypted secrets export into `data\backups\` (keep 14 daily, 8 weekly). Media backup is manual (masters folder copy).
-- Restore: `tubeforge.ps1 restore <backup> --key-file <usb>\tubeforge.key` → prompts for the passphrase.
-- A restore test runs monthly (reminder) on a scratch database.
+## 7. Backup & restore (built in Phase 15 step A, ADR-0054)
+- **Automatic daily backup at 03:00 PKT:** the whole database (`pg_dump -Fc`) into `data\backups\db-daily-<time>.dump`. The sign-ins and keys inside are encrypted.
+  - TubeForge keeps the newest 14 daily backups plus one per week for 8 weeks. Backups you make yourself, and the copies made before an update or a restore, are never removed.
+  - A failed backup sends a **Backup failed** alert.
+  - Videos and pictures (`data\media`) are not in it: copy that folder to an external disk yourself.
+- **Back up now:** Settings › Backups › **Back up now**, or `tubeforge.ps1 backup`.
+- **Key file (do this once, and again after a new PC):** Settings › Backups › type a passphrase twice (12+ characters) › **Download key file**. Then copy the `.tfkey` file to a USB stick and delete it from Downloads.
+  - Or run `tubeforge.ps1 export-key -Out "E:\tubeforge.tfkey"`.
+  - Keep the passphrase somewhere safe, not on this PC. You need the key file **and** the passphrase to open a backup on another PC.
+- **Restore test (monthly; the security report reminds you):**
+  - Settings › Backups › **Test restore** on a backup.
+  - To check that the USB key file works, run `tubeforge.ps1 restore-test -KeyFile "E:\tubeforge.tfkey"` (newest backup; add `-File "<dump>"` for another one).
+  - The test restores into a separate test database, opens the saved secrets and removes the test database. Your real data is not touched.
+  - First time only: `setup` asks once for the PostgreSQL "postgres" password so TubeForge may create that test database. Press Enter to skip; backups still run.
+- **Restore** (same PC, or a new PC after `get-tubeforge.ps1` + `setup`):
+  ```
+  powershell -ExecutionPolicy Bypass -File .\tubeforge.ps1 restore -File "D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE\data\backups\db-daily-<time>.dump" -KeyFile "E:\tubeforge.tfkey"
+  ```
+  - It asks for the passphrase and for `YES`.
+  - It stops TubeForge, saves the current database first (`db-before-restore-<time>.dump`), restores, puts the key file's key into Credential Manager, upgrades the database and starts TubeForge.
+  - If a different key was already there, it is saved first as `key-before-restore-<time>.tfkey`.
+  - If the restore fails, nothing is changed and TubeForge stays stopped.
 
 ## 8. Linux / developer setup
 `infra/compose/docker-compose.dev.yml` (Postgres 16 + API + workers + Vite dev server), `uv sync`, `pnpm install`, `pre-commit install`. Used by CI and contributors, not on the owner's PC.

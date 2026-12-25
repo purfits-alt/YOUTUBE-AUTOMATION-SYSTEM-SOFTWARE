@@ -9,8 +9,7 @@ the Audit & Security Center). Each check gives OK / WARN / FAIL / INFO with what
 - the YouTube connections: needs re-authorisation, revoked, or a refresh token about to expire;
 - paid (Tier P) providers switched on;
 - requests to the internet refused by the allowlists in the last 24 h;
-- the newest backup (< 48 h) and the last restore test (< 30 days) — both come in Phase 15, so
-  until a backup exists the check only says so;
+- the newest database backup (< 48 h) and the last restore test (< 30 days) (Phase 15 step A);
 - dependency and secret scans — run by CI on every change, not on this PC;
 - Windows 10 without security updates (support ended 14 October 2025).
 
@@ -213,10 +212,16 @@ def _newest(folder: Path, pattern: str) -> datetime | None:
 
 def check_backups(data_dir: Path, now: datetime) -> list[Check]:
     folder = data_dir / "backups"
-    newest = _newest(folder, "*")
+    newest = _newest(folder, "db-*.dump")
     if newest is None:
         return [
-            Check("BACKUPS", "INFO", "Backups", "No backup yet: the backup command comes in Phase 15."),
+            Check(
+                "BACKUPS",
+                "WARN",
+                "Backups",
+                "No database backup yet.",
+                "Settings › Backups › Back up now (or tubeforge.ps1 backup).",
+            ),
         ]
     age = now - newest
     checks = [
@@ -227,7 +232,7 @@ def check_backups(data_dir: Path, now: datetime) -> list[Check]:
             "WARN",
             "Backups",
             f"Newest backup is {age.days} day(s) old (keep one under 48 h).",
-            "Run tubeforge.ps1 backup.",
+            "Settings › Backups › Back up now (or tubeforge.ps1 backup).",
         )
     ]
     tested = _newest(folder, "restore-test*")
@@ -238,7 +243,7 @@ def check_backups(data_dir: Path, now: datetime) -> list[Check]:
                 "WARN",
                 "Restore test",
                 "No restore test in the last 30 days.",
-                "Run tubeforge.ps1 restore on a test copy once a month.",
+                "Settings › Backups › Test restore (or tubeforge.ps1 restore-test), once a month.",
             )
         )
     else:

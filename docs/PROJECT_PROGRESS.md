@@ -2291,3 +2291,31 @@ Free-tier check: introduces no paid dependency ✔
 **Gmail works (2026-12-25, owner: "Gmail connected, test email arrived").** After a fresh client secret was saved with the trimming fix (PR #101), the Gmail sign-in finished and the test e-mail arrived. E-mail is now a working phone channel for Phase 14. Next: the Phase 14 demo (a test message and an approval alert by e-mail), then the owner's "approved".
 
 **Phase 14 approved (2026-12-25).** The owner ran the demo on Gmail e-mail and wrote "approved". Phase 14 is done. Telegram stays blocked (its sign-up does not verify in Pakistan), and the SEMRS push stays optional. Next in order: Phase 15 (security, testing and deployment hardening), to start when the owner says so.
+
+## Phase 15 — Security, testing & deployment hardening (started 2026-12-25, owner: "Start Phase 15")
+
+**Plan** (roadmap Phase 15; acceptance: 0 HIGH/CRITICAL findings open, restore on a clean install works, full E2E passes, clean-machine install < 60 min):
+- **A. Backups, key file, restore test** (task 2): daily database backup 03:00 PKT, key file locked with a passphrase, restore test into a scratch database, `tubeforge.ps1 backup/export-key/restore-test/restore`, Settings › Backups. ✅ built (below).
+- **B. Threat-model review** (task 1): walk OAUTH_SECURITY's threat table against the code, fix what is open, record each finding with its severity.
+- **C. Full E2E on the test channel** (task 3): idea → script → render → approval → upload private/scheduled, automated against fakes, plus the owner's one real test-channel run.
+- **D. Deployment guide on a clean machine** (task 4): walk DEPLOYMENT_GUIDE from scratch (CI Windows job + owner's optional clean-machine check).
+- **E. Performance** (task 5): update the H-LITE resource numbers from the Phase 9 benchmark.
+
+**Step A — built (2026-12-25, ADR-0054).**
+- **Backups:** `tubeforge/backup.py` runs `pg_dump -Fc` into `data/backups/db-<label>-<time>.dump`.
+  - The `backups` table records the label, checksum, size and master-key fingerprint (migration 0039).
+  - Daily at 03:00 PKT (worker job `mnt.backup`). Only DAILY files are pruned (14 daily + 8 weekly). Manual, before-update and before-restore copies stay.
+  - A failure raises the `backup.failed` alert.
+- **Key file:** the master key sealed with a passphrase (scrypt n = 2^17 → AES-256-GCM, authenticated header, ≥ 12 characters).
+  - Made in Settings › Backups (password re-entry, download only, no copy kept) or with `tubeforge.ps1 export-key`.
+- **Restore test:** restores into `tubeforge_restore_test`, checks the schema, the owner and the data, opens every sealed secret (TOTP, YouTube and Gmail clients and tokens, alert targets, provider keys), then drops the scratch database.
+  - Results are saved on the row and in `restore-test-<time>.json` (A30 now warns when there is no backup in 48 h, or no restore test in 30 days).
+- **Restore:** `tubeforge.ps1 restore -File … -KeyFile …`: stop → safety backup → `pg_restore --clean --single-transaction` → key into Credential Manager (a different existing key saved first) → secrets check → upgrade → start.
+- **Setup:** new installs create the `tubeforge` role with CREATEDB; older ones grant it once (optional "postgres" password; Enter skips).
+- **API:** `GET/POST /system/backups`, `POST /system/backups/{id}/restore-test`, `POST /system/backups/key-export`.
+- **Web:** Settings › Backups card.
+- **Tests:**
+  - unit: key file, retention, pgpass, next run, script checks;
+  - integration against real PostgreSQL: backup → restore test opens the secrets; wrong key and changed file refused; failed dump recorded; pruning; full restore brings data back with a safety copy; API incl. re-auth; worker jobs and alert;
+  - web: 3 tests.
+- Introduces no paid dependency ✔
