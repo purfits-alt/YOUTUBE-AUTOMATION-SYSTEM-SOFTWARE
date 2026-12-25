@@ -261,6 +261,18 @@ describe("Notification Center", () => {
     expect(await screen.findByText("Saved.")).toBeInTheDocument();
   });
 
+  it("what goes where: one button sends every alert by e-mail at once", async () => {
+    resetTestApi();
+    renderAt("/notifications?tab=events");
+    expect(await screen.findByLabelText("Growth suggestions ready on E-mail")).toHaveValue("OFF");
+    expect(screen.getByLabelText("Video failed on E-mail")).toHaveValue("DAILY");
+    fireEvent.click(screen.getByTestId("notify-all-email"));
+    expect(await screen.findByText("Every alert now goes by e-mail at once.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Growth suggestions ready on E-mail")).toHaveValue("NONE");
+    expect(screen.getByLabelText("Video failed on E-mail")).toHaveValue("NONE");
+    expect(screen.getByLabelText("Growth suggestions ready on Telegram")).toHaveValue("DAILY"); // others untouched
+  });
+
   it("deliveries: empty state, then the log with failures", async () => {
     resetTestApi();
     renderAt("/notifications?tab=deliveries");

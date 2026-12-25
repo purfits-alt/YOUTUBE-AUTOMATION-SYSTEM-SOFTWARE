@@ -3012,7 +3012,10 @@
       "always": "Always, at once",
       "choice": "{event} on {channel}",
       "reset": "Back to TubeForge's defaults",
-      "resetDone": "Back to the defaults."
+      "resetDone": "Back to the defaults.",
+      "allEmailIntro": "One Gmail for everything: the Gmail account that sends alerts gets them for all your YouTube channels. Press the button to send every kind of alert there at once (no daily summary, nothing switched off). Quiet hours still hold back non-urgent alerts until morning; Back to TubeForge's defaults undoes it.",
+      "allEmail": "Send every alert by e-mail at once",
+      "allEmailDone": "Every alert now goes by e-mail at once."
     },
     "mode": {
       "NONE": "At once",

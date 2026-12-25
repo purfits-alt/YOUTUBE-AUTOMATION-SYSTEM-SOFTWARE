@@ -837,6 +837,28 @@ export function NotifyEventsTab() {
       toast(problemText(e), "danger");
     }
   };
+  /** One Gmail for everything (owner request 2026-12-25): every alert goes to e-mail at once. */
+  const allByEmail = async () => {
+    const items = s.events.flatMap((e) =>
+      e.routes
+        .filter((r) => r.channel === "EMAIL" && !r.locked)
+        .map((r) => ({
+          event_type: e.event_type,
+          channel: r.channel,
+          enabled: true,
+          digest: "NONE" as const,
+        })),
+    );
+    try {
+      const out = await call(() =>
+        api.PUT("/api/v1/notification-settings/preferences", { body: { items, reset: false } }),
+      );
+      qc.setQueryData(KEY, out);
+      toast(t("notifyCenter.events.allEmailDone"), "ok");
+    } catch (e) {
+      toast(problemText(e), "danger");
+    }
+  };
   const labels = Object.fromEntries(s.channels.map((c) => [c.channel, c.label]));
   return (
     <div className="space-y-4" data-testid="notify-events">
@@ -844,6 +866,12 @@ export function NotifyEventsTab() {
       <Card>
         <h2 className="text-lg font-semibold">{t("notifyCenter.events.title")}</h2>
         <p className="mt-1 text-sm text-muted">{t("notifyCenter.events.intro")}</p>
+        <div className="mt-3 flex flex-wrap items-center gap-2 rounded-md border border-line p-3 text-sm">
+          <p className="w-full">{t("notifyCenter.events.allEmailIntro")}</p>
+          <Button data-testid="notify-all-email" onClick={() => void allByEmail()}>
+            {t("notifyCenter.events.allEmail")}
+          </Button>
+        </div>
         <div className="mt-3 overflow-x-auto">
           <table className="w-full min-w-[640px] text-sm">
             <thead>
