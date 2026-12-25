@@ -267,7 +267,7 @@ def test_schema_v1_tables_constraints_and_seeds(migrated: str) -> None:
     engine.dispose()
     assert {"users", "sessions", "audit_log", "channels", "upload_jobs", "provider_registry"} <= tables
     assert (
-        len(tables - {"alembic_version"}) == 84
+        len(tables - {"alembic_version"}) == 86
     )  # + job_progress, channel_art, recording_tokens, video_retention
     assert roles["OWNER"] > roles["EDITOR"] > roles["REVIEWER"] > roles["VIEWER"] > 0
     assert settings_rows == 1
