@@ -206,7 +206,7 @@ const gmailClientSchema = z.object({
     .string()
     .trim()
     .regex(/^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/, t("notifyCenter.gmail.clientIdBad")),
-  client_secret: z.string(),
+  client_secret: z.string().trim(),
   gcp_project_id: z.string().trim(),
   publishing_status: z.enum(["TESTING", "IN_PRODUCTION"]),
 });
