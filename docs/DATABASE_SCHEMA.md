@@ -835,6 +835,24 @@ CREATE TABLE notification_targets (                   -- telegram chat id, email
   target_enc bytea NOT NULL, key_id text NOT NULL, verified_at timestamptz NULL, UNIQUE (user_id, channel)
 );
 
+CREATE TABLE gmail_clients (                          -- ADR-0053: the Google OAuth client for Gmail alerts only (not YouTube's)
+  id uuid PRIMARY KEY, client_id text NOT NULL, client_secret_enc bytea NULL, key_id text NULL,
+  gcp_project_id text NULL, publishing_status text NOT NULL DEFAULT 'TESTING' CHECK (publishing_status IN ('TESTING','IN_PRODUCTION')),
+  active boolean NOT NULL DEFAULT false, created_at timestamptz NOT NULL DEFAULT now(), updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE UNIQUE INDEX gmail_clients_one_active ON gmail_clients (active) WHERE active;
+
+CREATE TABLE gmail_accounts (                         -- ADR-0053: Gmail accounts for e-mail alerts (gmail.send only)
+  id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES users, email text NOT NULL,
+  gmail_client_id uuid NOT NULL REFERENCES gmail_clients,   -- a token from another client is not used (Reconnect required)
+  refresh_token_enc bytea NOT NULL, key_id text NOT NULL,
+  status text NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE','NEEDS_REAUTH','INACTIVE')),
+  is_sender boolean NOT NULL DEFAULT false, last_problem text NULL,
+  connected_at timestamptz NOT NULL DEFAULT now(), verified_at timestamptz NULL, updated_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (user_id, email)
+);
+CREATE UNIQUE INDEX gmail_accounts_one_sender ON gmail_accounts (user_id) WHERE is_sender;
+
 CREATE TABLE notifications (
   id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES users, channel_id uuid NULL,
   event_type text NOT NULL, severity text NOT NULL CHECK (severity IN ('INFO','WARNING','CRITICAL')),

@@ -90,6 +90,20 @@ function Find-Psql {
     return $null
 }
 
+function Backup-DatabaseBeforeMigration {
+    # Owner rule (2026-12-25): back up the database before anything changes it. A full copy goes to
+    # data\backups\db-before-update-<time>.dump (pg_dump custom format, the tubeforge role logs in
+    # through pgpass.conf as for psql). Nothing is ever deleted. Restore: pg_restore --clean -d tubeforge <file>.
+    $psql = Find-Psql
+    if (-not $psql) { throw 'PostgreSQL client (psql) not found. Install PostgreSQL 16 first.' }
+    $pgDump = Join-Path (Split-Path -Parent $psql) 'pg_dump.exe'
+    if (-not (Test-Path -LiteralPath $pgDump)) { $pgDump = 'pg_dump' }
+    $file = Join-Path $Paths.Backups ('db-before-update-{0}.dump' -f (Get-Date -Format 'yyyyMMdd-HHmmss'))
+    & $pgDump -w -h 127.0.0.1 -p 5432 -U tubeforge -d tubeforge -Fc -f $file
+    if ($LASTEXITCODE -ne 0) { throw "database backup failed (pg_dump); nothing was changed. File: $file" }
+    Write-Check 'Database backup' 'OK' $file
+}
+
 function Find-Ffmpeg {
     # Installed by setup (tubeforge-admin fetch-ffmpeg, ADR-0038), or one the owner put in tools\.
     foreach ($local in @((Join-Path $Paths.Data 'tools\ffmpeg\ffmpeg.exe'), (Join-Path $Paths.Tools 'ffmpeg.exe'))) {
@@ -324,6 +338,7 @@ function Invoke-Setup {
         Write-Check 'Python environment' 'OK' (Join-Path $AppDir '.venv')
 
         Initialize-Database
+        Backup-DatabaseBeforeMigration
         & (Join-Path $VenvScripts 'tubeforge-db.exe') upgrade
         if ($LASTEXITCODE -ne 0) { throw 'database migration failed' }
         Write-Check 'Database schema' 'OK' 'migrations applied'

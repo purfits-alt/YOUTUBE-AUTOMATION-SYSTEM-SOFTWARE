@@ -20,6 +20,7 @@ from tubeforge.api.deps import Db, Principal, authenticated, require
 from tubeforge.api.errors import ProblemError
 from tubeforge.db.ids import uuid7
 from tubeforge.db.models import (
+    GmailAccount,
     Notification,
     NotificationDelivery,
     NotificationPreference,
@@ -140,9 +141,62 @@ class NotifyEmailIn(BaseModel):
     to_addr: str = Field(max_length=254)
 
 
+class NotifyGmailStartIn(BaseModel):
+    account_id: uuid.UUID | None = Field(
+        default=None, description="Reconnect this account (Google opens with its address filled in)."
+    )
+
+
 class NotifyGmailStartOut(BaseModel):
     authorization_url: str
     expires_at: datetime
+
+
+class NotifyGmailClientIn(BaseModel):
+    client_id: str = Field(min_length=20, max_length=200, description="Desktop-app OAuth client ID.")
+    client_secret: str | None = Field(
+        default=None, max_length=500, description="Write-only. Empty keeps the saved one (same client)."
+    )
+    gcp_project_id: str | None = Field(default=None, max_length=100, examples=["my-project-id"])
+    publishing_status: Literal["TESTING", "IN_PRODUCTION"] = "TESTING"
+
+
+class NotifyGmailClientOut(BaseModel):
+    client_id_masked: str = Field(
+        description="The client ID with its middle hidden. The secret is never shown."
+    )
+    project_number: str | None = Field(description="The digits at the start of the client ID.")
+    gcp_project_id: str | None
+    publishing_status: Literal["TESTING", "IN_PRODUCTION"]
+    has_secret: bool
+    updated_at: datetime
+
+
+class NotifyGmailAccountOut(BaseModel):
+    id: uuid.UUID
+    email: str
+    status: Literal["WORKING", "NOT_TESTED", "RECONNECT", "DISCONNECTED"]
+    is_sender: bool
+    last_problem: str | None
+    connected_at: datetime
+    verified_at: datetime | None
+    signin_ends: datetime | None = Field(description="Testing mode: about when Google ends the sign-in.")
+
+
+class NotifyGmailOut(BaseModel):
+    client: NotifyGmailClientOut | None = Field(description="The Google client used for Gmail alerts only.")
+    youtube_client_separate: bool = Field(
+        default=True, description="Gmail alerts never use the YouTube sign-in's client (ADR-0053)."
+    )
+    accounts: list[NotifyGmailAccountOut]
+    scopes: list[str]
+    redirect_uri: str
+
+
+class NotifyGmailResultOut(BaseModel):
+    ok: bool
+    message: str
+    gmail: NotifyGmailOut
 
 
 class NotifySemrsIn(BaseModel):
@@ -213,9 +267,22 @@ def _channel_out(db: Session, box: SecretBox, user_id: uuid.UUID, ch: ChannelNam
             out.code = str(cfg.get("code") or "")
             out.start_link = f"https://t.me/{bot}?start={out.code}"
     elif ch == "EMAIL" and cfg.get("mode") == gmail.MODE:
-        out.email_mode, out.email_to = "GMAIL", str(cfg.get("to_addr", ""))
-        out.email_signin_ends = gmail.expires_hint(cfg)
-        out.summary = f"Gmail sign-in → {_mask(out.email_to)}"
+        out.email_mode = "GMAIL"
+        sender, client = gmail.sender(db, user_id), gmail.active_client(db)
+        if sender is None:
+            out.summary = "Gmail: no sender chosen yet"
+            if not row.verified_at:
+                out.last_problem = "Connect a Gmail account below."
+        else:
+            out.email_to = sender.email
+            out.email_signin_ends = gmail.expires_hint(sender, client)
+            out.summary = f"Gmail → {_mask(sender.email)}"
+            if not row.verified_at:
+                out.last_problem = sender.last_problem or (
+                    gmail.OTHER_CLIENT
+                    if gmail.account_status(sender, client) == "RECONNECT"
+                    else "Press Send a test."
+                )
     elif ch == "EMAIL":
         out.email_mode = "SMTP"
         out.email_host, out.email_port = str(cfg.get("host", "")), int(cfg.get("port", 587))
@@ -461,8 +528,7 @@ def email_save(body: NotifyEmailIn, request: Request, db: Db, p: Manage) -> Noti
     box = _box(request)
     old = targets.read(db, box, p.user.id, "EMAIL") or {}
     if old.get("mode") == gmail.MODE:
-        gmail.revoke(request.app.state.google_oauth, old)  # switching from Gmail sign-in to SMTP
-        old = {}
+        old = old.get("smtp_inactive") or {}  # back from Gmail: Gmail accounts stay as they are
     password = body.password if body.password else str(old.get("password", ""))
     cfg = {
         "host": body.host.strip(),
@@ -483,16 +549,137 @@ def email_save(body: NotifyEmailIn, request: Request, db: Db, p: Manage) -> Noti
     return _verify_by_test(db, box, p, "EMAIL", cfg)
 
 
-@router.post("/notification-channels/email/gmail", response_model=NotifyGmailStartOut)
-def gmail_start(request: Request, db: Db, p: Manage) -> NotifyGmailStartOut:
-    """Start "Allow Gmail": e-mail alerts through the Gmail API with Google sign-in, no mail ports
-    (ADR-0052). Open the returned address; Google sends you back to TubeForge."""
+# ------------------------------------------------------------------- Gmail (ADR-0052, ADR-0053)
+def _gmail_out(db: Session, request: Request, user_id: uuid.UUID) -> NotifyGmailOut:
+    client = gmail.active_client(db)
+    return NotifyGmailOut(
+        client=None
+        if client is None
+        else NotifyGmailClientOut(
+            client_id_masked=gmail.masked(client.client_id),
+            project_number=gmail.project_number(client.client_id),
+            gcp_project_id=client.gcp_project_id,
+            publishing_status=client.publishing_status,
+            has_secret=client.client_secret_enc is not None,
+            updated_at=client.updated_at,
+        ),
+        accounts=[
+            NotifyGmailAccountOut(
+                id=a.id,
+                email=a.email,
+                status=gmail.account_status(a, client),
+                is_sender=a.is_sender,
+                last_problem=a.last_problem
+                or (gmail.OTHER_CLIENT if gmail.account_status(a, client) == "RECONNECT" else None),
+                connected_at=a.connected_at,
+                verified_at=a.verified_at,
+                signin_ends=gmail.expires_hint(a, client),
+            )
+            for a in gmail.accounts(db, user_id)
+        ],
+        scopes=list(gmail.SCOPES),
+        redirect_uri=redirect_uri(request.app.state.settings.port),
+    )
+
+
+def _account(db: Session, user_id: uuid.UUID, account_id: uuid.UUID) -> GmailAccount:
+    account = db.get(GmailAccount, account_id)
+    if account is None or account.user_id != user_id:
+        raise ProblemError(404, "NOT_FOUND", "Not found", "That Gmail account is not connected here.")
+    return account
+
+
+def _gmail_test(db: Session, box: SecretBox, account: GmailAccount) -> tuple[bool, str]:
+    """Send a test e-mail from (and to) this account; remember the outcome on the account."""
+    now = datetime.now(UTC)
+    text = rules.message(
+        "INFO", "Test message — Gmail works", "You will get TubeForge alerts here.", "/notifications"
+    )
+    tg, closer, senders = SENDERS()
     try:
-        url, expires = gmail.start(
-            db, _box(request), user_id=p.user.id, redirect=redirect_uri(request.app.state.settings.port)
+        cfg = gmail.config(db, box, account)
+        dispatch.deliver(senders, "EMAIL", cfg, subject="[TubeForge] Test message", text=text, payload={})
+    except SendError as exc:
+        msg = rules.clean(exc.message)
+        account.last_problem, account.verified_at, account.updated_at = msg[:1000], None, now
+        if exc.reauth and account.status == "ACTIVE":
+            account.status = "NEEDS_REAUTH"
+        db.flush()
+        return False, msg
+    finally:
+        tg.close()
+        closer.close()
+    account.last_problem, account.verified_at, account.updated_at = None, now, now
+    db.flush()
+    return True, f"A test e-mail was sent to {_mask(account.email)}. Check that inbox."
+
+
+@router.get("/notification-channels/email/gmail", response_model=NotifyGmailOut)
+def gmail_get(request: Request, db: Db, p: Manage) -> NotifyGmailOut:
+    """The Google client for Gmail alerts (no secret) and each connected Gmail account's status."""
+    return _gmail_out(db, request, p.user.id)
+
+
+@router.put("/notification-channels/email/gmail/client", response_model=NotifyGmailResultOut)
+def gmail_client_save(body: NotifyGmailClientIn, request: Request, db: Db, p: Manage) -> NotifyGmailResultOut:
+    """Save the Google OAuth client used only for Gmail alerts (YouTube's sign-in is not changed).
+
+    A different client ID becomes the active one; Gmail accounts connected with another client
+    show "Reconnect required" (kept, not deleted). The secret is stored encrypted and never returned.
+    """
+    from tubeforge.audit import security_event
+
+    box = _box(request)
+    try:
+        client, stale = gmail.save_client(
+            db,
+            box,
+            client_id=body.client_id,
+            secret=body.client_secret or None,
+            gcp_project_id=(body.gcp_project_id or "").strip() or None,
+            publishing_status=body.publishing_status,
         )
     except gmail.GmailFlowError as exc:
-        raise ProblemError(409, "NO_OAUTH_CLIENT", "Google client needed", exc.message) from exc
+        raise ProblemError(422, "GMAIL_CLIENT", "Check the Google client", exc.message) from exc
+    if targets.read(db, box, p.user.id, "EMAIL") is not None:
+        cfg = targets.read(db, box, p.user.id, "EMAIL") or {}
+        if cfg.get("mode") == gmail.MODE:
+            gmail.sync_target(db, box, p.user.id)
+    _audit(
+        db,
+        p,
+        "notify.gmail_client_saved",
+        "EMAIL",
+        {"project_number": gmail.project_number(client.client_id), "reconnect_needed": stale},
+    )
+    if body.client_secret:
+        security_event(db, "NOTIFY_SECRET_SET", "INFO", user_id=p.user.id, details={"channel": "EMAIL"})
+    db.commit()
+    msg = f"Saved. Gmail alerts now use project {gmail.project_number(client.client_id) or '?'}."
+    if stale:
+        msg += f" {stale} Gmail account(s) made with the old client need Reconnect."
+    return NotifyGmailResultOut(ok=True, message=msg, gmail=_gmail_out(db, request, p.user.id))
+
+
+@router.post("/notification-channels/email/gmail", response_model=NotifyGmailStartOut)
+def gmail_start(
+    request: Request, db: Db, p: Manage, body: NotifyGmailStartIn | None = None
+) -> NotifyGmailStartOut:
+    """Connect (or reconnect) a Gmail account for e-mail alerts: send only, no mail ports
+    (ADR-0052, ADR-0053). Open the returned address; Google sends you back to TubeForge."""
+    hint = None
+    if body is not None and body.account_id is not None:
+        hint = _account(db, p.user.id, body.account_id).email
+    try:
+        url, expires = gmail.start(
+            db,
+            _box(request),
+            user_id=p.user.id,
+            redirect=redirect_uri(request.app.state.settings.port),
+            login_hint=hint,
+        )
+    except gmail.GmailFlowError as exc:
+        raise ProblemError(409, "NO_GMAIL_CLIENT", "Google client for Gmail needed", exc.message) from exc
     _audit(db, p, "notify.gmail_signin_started", "EMAIL")
     db.commit()
     return NotifyGmailStartOut(authorization_url=url, expires_at=expires)
@@ -501,7 +688,7 @@ def gmail_start(request: Request, db: Db, p: Manage) -> NotifyGmailStartOut:
 def gmail_callback(
     request: Request, db: Session, pending: OAuthPendingFlow, code: str | None, error: str | None
 ) -> tuple[int, str, str]:
-    """Google came back from "Allow Gmail" (called by ``/oauth/callback``): save, then send a test.
+    """Google came back from a Gmail sign-in (called by ``/oauth/callback``): save, then send a test.
 
     Returns (HTTP status, title, message) for the small page the browser shows.
     """
@@ -509,7 +696,7 @@ def gmail_callback(
 
     box = _box(request)
     try:
-        user_id, cfg = gmail.complete(
+        account = gmail.complete(
             db,
             box,
             request.app.state.google_oauth,
@@ -521,39 +708,77 @@ def gmail_callback(
     except gmail.GmailFlowError as exc:
         db.commit()  # the state is used up either way
         return 400, "Gmail not connected", exc.message
-    old = targets.read(db, box, user_id, "EMAIL")
-    if old and old.get("mode") == gmail.MODE and old.get("refresh_token") != cfg["refresh_token"]:
-        gmail.revoke(request.app.state.google_oauth, old)
-    targets.save(db, box, user_id, "EMAIL", cfg, verified_at=None)
     record(
         db,
         actor=SYSTEM,
-        action="notify.channel_connected",
+        action="notify.gmail_account_connected",
         entity_type="notification_channel",
         entity_id="EMAIL",
-        details={"mode": gmail.MODE, "user_id": str(user_id)},
+        details={"account_id": str(account.id), "user_id": str(account.user_id)},
     )
-    security_event(db, "NOTIFY_SECRET_SET", "INFO", user_id=user_id, details={"channel": "EMAIL"})
+    security_event(db, "NOTIFY_SECRET_SET", "INFO", user_id=account.user_id, details={"channel": "EMAIL"})
     db.commit()
-    ok, msg = _test_send("EMAIL", cfg)
+    ok, msg = _gmail_test(db, box, account)
+    gmail.sync_target(db, box, account.user_id)
+    db.commit()
     if not ok:
-        targets.save(db, box, user_id, "EMAIL", {**cfg, "last_problem": msg}, verified_at=None)
-        db.commit()
-        return 200, "Gmail allowed, test not sent", f"{msg} Messages are not sent until a test works."
-    targets.save(db, box, user_id, "EMAIL", cfg, verified_at=datetime.now(UTC))
-    record(
-        db,
-        actor=SYSTEM,
-        action="notify.channel_verified",
-        entity_type="notification_channel",
-        entity_id="EMAIL",
-        details={"mode": gmail.MODE},
-    )
+        return 200, "Gmail connected, test not sent", f"{msg} Alerts are not sent from it until a test works."
+    return 200, "Gmail connected", msg
+
+
+@router.post(
+    "/notification-channels/email/gmail/accounts/{account_id}/test", response_model=NotifyGmailResultOut
+)
+def gmail_account_test(account_id: uuid.UUID, request: Request, db: Db, p: Manage) -> NotifyGmailResultOut:
+    """Send a test e-mail from this Gmail account to itself."""
+    box = _box(request)
+    account = _account(db, p.user.id, account_id)
+    ok, msg = _gmail_test(db, box, account)
+    if account.is_sender:
+        gmail.sync_target(db, box, p.user.id)
     db.commit()
-    return (
-        200,
-        "Gmail connected",
-        f"A test e-mail was sent to {_mask(str(cfg['to_addr']))}. Check your Gmail.",
+    return NotifyGmailResultOut(ok=ok, message=msg, gmail=_gmail_out(db, request, p.user.id))
+
+
+@router.post(
+    "/notification-channels/email/gmail/accounts/{account_id}/sender", response_model=NotifyGmailResultOut
+)
+def gmail_account_sender(account_id: uuid.UUID, request: Request, db: Db, p: Manage) -> NotifyGmailResultOut:
+    """Send e-mail alerts from (and to) this Gmail account."""
+    box = _box(request)
+    account = _account(db, p.user.id, account_id)
+    if account.status == "INACTIVE":
+        raise ProblemError(409, "GMAIL_DISCONNECTED", "Disconnected", "Reconnect this account first.")
+    gmail.set_sender(db, account)
+    gmail.sync_target(db, box, p.user.id)
+    _audit(db, p, "notify.gmail_sender_chosen", "EMAIL", {"account_id": str(account.id)})
+    db.commit()
+    status = gmail.account_status(account, gmail.active_client(db))
+    msg = f"Alerts will be sent from {_mask(account.email)}."
+    if status != "WORKING":
+        msg += " Press Send a test (or Reconnect) first: alerts start after a test works."
+    return NotifyGmailResultOut(ok=status == "WORKING", message=msg, gmail=_gmail_out(db, request, p.user.id))
+
+
+@router.post(
+    "/notification-channels/email/gmail/accounts/{account_id}/disconnect", response_model=NotifyGmailResultOut
+)
+def gmail_account_disconnect(
+    account_id: uuid.UUID, request: Request, db: Db, p: Manage
+) -> NotifyGmailResultOut:
+    """Give this account's sign-in back to Google and stop using it (it stays listed as Disconnected)."""
+    box = _box(request)
+    account = _account(db, p.user.id, account_id)
+    gmail.disconnect(db, box, request.app.state.google_oauth, account)
+    cfg = targets.read(db, box, p.user.id, "EMAIL") or {}
+    if cfg.get("mode") == gmail.MODE:
+        gmail.sync_target(db, box, p.user.id)
+    _audit(db, p, "notify.gmail_account_disconnected", "EMAIL", {"account_id": str(account.id)})
+    db.commit()
+    return NotifyGmailResultOut(
+        ok=True,
+        message=f"{_mask(account.email)} is disconnected.",
+        gmail=_gmail_out(db, request, p.user.id),
     )
 
 
@@ -630,6 +855,14 @@ def test_channel(channel: ChannelName, request: Request, db: Db, p: Manage) -> N
     if channel == "TELEGRAM":
         ok, msg = _test_send(channel, cfg)
         return NotifyResultOut(ok=ok, message=msg, channel=_channel_out(db, box, p.user.id, channel))
+    if channel == "EMAIL" and cfg.get("mode") == gmail.MODE:
+        sender = gmail.sender(db, p.user.id)
+        if sender is None:
+            raise ProblemError(409, "NOTIFY_NOT_SET", "No sender", "Connect a Gmail account first.")
+        ok, msg = _gmail_test(db, box, sender)
+        gmail.sync_target(db, box, p.user.id)
+        db.commit()
+        return NotifyResultOut(ok=ok, message=msg, channel=_channel_out(db, box, p.user.id, channel))
     return _verify_by_test(db, box, p, channel, cfg)
 
 
@@ -637,9 +870,13 @@ def test_channel(channel: ChannelName, request: Request, db: Db, p: Manage) -> N
 def disconnect(channel: ChannelName, request: Request, db: Db, p: Manage) -> Response:
     """Forget the channel's settings and secrets; messages still waiting for it are cancelled."""
     if channel == "EMAIL":
-        old = targets.read(db, _box(request), p.user.id, "EMAIL")
+        box = _box(request)
+        old = targets.read(db, box, p.user.id, "EMAIL")
         if old and old.get("mode") == gmail.MODE:
-            gmail.revoke(request.app.state.google_oauth, old)  # give the Gmail sign-in back to Google
+            # Give every Gmail sign-in back to Google; the accounts stay listed as Disconnected.
+            for account in gmail.accounts(db, p.user.id):
+                if account.status != "INACTIVE":
+                    gmail.disconnect(db, box, request.app.state.google_oauth, account)
     if targets.remove(db, p.user.id, channel):
         mine = select(Notification.id).where(Notification.user_id == p.user.id)
         db.execute(

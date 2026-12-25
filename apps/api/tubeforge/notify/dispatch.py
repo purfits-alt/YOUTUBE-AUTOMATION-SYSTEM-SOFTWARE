@@ -177,16 +177,28 @@ class _Configs:
         self._db, self._box = db, box
         self._cache: dict[tuple[uuid.UUID, str], dict[str, Any] | None] = {}
 
-    def get(self, user_id: uuid.UUID, channel: str) -> dict[str, Any] | None:
+    def get(self, user_id: uuid.UUID, channel: str) -> dict[str, Any]:
+        """The channel's settings. Raises SendError when it is not set up or must be reconnected."""
         key = (user_id, channel)
         if key not in self._cache:
             row = targets.get_row(self._db, user_id, channel)
             self._cache[key] = targets.load(self._box, row) if row and row.verified_at else None
-        return self._cache[key]
+        cfg = self._cache[key]
+        if cfg is None:
+            raise SendError("This channel is no longer set up.", permanent=True)
+        if channel == "EMAIL" and cfg.get("mode") == gmail.MODE:
+            # ADR-0053: send from the chosen Gmail account, with the Gmail client (never YouTube's).
+            account = gmail.sender(self._db, user_id)
+            if account is None:
+                raise SendError("No Gmail account is chosen to send alerts.", permanent=True, reauth=True)
+            cfg = gmail.config(self._db, self._box, account)
+        return cfg
 
-    def needs_signin(self, user_id: uuid.UUID, channel: str, now: datetime) -> None:
+    def needs_signin(self, user_id: uuid.UUID, channel: str, now: datetime, problem: str) -> None:
         """Google ended the sign-in: stop using the channel and tell the owner in the app."""
         self._cache[(user_id, channel)] = None
+        if channel == "EMAIL" and (account := gmail.sender(self._db, user_id)) is not None:
+            gmail.mark_reconnect(self._db, account.id, problem, now)
         row = targets.get_row(self._db, user_id, channel)
         if row is None or row.verified_at is None:
             return
@@ -198,8 +210,8 @@ class _Configs:
             self._db,
             event_type="notify.signin_needed",
             severity="CRITICAL",
-            title="E-mail alerts stopped: allow Gmail again",
-            body=gmail.REAUTH,
+            title="E-mail alerts stopped: reconnect Gmail",
+            body=rules.clean(problem)[:500],
             dedup_key=f"notify.signin_needed:{user_id}:{channel}",
             dedup_window=timedelta(hours=12),
             link="/notifications?tab=channels",
@@ -228,10 +240,8 @@ def dispatch_due(
     ).all()
     for d in due:
         n = db.get_one(Notification, d.notification_id)
-        cfg = configs.get(n.user_id, d.channel)
         try:
-            if cfg is None:
-                raise SendError("This channel is no longer set up.", permanent=True)
+            cfg = configs.get(n.user_id, d.channel)
             text = rules.message(n.severity, n.title, n.body, n.link)
             sent = deliver(
                 senders,
@@ -248,7 +258,7 @@ def dispatch_due(
         except SendError as exc:
             counts[_fail(d, exc, now)] += 1
             if exc.reauth:
-                configs.needs_signin(n.user_id, d.channel, now)
+                configs.needs_signin(n.user_id, d.channel, now, exc.message)
         db.commit()
     return counts
 
@@ -285,10 +295,8 @@ def send_digests(
             for _, n in items
         ]
         text = rules.digest_message(digest_items)
-        cfg = configs.get(user_id, channel)
         try:
-            if cfg is None:
-                raise SendError("This channel is no longer set up.", permanent=True)
+            cfg = configs.get(user_id, channel)
             payload = {
                 "source": "tubeforge",
                 "kind": "digest",
@@ -310,7 +318,7 @@ def send_digests(
                 else:
                     d.next_attempt_at = now + rules.backoff(d.attempts, exc.retry_after)
             if exc.reauth:
-                configs.needs_signin(user_id, channel, now)
+                configs.needs_signin(user_id, channel, now, exc.message)
             counts["failed"] += 1
         db.commit()
     return counts

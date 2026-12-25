@@ -210,7 +210,9 @@ Each phase lists its steps and **your part** for that module.
 | Your part: create a Telegram bot with @BotFather, paste the token in Notifications › Channels, send the code to the bot and press Check | ⛔ blocked 2026-12-21: Telegram sign-up does not verify in Pakistan (owner). Owner chose Gmail e-mail instead (next row) |
 | Your part: Gmail e-mail as your phone channel (owner choice 2026-12-21): app password, smtp.gmail.com 587, test e-mail; set *Approval needed* → E-mail: At once | ⛔ 2026-12-23: SMTPServerDisconnected on 587 and 465 (mail ports blocked on your PC or network) |
 | Allow Gmail: e-mail through the Gmail API with Google sign-in, no mail ports (owner choice 2026-12-23, ADR-0052) | ✅ built |
-| Your part: enable the Gmail API in your Google Cloud project, press Allow Gmail in Notifications › Channels › E-mail, check the test e-mail; *Approval needed* → E-mail: At once | ⬜ your turn now |
+| Your part: enable the Gmail API in your Google Cloud project, press Allow Gmail in Notifications › Channels › E-mail, check the test e-mail; *Approval needed* → E-mail: At once | ⛔ 2026-12-25: SERVICE_DISABLED: Gmail used YouTube's client, which is in another Google Cloud project (next row) |
+| Gmail gets its own Google client and several Gmail accounts; tokens tied to their client ("Reconnect required"); clear Google error messages; database backup before every update (owner task 2026-12-25, ADR-0053). YouTube's sign-in unchanged | ✅ built |
+| Your part: in Notifications › Channels › E-mail, enter the Google client for Gmail (Client ID, secret, project ID of the project where the Gmail API is on), press Connect a Gmail account for each address, check the test e-mails, choose the sender; *Approval needed* → E-mail: At once | ⬜ your turn now |
 | Your part (optional): the cs.semrs.com push address and key (the SEMRS side must accept the message format in ADR-0051) | ⬜ when you want |
 | Your part: Phase 14 demo (a test message and an approval alert on a working channel) and reply "approved" | ⬜ waiting for a working channel |
 

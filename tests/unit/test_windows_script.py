@@ -67,3 +67,13 @@ def test_functions_that_return_a_value_show_what_their_programs_print() -> None:
     assert "tubeforge-admin.exe') benchmark | Out-Host" in bench and "return $LASTEXITCODE" in bench
     build = _function("Build-Dashboard")
     assert "install --frozen-lockfile | Out-Host" in build and "-C $web build | Out-Host" in build
+
+
+def test_the_database_is_backed_up_before_every_migration() -> None:
+    # Owner rule 2026-12-25: back up every database that is changed; nothing is deleted.
+    setup = _function("Invoke-Setup")
+    assert setup.index("Backup-DatabaseBeforeMigration") < setup.index("tubeforge-db.exe') upgrade")
+    body = _function("Backup-DatabaseBeforeMigration")
+    assert "pg_dump" in body and "-Fc" in body and "$Paths.Backups" in body
+    assert "$LASTEXITCODE -ne 0) { throw" in body  # a failed backup stops before the migration
+    assert "Remove-Item" not in body

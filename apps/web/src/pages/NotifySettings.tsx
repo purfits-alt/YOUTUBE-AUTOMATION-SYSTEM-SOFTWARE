@@ -12,6 +12,9 @@ import {
   api,
   call,
   type NotifyChannelOut,
+  type NotifyGmailAccountOut,
+  type NotifyGmailOut,
+  type NotifyGmailResultOut,
   type NotifyResultOut,
   type NotifyRouteOut,
   type NotifySettingsOut,
@@ -196,42 +199,299 @@ const emailSchema = z.object({
 });
 type EmailForm = z.infer<typeof emailSchema>;
 
-function GmailSignIn({ ch }: { ch: NotifyChannelOut }) {
+const GMAIL_KEY = ["notify", "gmail"] as const;
+
+const gmailClientSchema = z.object({
+  client_id: z
+    .string()
+    .trim()
+    .regex(/^\d+-[a-z0-9]+\.apps\.googleusercontent\.com$/, t("notifyCenter.gmail.clientIdBad")),
+  client_secret: z.string(),
+  gcp_project_id: z.string().trim(),
+  publishing_status: z.enum(["TESTING", "IN_PRODUCTION"]),
+});
+type GmailClientForm = z.infer<typeof gmailClientSchema>;
+
+/** Opens Google's consent page; Google returns to /oauth/callback. */
+async function startGmail(accountId?: string) {
+  const r = await call(() =>
+    api.POST("/api/v1/notification-channels/email/gmail", {
+      body: accountId ? { account_id: accountId } : null,
+    }),
+  );
+  window.location.assign(r.authorization_url);
+}
+
+function GmailClient({ data }: { data: NotifyGmailOut }) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const client = data.client;
+  const [editing, setEditing] = useState(false);
+  const form = useForm<GmailClientForm>({
+    resolver: zodResolver(gmailClientSchema),
+    defaultValues: {
+      client_id: "",
+      client_secret: "",
+      gcp_project_id: client?.gcp_project_id ?? "",
+      publishing_status: client?.publishing_status ?? "TESTING",
+    },
+  });
+  const save = form.handleSubmit(async (v) => {
+    try {
+      const out = await call(() =>
+        api.PUT("/api/v1/notification-channels/email/gmail/client", {
+          body: {
+            client_id: v.client_id,
+            client_secret: v.client_secret || null,
+            gcp_project_id: v.gcp_project_id || null,
+            publishing_status: v.publishing_status,
+          },
+        }),
+      );
+      toast(out.message, "ok");
+      form.reset({ ...v, client_id: "", client_secret: "" });
+      setEditing(false);
+    } catch (e) {
+      toast(problemText(e), "danger");
+    }
+    await qc.invalidateQueries({ queryKey: ["notify"] });
+  });
+  const errors = Object.values(form.formState.errors);
+  const showForm = editing || !client;
+  return (
+    <section data-testid="notify-gmail-client" className="space-y-2">
+      <h4 className="font-semibold">{t("notifyCenter.gmail.clientTitle")}</h4>
+      {client ? (
+        <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1">
+          <dt className="text-muted">{t("notifyCenter.gmail.projectNumber")}</dt>
+          <dd data-testid="notify-gmail-project">{client.project_number ?? "?"}</dd>
+          <dt className="text-muted">{t("notifyCenter.gmail.projectId")}</dt>
+          <dd>{client.gcp_project_id ?? "—"}</dd>
+          <dt className="text-muted">{t("notifyCenter.gmail.clientId")}</dt>
+          <dd className="break-all">{client.client_id_masked}</dd>
+          <dt className="text-muted">{t("notifyCenter.gmail.secret")}</dt>
+          <dd>
+            {client.has_secret ? t("notifyCenter.gmail.secretSaved") : t("notifyCenter.gmail.secretMissing")}
+          </dd>
+        </dl>
+      ) : (
+        <ol className="list-decimal space-y-1 ps-5">
+          <li>{t("notifyCenter.gmail.clientStep1")}</li>
+          <li>{t("notifyCenter.gmail.clientStep2", { redirect: data.redirect_uri })}</li>
+          <li>{t("notifyCenter.gmail.clientStep3")}</li>
+        </ol>
+      )}
+      {client && !editing ? (
+        <Button variant="ghost" data-testid="notify-gmail-client-change" onClick={() => setEditing(true)}>
+          {t("notifyCenter.gmail.clientChange")}
+        </Button>
+      ) : null}
+      {showForm ? (
+        <form className="grid gap-3 sm:grid-cols-2" onSubmit={(e) => void save(e)}>
+          <div className="sm:col-span-2">
+            <label htmlFor="notify-gmail-client-id" className="text-sm font-medium">
+              {t("notifyCenter.gmail.clientId")}
+            </label>
+            <input
+              id="notify-gmail-client-id"
+              className={inputCls}
+              autoComplete="off"
+              placeholder="123456789012-abc….apps.googleusercontent.com"
+              {...form.register("client_id")}
+            />
+          </div>
+          <div>
+            <label htmlFor="notify-gmail-client-secret" className="text-sm font-medium">
+              {t("notifyCenter.gmail.secret")}
+            </label>
+            <input
+              id="notify-gmail-client-secret"
+              type="password"
+              className={inputCls}
+              autoComplete="new-password"
+              placeholder={client?.has_secret ? t("notifyCenter.gmail.secretKeep") : ""}
+              {...form.register("client_secret")}
+            />
+          </div>
+          <div>
+            <label htmlFor="notify-gmail-project-id" className="text-sm font-medium">
+              {t("notifyCenter.gmail.projectId")}
+            </label>
+            <input id="notify-gmail-project-id" className={inputCls} {...form.register("gcp_project_id")} />
+          </div>
+          <div>
+            <label htmlFor="notify-gmail-publishing" className="text-sm font-medium">
+              {t("notifyCenter.gmail.publishing")}
+            </label>
+            <select id="notify-gmail-publishing" className={inputCls} {...form.register("publishing_status")}>
+              <option value="TESTING">{t("notifyCenter.gmail.testing")}</option>
+              <option value="IN_PRODUCTION">{t("notifyCenter.gmail.production")}</option>
+            </select>
+          </div>
+          {errors.length ? (
+            <p role="alert" className="text-sm text-danger sm:col-span-2">
+              {errors.map((e) => e?.message).join(" ")}
+            </p>
+          ) : null}
+          <div className="flex gap-2 sm:col-span-2">
+            <Button type="submit" data-testid="notify-gmail-client-save">
+              {t("notifyCenter.gmail.clientSave")}
+            </Button>
+            {client ? (
+              <Button variant="ghost" onClick={() => setEditing(false)}>
+                {t("notifyCenter.gmail.cancel")}
+              </Button>
+            ) : null}
+          </div>
+        </form>
+      ) : null}
+    </section>
+  );
+}
+
+const ACCOUNT_TONE: Record<NotifyGmailAccountOut["status"], Tone> = {
+  WORKING: "ok",
+  NOT_TESTED: "warn",
+  RECONNECT: "danger",
+  DISCONNECTED: "neutral",
+};
+
+function GmailAccountRow({ a }: { a: NotifyGmailAccountOut }) {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const act = async (run: () => Promise<NotifyGmailResultOut>) => {
+    try {
+      const out = await run();
+      toast(out.message, out.ok ? "ok" : "danger");
+    } catch (e) {
+      toast(problemText(e), "danger");
+    }
+    await qc.invalidateQueries({ queryKey: ["notify"] });
+  };
+  const path = { params: { path: { account_id: a.id } } };
+  const ends = a.signin_ends ? new Date(a.signin_ends).toLocaleDateString() : null;
+  return (
+    <li
+      data-testid={`notify-gmail-account-${a.email}`}
+      className="space-y-1 rounded-md border border-line p-2"
+    >
+      <div className="flex flex-wrap items-center gap-2">
+        <span className="font-medium break-all">{a.email}</span>
+        <Badge tone={ACCOUNT_TONE[a.status]}>{t(`notifyCenter.gmail.status.${a.status}`)}</Badge>
+        {a.is_sender ? <Badge tone="info">{t("notifyCenter.gmail.sender")}</Badge> : null}
+      </div>
+      {a.last_problem && a.status !== "WORKING" ? (
+        <p role="alert" className="text-danger">
+          {a.last_problem}
+        </p>
+      ) : null}
+      {ends && a.status !== "DISCONNECTED" ? (
+        <p className="text-muted">{t("notifyCenter.gmail.ends", { date: ends })}</p>
+      ) : null}
+      <div className="flex flex-wrap gap-2">
+        {!a.is_sender && a.status !== "DISCONNECTED" ? (
+          <Button
+            variant="secondary"
+            onClick={() =>
+              void act(() =>
+                call(() =>
+                  api.POST("/api/v1/notification-channels/email/gmail/accounts/{account_id}/sender", path),
+                ),
+              )
+            }
+          >
+            {t("notifyCenter.gmail.useSender")}
+          </Button>
+        ) : null}
+        {a.status === "WORKING" || a.status === "NOT_TESTED" ? (
+          <Button
+            onClick={() =>
+              void act(() =>
+                call(() =>
+                  api.POST("/api/v1/notification-channels/email/gmail/accounts/{account_id}/test", path),
+                ),
+              )
+            }
+          >
+            {t("notifyCenter.sendTest")}
+          </Button>
+        ) : null}
+        <Button
+          variant={a.status === "RECONNECT" || a.status === "DISCONNECTED" ? "primary" : "ghost"}
+          data-testid={`notify-gmail-reconnect-${a.email}`}
+          onClick={() => void startGmail(a.id).catch((e: unknown) => toast(problemText(e), "danger"))}
+        >
+          {t("notifyCenter.gmail.reconnect")}
+        </Button>
+        {a.status !== "DISCONNECTED" ? (
+          <Button
+            variant="ghost"
+            onClick={() =>
+              void act(() =>
+                call(() =>
+                  api.POST(
+                    "/api/v1/notification-channels/email/gmail/accounts/{account_id}/disconnect",
+                    path,
+                  ),
+                ),
+              )
+            }
+          >
+            {t("notifyCenter.disconnect")}
+          </Button>
+        ) : null}
+      </div>
+    </li>
+  );
+}
+
+function GmailSignIn() {
   const toast = useToast();
   const [busy, setBusy] = useState(false);
-  const gmail = ch.email_mode === "GMAIL";
-  const allow = async () => {
+  const q = useQuery({
+    queryKey: GMAIL_KEY,
+    queryFn: () => call(() => api.GET("/api/v1/notification-channels/email/gmail")),
+  });
+  const connect = async () => {
     setBusy(true);
     try {
-      const r = await call(() => api.POST("/api/v1/notification-channels/email/gmail"));
-      window.location.assign(r.authorization_url); // Google's consent page; it returns to /oauth/callback
+      await startGmail();
     } catch (e) {
       toast(problemText(e), "danger");
       setBusy(false);
     }
   };
-  const ends = ch.email_signin_ends ? new Date(ch.email_signin_ends).toLocaleDateString() : null;
   return (
-    <div data-testid="notify-gmail" className="mt-3 space-y-2 rounded-md border border-line p-3 text-sm">
+    <div data-testid="notify-gmail" className="mt-3 space-y-3 rounded-md border border-line p-3 text-sm">
       <h3 className="font-semibold">{t("notifyCenter.gmail.title")}</h3>
-      {gmail ? (
-        <p>
-          {t("notifyCenter.gmail.using", { to: ch.email_to ?? "" })}
-          {ends ? ` ${t("notifyCenter.gmail.ends", { date: ends })}` : ""}
-        </p>
-      ) : (
+      <p>{t("notifyCenter.gmail.intro")}</p>
+      {q.isPending ? <LoadingSkeleton /> : null}
+      {q.isError ? <ProblemDisplay problem={asProblem(q.error)} /> : null}
+      {q.data ? (
         <>
-          <p>{t("notifyCenter.gmail.intro")}</p>
-          <ol className="list-decimal space-y-1 ps-5">
-            <li>{t("notifyCenter.gmail.step1")}</li>
-            <li>{t("notifyCenter.gmail.step2")}</li>
-            <li>{t("notifyCenter.gmail.step3")}</li>
-          </ol>
+          <GmailClient data={q.data} />
+          <section className="space-y-2">
+            <h4 className="font-semibold">{t("notifyCenter.gmail.accountsTitle")}</h4>
+            {q.data.accounts.length ? (
+              <ul className="space-y-2">
+                {q.data.accounts.map((a) => (
+                  <GmailAccountRow key={a.id} a={a} />
+                ))}
+              </ul>
+            ) : (
+              <p className="text-muted">{t("notifyCenter.gmail.noAccounts")}</p>
+            )}
+            <Button
+              data-testid="notify-gmail-connect"
+              disabled={busy || !q.data.client}
+              onClick={() => void connect()}
+            >
+              {t("notifyCenter.gmail.connect")}
+            </Button>
+            <p className="text-muted">{t("notifyCenter.gmail.testUsers")}</p>
+          </section>
         </>
-      )}
-      <Button variant={gmail ? "secondary" : "primary"} disabled={busy} onClick={() => void allow()}>
-        {gmail ? t("notifyCenter.gmail.again") : t("notifyCenter.gmail.allow")}
-      </Button>
+      ) : null}
     </div>
   );
 }
@@ -265,7 +525,7 @@ function EmailCard({ ch }: { ch: NotifyChannelOut }) {
         <h2 className="text-lg font-semibold">{ch.label}</h2>
         <Status ch={ch} />
       </div>
-      <GmailSignIn ch={ch} />
+      <GmailSignIn />
       <details className="mt-3" open={ch.email_mode === "SMTP"}>
         <summary className="cursor-pointer text-sm font-medium">{t("notifyCenter.email.smtpTitle")}</summary>
         <p className="mt-1 text-sm text-muted">{t("notifyCenter.email.intro")}</p>
