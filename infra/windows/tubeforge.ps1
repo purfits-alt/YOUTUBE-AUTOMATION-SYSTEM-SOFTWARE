@@ -12,6 +12,10 @@
     update  - stop, download the newest version, run setup, start again (one step; needs git)
     reset-password - set a new owner password (if you forgot it); signs out all sessions
     benchmark - time a 2-minute sample render, the quality check and a voice on this PC
+    backup  - back up the database now into data\backups (it also runs daily at 03:00)
+    export-key [-Out E:\tubeforge.tfkey] - save the master key, locked with a passphrase, for a USB stick
+    restore-test [-File <dump>] [-KeyFile <key file>] - restore a backup into a test database and check it
+    restore -File <dump> [-KeyFile <key file>] - replace the database with a backup (saves the current one first)
 
   Install root (owner decision C3): D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE
   The program lives in <root>\app (this repository). Data, models, database and backups
@@ -23,8 +27,14 @@
 [CmdletBinding()]
 param(
     [Parameter(Position = 0)]
-    [ValidateSet('doctor', 'setup', 'start', 'stop', 'status', 'update', 'reset-password', 'benchmark')]
+    [ValidateSet('doctor', 'setup', 'start', 'stop', 'status', 'update', 'reset-password', 'benchmark',
+        'backup', 'export-key', 'restore-test', 'restore')]
     [string]$Command = 'status',
+
+    # backup / restore (Phase 15 step A, ADR-0054): the .dump file, the key file, where to save a key file.
+    [string]$File = '',
+    [string]$KeyFile = '',
+    [string]$Out = '',
 
     [string]$InstallRoot = '',
 
@@ -244,6 +254,30 @@ function Connect-PostgresSuperuser([string]$psql, [switch]$Optional) {
     return $true
 }
 
+function Initialize-RestoreTestRight([string]$psql) {
+    # Phase 15 step A (ADR-0054): the restore test restores a backup into its own scratch database
+    # (tubeforge_restore_test) and removes it again, so the tubeforge role may create databases.
+    # New installs get this when the role is made; older ones need the "postgres" password once.
+    # Optional: without it backups still work, only the restore test says what is missing.
+    $can = & $psql -w -h 127.0.0.1 -p 5432 -U tubeforge -d tubeforge -tA -c 'SELECT rolcreatedb FROM pg_roles WHERE rolname = current_user'
+    if ($LASTEXITCODE -eq 0 -and "$can".Trim() -eq 't') {
+        Write-Check 'Restore test' 'OK' 'TubeForge can make its test database'
+        return
+    }
+    Write-Check 'Restore test' 'INFO' 'optional: allow the backup restore test (needs the "postgres" password once)'
+    $done = $false
+    try {
+        if (Connect-PostgresSuperuser $psql -Optional) {
+            & $psql @PsqlSuper -q -c 'ALTER ROLE tubeforge CREATEDB' | Out-Null
+            $done = ($LASTEXITCODE -eq 0)
+        }
+    } finally {
+        Remove-Item Env:\PGPASSWORD -ErrorAction SilentlyContinue
+    }
+    if ($done) { Write-Check 'Restore test' 'OK' 'allowed' }
+    else { Write-Check 'Restore test' 'WARN' 'skipped - backups still run; run setup again to allow the restore test' }
+}
+
 function Initialize-AuditorRole([string]$psql) {
     # Phase 11 step D (AUDIT_AND_POLICY_SPEC §5.2, ADR-0040): the final checks write their results as
     # their own database role, tf_auditor. Runs after the migrations. Creating the role needs the
@@ -290,7 +324,7 @@ function Initialize-Database {
     Connect-PostgresSuperuser $psql | Out-Null
     $rolePassword = New-RandomSecret
     try {
-        $sqlRole = "DO `$`$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'tubeforge') THEN CREATE ROLE tubeforge LOGIN; END IF; END `$`$;"
+        $sqlRole = "DO `$`$ BEGIN IF NOT EXISTS (SELECT FROM pg_roles WHERE rolname = 'tubeforge') THEN CREATE ROLE tubeforge LOGIN CREATEDB; END IF; END `$`$;"
         & $psql @PsqlSuper -q -c $sqlRole | Out-Null
         if ($LASTEXITCODE -ne 0) { throw 'creating the tubeforge role failed' }
         & $psql @PsqlSuper -q -c ("ALTER ROLE tubeforge PASSWORD '{0}'" -f $rolePassword) | Out-Null
@@ -343,6 +377,7 @@ function Invoke-Setup {
         if ($LASTEXITCODE -ne 0) { throw 'database migration failed' }
         Write-Check 'Database schema' 'OK' 'migrations applied'
         Initialize-AuditorRole (Find-Psql)
+        Initialize-RestoreTestRight (Find-Psql)
 
         # Master key in Windows Credential Manager (encrypts tokens, keys and the 2FA secret).
         & (Join-Path $VenvScripts 'tubeforge-admin.exe') init-keys
@@ -714,6 +749,61 @@ function Invoke-Benchmark {
     return $LASTEXITCODE
 }
 
+# ---------------------------------------------------------------- backup / restore (Phase 15 step A)
+function Invoke-Admin([string[]]$AdminArgs) {
+    # Out-Host: a program's output inside a function would otherwise become its return value and never
+    # show. The passphrase is typed into the console directly (hidden); questions end with a new line.
+    Set-TubeForgeEnvironment
+    $env:PYTHONUNBUFFERED = '1'
+    $psql = Find-Psql
+    if ($psql) { $env:TUBEFORGE_PG_BIN = Split-Path -Parent $psql }  # pg_dump / pg_restore next to psql
+    & (Join-Path $VenvScripts 'tubeforge-admin.exe') @AdminArgs | Out-Host
+}
+
+function Invoke-Backup {
+    Write-Host 'Backup: the whole database into data\backups (TubeForge can keep running).'
+    Invoke-Admin @('backup')
+    return $LASTEXITCODE
+}
+
+function Invoke-ExportKey {
+    Write-Host 'Key file: your master key, locked with a passphrase you choose (at least 12 characters).'
+    Write-Host 'Save it to a USB stick (-Out E:\tubeforge.tfkey) and keep the passphrase somewhere safe.'
+    $adminArgs = @('export-key')
+    if ($Out) { $adminArgs += @('--out', $Out) }
+    Invoke-Admin $adminArgs
+    return $LASTEXITCODE
+}
+
+function Invoke-RestoreTest {
+    Write-Host 'Restore test: restores a backup into a test database, opens the saved secrets, then removes it.'
+    $adminArgs = @('restore-test')
+    if ($File) { $adminArgs += @('--file', $File) }
+    if ($KeyFile) { $adminArgs += @('--key-file', $KeyFile) }
+    Invoke-Admin $adminArgs
+    return $LASTEXITCODE
+}
+
+function Invoke-Restore {
+    # Stop -> back up the current database -> restore -> put the key file's key in Credential Manager
+    # -> database upgrade -> start. If the restore fails, TubeForge stays stopped and nothing else changes.
+    if (-not $File) { throw 'restore needs -File "<backup .dump>" (and -KeyFile "<key file>" on a new PC)' }
+    if (-not (Test-Path -LiteralPath $File)) { throw "backup file not found: $File" }
+    Invoke-Stop
+    $adminArgs = @('restore', '--file', $File)
+    if ($KeyFile) { $adminArgs += @('--key-file', $KeyFile) }
+    Invoke-Admin $adminArgs
+    if ($LASTEXITCODE -ne 0) {
+        Write-Check 'Restore' 'FAIL' 'see the lines above; TubeForge is stopped (start it with: tubeforge.ps1 start)'
+        return 1
+    }
+    & (Join-Path $VenvScripts 'tubeforge-db.exe') upgrade | Out-Host
+    if ($LASTEXITCODE -ne 0) { Write-Check 'Database schema' 'FAIL' 'upgrade after restore failed'; return 1 }
+    Write-Check 'Database schema' 'OK' 'up to date'
+    Invoke-Start
+    return 0
+}
+
 # ---------------------------------------------------------------- main
 switch ($Command) {
     'doctor' { exit (Invoke-Doctor) }
@@ -724,4 +814,8 @@ switch ($Command) {
     'status' { exit (Invoke-Status) }
     'update' { Invoke-Update; exit 0 }
     'benchmark' { exit (Invoke-Benchmark) }
+    'backup' { exit (Invoke-Backup) }
+    'export-key' { exit (Invoke-ExportKey) }
+    'restore-test' { exit (Invoke-RestoreTest) }
+    'restore' { exit (Invoke-Restore) }
 }

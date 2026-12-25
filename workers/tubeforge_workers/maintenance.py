@@ -52,6 +52,7 @@ COMMENTS_CRON = "50 11 * * *"  # Phase 13 D: daily 16:50 PKT, only channels with
 NOTIFY_CRON = "* * * * *"  # Phase 14: send due Telegram / e-mail / SEMRS messages and digests
 SEMRS_SUMMARY_CRON = "5 4 * * *"  # Phase 14: 09:05 PKT, yesterday's numbers to cs.semrs.com (ADR-0051)
 TREND_SCAN_CRON = "0 1 * * *"  # 06:00 PKT (UTC+5), CHANNEL_DISCOVERY_SPEC §5
+BACKUP_CRON = "0 22 * * *"  # Phase 15 A: 03:00 PKT, database backup (DEPLOYMENT_GUIDE §7, ADR-0054)
 
 log = get_logger("tubeforge.jobs")
 
@@ -1105,3 +1106,59 @@ def semrs_summary(timestamp: int) -> str:
 
     with _notify_deps() as (db, box, senders):
         return dispatch.semrs_daily_summary(db, box, senders)
+
+
+def _backup_failed(db: Session, title: str, body: str, key: str) -> None:
+    notify_owners(
+        db,
+        event_type="backup.failed",
+        severity="WARNING",
+        title=title,
+        body=body,
+        dedup_key=f"backup.failed:{key}",
+        link="/settings#backups",
+    )
+    db.commit()
+
+
+def backup_db(label: str = "DAILY") -> dict[str, Any]:
+    """mnt.backup (daily 03:00 PKT) and mnt.backup_now (Settings › Backups › Back up now)."""
+    from tubeforge import backup
+
+    settings = get_settings()
+    with Session(get_engine(settings.database_url), expire_on_commit=False) as db:
+        box = SecretBox(default_store(settings.env))
+        row = backup.run_backup(db, box, settings, label=label)
+        if row.status != "OK":
+            _backup_failed(db, "Backup failed", f"{row.error} Your earlier backups are kept.", str(row.id))
+    log.info("mnt.backup", label=label, status=row.status, size=row.size_bytes)
+    return {"id": str(row.id), "status": row.status}
+
+
+def daily_backup(timestamp: int) -> dict[str, Any]:
+    return backup_db("DAILY")
+
+
+def backup_restore_test(backup_id: str) -> dict[str, Any]:
+    """mnt.backup_restore_test: restore one backup into a test database with this PC's key."""
+    from pathlib import Path as _Path
+
+    from tubeforge import backup
+    from tubeforge.db.models import Backup
+
+    settings = get_settings()
+    with Session(get_engine(settings.database_url), expire_on_commit=False) as db:
+        row = db.get(Backup, uuid.UUID(backup_id))
+        if row is None or row.kind != "DB":
+            return {"status": "missing"}
+        box = SecretBox(default_store(settings.env))
+        report = backup.restore_test(
+            settings, _Path(row.path), box.master_key(), key_id=box.key_id, expected_sha256=row.sha256
+        )
+        backup.remember_test(db, row, report)
+        backup.write_report(settings, _Path(row.path), report)
+        if not report.ok:
+            failed = next(c for c in report.checks if not c.ok)
+            _backup_failed(db, "Restore test failed", failed.detail, f"test:{row.id}")
+    log.info("mnt.backup_restore_test", ok=report.ok)
+    return {"ok": report.ok}

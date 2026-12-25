@@ -96,10 +96,10 @@ Legend: **Perm** = permission code (OAUTH_SECURITY §3) · 🔁 = `Idempotency-K
 | DELETE | `/system/kill-switches/{id}` | → 204 | `controls.manage` |
 | GET/PUT | `/settings` | SettingsIn (quiet hours, night window, disk budget, timezone, defaults) | `settings.manage` (PUT needs If-Match) |
 | GET | `/system/health` | → `{ram, disk_d_free_gb, queue_depth, workers[], db, keyring, windows_build, last_backup}` | `dashboard.view` |
-| POST | `/system/backups` 🔁⚙ | `{kinds:["DB","SECRETS","MEDIA"]}` | `settings.manage` |
-| GET | `/system/backups` | list | `settings.manage` |
-| POST | `/system/backups/key-export` 🔐 | `{passphrase}` → key file download | `settings.manage` |
-| POST | `/system/backups/{id}/restore-test` ⚙ | | `settings.manage` |
+| POST | `/system/backups` ⚙ | → 202 `{queued, message}`; queues `mnt.backup_now` (one at a time). **As built (Phase 15 A, ADR-0054):** database only (media is copied by hand) | `settings.manage` |
+| GET | `/system/backups` | → `{items[] (id, kind, label, file_name, status, size_bytes, started_at, finished_at, error, key_fingerprint, restore_tested_at, restore_ok, restore_checks[]), folder, last_ok_at, next_daily_at, key_fingerprint, key_exported_at, keeps}` | `settings.manage` |
+| POST | `/system/backups/key-export` 🔐 | `{passphrase}` (≥ 12) → `.tfkey` download (`no-store`; scrypt + AES-256-GCM; no copy kept, a KEY_EXPORT row records when); 422 `WEAK_PASSPHRASE` | `settings.manage` |
+| POST | `/system/backups/{id}/restore-test` ⚙ | → 202; queues `mnt.backup_restore_test` (scratch database, opens every secret with this PC's key, result on the row); 404 `BACKUP_NOT_FOUND` | `settings.manage` |
 
 ### 4.3 Dashboard & search
 
@@ -560,7 +560,7 @@ Delivery (A29, `tubeforge.notify`): `notify.dispatch` every minute (notify queue
 | heavy | `media.tts`, `media.voice_convert`, `media.voice_zero_shot`, `media.record_cleanup`, `media.stt_align`, `media.render`, `media.thumbnail_render`, `voice.verify_consent`, `voice.build_profile` | orchestrator / API |
 | youtube | `yt.upload`, `yt.thumbnail`, `yt.captions`, `yt.playlist`, `yt.poll_processing`, `yt.track_publication`, `yt.test_upload`, `yt.comment_action` | orchestrator / API |
 | notify | `notify.dispatch`, `notify.digest` (daily 09:00 PKT, weekly Mon) | events |
-| maintenance | `mnt.token_health` (daily), `mnt.retention.*` (DATABASE_SCHEMA §15), `mnt.quota_forecast`, `mnt.health_sample` (1 min), `mnt.backup` (daily 03:00 PKT), `mnt.reverify_reminders`, `mnt.api_inactivity_check`, `mnt.disk_guard` | periodic |
+| maintenance | `mnt.token_health` (daily), `mnt.retention.*` (DATABASE_SCHEMA §15), `mnt.quota_forecast`, `mnt.health_sample` (1 min), `mnt.backup` (daily 03:00 PKT = 22:00 UTC; `mnt.backup_now`, `mnt.backup_restore_test` on request, ADR-0054), `mnt.reverify_reminders`, `mnt.api_inactivity_check`, `mnt.disk_guard` | periodic |
 
 ## 6. Contract tests (Phase 3+)
 - Schemathesis-style property tests against the committed OpenAPI: every endpoint returns documented status codes and schemas only.

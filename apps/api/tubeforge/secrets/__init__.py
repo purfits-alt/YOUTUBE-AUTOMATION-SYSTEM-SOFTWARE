@@ -148,6 +148,21 @@ class SecretBox:
         except InvalidTag as exc:
             raise DecryptionError("ciphertext was modified, or belongs to another row/column/key") from exc
 
+    def master_key(self) -> bytes:
+        """The raw master key, only for the passphrase-protected key file (Phase 15, ADR-0054)."""
+        master = self._store.get(self.key_id)
+        if master is None:
+            raise MasterKeyMissingError(
+                f"master key {self.key_id!r} not found (run 'tubeforge-admin init-keys')"
+            )
+        return master
+
+    def install_master_key(self, key: bytes) -> None:
+        """Put a master key from a key file into the key store (restore on a new PC)."""
+        if len(key) != 32:
+            raise SecretsError("master key has the wrong length")
+        self._store.put(self.key_id, key)
+
     def keystore_ok(self) -> bool:
         try:
             return self._store.get(self.key_id) is not None

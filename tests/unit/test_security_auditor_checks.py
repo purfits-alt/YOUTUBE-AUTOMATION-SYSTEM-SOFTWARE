@@ -28,18 +28,20 @@ def test_keyring_ok_fail_and_error() -> None:
     assert failed.status == "FAIL" and failed.fix
 
 
-def test_backups_info_until_phase_15(tmp_path: Path) -> None:
+def test_no_backup_is_a_warning(tmp_path: Path) -> None:
+    # Phase 15 step A: the backup exists now, so having none is a warning with a fix.
     [only] = a30.check_backups(tmp_path, NOW)
-    assert (only.code, only.status) == ("BACKUPS", "INFO")
+    assert (only.code, only.status) == ("BACKUPS", "WARN") and "Back up now" in only.fix
 
 
 def test_backups_age_and_restore_test(tmp_path: Path) -> None:
-    _touch(tmp_path / "backups" / "tf-1.zip", NOW - timedelta(hours=12))
+    _touch(tmp_path / "backups" / "db-daily-1.dump", NOW - timedelta(hours=12))
+    _touch(tmp_path / "backups" / "tubeforge-key-1.tfkey", NOW)  # a key file is not a backup
     backup, restore = a30.check_backups(tmp_path, NOW)
     assert backup.status == "OK" and restore.status == "WARN"
 
     _touch(tmp_path / "backups" / "restore-test-1.txt", NOW - timedelta(days=3))
-    _touch(tmp_path / "backups" / "tf-1.zip", NOW - timedelta(hours=72))
+    _touch(tmp_path / "backups" / "db-daily-1.dump", NOW - timedelta(hours=72))
     backup, restore = a30.check_backups(tmp_path, NOW)
     assert backup.status == "WARN" and "3 day" in backup.detail
     assert restore.status == "OK"

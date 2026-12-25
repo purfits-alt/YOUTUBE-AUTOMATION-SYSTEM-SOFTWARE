@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { ProblemDisplay } from "../components/ProblemDisplay";
+import { BackupsCard } from "./BackupsCard";
 import { useToast } from "../components/Toasts";
 import { Badge, Button, Card } from "../components/ui";
 import { t } from "../i18n";
@@ -337,6 +338,9 @@ export function SettingsPage() {
           <TwoFactor />
           <ChangePassword />
           <Sessions />
+          <div className="xl:col-span-2">
+            <BackupsCard />
+          </div>
           <div className="xl:col-span-2">
             <ExternalEditorsSettings />
           </div>

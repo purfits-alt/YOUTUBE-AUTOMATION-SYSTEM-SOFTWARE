@@ -201,7 +201,7 @@ Each phase lists its steps and **your part** for that module.
 | Your part: on the Comments tab, tick the daily check and press Allow comments for your channel | ✅ done 2026-12-21 |
 | Your part: Phase 13 demo (update to the newest version, then check suggestions, comments and Channel Trending › Outliers) and reply "approved" | ✅ approved 2026-12-21 |
 
-## Phase 14 — Notifications 🟡 demo open (mail ports blocked; Allow Gmail built 2026-12-23)
+## Phase 14 — Notifications ✅ approved by the owner 2026-12-25 (e-mail through Gmail)
 | Step | Status |
 |---|---|
 | Dispatcher, Telegram, e-mail (SMTP), digests, quiet hours | ✅ step A (ADR-0051; every minute, retries with backoff, secrets removed from messages) |
@@ -212,18 +212,19 @@ Each phase lists its steps and **your part** for that module.
 | Allow Gmail: e-mail through the Gmail API with Google sign-in, no mail ports (owner choice 2026-12-23, ADR-0052) | ✅ built |
 | Your part: enable the Gmail API in your Google Cloud project, press Allow Gmail in Notifications › Channels › E-mail, check the test e-mail; *Approval needed* → E-mail: At once | ⛔ 2026-12-25: SERVICE_DISABLED: Gmail used YouTube's client, which is in another Google Cloud project (next row) |
 | Gmail gets its own Google client and several Gmail accounts; tokens tied to their client ("Reconnect required"); clear Google error messages; database backup before every update (owner task 2026-12-25, ADR-0053). YouTube's sign-in unchanged | ✅ built |
-| Your part: in Notifications › Channels › E-mail, enter the Google client for Gmail (Client ID, secret, project ID of the project where the Gmail API is on), press Connect a Gmail account for each address, check the test e-mails, choose the sender; *Approval needed* → E-mail: At once | ⬜ your turn now |
+| Your part: in Notifications › Channels › E-mail, enter the Google client for Gmail (Client ID, secret, project ID of the project where the Gmail API is on), press Connect a Gmail account for each address, check the test e-mails, choose the sender; *Approval needed* → E-mail: At once | ✅ 2026-12-25: Gmail connected, test e-mail arrived (owner). Optional: connect more accounts; press *Send every alert by e-mail at once* in What goes where |
 | Your part (optional): the cs.semrs.com push address and key (the SEMRS side must accept the message format in ADR-0051) | ⬜ when you want |
-| Your part: Phase 14 demo (a test message and an approval alert on a working channel) and reply "approved" | ⬜ waiting for a working channel |
+| Your part: Phase 14 demo (a test message and an approval alert on a working channel) and reply "approved" | ✅ "approved" 2026-12-25 (Gmail e-mail) |
 
-## Phase 15 — Security, testing & deployment hardening ⬜
+## Phase 15 — Security, testing & deployment hardening 🟡 started 2026-12-25
 | Step | Status |
 |---|---|
 | Threat-model review and fixes | ⬜ |
-| Backups, key export, restore test | ⬜ |
+| Backups, key export, restore test | ✅ built 2026-12-25 (step A, ADR-0054): daily 03:00 PKT, Settings › Backups, key file, restore test, `tubeforge.ps1 backup/export-key/restore-test/restore` |
 | Full end-to-end test on the test channel | ⬜ |
 | Deployment guide verified on a clean Windows machine; installer (G5) | ⬜ |
 | Performance tuning | ⬜ |
+| Your part (step A): download the key file to a USB stick, press Test restore once | ⬜ after the update |
 | Your part: none (a clean-machine check if you have one) | — |
 
 ## Phase 16 — Launch & monitoring ⬜

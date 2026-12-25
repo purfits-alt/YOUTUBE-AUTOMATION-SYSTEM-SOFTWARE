@@ -6,10 +6,9 @@
 import { http, HttpResponse, type HttpHandler } from "msw";
 import type {
   AgentOut,
-  Schemas,
   AgentRunOut,
+  BackupsOut,
   ChannelOut,
-  ProviderOut,
   Controls,
   Me,
   NotificationOut,
@@ -20,6 +19,8 @@ import type {
   OAuthClientOut,
   PostureOut,
   Problem,
+  ProviderOut,
+  Schemas,
   SettingsOut,
   StepOut,
   UploadJobOut,
@@ -52,6 +53,9 @@ const OWNER: Me = {
   reauth_valid_until: null,
 };
 
+/** A made-up master-key fingerprint (16 hex digits) for the Backups card. */
+const SAMPLE_PRINT = "a1b2c3d4" + "e5f60718";
+
 interface State {
   agents: AgentOut[];
   runs: AgentRunOut[];
@@ -80,6 +84,7 @@ interface State {
   notify: NotifySettingsOut;
   /** Gmail alerts (ADR-0053): the Gmail-only Google client and the connected accounts. */
   gmail: NotifyGmailOut;
+  backups: BackupsOut;
   deliveries: NotifyDeliveryOut[];
   commentRuns: number;
 }
@@ -247,6 +252,7 @@ function initial(): State {
     commentItems: commentSuggestionsMock(),
     notify: notifySettingsMock(),
     gmail: gmailMock(),
+    backups: backupsMock(),
     deliveries: [],
     commentRuns: 0,
     settings: {
@@ -589,6 +595,34 @@ export function gmailMock(): NotifyGmailOut {
   };
 }
 
+export function backupsMock(): BackupsOut {
+  return {
+    items: [
+      {
+        id: "b-1",
+        kind: "DB",
+        label: "DAILY",
+        file_name: "db-daily-20261225-220000.dump",
+        status: "OK",
+        size_bytes: 12_582_912,
+        started_at: "2026-12-25T22:00:00Z",
+        finished_at: "2026-12-25T22:00:20Z",
+        error: null,
+        key_fingerprint: SAMPLE_PRINT,
+        restore_tested_at: null,
+        restore_ok: null,
+        restore_checks: [],
+      },
+    ],
+    folder: "D:\\YOUTUBE AUTOMATION SYSTEM SOFTWARE\\data\\backups",
+    last_ok_at: "2026-12-25T22:00:00Z",
+    next_daily_at: "2026-12-26T22:00:00Z",
+    key_fingerprint: SAMPLE_PRINT,
+    key_exported_at: null,
+    keeps: "14 daily + 8 weekly; other copies are never removed",
+  };
+}
+
 function gmailResult(message: string, ok = true) {
   return HttpResponse.json({ ok, message, gmail: state.gmail });
 }
@@ -662,6 +696,36 @@ export const testApiHandlers: HttpHandler[] = [
     return HttpResponse.json(state.settings);
   }),
   http.get("/api/v1/auth/sessions", () => HttpResponse.json([])),
+  http.get("/api/v1/system/backups", () => HttpResponse.json(state.backups)),
+  http.post("/api/v1/system/backups", () =>
+    HttpResponse.json({ queued: true, message: "Backup started." }, { status: 202 }),
+  ),
+  http.post("/api/v1/system/backups/:id/restore-test", ({ params }) => {
+    state.backups = {
+      ...state.backups,
+      items: state.backups.items.map((b) =>
+        b.id === params.id
+          ? {
+              ...b,
+              restore_ok: true,
+              restore_tested_at: "2026-12-26T08:00:00Z",
+              restore_checks: [{ code: "SECRETS", ok: true, detail: "3 secret(s) opened with this key." }],
+            }
+          : b,
+      ),
+    };
+    return HttpResponse.json({ queued: true, message: "Restore test started." }, { status: 202 });
+  }),
+  http.post("/api/v1/system/backups/key-export", async ({ request }) => {
+    const body = (await request.json()) as { passphrase: string };
+    if (body.passphrase.length < 12) {
+      return problem(422, "WEAK_PASSPHRASE", "Choose a longer passphrase", "Use at least 12 characters.");
+    }
+    state.backups = { ...state.backups, key_exported_at: "2026-12-26T08:00:00Z" };
+    return new HttpResponse('{"format":"tubeforge-key-v1"}', {
+      headers: { "Content-Type": "application/octet-stream" },
+    });
+  }),
   http.get("/api/v1/audit-log", () =>
     HttpResponse.json({
       items: [

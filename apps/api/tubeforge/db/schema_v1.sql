@@ -1239,7 +1239,10 @@ CREATE TABLE backups (
   finished_at timestamptz,
   status text NOT NULL,
   error text NULL,
-  restore_tested_at timestamptz NULL
+  restore_tested_at timestamptz NULL,
+  label text NOT NULL DEFAULT 'MANUAL',
+  key_fingerprint text NULL,
+  restore_test jsonb NULL
 );
 
 CREATE TABLE provider_reverify_reminders (
@@ -1304,6 +1307,7 @@ CREATE UNIQUE INDEX gmail_accounts_one_sender ON gmail_accounts (user_id) WHERE 
 CREATE INDEX ON notifications (user_id, read_at, created_at DESC);
 CREATE INDEX ON notifications (dedup_key, created_at DESC);
 CREATE INDEX ON notification_deliveries (state, next_attempt_at);
+CREATE INDEX backups_started ON backups (started_at DESC);
 CREATE INDEX ON idempotency_keys (expires_at);
 
 ALTER TABLE role_permissions ADD FOREIGN KEY (role_id) REFERENCES roles;

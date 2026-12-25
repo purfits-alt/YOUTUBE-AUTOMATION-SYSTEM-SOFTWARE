@@ -68,6 +68,7 @@ def make_blueprint() -> procrastinate.Blueprint:
         ("comments.periodic", maintenance.COMMENTS_CRON, maintenance.comments_daily),
         ("notify.dispatch", maintenance.NOTIFY_CRON, maintenance.notify_dispatch),
         ("notify.semrs_summary", maintenance.SEMRS_SUMMARY_CRON, maintenance.semrs_summary),
+        ("mnt.backup", maintenance.BACKUP_CRON, maintenance.daily_backup),
     ]
     for name, cron, fn in periodic:
         queue = (
@@ -82,6 +83,8 @@ def make_blueprint() -> procrastinate.Blueprint:
             else QUEUE_MAINTENANCE
         )
         bp.periodic(cron=cron)(bp.task(name=name, queue=queue)(fn))
+    bp.task(name="mnt.backup_now", queue=QUEUE_MAINTENANCE)(maintenance.backup_db)
+    bp.task(name="mnt.backup_restore_test", queue=QUEUE_MAINTENANCE)(maintenance.backup_restore_test)
     bp.task(name="yt.upload", queue=QUEUE_YOUTUBE)(maintenance.upload)
     bp.task(name="yt.after_upload", queue=QUEUE_YOUTUBE)(maintenance.after_upload)
     bp.task(name="yt.analytics_refresh", queue=QUEUE_YOUTUBE)(maintenance.analytics_refresh)

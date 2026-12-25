@@ -877,7 +877,11 @@ CREATE INDEX ON notification_deliveries (state, next_attempt_at);  -- dispatcher
 CREATE TABLE system_health_samples (id bigserial PK, sampled_at timestamptz NOT NULL DEFAULT now(),
   ram_free_mb int, disk_free_gb numeric(8,2), cpu_pct numeric(5,2), queue_depth jsonb, failed_jobs_24h int);
 CREATE TABLE backups (id uuid PK, kind text NOT NULL CHECK (kind IN ('DB','SECRETS','MEDIA')), path text NOT NULL,
-  size_bytes bigint, sha256 char(64), started_at timestamptz, finished_at timestamptz, status text NOT NULL, error text NULL, restore_tested_at timestamptz NULL);
+  size_bytes bigint, sha256 char(64), started_at timestamptz, finished_at timestamptz, status text NOT NULL, error text NULL, restore_tested_at timestamptz NULL,
+  label text NOT NULL DEFAULT 'MANUAL',   -- Phase 15 A (0039, ADR-0054): DAILY | MANUAL | BEFORE_RESTORE | KEY_EXPORT; only DAILY files are pruned (14 daily + 8 weekly)
+  key_fingerprint text NULL,              -- short hash of the master key the secrets were sealed with (matches a key file, reveals nothing)
+  restore_test jsonb NULL);               -- the last restore test's checks: [{code, ok, detail}], never secret material
+CREATE INDEX backups_started ON backups (started_at DESC);
 CREATE TABLE provider_reverify_reminders (provider_code text PRIMARY KEY REFERENCES provider_registry, due_at date NOT NULL);
 CREATE TABLE adr_references (adr_id text PRIMARY KEY, title text NOT NULL, status text NOT NULL, path text NOT NULL);
 
