@@ -196,3 +196,6 @@ export type NotifyEventOut = Schemas["NotifyEventOut"];
 export type NotifyRouteOut = Schemas["NotifyRouteOut"];
 export type NotifyResultOut = Schemas["NotifyResultOut"];
 export type NotifyDeliveryOut = Schemas["NotifyDeliveryOut"];
+export type NotifyGmailOut = Schemas["NotifyGmailOut"];
+export type NotifyGmailAccountOut = Schemas["NotifyGmailAccountOut"];
+export type NotifyGmailResultOut = Schemas["NotifyGmailResultOut"];

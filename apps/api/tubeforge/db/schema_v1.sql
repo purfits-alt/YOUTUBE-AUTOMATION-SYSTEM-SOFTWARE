@@ -1160,6 +1160,36 @@ CREATE TABLE notification_targets (
   UNIQUE (user_id, channel)
 );
 
+CREATE TABLE gmail_clients (
+  id uuid PRIMARY KEY,
+  client_id text NOT NULL,
+  client_secret_enc bytea NULL,
+  key_id text NULL,
+  gcp_project_id text NULL,
+  publishing_status text NOT NULL DEFAULT 'TESTING' CHECK (publishing_status IN ('TESTING','IN_PRODUCTION')),
+  active boolean NOT NULL DEFAULT false,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  updated_at timestamptz NOT NULL DEFAULT now()
+);
+CREATE TRIGGER gmail_clients_updated_at BEFORE UPDATE ON gmail_clients FOR EACH ROW EXECUTE FUNCTION tf_set_updated_at();
+
+CREATE TABLE gmail_accounts (
+  id uuid PRIMARY KEY,
+  user_id uuid NOT NULL,
+  email text NOT NULL,
+  gmail_client_id uuid NOT NULL,
+  refresh_token_enc bytea NOT NULL,
+  key_id text NOT NULL,
+  status text NOT NULL DEFAULT 'ACTIVE' CHECK (status IN ('ACTIVE','NEEDS_REAUTH','INACTIVE')),
+  is_sender boolean NOT NULL DEFAULT false,
+  last_problem text NULL,
+  connected_at timestamptz NOT NULL DEFAULT now(),
+  verified_at timestamptz NULL,
+  updated_at timestamptz NOT NULL DEFAULT now(),
+  UNIQUE (user_id, email)
+);
+CREATE TRIGGER gmail_accounts_updated_at BEFORE UPDATE ON gmail_accounts FOR EACH ROW EXECUTE FUNCTION tf_set_updated_at();
+
 CREATE TABLE notifications (
   id uuid PRIMARY KEY,
   user_id uuid NOT NULL,
@@ -1269,6 +1299,8 @@ CREATE INDEX ON job_progress (entity_id, queued_at DESC);
 CREATE INDEX ON job_progress (project_id, queued_at DESC);
 CREATE INDEX ON job_progress (status, updated_at DESC);
 CREATE INDEX ON usage_records (provider_code, period_key, metric);
+CREATE UNIQUE INDEX gmail_clients_one_active ON gmail_clients (active) WHERE active;
+CREATE UNIQUE INDEX gmail_accounts_one_sender ON gmail_accounts (user_id) WHERE is_sender;
 CREATE INDEX ON notifications (user_id, read_at, created_at DESC);
 CREATE INDEX ON notifications (dedup_key, created_at DESC);
 CREATE INDEX ON notification_deliveries (state, next_attempt_at);
@@ -1363,6 +1395,8 @@ ALTER TABLE provider_credentials ADD FOREIGN KEY (provider_code) REFERENCES prov
 ALTER TABLE usage_limits ADD FOREIGN KEY (provider_code) REFERENCES provider_registry;
 ALTER TABLE notification_preferences ADD FOREIGN KEY (user_id) REFERENCES users;
 ALTER TABLE notification_targets ADD FOREIGN KEY (user_id) REFERENCES users;
+ALTER TABLE gmail_accounts ADD FOREIGN KEY (user_id) REFERENCES users;
+ALTER TABLE gmail_accounts ADD FOREIGN KEY (gmail_client_id) REFERENCES gmail_clients;
 ALTER TABLE notifications ADD FOREIGN KEY (user_id) REFERENCES users;
 ALTER TABLE notification_deliveries ADD FOREIGN KEY (notification_id) REFERENCES notifications;
 ALTER TABLE provider_reverify_reminders ADD FOREIGN KEY (provider_code) REFERENCES provider_registry;

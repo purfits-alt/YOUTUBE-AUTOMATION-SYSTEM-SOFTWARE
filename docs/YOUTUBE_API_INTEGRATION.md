@@ -178,4 +178,3 @@ Every refusal → `audit_log` + `security_events` (WARNING) + a notification. Un
 - **Reply:** `comments.insert` (50 units), body `snippet.parentId` + `snippet.textOriginal`.
 - **Hold for review / remove as spam:** `comments.setModerationStatus` (50 units), `moderationStatus=heldForReview` or `rejected`, `banAuthor=false`. A rejected comment cannot be published again.
 - Every call goes through SafeYouTubeClient with the quota reserved first, only after the owner's approval of that comment.
-

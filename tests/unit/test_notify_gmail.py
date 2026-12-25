@@ -1,4 +1,4 @@
-"""E-mail through the Gmail API with Google sign-in (ADR-0052): no mail ports needed."""
+"""E-mail through the Gmail API with Google sign-in (ADR-0052, ADR-0053): no mail ports needed."""
 
 from __future__ import annotations
 
@@ -93,11 +93,11 @@ def test_gmail_sends_to_own_address_over_https_and_reuses_the_token() -> None:
     assert msg["To"] == "me@gmail.com" and msg["Subject"] == "[TubeForge] Test" and msg["From"] is None
 
 
-def test_gmail_expired_signin_asks_to_allow_again() -> None:
+def test_gmail_expired_signin_asks_to_reconnect() -> None:
     sender = _sender(lambda req: httpx.Response(200, json={}), Google(refresh_fails=True))
     with pytest.raises(SendError) as err:
         sender.send(_cfg("rt-expired"), "s", "t")
-    assert err.value.reauth and err.value.permanent and "Allow Gmail again" in err.value.message
+    assert err.value.reauth and err.value.permanent and "Press Reconnect" in err.value.message
     assert "invalid_grant" in err.value.message  # Google's own reason, for the owner to pass on
 
 
@@ -121,6 +121,44 @@ def test_gmail_api_switched_off_explains_where_to_enable_it() -> None:
     with pytest.raises(SendError) as err:
         sender.send(_cfg("rt-api-off"), "s", "t")
     assert err.value.permanent and not err.value.reauth and "Gmail API" in err.value.message
+
+
+def test_service_disabled_names_googles_project_and_warns_on_a_mismatch() -> None:
+    said = (
+        "HTTP 403 · PERMISSION_DENIED · SERVICE_DISABLED · Gmail API has not been used in project 111 before"
+    )
+    other = gmail.api_off_message(said, "222")
+    assert "project 111" in other and "Warning: 111 is not the project of your Gmail client (222)" in other
+    same = gmail.api_off_message(said.replace("111", "222"), "222")
+    assert "project 222" in same and "Warning" not in same
+    assert "your Google Cloud project" in gmail.api_off_message("HTTP 403", "222")
+
+
+def test_invalid_client_on_refresh_is_explained_and_does_not_ask_to_reconnect() -> None:
+    class BadClient(Google):
+        def __call__(self, req: httpx.Request) -> httpx.Response:
+            return httpx.Response(401, json={"error": "invalid_client"})
+
+    sender = _sender(lambda req: httpx.Response(200, json={}), BadClient())
+    with pytest.raises(SendError) as err:
+        sender.send(_cfg("rt-bad-client"), "s", "t")
+    assert "invalid_client" in err.value.message and "client ID or secret" in err.value.message
+    assert err.value.permanent and not err.value.reauth  # fix the client, not the account
+
+
+def test_missing_scope_on_send_asks_to_tick_the_box() -> None:
+    body = {"error": {"code": 403, "errors": [{"reason": "insufficientPermissions"}]}}
+    sender = _sender(lambda req: httpx.Response(403, json=body), Google())
+    with pytest.raises(SendError) as err:
+        sender.send(_cfg("rt-scope"), "s", "t")
+    assert err.value.reauth and "Send email on your behalf" in err.value.message
+
+
+def test_project_number_and_masked_client_id() -> None:
+    assert gmail.project_number(CLIENT) == "1234567890"
+    assert gmail.project_number("abc-def.apps.googleusercontent.com") is None
+    masked = gmail.masked(CLIENT)
+    assert masked.startswith("1234567890-abcd") and "efghij" not in masked
 
 
 def test_gmail_stale_token_is_refreshed_once() -> None:

@@ -145,7 +145,7 @@ Tier: **L** local · **F** permanent free cloud tier · **P** paid / trial (disa
 | Redis 8+ | L | **Tri-licence: RSALv2 / SSPLv1 / AGPLv3** | ✅ (not needed, see ADR-0004) |
 | Valkey | L | **BSD-3-Clause** | ✅ (fallback only) |
 | **Telegram Bot API** | F | "bots are able to message their users **at no cost**". About 1 msg/s per chat, ~30 msg/s bulk. Files up to 50 MB. | ✅ [Bots FAQ](https://core.telegram.org/bots/faq) |
-| Gmail API (notification e-mail, ADR-0052) | F | 1,000,000,000 quota units/day per project; a send costs 100; 15,000 units per user per minute | ❌ optional, off until Allow Gmail |
+| Gmail API (notification e-mail, ADR-0052/0053) | F | 1,000,000,000 quota units/day per project; a send costs 100; 15,000 units per user per minute | ❌ optional, off until a Gmail account is connected |
 | SMTP email | F | Depends on the owner's mail provider | ❌ optional, off |
 | WhatsApp | P | — | ⛔ disabled |
 | **GitHub Actions** | F | **Standard GitHub-hosted runners in public repositories: "This usage remains free."** Larger runners are billed. | ✅ [GitHub Actions billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions) |

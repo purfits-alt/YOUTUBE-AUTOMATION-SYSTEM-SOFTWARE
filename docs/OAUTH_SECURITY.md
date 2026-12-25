@@ -84,7 +84,7 @@ Implementation rules (Phase 4, `youtube/oauth.py`):
 | Read own channel and video status (`channels.list mine`, `videos.list`) | `https://www.googleapis.com/auth/youtube.readonly` | Connect (always) |
 | Captions upload, metadata updates (`videos.update`), playlists, comment actions | `https://www.googleapis.com/auth/youtube.force-ssl` | Only when the owner enables captions upload / playlist / comment moderation (incremental consent) |
 | Analytics | `https://www.googleapis.com/auth/yt-analytics.readonly` | When Analytics is enabled (Phase 13) |
-| Notification e-mail (Gmail, ADR-0052) | `https://www.googleapis.com/auth/gmail.send` + `openid email` | Only when the owner presses **Allow Gmail** (a separate sign-in with no YouTube scopes; send only, cannot read mail) |
+| Notification e-mail (Gmail, ADR-0052/0053) | `https://www.googleapis.com/auth/gmail.send` + `openid email` | Only when the owner presses **Connect a Gmail account** (a separate sign-in with its own Google client from `gmail_clients`, never YouTube's; no YouTube scopes; send only, cannot read mail; each account's token encrypted and tied to the client it was made with) |
 | Monetary analytics | `yt-analytics-monetary.readonly` | **Not requested** (D-8) |
 
 > ✅ **Verified 2026-11-08 from the official method pages:** `videos.insert` and `thumbnails.set` accept `youtube.upload`. `captions.insert` needs `youtube.force-ssl` (or `youtubepartner`). `videos.update` and `playlistItems.insert` need `youtube` or `youtube.force-ssl`. So a channel that uses captions, playlists or post-upload metadata edits needs `youtube.force-ssl`. TubeForge asks for it with incremental consent the first time one of those features is enabled. `videos.list` and `channels.list` work with `youtube.readonly`.

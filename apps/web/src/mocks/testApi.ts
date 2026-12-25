@@ -15,6 +15,7 @@ import type {
   NotificationOut,
   NotifyChannelOut,
   NotifyDeliveryOut,
+  NotifyGmailOut,
   NotifySettingsOut,
   OAuthClientOut,
   PostureOut,
@@ -77,6 +78,8 @@ interface State {
   commentItems: CommentItem[];
   /** Notification Center (Phase 14): channels, event matrix, quiet hours and the delivery log. */
   notify: NotifySettingsOut;
+  /** Gmail alerts (ADR-0053): the Gmail-only Google client and the connected accounts. */
+  gmail: NotifyGmailOut;
   deliveries: NotifyDeliveryOut[];
   commentRuns: number;
 }
@@ -243,6 +246,7 @@ function initial(): State {
     comments: "on",
     commentItems: commentSuggestionsMock(),
     notify: notifySettingsMock(),
+    gmail: gmailMock(),
     deliveries: [],
     commentRuns: 0,
     settings: {
@@ -569,6 +573,24 @@ export function notifySettingsMock(): NotifySettingsOut {
       event("oauth.revoked", "Channels", "Channel needs re-authorisation", "CRITICAL"),
     ],
   };
+}
+
+export function gmailMock(): NotifyGmailOut {
+  return {
+    client: null,
+    youtube_client_separate: true,
+    accounts: [],
+    scopes: [
+      "openid",
+      "https://www.googleapis.com/auth/userinfo.email",
+      "https://www.googleapis.com/auth/gmail.send",
+    ],
+    redirect_uri: "http://127.0.0.1:8765/oauth/callback",
+  };
+}
+
+function gmailResult(message: string, ok = true) {
+  return HttpResponse.json({ ok, message, gmail: state.gmail });
 }
 
 function setNotifyChannel(ch: NotifyChannelOut): NotifyChannelOut {
@@ -1077,12 +1099,74 @@ export const testApiHandlers: HttpHandler[] = [
       channel,
     });
   }),
+  http.get("/api/v1/notification-channels/email/gmail", () => HttpResponse.json(state.gmail)),
+  http.put("/api/v1/notification-channels/email/gmail/client", async ({ request }) => {
+    const b = (await request.json()) as Schemas["NotifyGmailClientIn"];
+    const number = b.client_id.split("-")[0] ?? null;
+    const changed =
+      state.gmail.client !== null && !state.gmail.client.client_id_masked.startsWith(`${number}-`);
+    if (!state.gmail.client && !b.client_secret)
+      return problem(
+        422,
+        "GMAIL_CLIENT",
+        "Check the Google client",
+        "Enter the client secret of this OAuth client too.",
+      );
+    state.gmail = {
+      ...state.gmail,
+      client: {
+        client_id_masked: `${number}-${b.client_id.split("-")[1]?.slice(0, 4) ?? ""}…`,
+        project_number: number,
+        gcp_project_id: b.gcp_project_id ?? null,
+        publishing_status: b.publishing_status ?? "TESTING",
+        has_secret: true,
+        updated_at: "2026-12-25T10:00:00Z",
+      },
+      accounts: changed
+        ? state.gmail.accounts.map((a) =>
+            a.status === "DISCONNECTED"
+              ? a
+              : {
+                  ...a,
+                  status: "RECONNECT" as const,
+                  last_problem: "Made with another Google client. Reconnect required.",
+                },
+          )
+        : state.gmail.accounts,
+    };
+    return gmailResult(`Saved. Gmail alerts now use project ${number}.`);
+  }),
   http.post("/api/v1/notification-channels/email/gmail", () =>
     HttpResponse.json({
       authorization_url: "https://accounts.google.com/o/oauth2/v2/auth?scope=openid%20gmail.send",
       expires_at: "2026-12-23T10:10:00Z",
     }),
   ),
+  http.post("/api/v1/notification-channels/email/gmail/accounts/:id/sender", ({ params }) => {
+    state.gmail = {
+      ...state.gmail,
+      accounts: state.gmail.accounts.map((a) => ({ ...a, is_sender: a.id === params.id })),
+    };
+    return gmailResult("Alerts will be sent from this account.");
+  }),
+  http.post("/api/v1/notification-channels/email/gmail/accounts/:id/test", ({ params }) => {
+    state.gmail = {
+      ...state.gmail,
+      accounts: state.gmail.accounts.map((a) =>
+        a.id === params.id ? { ...a, status: "WORKING" as const, last_problem: null } : a,
+      ),
+    };
+    return gmailResult("A test e-mail was sent. Check that inbox.");
+  }),
+  http.post("/api/v1/notification-channels/email/gmail/accounts/:id/disconnect", ({ params }) => {
+    state.gmail = {
+      ...state.gmail,
+      accounts: state.gmail.accounts.map((a) =>
+        a.id === params.id ? { ...a, status: "DISCONNECTED" as const, is_sender: false } : a,
+      ),
+    };
+    return gmailResult("Disconnected.");
+  }),
   http.post("/api/v1/notification-channels/semrs", async ({ request }) => {
     const b = (await request.json()) as Schemas["NotifySemrsIn"];
     if (!b.push_url.startsWith("https://cs.semrs.com/"))

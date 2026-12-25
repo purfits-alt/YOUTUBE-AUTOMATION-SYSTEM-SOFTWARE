@@ -1006,6 +1006,39 @@ class NotificationTarget(Base):
     verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
+class GmailClient(Base):
+    """The Google OAuth client used only for Gmail alerts (ADR-0053), separate from YouTube's."""
+
+    __tablename__ = "gmail_clients"
+    id: Mapped[uuid.UUID] = _id()
+    client_id: Mapped[str] = mapped_column(Text)
+    client_secret_enc: Mapped[bytes | None]
+    key_id: Mapped[str | None] = mapped_column(Text)
+    gcp_project_id: Mapped[str | None] = mapped_column(Text)
+    publishing_status: Mapped[str] = mapped_column(Text, default="TESTING")
+    active: Mapped[bool] = mapped_column(default=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
+
+
+class GmailAccount(Base):
+    """A Gmail account connected for e-mail alerts (ADR-0053): its own encrypted refresh token."""
+
+    __tablename__ = "gmail_accounts"
+    id: Mapped[uuid.UUID] = _id()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    email: Mapped[str] = mapped_column(Text)
+    gmail_client_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("gmail_clients.id"))
+    refresh_token_enc: Mapped[bytes]
+    key_id: Mapped[str] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, default="ACTIVE")
+    is_sender: Mapped[bool] = mapped_column(default=False)
+    last_problem: Mapped[str | None] = mapped_column(Text)
+    connected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
+    verified_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
+
+
 # --------------------------------------------------------------- Phase 5: AI Provider Gateway
 class ProviderRegistry(Base):
     __tablename__ = "provider_registry"
@@ -1203,6 +1236,8 @@ __all__ = [
     "CostBudget",
     "DataDeletionTask",
     "GatewayCache",
+    "GmailAccount",
+    "GmailClient",
     "IdempotencyKey",
     "JobProgress",
     "KillSwitch",

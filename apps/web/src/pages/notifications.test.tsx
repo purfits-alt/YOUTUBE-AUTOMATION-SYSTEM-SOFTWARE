@@ -4,7 +4,7 @@ import { describe, expect, it, vi } from "vitest";
 import { App, makeQueryClient } from "../app/App";
 import { routes } from "../app/routes";
 import type { NotificationOut } from "../lib/api/client";
-import { notifySettingsMock, resetTestApi } from "../mocks/testApi";
+import { gmailMock, notifySettingsMock, resetTestApi } from "../mocks/testApi";
 
 const fold = (i: number): HTMLElement => {
   const el = screen.getAllByTestId("notification-fold")[i];
@@ -136,38 +136,103 @@ describe("Notification Center", () => {
     await waitFor(() => expect(screen.getByTestId("notify-status-SEMRS")).toHaveTextContent("Working"));
   });
 
-  it("e-mail: Allow Gmail opens Google's sign-in (no mail ports needed)", async () => {
+  it("e-mail: Gmail needs its own Google client first; the secret is never shown", async () => {
     resetTestApi();
+    renderAt("/notifications?tab=channels");
+    const box = await screen.findByTestId("notify-gmail");
+    expect(await within(box).findByText(/Google Auth Platform › Clients/)).toBeInTheDocument();
+    expect(within(box).getByTestId("notify-gmail-connect")).toBeDisabled();
+    fireEvent.change(within(box).getByLabelText("Client ID"), {
+      target: { value: "222222222222-abcdef.apps.googleusercontent.com" },
+    });
+    fireEvent.change(within(box).getByLabelText("Client secret"), { target: { value: "fake-secret" } });
+    fireEvent.change(within(box).getByLabelText("Project ID"), { target: { value: "my-gmail-project" } });
+    fireEvent.click(within(box).getByTestId("notify-gmail-client-save"));
+    expect(await within(box).findByTestId("notify-gmail-project")).toHaveTextContent("222222222222");
+    expect(box).not.toHaveTextContent("fake-secret");
+    expect(within(box).getByText("Saved (hidden)")).toBeInTheDocument();
+    await waitFor(() => expect(within(box).getByTestId("notify-gmail-connect")).toBeEnabled());
+  });
+
+  it("e-mail: Connect a Gmail account opens Google's sign-in (no mail ports needed)", async () => {
+    resetTestApi({
+      gmail: {
+        ...gmailMock(),
+        client: {
+          client_id_masked: "222222222222-abcd…",
+          project_number: "222222222222",
+          gcp_project_id: "my-gmail-project",
+          publishing_status: "TESTING",
+          has_secret: true,
+          updated_at: "2026-12-25T10:00:00Z",
+        },
+      },
+    });
     const assign = vi.fn();
     vi.stubGlobal("location", { ...window.location, assign });
     renderAt("/notifications?tab=channels");
     const box = await screen.findByTestId("notify-gmail");
-    expect(box).toHaveTextContent("Gmail API › Enable");
-    fireEvent.click(within(box).getByRole("button", { name: "Allow Gmail" }));
+    const connect = await within(box).findByTestId("notify-gmail-connect");
+    await waitFor(() => expect(connect).toBeEnabled());
+    fireEvent.click(connect);
     await waitFor(() => expect(assign).toHaveBeenCalledWith(expect.stringContaining("gmail.send")));
     vi.unstubAllGlobals();
   });
 
-  it("e-mail: a Gmail sign-in whose test failed shows why and can be tested again", async () => {
+  it("e-mail: several Gmail accounts with status, sender choice and reconnect", async () => {
+    const account = (email: string, status: "WORKING" | "RECONNECT", sender: boolean) => ({
+      id: `acc-${email}`,
+      email,
+      status,
+      is_sender: sender,
+      last_problem: status === "RECONNECT" ? "Made with another Google client. Reconnect required." : null,
+      connected_at: "2026-12-24T10:00:00Z",
+      verified_at: status === "WORKING" ? "2026-12-24T10:00:00Z" : null,
+      signin_ends: "2026-12-31T10:00:00Z",
+    });
     const notify = notifySettingsMock();
     notify.channels = notify.channels.map((c) =>
       c.channel === "EMAIL"
         ? {
             ...c,
             connected: true,
-            summary: "Gmail sign-in → o…@gmail.com",
+            summary: "Gmail → s…@gmail.com",
             email_mode: "GMAIL" as const,
-            email_to: "owner@gmail.com",
-            last_problem: "Could not reach Gmail (ConnectError).",
+            email_to: "sender@gmail.com",
+            last_problem: "Made with another Google client. Reconnect required.",
           }
         : c,
     );
-    resetTestApi({ notify });
+    resetTestApi({
+      notify,
+      gmail: {
+        ...gmailMock(),
+        client: {
+          client_id_masked: "222222222222-abcd…",
+          project_number: "222222222222",
+          gcp_project_id: null,
+          publishing_status: "TESTING",
+          has_secret: true,
+          updated_at: "2026-12-25T10:00:00Z",
+        },
+        accounts: [
+          account("other@gmail.com", "WORKING", false),
+          account("sender@gmail.com", "RECONNECT", true),
+        ],
+      },
+    });
     renderAt("/notifications?tab=channels");
-    expect(await screen.findByTestId("notify-problem-EMAIL")).toHaveTextContent(
-      "Last test did not go through: Could not reach Gmail (ConnectError).",
+    expect(await screen.findByTestId("notify-problem-EMAIL")).toHaveTextContent("Reconnect required");
+    const stale = await screen.findByTestId("notify-gmail-account-sender@gmail.com");
+    expect(stale).toHaveTextContent("Reconnect required");
+    expect(stale).toHaveTextContent("Sends alerts");
+    expect(within(stale).getByTestId("notify-gmail-reconnect-sender@gmail.com")).toBeInTheDocument();
+    const other = screen.getByTestId("notify-gmail-account-other@gmail.com");
+    expect(other).toHaveTextContent("Working");
+    fireEvent.click(within(other).getByRole("button", { name: "Send alerts from this account" }));
+    await waitFor(() =>
+      expect(screen.getByTestId("notify-gmail-account-other@gmail.com")).toHaveTextContent("Sends alerts"),
     );
-    expect(screen.getByRole("button", { name: "Allow Gmail again" })).toBeInTheDocument();
     expect(screen.getByTestId("notify-test-EMAIL")).toHaveTextContent("Send a test");
   });
 
