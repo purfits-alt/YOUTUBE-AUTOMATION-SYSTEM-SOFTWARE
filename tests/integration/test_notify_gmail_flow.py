@@ -228,6 +228,16 @@ def test_client_needs_a_secret_and_a_desktop_client_id(ctx: Ctx) -> None:
     assert r.status_code == 200 and r.json()["gmail"]["client"]["has_secret"] is True
 
 
+def test_secret_is_trimmed_and_hidden_or_spaced_secrets_are_refused(ctx: Ctx) -> None:
+    # Owner 2026-12-25: invalid_client after pasting the secret; a copied line break is now removed.
+    assert ctx.save_client(secret=f"  {SECRETS[CLIENT_ID]}\n").status_code == 200
+    assert ctx.connect().status_code == 200  # the fake Google accepts only the exact secret
+    r = ctx.save_client(OTHER_CLIENT, secret="****abcd")
+    assert r.status_code == 422 and "hidden form" in r.text
+    r = ctx.save_client(OTHER_CLIENT, secret="GOCSPX-ab cd")
+    assert r.status_code == 422 and "space" in r.text
+
+
 def test_wrong_secret_shows_invalid_client(ctx: Ctx) -> None:
     assert ctx.save_client(secret="wrong-secret").status_code == 200
     page = ctx.connect()

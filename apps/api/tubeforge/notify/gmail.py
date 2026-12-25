@@ -54,8 +54,10 @@ WHERE = "Notifications › Channels › E-mail"
 
 NO_CLIENT = f"Enter the Google client for Gmail first ({WHERE} › Google client for Gmail)."
 INVALID_CLIENT = (
-    "Google does not accept the Gmail client ID or secret (invalid_client). Check both in "
-    f"{WHERE} › Google client for Gmail: they must come from the same OAuth client (Desktop app)."
+    "Google does not accept the Gmail client secret (invalid_client): it does not belong to this client ID, "
+    "or it was deleted. In console.cloud.google.com › Google Auth Platform › Clients › your Desktop client, "
+    "press Add secret and copy the new secret (it starts with GOCSPX-). Then in "
+    f"{WHERE} press Change Google client, paste the same client ID and the new secret, and press Save."
 )
 ACCESS_DENIED = (
     "Google refused the sign-in (access_denied): Cancel was pressed, or this Gmail account is not "
@@ -129,6 +131,15 @@ def save_client(
     """
     now = now or datetime.now(UTC)
     client_id = client_id.strip()
+    secret = (secret or "").strip() or None  # a space or line break copied with it breaks the sign-in
+    if secret is not None:
+        if any(c.isspace() for c in secret):
+            raise GmailFlowError("The client secret has a space in it. Copy it again, without spaces.")
+        if "*" in secret or "…" in secret:
+            raise GmailFlowError(
+                "That is the hidden form of the secret (with * or …). In Google Auth Platform › Clients › "
+                "your Desktop client press Add secret, copy the new secret at once, and paste it here."
+            )
     if not oauth.CLIENT_ID_RE.match(client_id):
         raise GmailFlowError(
             "That does not look like a Desktop-app OAuth client ID (…apps.googleusercontent.com)."

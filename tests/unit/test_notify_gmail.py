@@ -142,7 +142,7 @@ def test_invalid_client_on_refresh_is_explained_and_does_not_ask_to_reconnect() 
     sender = _sender(lambda req: httpx.Response(200, json={}), BadClient())
     with pytest.raises(SendError) as err:
         sender.send(_cfg("rt-bad-client"), "s", "t")
-    assert "invalid_client" in err.value.message and "client ID or secret" in err.value.message
+    assert "invalid_client" in err.value.message and "client secret" in err.value.message
     assert err.value.permanent and not err.value.reauth  # fix the client, not the account
 
 
@@ -189,3 +189,7 @@ def test_smtp_cut_before_signin_explains_the_block() -> None:
         Email(Cut).send(cfg, "s", "t")  # type: ignore[arg-type]
     assert "SMTPServerDisconnected" in err.value.message and "Allow Gmail" in err.value.message
     assert "pw" not in err.value.message.split()
+
+
+def test_invalid_client_message_says_how_to_get_a_new_secret() -> None:
+    assert "Add secret" in gmail.INVALID_CLIENT and "GOCSPX-" in gmail.INVALID_CLIENT
