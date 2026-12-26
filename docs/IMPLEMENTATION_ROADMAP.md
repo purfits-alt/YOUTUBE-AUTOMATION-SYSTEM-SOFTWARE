@@ -565,7 +565,7 @@ Phases 2 and 3 can run in parallel after Phase 1. Phase 14 can start any time af
 4. Automatic choice: a sound style per channel, and per-scene picks from the script (local rules first; any AI step only through the gateway).
 5. By hand: a sound studio per video (listen, add/remove per scene, volumes).
 
-**Free-tier check:** no paid dependency; sounds are TubeForge-made or the owner's own licensed imports: ✔
+**Free-tier check:** This phase introduces no paid dependency: ✔ (sounds are TubeForge-made or the owner's own licensed imports)
 
 ---
 
