@@ -534,7 +534,7 @@ Phases 2 and 3 can run in parallel after Phase 1. Phase 14 can start any time af
 4. DEPLOYMENT_GUIDE verified on a clean Windows 10/11 machine/VM (install to D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE)
 5. Performance tuning on H-LITE; update resource numbers
 
-**Files to create/modify (main):** infra/windows/*, docs/DEPLOYMENT_GUIDE.md, tests/e2e/full_pipeline/*
+**Files to create/modify (main):** infra/windows/*, docs/DEPLOYMENT_GUIDE.md, tests/integration/test_full_pipeline.py (automated full run), docs/TEST_CHANNEL_RUN.md (owner's real run)
 
 **Acceptance criteria**
 - [ ] 0 HIGH/CRITICAL findings open

@@ -12,6 +12,7 @@
 | Agent golden tests | Mocked Gateway with recorded fixtures, fixed seeds, schema validation | CI | All 17 prompted agents (AGENT_PROMPTS test table) |
 | Adversarial | Prompt-injection pages, forbidden phrases, disclosure cases, policy F3 cases, script craft cases | CI | 100 % pass |
 | Media | ffmpeg/ffprobe on fixture media (short clips) | CI Linux (ffmpeg installed) + Windows smoke | Durations, streams, loudness ±1 LU, defect detection |
+| Full pipeline (Phase 15) | `tests/integration/test_full_pipeline.py`: one video idea → scheduled private through every stage, owner gates via the API, real FFmpeg; scripted model, fake Wikipedia, tone TTS, FakeYouTube | CI | Pass; YouTube gets private + explicit flags + publishAt as approved |
 | E2E (UI) | Playwright (Chromium) + MSW (Phase 2) / real API (Phase 3+) | CI | 31 routes × 4 states; critical journeys |
 | Accessibility | axe-core in Playwright | CI | 0 serious/critical |
 | Security | authz matrix, CSRF/Host, lockout, encryption tamper, redaction, outbound allowlist, anti-scrape, gitleaks, pip-audit, pnpm audit, licence scan | CI | 0 HIGH/CRITICAL |

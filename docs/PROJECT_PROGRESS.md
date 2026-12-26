@@ -2380,3 +2380,16 @@ Free-tier check: introduces no paid dependency ✔
   - Team edition (Editor / Author / Subscriber) on worker PCs, invited by e-mail, with a licence bound to the PC and revocable;
   - channels owned by the owner, with earnings per user in the admin panel.
 - **Decided 2026-12-26 (owner: "Use recommended choices"), ADR-0055:** D1 Tailscale, D2 channels in the workers' own Gmail accounts, with the owner added as Owner and approving each channel in a client portal (owner's change, same day), D3 roles as in the plan's table, D4 build as Phase 15T after Phase 15.
+
+**Phase 15 step C1 (2026-12-26, owner: "Start step C"): one automated test from idea to scheduled private.**
+- `tests/integration/test_full_pipeline.py` runs one video through every stage, the way the workers and the dashboard do:
+  - approved idea → research → **Approve research** → script → **Approve script** → storyboard → pictures → narration → **Use this narration**;
+  - assembly → preview render (real FFmpeg) → **Approve the cut** → **Start now** → final render → A23 quality check → packaging;
+  - thumbnails, title, captions → made-for-kids and AI-label decisions → **Send to the final checks** → all 5 checks PASSED;
+  - Approval Center with re-auth: private, made for kids No, AI label No, `publishAt` 2 days ahead → upload → thumbnail, captions → **SCHEDULED**.
+- Every owner gate goes through the API; the worker jobs are taken from the real queue in order.
+- Stand-ins only at the edges: a scripted model behind the AI Provider Gateway, a fake Wikipedia, a one-second tone for TTS, FakeYouTube for Google's upload protocol.
+- It also checks what reaches YouTube: privacyStatus private, both flags explicit, publishAt as approved, the chosen title. Every input of the final video has a rights record.
+- Runs in about 70 s (CI has FFmpeg).
+- **C2:** the owner's real run on the test channel, guide `docs/TEST_CHANNEL_RUN.md`.
+- Free-tier check: test only, introduces no paid dependency ✔.
