@@ -1966,6 +1966,8 @@
     "removeSample": "Remove this sample",
     "sampleRemoved": "Sample removed.",
     "readyTitle": "Your cloned voice is ready",
+    "lockedTitle": "Use my cloned voice (unlocks when Ready)",
+    "lockedWhy": "Locked: your voice is at “{state}”.",
     "startFrom": "Start from this TubeForge voice:",
     "hearClone": "Hear my cloned voice",
     "previewQueued": "TubeForge is making a sample in your voice; it appears under Your recordings in a moment.",

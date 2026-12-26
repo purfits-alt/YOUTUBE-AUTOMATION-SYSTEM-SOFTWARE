@@ -1030,6 +1030,15 @@ describe("My voice: from recording to applying (owner report 2026-12-26)", () =>
     expect(within(step).getByRole("button", { name: "Go to My voice" })).toBeInTheDocument();
   });
 
+  it("the apply controls are always shown, locked with the reason until Ready", async () => {
+    content.profiles = [voiceProfileMock("VERIFYING")];
+    renderAt("/projects/p-101/voice");
+    const use = await screen.findByTestId("use-my-voice");
+    expect(within(use).getByTestId("use-my-voice-locked")).toHaveTextContent("Checking");
+    expect(within(use).getByRole("button", { name: "Hear my cloned voice" })).toBeDisabled();
+    expect(within(use).getByRole("button", { name: "Use my voice for the ticked channels" })).toBeDisabled();
+  });
+
   it("when Ready: hear my cloned voice, use it for a channel, or for this video only", async () => {
     content.profiles = [voiceProfileMock("READY")];
     renderAt("/projects/p-101/voice");
