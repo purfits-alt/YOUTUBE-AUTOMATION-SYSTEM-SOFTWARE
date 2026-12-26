@@ -199,5 +199,5 @@ IF SOMETHING GOES WRONG
 - Old pages still show after an update: press Ctrl+F5 in Edge.
 - Restore test says TubeForge is not allowed to make its test database:
     tubeforge.ps1 allow-restore-test  (then type the postgres password).
-- Forgot the TubeForge password:  tubeforge.ps1 reset-password
+- Forgot your TubeForge sign-in? Run  tubeforge.ps1 reset-password  and choose a new one.
 - Anything else: run  tubeforge.ps1 doctor  and send the red FAIL lines.
