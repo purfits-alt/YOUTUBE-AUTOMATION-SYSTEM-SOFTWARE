@@ -515,17 +515,23 @@ function Build-Dashboard {
     }
     $exe = $pnpm[0]
     $pre = @($pnpm | Select-Object -Skip 1)
-    & $exe @pre -C $web install --frozen-lockfile | Out-Host  # shown, not swallowed: the caller discards this function's output
-    if ($LASTEXITCODE -ne 0) {
-        Write-Check 'Dashboard build' 'FAIL' 'installing the web packages failed - the browser still shows the OLD pages. Send the messages above.'
-        return $false
-    }
     $version = Get-HeadCommit
-    & $exe @pre -C $web build | Out-Host  # shown, not swallowed: the caller discards this function's output
-    if ($LASTEXITCODE -ne 0) {
-        Write-Check 'Dashboard build' 'FAIL' 'building the web pages failed - the browser still shows the OLD pages. Send the messages above.'
-        return $false
-    }
+    # Run inside apps\web: corepack reads the pnpm version from the package.json of the folder it
+    # starts in. Started from the app folder it took the newest pnpm, which the web project refuses
+    # (ERR_PNPM_BAD_PM_VERSION; found by the clean-install CI job, Phase 15 step D).
+    Push-Location -LiteralPath $web
+    try {
+        & $exe @pre install --frozen-lockfile | Out-Host  # shown, not swallowed: the caller discards this function's output
+        if ($LASTEXITCODE -ne 0) {
+            Write-Check 'Dashboard build' 'FAIL' 'installing the web packages failed - the browser still shows the OLD pages. Send the messages above.'
+            return $false
+        }
+        & $exe @pre build | Out-Host  # shown, not swallowed: the caller discards this function's output
+        if ($LASTEXITCODE -ne 0) {
+            Write-Check 'Dashboard build' 'FAIL' 'building the web pages failed - the browser still shows the OLD pages. Send the messages above.'
+            return $false
+        }
+    } finally { Pop-Location }
     if ($version) {
         Set-Content -LiteralPath (Join-Path $web 'dist\tubeforge-version.txt') -Value $version -Encoding ASCII
     }

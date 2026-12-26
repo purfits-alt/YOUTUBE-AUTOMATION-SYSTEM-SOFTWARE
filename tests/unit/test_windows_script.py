@@ -18,7 +18,7 @@ def _function(name: str) -> str:
 def test_a_failed_web_build_is_reported_not_silent() -> None:
     # Owner report 2026-12-08: "build again and again, it shows the old version".
     body = _function("Build-Dashboard")
-    install, build = body.index("install --frozen-lockfile"), body.index("-C $web build")
+    install, build = body.index("install --frozen-lockfile"), body.index("@pre build")
     checks = [m.start() for m in re.finditer(r"\$LASTEXITCODE -ne 0", body)]
     assert any(install < c < build for c in checks), "install exit code not checked"
     assert any(c > build for c in checks), "build exit code not checked"
@@ -66,7 +66,7 @@ def test_functions_that_return_a_value_show_what_their_programs_print() -> None:
     bench = _function("Invoke-Benchmark")
     assert "tubeforge-admin.exe') benchmark | Out-Host" in bench and "return $LASTEXITCODE" in bench
     build = _function("Build-Dashboard")
-    assert "install --frozen-lockfile | Out-Host" in build and "-C $web build | Out-Host" in build
+    assert "install --frozen-lockfile | Out-Host" in build and "@pre build | Out-Host" in build
 
 
 def test_the_database_is_backed_up_before_every_migration() -> None:
@@ -171,3 +171,11 @@ def test_restore_runs_unattended_only_when_asked() -> None:
     # Phase 15 step D: the clean-install CI job restores without anyone typing YES.
     restore = _function("Invoke-Restore")
     assert "if ($NonInteractive) { $adminArgs += '--yes' }" in restore
+
+
+def test_the_web_build_runs_inside_the_web_folder() -> None:
+    # Phase 15 step D (clean-install CI): with only Node.js, corepack started from the app folder took
+    # the newest pnpm, which the web project refuses. Started in apps\web it reads packageManager.
+    body = _function("Build-Dashboard")
+    assert body.index("Push-Location -LiteralPath $web") < body.index("install --frozen-lockfile")
+    assert "-C $web" not in body and "finally { Pop-Location }" in body

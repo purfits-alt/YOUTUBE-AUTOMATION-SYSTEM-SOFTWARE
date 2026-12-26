@@ -302,14 +302,19 @@ jobs:
           $script = Join-Path $root 'app\infra\windows\tubeforge.ps1'
           $times = New-Object System.Collections.Generic.List[string]
           $total = [Diagnostics.Stopwatch]::StartNew()
-          function Step([string]$Name, [scriptblock]$Body, [int[]]$Ok = @(0)) {
+          function Step([string]$Name, [scriptblock]$Body, [string]$Must = '') {
+            # Strict: a red FAIL line fails the step even when the script carries on (it did once:
+            # the web build failed and setup still ended "Setup complete").
             Write-Host "==== $Name" -ForegroundColor Cyan
             $watch = [Diagnostics.Stopwatch]::StartNew()
             $global:LASTEXITCODE = 0
-            & $Body
+            $out = & $Body *>&1 | Out-String
             $code = $LASTEXITCODE
+            Write-Host $out
             $times.Add(('| {0} | {1:n1} min | exit {2} |' -f $Name, $watch.Elapsed.TotalMinutes, $code))
-            if ($Ok -notcontains $code) { throw "$Name failed (exit $code)" }
+            if ($code -ne 0) { throw "$Name failed (exit $code)" }
+            if ($out -match '\[FAIL\]') { throw "$Name printed a FAIL line" }
+            if ($Must -and $out -notmatch $Must) { throw "$Name did not print: $Must" }
           }
           function SignIn([string]$When) {
             $body = @{ email = $env:TUBEFORGE_OWNER_EMAIL; password = $env:TUBEFORGE_OWNER_PASSWORD } | ConvertTo-Json
@@ -322,10 +327,10 @@ jobs:
             Step 'Download (get-tubeforge.ps1)' {
               & "$env:GITHUB_WORKSPACE\infra\windows\get-tubeforge.ps1" -InstallRoot $root -Branch $env:BRANCH
             }
-            Step 'doctor' { & $script doctor } @(0)
-            Step 'setup' { & $script setup -NonInteractive }
+            Step 'doctor' { & $script doctor }
+            Step 'setup' { & $script setup -NonInteractive } 'Dashboard build\s+OK'
             Step 'start' { & $script start -NonInteractive -NoBrowser }
-            Step 'status (all OK, web pages current)' { & $script status }
+            Step 'status (all OK, web pages current)' { & $script status } 'Web pages\s+built from the installed version'
             SignIn 'after setup'
             Step 'backup' { & $script backup }
             $key = Join-Path $root 'usb-stick\tubeforge.tfkey'
@@ -335,7 +340,7 @@ jobs:
             $dump = (Get-ChildItem (Join-Path $root 'data\backups') -Filter 'db-manual-*.dump' |
               Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
             Step 'restore from the backup and key file' { & $script restore -File $dump -KeyFile $key -NonInteractive }
-            Step 'status after restore' { & $script status }
+            Step 'status after restore' { & $script status } 'Readiness\s+ready'
             SignIn 'after the restore'
             Step 'stop' { & $script stop }
           } finally {
