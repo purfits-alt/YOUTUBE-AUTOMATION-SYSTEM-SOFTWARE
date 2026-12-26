@@ -16222,9 +16222,19 @@
       },
       "VoiceConsentOut": {
         "properties": {
+          "code_heard": {
+            "default": "",
+            "title": "Code Heard",
+            "type": "string"
+          },
           "code_matched": {
             "title": "Code Matched",
             "type": "boolean"
+          },
+          "code_shown": {
+            "default": "",
+            "title": "Code Shown",
+            "type": "string"
           },
           "recorded_at": {
             "format": "date-time",

@@ -299,9 +299,12 @@ stateDiagram-v2
     VERIFYING --> CONSENT_PENDING : SYSTEM check_failed (clone tools missing / error; reason shown)
     VERIFYING --> CONSENT_PENDING : OWNER record_consent_again (no check running)
     VERIFYING --> DELETED : OWNER starts over
-    REJECTED --> [*]
+    REJECTED --> CONSENT_PENDING : OWNER record_consent_again (new one-time code, samples kept)
+    REJECTED --> DELETED : OWNER starts over
     DELETED --> [*]
 ```
+
+Owner 2026-12-26 ("add rejection/acceptance remarks"): REJECTED is no longer final. A consent that was not accepted (a misread code, a noisy room) is recorded again with a new one-time code; the samples are kept and every attempt is checked the same way. My voice shows the result of the last check: the code shown and the digits heard, the voice match against the threshold, and what to do for each failed test. The code is one-time by design and is never a fixed or reusable code (ADR-0019).
 
 Owner report 2026-12-26 ("no mechanism for cloned voice"): the profile stayed VERIFYING ("Checking…") for ever when the voice-clone tools were not installed. Now the consent recording is not started without them (409 `CLONE_NOT_INSTALLED`, with the command `tubeforge.ps1 install-voice-clone`), a check that cannot run sends the profile back to CONSENT_PENDING with the reason (`check_failed`), and the owner can go back (`record_consent_again`) or delete it from VERIFYING (ADR-0019 amendment).
 

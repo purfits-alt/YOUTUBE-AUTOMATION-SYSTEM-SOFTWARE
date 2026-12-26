@@ -150,6 +150,7 @@ def test_own_voice_profile_live_consent_and_clone_narration(
     assert consent.result == "ACCEPTED" and consent.code_matched and float(consent.speaker_similarity) > 0.9
     listed = client.get("/api/v1/voice-profiles", headers=h).json()[0]
     assert listed["state"] == "READY" and listed["consent"]["result"] == "ACCEPTED"
+    assert listed["consent"]["code_shown"] == code and code in listed["consent"]["code_heard"]
     db.refresh(row)
     assert row.embedding_enc is not None and b"values" not in row.embedding_enc  # encrypted
 
@@ -231,6 +232,12 @@ def test_wrong_code_or_another_speaker_is_rejected(db: Session, env: Env, tmp_pa
         db.scalar(select(SecurityEvent).where(SecurityEvent.kind == "VOICE_VERIFICATION_REJECTED"))
         is not None
     )
+    # Not accepted is not a dead end: the consent is recorded again with a new code, samples kept.
+    vp.record_consent_again(db, profile, now)  # type: ignore[arg-type]
+    db.refresh(profile)
+    assert profile.state == "CONSENT_PENDING" and len(profile.sample_asset_ids or []) == 2
+    _token, again = vp.issue_token(db, profile, "CONSENT", "Owner", now)
+    assert again.one_time_code and again.one_time_code != row.one_time_code
     # An expired token is refused.
     other = vp.create_profile(db, user, "Me again")
     token, _ = vp.issue_token(db, other, "SAMPLE", "Owner", now)

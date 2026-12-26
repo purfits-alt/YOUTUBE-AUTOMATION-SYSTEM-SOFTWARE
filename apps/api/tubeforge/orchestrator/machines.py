@@ -408,7 +408,7 @@ VOICE = Machine(
     "voice_profile",
     m.VoiceProfile,
     ("RECORDING_SAMPLES", "CONSENT_PENDING", "VERIFYING", "READY", "DISABLED", "REJECTED", "DELETED"),
-    terminal=_set("REJECTED", "DELETED"),
+    terminal=_set("DELETED"),
     channel_attr=None,
     edges=(
         E("RECORDING_SAMPLES", "CONSENT_PENDING", "samples_done", [OWNER, SYSTEM], ["enough_sample_minutes"]),
@@ -420,11 +420,14 @@ VOICE = Machine(
         # staying "Checking…" for ever; the owner can also ask for that once the check has stopped.
         E("VERIFYING", "CONSENT_PENDING", "check_failed", [SYSTEM]),
         E("VERIFYING", "CONSENT_PENDING", "record_consent_again", [OWNER]),
+        # Owner 2026-12-26: a consent that was not accepted (a misread code, a noisy room) is recorded
+        # again with a new one-time code; the samples are kept. Every attempt is checked the same way.
+        E("REJECTED", "CONSENT_PENDING", "record_consent_again", [OWNER]),
         E("READY", "DISABLED", "disable", [OWNER], es_exempt=True),
         E("DISABLED", "READY", "enable", [OWNER]),
         # Start over (owner request 2026-12-04): a half-finished recording can be deleted too.
         E(
-            ["RECORDING_SAMPLES", "CONSENT_PENDING", "VERIFYING", "READY", "DISABLED"],
+            ["RECORDING_SAMPLES", "CONSENT_PENDING", "VERIFYING", "READY", "DISABLED", "REJECTED"],
             "DELETED",
             "delete",
             [OWNER],
