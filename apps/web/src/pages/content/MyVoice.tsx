@@ -226,6 +226,7 @@ function UseMyVoice({
 }) {
   const toast = useToast();
   const channels = useChannels().data?.items ?? [];
+  const ready = profile.state === "READY";
   const using = new Set((profile.channels ?? []).map((c) => c.channel_id));
   const [picked, setPicked] = useState<string[]>([]);
   const [base, setBase] = useState(baseVoiceId ?? baseVoices[0]?.id ?? "");
@@ -261,7 +262,12 @@ function UseMyVoice({
   };
   return (
     <div className="space-y-3 rounded-lg bg-surface-2 p-3" data-testid="use-my-voice">
-      <p className="font-medium">{t("myVoice.readyTitle")}</p>
+      <p className="font-medium">{t(ready ? "myVoice.readyTitle" : "myVoice.lockedTitle")}</p>
+      {!ready && (
+        <p className="text-warn-text" data-testid="use-my-voice-locked">
+          {t("myVoice.lockedWhy", { state: t(`myVoice.state.${profile.state}`) })} {voiceNextStep(profile)}
+        </p>
+      )}
       {baseVoices.length > 0 && (
         <div className="flex flex-wrap items-center gap-2">
           <label className="flex items-center gap-2">
@@ -274,7 +280,7 @@ function UseMyVoice({
               ))}
             </select>
           </label>
-          <Button disabled={!base || busy || !profile.clone_installed} onClick={() => void hear()}>
+          <Button disabled={!ready || !base || busy || !profile.clone_installed} onClick={() => void hear()}>
             {t("myVoice.hearClone")}
           </Button>
         </div>
@@ -286,7 +292,7 @@ function UseMyVoice({
           <label key={c.id} className="flex items-center gap-2">
             <input
               type="checkbox"
-              disabled={using.has(c.id)}
+              disabled={!ready || using.has(c.id)}
               checked={using.has(c.id) || picked.includes(c.id)}
               onChange={(e) =>
                 setPicked((old) => (e.target.checked ? [...old, c.id] : old.filter((x) => x !== c.id)))
@@ -297,7 +303,7 @@ function UseMyVoice({
           </label>
         ))}
       </fieldset>
-      <Button variant="primary" disabled={picked.length === 0} onClick={() => void apply()}>
+      <Button variant="primary" disabled={!ready || picked.length === 0} onClick={() => void apply()}>
         {t("myVoice.apply")}
       </Button>
       <p className="text-xs text-muted">{t("myVoice.applyHint")}</p>
@@ -429,7 +435,7 @@ export function MyVoice({
                 </p>
               )}
               <Recordings profile={p} onChanged={refresh} />
-              {p.state === "READY" && (
+              {p.state !== "DELETED" && (
                 <UseMyVoice
                   profile={p}
                   baseVoices={baseVoices}
