@@ -230,6 +230,17 @@ Each phase lists its steps and **your part** for that module.
 | Your part (step A): download the key file to a USB stick, press Test restore once | ⬜ after the update |
 | Your part: none (a clean-machine check if you have one) | — |
 
+## Phase 15S — Sound library: music moods, nature and ambience sounds ⬜ (owner request 2026-12-26; after Phase 15)
+| Step | Status |
+|---|---|
+| S1 More music moods (TubeForge-made, several variations) | ⬜ |
+| S2 Nature and ambience sounds, each separate (forest, birds, waterfall, rain, thunder, …) | ⬜ |
+| S3 Layers per video and per scene, ducked under the narration | ⬜ |
+| S4 Automatic choice per channel style and per scene of the script | ⬜ |
+| S5 Sound studio: listen, add/remove per scene, volumes | ⬜ |
+| Your part: pick a sound style per channel; import any real recordings you want (with their licence) | ⬜ when S5 is built |
+| Open question: build before or after Phase 15T? | ask when Phase 15 ends |
+
 ## Phase 15T — Team edition: roles, worker PCs, onboarding ⬜ (ADR-0055, decided 2026-12-26; after Phase 15)
 | Step | Status |
 |---|---|

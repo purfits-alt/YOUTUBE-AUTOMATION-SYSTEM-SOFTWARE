@@ -552,6 +552,23 @@ Phases 2 and 3 can run in parallel after Phase 1. Phase 14 can start any time af
 
 ---
 
+## Phase 15S — Sound library: more music moods, nature and ambience sounds (owner request 2026-12-26)
+
+**Goal:** many more music moods and separate nature/ambience sounds, layered under the narration, chosen automatically per channel and scene and changeable by hand.
+
+**When:** after Phase 15 (owner, 2026-12-26: "After Phase 15"). Order against Phase 15T: open question, ask the owner when Phase 15 ends.
+
+**Tasks**
+1. More TubeForge-made music moods (Fear/Horror, Happy, Sad, Epic, Mystery, Action, Romantic, Relaxing/Meditation, Playful, Luxury, Tech, Motivational, …), several variations each.
+2. Ambience sounds, each a separate item, made by TubeForge: forest, jungle, birds (several kinds), insects/crickets, wind in trees, waterfall, river, rain, thunder, ocean, campfire, night. Real recordings (animal calls) come from the owner's own imports with a licence (CC0, YouTube Audio Library); every sound keeps a rights record.
+3. Layers: one music bed plus several ambience layers per video and per scene, each with its own volume, all ducked under the narration.
+4. Automatic choice: a sound style per channel, and per-scene picks from the script (local rules first; any AI step only through the gateway).
+5. By hand: a sound studio per video (listen, add/remove per scene, volumes).
+
+**Free-tier check:** no paid dependency; sounds are TubeForge-made or the owner's own licensed imports: ✔
+
+---
+
 ## Phase 15T — Team edition: roles, worker PCs, onboarding (owner decision 2026-12-26, ADR-0055)
 
 **Goal:** Admin only on the owner's PC; Editor / Author / Subscriber on worker PCs invited by e-mail; licence bound to each PC; per-user channels and earnings in the admin panel. Plan: `docs/TEAM_ROLES_PLAN.md`.

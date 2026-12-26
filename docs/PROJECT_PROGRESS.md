@@ -69,6 +69,7 @@ P1 Foundation ─┬─ P2 Frontend shell
 | D-10 Windows 10 EOL | **Accept risk** with mitigations: localhost-only, encrypted token store, OS-keyring key, updated browser/AV; recorded in RISK_REGISTER | Default |
 
 ## Open decisions (beyond C0 questions)
+- **Sound library (Phase 15S, owner request 2026-12-26):** more music moods plus separate nature/ambience sounds, automatic and by hand. Owner: build "After Phase 15". Open: before or after Phase 15T — ask when Phase 15 ends.
 
 | ID | Decision | Decide at |
 |---|---|---|
