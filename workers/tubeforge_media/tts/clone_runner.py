@@ -17,9 +17,25 @@ from pathlib import Path
 
 
 def _converter(path: str):  # type: ignore[no-untyped-def]
-    from openvoice.api import ToneColorConverter  # type: ignore[import-not-found]
+    """The OpenVoice V2 converter on the CPU, without the watermark model.
 
-    converter = ToneColorConverter(str(Path(path) / "config.json"), device="cpu", enable_watermark=False)
+    Two fixes for the pinned OpenVoice commit (owner PC, 2026-12-26):
+    - ``ToneColorConverter(..., enable_watermark=False)`` passes the keyword on to the base class,
+      which rejects it ("unexpected keyword argument 'enable_watermark'"). The converter is built
+      through the base class instead, with no watermark model (wavmark is not installed).
+    - Its modules decorate helpers with ``torch.jit.script``, which newer torch no longer has; the
+      helpers then run as plain Python (same results).
+    """
+    import torch  # type: ignore[import-not-found]
+
+    if not hasattr(torch.jit, "script"):
+        torch.jit.script = lambda fn: fn
+    from openvoice.api import OpenVoiceBaseClass, ToneColorConverter  # type: ignore[import-not-found]
+
+    converter = ToneColorConverter.__new__(ToneColorConverter)
+    OpenVoiceBaseClass.__init__(converter, str(Path(path) / "config.json"), device="cpu")
+    converter.watermark_model = None
+    converter.version = getattr(converter.hps, "_version_", "v1")
     converter.load_ckpt(str(Path(path) / "checkpoint.pth"))
     return converter
 
@@ -50,7 +66,7 @@ def main() -> int:
         segments, _info = model.transcribe(audio, language=job.get("language") or None, beam_size=1)
         print(json.dumps({"text": " ".join(s.text.strip() for s in segments)}))
         return 0
-    import torch  # type: ignore[import-not-found]
+    import torch
 
     converter = _converter(job["converter"])
     if cmd == "embed":

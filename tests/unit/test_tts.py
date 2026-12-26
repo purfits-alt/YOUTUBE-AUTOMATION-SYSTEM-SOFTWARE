@@ -196,3 +196,44 @@ def test_clone_stt_reads_the_wav_itself_not_through_pyav(
     assert isinstance(audio, np.ndarray) and audio.dtype == np.float32 and audio.ndim == 1
     assert json.loads(capsys.readouterr().out)["text"] == "hello code 1234"
     assert "av>=11,<14" in registry.clone_engine().packages
+
+
+def test_clone_converter_built_without_watermark_on_new_torch(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Owner PC, 2026-12-26: the pinned OpenVoice passes ``enable_watermark`` on to a base class that
+    rejects it, and newer torch has no ``torch.jit.script``. The runner builds the converter through
+    the base class with no watermark model, and lets the scripted helpers run as plain Python."""
+    import importlib
+    import sys
+    import types
+
+    torch = types.ModuleType("torch")
+    torch.jit = types.SimpleNamespace()  # type: ignore[attr-defined]
+    calls: dict[str, object] = {}
+
+    class Base:
+        def __init__(self, config_path: str, device: str = "cuda:0") -> None:
+            calls["base"] = (config_path, device)
+            self.hps = types.SimpleNamespace(_version_="v2")
+
+        def load_ckpt(self, path: str) -> None:
+            calls["ckpt"] = path
+
+    class Converter(Base):
+        def __init__(self, *_a: object, **_k: object) -> None:
+            raise AssertionError("must not be called: it rejects enable_watermark")
+
+    api = types.ModuleType("openvoice.api")
+    api.OpenVoiceBaseClass = Base  # type: ignore[attr-defined]
+    api.ToneColorConverter = Converter  # type: ignore[attr-defined]
+    for name, mod in {
+        "torch": torch,
+        "openvoice": types.ModuleType("openvoice"),
+        "openvoice.api": api,
+    }.items():
+        monkeypatch.setitem(sys.modules, name, mod)
+    runner = importlib.import_module("tubeforge_media.tts.clone_runner")
+    conv = runner._converter("D:/data/models/tts/openvoice")
+    assert isinstance(conv, Converter) and conv.watermark_model is None and conv.version == "v2"
+    assert calls["base"] == (str(Path("D:/data/models/tts/openvoice") / "config.json"), "cpu")
+    assert str(calls["ckpt"]).endswith("checkpoint.pth")
+    assert torch.jit.script(len) is len  # type: ignore[attr-defined]
