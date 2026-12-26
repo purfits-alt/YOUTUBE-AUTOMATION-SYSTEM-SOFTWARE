@@ -310,6 +310,9 @@ class VideoProject(Base):
     render_profile: Mapped[dict[str, Any]] = mapped_column(JSONB)
     locked_script_version_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     music: Mapped[dict[str, Any] | None] = mapped_column(JSONB)  # {asset_id, volume_db}, Phase 8 D
+    voice: Mapped[dict[str, Any] | None] = mapped_column(
+        JSONB
+    )  # {source: OWNER_CLONE, voice_profile_id} (0041)
     # The project's final video: the render that passed last or that the owner chose (Phase 9 E).
     final_render_job_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     selected_thumbnail_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))  # Phase 10 A
@@ -881,6 +884,7 @@ class VoiceProfile(Base):
     embedding_enc: Mapped[bytes | None]
     key_id: Mapped[str | None] = mapped_column(Text)
     sample_seconds: Mapped[Decimal] = mapped_column(Numeric(8, 2), default=Decimal(0))
+    preview_asset_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))  # "hear my clone" (0041)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
     deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
@@ -931,6 +935,7 @@ class RecordingToken(Base):
     one_time_code: Mapped[str | None] = mapped_column(String(8))
     expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     used_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    asset_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))  # the recording (0041)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
 
 

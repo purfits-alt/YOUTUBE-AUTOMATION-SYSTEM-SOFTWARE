@@ -143,3 +143,12 @@ def test_db_local_only_checks_first_and_says_to_restart() -> None:
     assert fix.index("Test-DatabaseLocalOnly") < fix.index("Connect-PostgresSuperuser")
     assert "ALTER SYSTEM SET listen_addresses = 'localhost'" in fix and "restart the PC" in fix
     assert "Remove-Item Env:\\PGPASSWORD" in fix
+
+
+def test_install_voice_clone_is_one_command() -> None:
+    # Owner report 2026-12-26: the clone tools were only offered during setup; now one command adds them.
+    text = SCRIPT.read_text(encoding="utf-8")
+    assert "'install-voice-clone' { exit (Invoke-InstallVoiceClone) }" in text
+    assert "'install-voice-clone')]" in text
+    body = _function("Invoke-InstallVoiceClone")
+    assert "fetch-voices --clone | Out-Host" in body and "Record the consent again" in body

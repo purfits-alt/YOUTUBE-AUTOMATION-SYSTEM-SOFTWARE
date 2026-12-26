@@ -309,6 +309,7 @@ CREATE TABLE video_projects (                         -- (SD)
   locked_script_version_id uuid NULL, approved_timeline_version_id uuid NULL, final_render_job_id uuid NULL,
   selected_thumbnail_id uuid NULL, seo_package_id uuid NULL,
   music jsonb NULL,                                   -- background music for this video (Phase 8 D): {asset_id, volume_db}
+  voice jsonb NULL,                                   -- this video's own narration voice (0041): {source: OWNER_CLONE, voice_profile_id}; NULL = channel's
   originality_score numeric(5,2) NULL, inauthentic_risk text NULL,
   youtube_video_id text NULL UNIQUE,
   is_test boolean NOT NULL DEFAULT false,
@@ -435,6 +436,7 @@ CREATE TABLE voice_profiles (                         -- ADR-0019, owner only
   sample_asset_ids uuid[] NOT NULL DEFAULT '{}',      -- SENSITIVE, encrypted assets
   embedding_enc bytea NULL, key_id text NULL,
   sample_seconds numeric(8,2) NOT NULL DEFAULT 0,
+  preview_asset_id uuid NULL,                         -- latest "hear my cloned voice" sample, encrypted (0041)
   created_at, updated_at, deleted_at timestamptz NULL  -- hard purge job runs after delete
 );
 
@@ -464,7 +466,9 @@ CREATE TABLE recording_tokens (                       -- ADR-0019: voice-profile
   purpose text NOT NULL CHECK (purpose IN ('SAMPLE','CONSENT')),
   token_sha256 char(64) NOT NULL UNIQUE,              -- the token itself is never stored
   prompt_text text NOT NULL, one_time_code char(8) NULL,
-  expires_at timestamptz NOT NULL, used_at timestamptz NULL, created_at timestamptz NOT NULL DEFAULT now()
+  expires_at timestamptz NOT NULL, used_at timestamptz NULL,
+  asset_id uuid NULL,                                 -- the recording made with this token (0041: listen, delete all)
+  created_at timestamptz NOT NULL DEFAULT now()
 );
 
 CREATE TABLE narration_segments (

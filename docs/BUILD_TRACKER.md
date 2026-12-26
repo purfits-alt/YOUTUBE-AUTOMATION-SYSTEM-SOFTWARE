@@ -222,6 +222,8 @@ Each phase lists its steps and **your part** for that module.
 | Threat-model review and fixes | ✅ 2026-12-26 (step B, OAUTH_SECURITY §11): 0 critical/high; fixed: browser protection headers + page CSP, password before deleting a voice profile, database reach check (A30, doctor, `db-local-only`) |
 | Your part (step B): run `tubeforge.ps1 db-local-only` once if Security posture or doctor shows "Database reach" WARN, then restart the PC | ⬜ after the update |
 | Backups, key export, restore test | ✅ built 2026-12-25 (step A, ADR-0054): daily 03:00 PKT, Settings › Backups, key file, restore test, `tubeforge.ps1 backup/export-key/restore-test/restore` · 2026-12-26: main folder + checked extra copy (external drive), restore from either copy, found backups, `allow-restore-test`; folding sections, keep only the newest 5–20, Delete button |
+| Gap fix (owner report 2026-12-26): own-voice clone pipeline, recording → applying | ✅ 2026-12-26 (ADR-0019 amendment): listen to every recording, remove a sample, never stuck at "Checking…" (no consent without the clone tools; a failed check returns to consent with the reason; record again / delete), `tubeforge.ps1 install-voice-clone`, Hear my cloned voice, Narrate these channels in my voice, Voice for this video (migration 0041) |
+| Your part (voice): run `tubeforge.ps1 install-voice-clone`, then in My voice press "Record the consent again", read it; when Ready, hear the sample and tick your channels | ⬜ after the update |
 | Full end-to-end test on the test channel | ⬜ |
 | Deployment guide verified on a clean Windows machine; installer (G5) | ⬜ |
 | Performance tuning | ⬜ |

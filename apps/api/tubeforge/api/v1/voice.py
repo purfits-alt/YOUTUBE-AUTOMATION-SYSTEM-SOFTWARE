@@ -45,6 +45,7 @@ from tubeforge.db.models import (
     NarrationSegment,
     Scene,
     Storyboard,
+    VideoProject,
     VoiceConfiguration,
     VoiceProfile,
 )
@@ -138,11 +139,19 @@ class SceneNarrationOut(BaseModel):
     takes: list[TakeOut]
 
 
+class VideoVoiceIn(BaseModel):
+    use: Literal["CHANNEL", "OWNER_CLONE"] = Field(description="CHANNEL = the channel's voice settings.")
+    voice_profile_id: uuid.UUID | None = None
+
+
 class NarrationOut(BaseModel):
     project_id: uuid.UUID
     project_state: str
     working_title: str
     editable: bool
+    video_voice: Literal["CHANNEL", "OWNER_CLONE"] = Field(
+        default="CHANNEL", description="This video's own voice choice (owner 2026-12-26)."
+    )
     voice: VoiceSettingsOut
     scenes: list[SceneNarrationOut]
     missing: int
@@ -182,10 +191,12 @@ def _voice_out(
     )  # fmt: skip
 
 
-def voice_settings_out(db: Session, request: Request, channel: Channel) -> VoiceSettingsOut:
+def voice_settings_out(
+    db: Session, request: Request, channel: Channel, project: VideoProject | None = None
+) -> VoiceSettingsOut:
     language = nar.channel_language(channel)
     accepted = nar.accepted_voices(db)
-    choice = nar.voice_choice(db, channel, _data_dir(request))
+    choice = nar.voice_choice(db, channel, _data_dir(request), project)
     monetised = bool(channel.is_monetised)
     voices = [
         _voice_out(db, _data_dir(request), v, language=language, monetised=monetised, accepted=accepted)
@@ -341,7 +352,8 @@ def narration_out(db: Session, request: Request, project_id: uuid.UUID) -> Narra
         project_state=project.state,
         working_title=project.working_title,
         editable=project.state in nar.NARRATION_STATES and bool(st.scenes),
-        voice=voice_settings_out(db, request, channel),
+        video_voice="OWNER_CLONE" if (project.voice or {}).get("source") == "OWNER_CLONE" else "CHANNEL",
+        voice=voice_settings_out(db, request, channel, project),
         scenes=scenes,
         missing=len(st.missing),
         total_s=round(float(nar.total_seconds(db, project)), 1),
@@ -352,6 +364,27 @@ def narration_out(db: Session, request: Request, project_id: uuid.UUID) -> Narra
 @router.get("/projects/{project_id}/narration", response_model=NarrationOut)
 def get_narration(project_id: uuid.UUID, request: Request, db: Db, p: View) -> NarrationOut:
     return narration_out(db, request, project_id)
+
+
+@router.put("/projects/{project_id}/voice", response_model=NarrationOut, responses=WRITE)
+def put_video_voice(
+    project_id: uuid.UUID, body: VideoVoiceIn, request: Request, db: Db, p: Edit
+) -> NarrationOut:
+    """This video only: narrate it in your cloned voice, or go back to the channel's voice. Then press
+    "Narrate again" (retry-voice) so TubeForge speaks the scenes again; your own recordings stay."""
+    project = _project(db, project_id, lock=True)
+    if body.use == "OWNER_CLONE":
+        profile = db.get(VoiceProfile, body.voice_profile_id) if body.voice_profile_id else None
+        if profile is None or profile.owner_user_id != p.user.id or profile.state != "READY":
+            not_ready = "Your voice profile must be READY (samples and consent checked) first."
+            raise ProblemError(409, "VOICE_BLOCKED", "Voice not ready", not_ready)
+        project.voice = {"source": "OWNER_CLONE", "voice_profile_id": str(profile.id)}
+    else:
+        project.voice = None
+    db.flush()
+    _audit(request, db, p, "narration.video_voice", project, use=body.use)
+    db.commit()
+    return narration_out(db, request, project.id)
 
 
 @router.post(

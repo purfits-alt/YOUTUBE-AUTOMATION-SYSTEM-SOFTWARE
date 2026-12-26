@@ -20,7 +20,7 @@
 | [ADR-0016](ADR-0016-publishing-safety.md) | Publishing safety after the 2 Nov 2026 change: explicit privacy, private by default | Accepted |
 | [ADR-0017](ADR-0017-testing-ci.md) | Testing and CI: pytest, Vitest, Playwright, GitHub Actions | Accepted |
 | [ADR-0018](ADR-0018-repo-tooling.md) | Monorepo layout and tooling | Accepted |
-| [ADR-0019](ADR-0019-owner-voice-cloning.md) | Owner voice recording and owner-only voice cloning | Accepted |
+| [ADR-0019](ADR-0019-owner-voice-cloning.md) | Owner voice recording and owner-only voice cloning (amended 2026-12-26: listen to own recordings, never stuck checking, apply to channels or one video) | Accepted |
 | [ADR-0020](ADR-0020-stock-media-providers.md) | Optional stock video and image providers (free and paid) | Accepted |
 | [ADR-0021](ADR-0021-optional-external-editors.md) | Optional external editors for video and thumbnails | Accepted |
 | [ADR-0022](ADR-0022-project-licence-mit.md) | Project licence: MIT | Accepted |

@@ -101,7 +101,8 @@ B4. Run setup (10-30 minutes; it downloads the voices, FFmpeg and a small AI mod
       If you are moving from an old PC (PART C1), any account is fine here:
       the restore brings your real account back.
     - "Install your own-voice clone too? (y/N)": press N unless you want TubeForge to
-      narrate in your own voice (about 1.5 GB extra; you can add it later by running setup again).
+      narrate in your own voice (about 1.5 GB extra; you can add it later with
+      powershell -ExecutionPolicy Bypass -File .\tubeforge.ps1 install-voice-clone).
 
     At the end it says "Setup complete" and makes a TubeForge icon on the desktop.
 

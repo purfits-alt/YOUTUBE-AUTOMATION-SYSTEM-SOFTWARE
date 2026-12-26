@@ -512,6 +512,25 @@ export function voiceProfileMock(state: VoiceProfileOut["state"] = "RECORDING_SA
     consent: null,
     clone_installed: true,
     job: null,
+    problem: null,
+    recordings: [
+      {
+        id: "rec-1",
+        kind: "SAMPLE",
+        seconds: 50,
+        recorded_at: NOW,
+        audio_url: "/api/v1/voice-profiles/vp-1/recordings/rec-1/audio",
+      },
+      {
+        id: "rec-2",
+        kind: "SAMPLE",
+        seconds: 45,
+        recorded_at: NOW,
+        audio_url: "/api/v1/voice-profiles/vp-1/recordings/rec-2/audio",
+      },
+    ],
+    channels: [],
+    install_command: "tubeforge.ps1 install-voice-clone",
   };
 }
 
@@ -522,6 +541,7 @@ export function narrationMock(projectId: string): NarrationOut {
     project_state: "VOICEOVER",
     working_title: sb.working_title,
     editable: true,
+    video_voice: "CHANNEL",
     voice: {
       channel_id: CHANNEL,
       language: "en",
@@ -2264,6 +2284,41 @@ export const contentHandlers: HttpHandler[] = [
       .filter((p) => p.state !== "DELETED");
     content.narrationRequests.push({ kind: "profile-command", body: params.cmd });
     return HttpResponse.json(content.profiles[0] ?? voiceProfileMock("DELETED"));
+  }),
+  http.delete("/api/v1/voice-profiles/:id/samples/:asset", ({ params }) => {
+    content.profiles = content.profiles.map((p) => ({
+      ...p,
+      recordings: p.recordings.filter((r) => r.id !== params.asset),
+      samples: p.samples - 1,
+    }));
+    content.narrationRequests.push({ kind: "sample-removed", body: params.asset });
+    return HttpResponse.json(content.profiles[0]);
+  }),
+  http.post("/api/v1/voice-profiles/:id/preview", async ({ request }) => {
+    content.narrationRequests.push({ kind: "clone-preview", body: await request.json() });
+    return HttpResponse.json({ job_id: "job-preview" }, { status: 202 });
+  }),
+  http.post("/api/v1/voice-profiles/:id/apply", async ({ request }) => {
+    const body = (await request.json()) as { channel_ids: string[] };
+    content.narrationRequests.push({ kind: "clone-apply", body });
+    content.profiles = content.profiles.map((p) => ({
+      ...p,
+      channels: body.channel_ids.map((id) => ({ channel_id: id, title: "My channel" })),
+    }));
+    return HttpResponse.json(
+      body.channel_ids.map((id) => ({
+        channel_id: id,
+        title: "My channel",
+        applied: true,
+        message: "Narrated in your voice.",
+      })),
+    );
+  }),
+  http.put("/api/v1/projects/:id/voice", async ({ request }) => {
+    const body = (await request.json()) as { use: "CHANNEL" | "OWNER_CLONE" };
+    content.narrationRequests.push({ kind: "video-voice", body });
+    content.narration = { ...content.narration, video_voice: body.use };
+    return HttpResponse.json(content.narration);
   }),
   http.get("/api/v1/projects/:id/narration", ({ params }) =>
     HttpResponse.json({ ...content.narration, project_id: String(params.id) }),

@@ -296,9 +296,14 @@ stateDiagram-v2
     DISABLED --> DELETED : OWNER
     RECORDING_SAMPLES --> DELETED : OWNER starts over (samples purged)
     CONSENT_PENDING --> DELETED : OWNER starts over (samples purged)
+    VERIFYING --> CONSENT_PENDING : SYSTEM check_failed (clone tools missing / error; reason shown)
+    VERIFYING --> CONSENT_PENDING : OWNER record_consent_again (no check running)
+    VERIFYING --> DELETED : OWNER starts over
     REJECTED --> [*]
     DELETED --> [*]
 ```
+
+Owner report 2026-12-26 ("no mechanism for cloned voice"): the profile stayed VERIFYING ("Checking…") for ever when the voice-clone tools were not installed. Now the consent recording is not started without them (409 `CLONE_NOT_INSTALLED`, with the command `tubeforge.ps1 install-voice-clone`), a check that cannot run sends the profile back to CONSENT_PENDING with the reason (`check_failed`), and the owner can go back (`record_consent_again`) or delete it from VERIFYING (ADR-0019 amendment).
 
 ## 9. Stock Purchase (ADR-0020, paid providers only)
 

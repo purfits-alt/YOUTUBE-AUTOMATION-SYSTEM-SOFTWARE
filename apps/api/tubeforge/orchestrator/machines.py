@@ -415,11 +415,16 @@ VOICE = Machine(
         E("CONSENT_PENDING", "VERIFYING", "consent_recorded", [OWNER], ["live_consent_recorded"]),
         E("VERIFYING", "READY", "verified", [SYSTEM], ["voice_verification_passed"]),
         E("VERIFYING", "REJECTED", "verification_failed", [SYSTEM]),
+        # Owner report 2026-12-26 ("no mechanism for cloned voice"): when the check cannot run (the
+        # voice-clone tools are missing, or an error), the profile goes back to consent instead of
+        # staying "Checking…" for ever; the owner can also ask for that once the check has stopped.
+        E("VERIFYING", "CONSENT_PENDING", "check_failed", [SYSTEM]),
+        E("VERIFYING", "CONSENT_PENDING", "record_consent_again", [OWNER]),
         E("READY", "DISABLED", "disable", [OWNER], es_exempt=True),
         E("DISABLED", "READY", "enable", [OWNER]),
         # Start over (owner request 2026-12-04): a half-finished recording can be deleted too.
         E(
-            ["RECORDING_SAMPLES", "CONSENT_PENDING", "READY", "DISABLED"],
+            ["RECORDING_SAMPLES", "CONSENT_PENDING", "VERIFYING", "READY", "DISABLED"],
             "DELETED",
             "delete",
             [OWNER],

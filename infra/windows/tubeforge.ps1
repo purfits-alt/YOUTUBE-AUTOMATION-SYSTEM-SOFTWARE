@@ -17,6 +17,7 @@
     restore-test [-File <dump>] [-KeyFile <key file>] - restore a backup into a test database and check it
     allow-restore-test - once: let TubeForge make its restore-test database (asks the "postgres" password)
     db-local-only      - once: the database answers only this PC (asks the "postgres" password; restart the PC after)
+    install-voice-clone - install your own-voice clone tools (about 1.5 GB; needed to check your consent)
     restore -File <dump> [-KeyFile <key file>] - replace the database with a backup (saves the current one first)
 
   Install root (owner decision C3): D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE
@@ -30,7 +31,8 @@
 param(
     [Parameter(Position = 0)]
     [ValidateSet('doctor', 'setup', 'start', 'stop', 'status', 'update', 'reset-password', 'benchmark',
-        'backup', 'export-key', 'restore-test', 'restore', 'allow-restore-test', 'db-local-only')]
+        'backup', 'export-key', 'restore-test', 'restore', 'allow-restore-test', 'db-local-only',
+        'install-voice-clone')]
     [string]$Command = 'status',
 
     # backup / restore (Phase 15 step A, ADR-0054): the .dump file, the key file, where to save a key file.
@@ -464,7 +466,7 @@ function Invoke-Setup {
             (Read-Host 'Install your own-voice clone too? About 1.5 GB (y/N)') -match '^[yY]')) {
             & (Join-Path $VenvScripts 'tubeforge-admin.exe') fetch-voices --clone
             if ($LASTEXITCODE -eq 0) { Write-Check 'Voice clone' 'OK' 'your voice can narrate after consent' }
-            else { Write-Check 'Voice clone' 'WARN' 'not installed; run setup again later' }
+            else { Write-Check 'Voice clone' 'WARN' 'not installed; run tubeforge.ps1 install-voice-clone later' }
         }
 
         Build-Dashboard | Out-Null
@@ -807,6 +809,21 @@ function Invoke-Status {
     if ($allUp) { return 0 } else { return 1 }
 }
 
+function Invoke-InstallVoiceClone {
+    # Owner report 2026-12-26: My voice stayed "Checking..." because these tools were never installed.
+    # OpenVoice V2 + local speech-to-text (ADR-0019), sha256-checked, in data\tools and data\models.
+    Set-TubeForgeEnvironment
+    Write-Host 'Installing your own-voice clone tools (about 1.5 GB; this can take a while).'
+    & (Join-Path $VenvScripts 'tubeforge-admin.exe') fetch-voices --clone | Out-Host
+    if ($LASTEXITCODE -ne 0) {
+        Write-Check 'Voice clone' 'WARN' 'not installed; check the internet connection and run this again'
+        return 1
+    }
+    Write-Check 'Voice clone' 'OK' 'installed'
+    Write-Host 'Next: open Voiceover Studio > My voice and press "Record the consent again" (no restart needed).'
+    return 0
+}
+
 function Invoke-Benchmark {
     # Phase 9 step F: time a 2-minute sample render, the quality check and a voice on this PC.
     Set-TubeForgeEnvironment
@@ -887,4 +904,5 @@ switch ($Command) {
     'restore' { exit (Invoke-Restore) }
     'allow-restore-test' { exit (Invoke-AllowRestoreTest) }
     'db-local-only' { exit (Invoke-DbLocalOnly) }
+    'install-voice-clone' { exit (Invoke-InstallVoiceClone) }
 }
