@@ -84,6 +84,8 @@ class BackupsOut(BaseModel):
     )
     copy_folder_connected: bool | None
     found: list[FoundOut] = Field(description="Dumps in those folders that the list does not know.")
+    keep: int | None = Field(description="Keep only the newest N backups (None = keep all).")
+    keep_choices: list[int]
     last_ok_at: datetime | None
     next_daily_at: datetime
     key_fingerprint: str | None = Field(description="This PC's master key; a key file must show the same.")
@@ -99,6 +101,10 @@ class BackupQueuedOut(BaseModel):
 class FoldersIn(BaseModel):
     folder: str | None = Field(default=None, max_length=400, description="Blank = TubeForge's own folder.")
     copy_folder: str | None = Field(default=None, max_length=400, description="Blank = no extra copy.")
+
+
+class KeepIn(BaseModel):
+    keep: int | None = Field(default=None, description="One of keep_choices, or null to keep all.")
 
 
 class FoundIn(BaseModel):
@@ -165,7 +171,16 @@ def _box(request: Request) -> SecretBox:
 @router.get("/system/backups", response_model=BackupsOut)
 def list_backups(request: Request, db: Db, _: Manage) -> BackupsOut:
     settings: Settings = request.app.state.settings
-    rows = list(db.scalars(select(Backup).order_by(Backup.started_at.desc().nulls_last()).limit(60)))
+    if backup.register_own(db, settings):  # before-update copies made by tubeforge.ps1 update
+        db.commit()
+    rows = list(
+        db.scalars(
+            select(Backup)
+            .where(Backup.status.not_in(("PRUNED", "DELETED")))
+            .order_by(Backup.started_at.desc().nulls_last())
+            .limit(60)
+        )
+    )
     last = backup.newest_ok(db)
     exported = db.scalars(
         select(Backup.started_at)
@@ -196,6 +211,8 @@ def list_backups(request: Request, db: Db, _: Manage) -> BackupsOut:
             )
             for f in backup.found_dumps(db, settings)
         ],
+        keep=backup.keep_count(db),
+        keep_choices=list(backup.KEEP_CHOICES),
         last_ok_at=last.started_at if last else None,
         next_daily_at=next_daily(datetime.now(UTC)),
         key_fingerprint=current,
@@ -248,6 +265,72 @@ def set_folders(body: FoldersIn, request: Request, db: Db, p: Manage) -> BackupQ
     return BackupQueuedOut(
         queued=False, message=f"Saved. New backups go to {where.main}.{extra} Older ones stay where they are."
     )
+
+
+@router.put("/system/backups/keep", response_model=BackupQueuedOut)
+def set_keep(body: KeepIn, request: Request, db: Db, p: Manage) -> BackupQueuedOut:
+    """Keep only the newest N backups; older ones (and their extra copies) are deleted now and after
+    each new backup (password re-entry first: it deletes files)."""
+    require_recent_reauth(p)
+    settings: Settings = request.app.state.settings
+    try:
+        backup.save_keep(db, body.keep)
+    except backup.BackupError as exc:
+        raise ProblemError(422, "BACKUP_KEEP", "Choose how many to keep", str(exc)) from exc
+    record(
+        db,
+        actor=p.actor,
+        action="backup.keep_changed",
+        entity_type="backup",
+        entity_id="keep",
+        details={"keep": body.keep},
+        request_id=request_id(request),
+        ip=client_ip(request),
+    )
+    db.commit()
+    if body.keep is None:
+        return BackupQueuedOut(
+            queued=False, message="Saved. All backups are kept (only daily ones thin out)."
+        )
+    removed = backup.keep_newest(db, settings)
+    return BackupQueuedOut(
+        queued=False,
+        message=f"Saved. TubeForge keeps the newest {body.keep} backups; {removed} older one(s) removed.",
+    )
+
+
+@router.delete("/system/backups/{backup_id:uuid}", response_model=BackupQueuedOut)
+def delete_backup(backup_id: uuid.UUID, request: Request, db: Db, p: Manage) -> BackupQueuedOut:
+    """Delete one backup file and its extra copy (password re-entry first). The last good one stays."""
+    require_recent_reauth(p)
+    row = db.get(Backup, backup_id)
+    if row is None or row.kind != "DB" or row.status not in ("OK", "FAILED"):
+        raise ProblemError(404, "BACKUP_NOT_FOUND", "Backup not found", "This backup is already gone.")
+    if row.status == "OK":
+        others = db.scalars(
+            select(Backup.id).where(Backup.kind == "DB", Backup.status == "OK", Backup.id != row.id).limit(1)
+        ).first()
+        if others is None:
+            raise ProblemError(
+                409,
+                "LAST_BACKUP",
+                "This is your only backup",
+                "Make a new backup first, then delete this one.",
+            )
+    name = row.path.replace("\\", "/").rsplit("/", 1)[-1]
+    backup.remove(row, f"Deleted by you on {datetime.now(UTC):%Y-%m-%d}.")
+    record(
+        db,
+        actor=p.actor,
+        action="backup.deleted",
+        entity_type="backup",
+        entity_id=str(row.id),
+        details={"file": name, "label": row.label},
+        request_id=request_id(request),
+        ip=client_ip(request),
+    )
+    db.commit()
+    return BackupQueuedOut(queued=False, message=f"{name} deleted.")
 
 
 def _defer_test(db: Db, row: Backup, source: str, request: Request, p: Principal) -> BackupQueuedOut:

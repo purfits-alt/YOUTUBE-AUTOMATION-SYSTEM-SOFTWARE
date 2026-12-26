@@ -113,3 +113,22 @@ def test_allow_restore_test_asks_plainly_and_checks_the_result() -> None:
     right = _function("Initialize-RestoreTestRight")
     assert right.count("SELECT rolcreatedb") == 2  # checked again after ALTER ROLE
     assert "tubeforge.ps1 allow-restore-test" in right
+
+
+def test_setup_puts_the_new_pc_guide_on_the_install_drive() -> None:
+    # Owner request 2026-12-26: "place a folder in local drive D" with the setup guide.
+    text = SCRIPT.read_text(encoding="utf-8")
+    assert "Guides  = Join-Path $InstallRoot 'Guides'" in text
+    setup = _function("Invoke-Setup")
+    assert setup.index("Copy-Guides") < setup.index("& uv sync --frozen")
+    guide = _function("Copy-Guides")
+    assert "NEW_PC_SETUP_GUIDE.md" in guide and "New PC setup guide.txt" in guide and "throw" not in guide
+    doc = (SCRIPT.parents[2] / "docs" / "NEW_PC_SETUP_GUIDE.md").read_text(encoding="utf-8")
+    for step in (
+        "winget install --id astral-sh.uv -e",
+        "get-tubeforge.ps1",
+        "tubeforge.ps1 setup",
+        "allow-restore-test",
+        "tubeforge.ps1 restore -File",
+    ):
+        assert step in doc, step

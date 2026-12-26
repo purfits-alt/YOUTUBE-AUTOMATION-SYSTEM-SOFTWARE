@@ -58,7 +58,10 @@ SCRYPT_P = 1
 DAILY_KEEP = 14
 WEEKLY_KEEP = 8
 SCRATCH_DB = "tubeforge_restore_test"
-LABELS = ("DAILY", "MANUAL", "BEFORE_RESTORE", "KEY_EXPORT", "IMPORTED")
+LABELS = ("DAILY", "MANUAL", "BEFORE_RESTORE", "KEY_EXPORT", "IMPORTED", "BEFORE_UPDATE")
+KEEP_KEY = "backup_keep"  # system_settings.settings: keep only the newest N backups (absent = keep all)
+KEEP_CHOICES = (5, 7, 10, 15, 20)
+BEFORE_UPDATE = re.compile(r"^db-before-update-\d{8}-\d{6}\.dump$")  # made by tubeforge.ps1 update
 FOLDER_KEY = "backup_folder"  # system_settings.settings: the main folder (absent = <data>/backups)
 COPY_KEY = "backup_copy_folder"  # system_settings.settings: the extra-copy folder (absent = none)
 DUMP_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,200}\.dump$")
@@ -542,7 +545,106 @@ def run_backup(
         db.commit()
     if ok and label == "DAILY":
         prune(db, now=now)
+    if ok and label != "BEFORE_RESTORE":  # never while a restore is about to read an older file
+        keep_newest(db, settings, now=now)
     return row
+
+
+def register_own(db: Session, settings: Settings) -> int:
+    """List the before-update dumps that ``tubeforge.ps1 update`` made (label BEFORE_UPDATE)."""
+    folder = default_dir(settings)
+    try:
+        files = sorted(folder.glob("db-before-update-*.dump")) if folder.is_dir() else []
+    except OSError:
+        return 0
+    known = {
+        os.path.normcase(os.path.normpath(p))
+        for p in db.scalars(select(Backup.path).where(Backup.kind == "DB"))
+    }
+    added = 0
+    for path in files:
+        if not BEFORE_UPDATE.match(path.name) or os.path.normcase(os.path.normpath(path)) in known:
+            continue
+        try:
+            info = path.stat()
+        except OSError:
+            continue
+        made = datetime.fromtimestamp(info.st_mtime, UTC)
+        db.add(
+            Backup(
+                id=uuid.uuid4(),
+                kind="DB",
+                path=str(path),
+                size_bytes=info.st_size,
+                started_at=made,
+                finished_at=made,
+                status="OK",
+                label="BEFORE_UPDATE",
+            )
+        )
+        added += 1
+    if added:
+        db.flush()
+    return added
+
+
+def keep_count(db: Session) -> int | None:
+    """The owner's "keep only the newest N backups" choice (None = keep all; only daily ones thin out)."""
+    row = db.get(SystemSettings, 1)
+    value = ((row.settings if row else None) or {}).get(KEEP_KEY)
+    return value if isinstance(value, int) and value in KEEP_CHOICES else None
+
+
+def save_keep(db: Session, keep: int | None) -> None:
+    if keep is not None and keep not in KEEP_CHOICES:
+        raise BackupError(f"Choose one of {', '.join(map(str, KEEP_CHOICES))}, or keep all.")
+    row = db.get_one(SystemSettings, 1)
+    stored = dict(row.settings or {})
+    if keep is None:
+        stored.pop(KEEP_KEY, None)
+    else:
+        stored[KEEP_KEY] = keep
+    row.settings = stored
+    db.flush()
+
+
+def remove(row: Backup, reason: str) -> None:
+    """Delete a backup's file and its extra copy; the row stays (status DELETED) as a record."""
+    with contextlib.suppress(OSError):
+        Path(row.path).unlink(missing_ok=True)
+    if row.copy_path:
+        with contextlib.suppress(OSError):  # the external drive is not connected: that copy stays
+            Path(row.copy_path).unlink(missing_ok=True)
+    row.status, row.error = "DELETED", reason
+
+
+def keep_newest(db: Session, settings: Settings, *, now: datetime | None = None) -> int:
+    """With "keep the newest N" on: remove older backups. The newest one, and the newest one whose
+    restore test passed, are always kept."""
+    keep = keep_count(db)
+    if keep is None:
+        return 0
+    register_own(db, settings)
+    now = now or datetime.now(UTC)
+    rows = list(
+        db.scalars(
+            select(Backup)
+            .where(Backup.kind == "DB", Backup.status == "OK")
+            .order_by(Backup.started_at.desc().nulls_last())
+        )
+    )
+    protect = {rows[0].id} if rows else set()
+    tested = next((r for r in rows if r.restore_test and all(c.get("ok") for c in r.restore_test)), None)
+    if tested is not None:
+        protect.add(tested.id)
+    removed = 0
+    for r in rows[keep:]:
+        if r.id in protect:
+            continue
+        remove(r, f"Removed on {now:%Y-%m-%d}: you keep the newest {keep} backups.")
+        removed += 1
+    db.commit()
+    return removed
 
 
 def to_keep(rows: Iterable[Backup]) -> set[uuid.UUID]:

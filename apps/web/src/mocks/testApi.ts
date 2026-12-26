@@ -626,6 +626,8 @@ export function backupsMock(): BackupsOut {
     folder_connected: true,
     copy_folder: null,
     copy_folder_connected: null,
+    keep: null,
+    keep_choices: [5, 7, 10, 15, 20],
     found: [
       {
         source: "main",
@@ -735,6 +737,25 @@ export const testApiHandlers: HttpHandler[] = [
       ),
     };
     return HttpResponse.json({ queued: true, message: "Restore test started." }, { status: 202 });
+  }),
+  http.put("/api/v1/system/backups/keep", async ({ request }) => {
+    const body = (await request.json()) as { keep: number | null };
+    state.backups = { ...state.backups, keep: body.keep };
+    return HttpResponse.json({ queued: false, message: `Saved. Keeps the newest ${body.keep ?? "all"}.` });
+  }),
+  http.delete("/api/v1/system/backups/:id", ({ params }) => {
+    const row = state.backups.items.find((b) => b.id === params.id);
+    if (!row) return problem(404, "BACKUP_NOT_FOUND", "Backup not found", "This backup is already gone.");
+    if (state.backups.items.filter((b) => b.status === "OK").length === 1) {
+      return problem(
+        409,
+        "LAST_BACKUP",
+        "This is your only backup",
+        "Make a new backup first, then delete this one.",
+      );
+    }
+    state.backups = { ...state.backups, items: state.backups.items.filter((b) => b.id !== params.id) };
+    return HttpResponse.json({ queued: false, message: `${row.file_name} deleted.` });
   }),
   http.put("/api/v1/system/backups/folders", async ({ request }) => {
     const body = (await request.json()) as { folder: string | null; copy_folder: string | null };

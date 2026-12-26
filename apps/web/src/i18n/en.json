@@ -3106,13 +3106,15 @@
       "MANUAL": "made by you",
       "BEFORE_RESTORE": "saved before a restore",
       "KEY_EXPORT": "key file",
-      "IMPORTED": "found in a folder"
+      "IMPORTED": "found in a folder",
+      "BEFORE_UPDATE": "saved before an update"
     },
     "status": {
       "OK": "Done",
       "FAILED": "Failed",
       "RUNNING": "Running",
-      "PRUNED": "Removed (old)"
+      "PRUNED": "Removed (old)",
+      "DELETED": "Deleted"
     },
     "keyTitle": "Key file (for a USB stick)",
     "keyHelp": "Your backups can only be opened with TubeForge's master key. Save it here as a file locked with a passphrase, copy it to a USB stick and keep the passphrase somewhere safe (not on this PC). If this PC breaks, the key file, its passphrase and a backup bring everything back on a new PC.",
@@ -3151,6 +3153,17 @@
     "foundHelp": "These backup files are in your folders but not in the list (for example from another PC or before a reinstall). Test one to add it; then it can be restored.",
     "inMain": "main folder",
     "inCopy": "extra copy folder",
-    "foundTest": "Add and test"
+    "foundTest": "Add and test",
+    "listTitle": "Your backups",
+    "delete": "Delete",
+    "deleteTitle": "Delete this backup?",
+    "deleteBody": "{file} and its extra copy are deleted from the disk. This cannot be undone. Your other backups stay.",
+    "keepTitle": "Old backups",
+    "keepHelp": "Choose how many backups to keep. Older ones, and their extra copies, are deleted after each new backup. The newest backup and the newest one whose restore test passed are always kept. You can also delete any backup with its Delete button.",
+    "keepLabel": "Keep",
+    "keepAll": "All my backups (only daily ones thin out: 14 daily + 8 weekly)",
+    "keepN": "Only the newest {n}",
+    "keepSave": "Save",
+    "keepsNewest": "Keeps the newest {n} backups; older ones are deleted automatically."
   }
 }

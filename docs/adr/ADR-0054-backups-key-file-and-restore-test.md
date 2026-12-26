@@ -37,6 +37,15 @@ Owner report: "Restore test failed: Could not make the test database" (twice, af
 - **Restore-test permission:** the test now asks PostgreSQL whether TubeForge's login may create databases before trying. If not, it says exactly what to do: run `tubeforge.ps1 allow-restore-test` (a new command that asks plainly for the "postgres" password and checks the result). Any other failure shows PostgreSQL's own message instead of only the error class.
 - **Restore of an older backup:** the restored database is upgraded to the current version before TubeForge records anything in it.
 
+**Amendment 2026-12-26 (2): old backups.** The owner asked to "delete old backup files … keep last 5-10 … or place there delete button". This replaces "MANUAL and before-update copies are never removed" whenever the owner chooses one of the following:
+- **Keep only the newest N** (5, 7, 10, 15 or 20; `system_settings.settings.backup_keep`; default: keep all, as before).
+  - After each backup, and when the choice is saved, older backups of any label are deleted together with their extra copies.
+  - The newest backup and the newest one whose restore test passed are always kept.
+  - Nothing is deleted right before a restore (the BEFORE_RESTORE backup does not trigger it).
+- **Delete** on any backup: password re-entry, a confirmation, and the last good backup can't be deleted (409 `LAST_BACKUP`).
+- In both cases the row stays as a record (status DELETED, hidden from the list) and the action is audited.
+- **Before-update copies** made by `tubeforge.ps1 update` are listed as backups (label BEFORE_UPDATE) instead of under "found", so they can be tested, deleted and counted.
+
 ## Consequences
 - The owner needs the key file **and** its passphrase to bring backups to a new PC. Losing both means a new install with new sign-ins (the data in the dump is still readable, the secrets are not).
 - A30's backup check is a warning until the first backup exists (it was INFO "comes in Phase 15").

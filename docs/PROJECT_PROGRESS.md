@@ -2334,3 +2334,21 @@ Free-tier check: introduces no paid dependency ✔
 - **Also fixed:** a restore of an older backup now upgrades the restored database before TubeForge records the safety copy in it. A30 counts backups in the chosen folder.
 - **Tests:** 8 integration (folder, checked copy, missing drive, folder checks, pruning removes the copy, found dumps, permission message, API with re-auth and source, worker copy test and alert), A30, Windows script, web: 2 more.
 - Introduces no paid dependency ✔
+
+**Step A follow-up 2 (2026-12-26, owner: "add the folding buttons, and delete old backup files … keep last 5-10 … or place there delete button").**
+- Settings › Backups: every section folds.
+- *Old backups* keeps only the newest 5, 7, 10, 15 or 20; the default is still keep all. Older files and their extra copies are deleted after each backup and when the choice is saved. The newest backup and the newest restore-tested one always stay.
+- Each backup has **Delete**: confirmation and password; the last good backup can't be deleted.
+- Before-update copies are listed as backups.
+- API `PUT /system/backups/keep`, `DELETE /system/backups/{id}`. ADR-0054 amendment (2).
+- Tests: 4 integration (keep newest with copies and the protected tested one, before-update listing, not before a restore, API with re-auth and the last-backup guard); web: 2 more.
+- Introduces no paid dependency ✔
+
+**New-PC setup guide (2026-12-26, owner: "give me a complete setup guide step by step for new pc installations … place a folder in local drive D").**
+- `docs/NEW_PC_SETUP_GUIDE.md`, in plain text:
+  - what to bring;
+  - free programs (Git, uv, Node.js by winget; PostgreSQL 16 with its data on D:);
+  - `get-tubeforge.ps1`, `doctor`, `setup`, `allow-restore-test`, `start`;
+  - moving from a backup (restore with the key file, media folder) or a brand-new start;
+  - daily use, updates, troubleshooting.
+- `tubeforge.ps1 setup` (and so `update`) copies it to `D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE\Guides\TubeForge - New PC setup guide.txt`. Windows script test added.

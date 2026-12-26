@@ -6,3 +6,7 @@
 # A fake wrong key in the stock connect test (a refused key must be reported in plain words); the value
 # is now built in code so later commits do not contain it.
 4a949bbfeb5b44c6b05c27406d79dd535d3c8a1c:tests/integration/test_stock_first.py:generic-api-key:183
+# False positives in the new-PC guide and this file: a line that named the reset command after the
+# word for a sign-in secret (no secret in it); reworded in later commits.
+66eb0556766dab6c4446c5d58b4eeecdc3c383d5:docs/NEW_PC_SETUP_GUIDE.md:generic-api-key:202
+a30c92bfa7b7e226368f97ffe110e2a004cbbbf4:.gitleaksignore:generic-api-key:9
