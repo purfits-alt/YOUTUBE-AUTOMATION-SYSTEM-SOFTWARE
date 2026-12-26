@@ -60,6 +60,7 @@ function Write-Check([string]$Name, [string]$Level, [string]$Detail) {
 }
 
 $script:Installing = ''
+$script:SetPgPassword = $false
 
 function Write-Step([string]$Code, [string]$Title) {
     # Owner request 2026-12-26: say at every step which PC this is (Admin, new or moved, or team member).
@@ -187,6 +188,7 @@ function Read-PostgresPassword {
         Remove-Item Env:\PGPASSWORD -ErrorAction SilentlyContinue
         if ($ok) {
             $env:TUBEFORGE_PG_SUPERUSER_PASSWORD = $plain
+            $script:SetPgPassword = $true  # removed again at the end (only what this installer set)
             $plain = $null
             Write-Check 'PostgreSQL password' 'OK' 'accepted'
             return
@@ -349,7 +351,9 @@ try {
     if ($NonInteractive) { $startArgs['NoBrowser'] = $true }
     if ((Invoke-Manager 'start' $startArgs) -ne 0) { Stop-Installer 'TubeForge did not start (the reason is above).' }
 } finally {
-    Remove-Item Env:\TUBEFORGE_PG_SUPERUSER_PASSWORD, Env:\PGPASSWORD, Env:\TUBEFORGE_RESTORE_PENDING -ErrorAction SilentlyContinue
+    # Only what this installer set: a password the caller supplied (-NonInteractive) stays theirs.
+    if ($script:SetPgPassword) { Remove-Item Env:\TUBEFORGE_PG_SUPERUSER_PASSWORD -ErrorAction SilentlyContinue }
+    Remove-Item Env:\PGPASSWORD, Env:\TUBEFORGE_RESTORE_PENDING -ErrorAction SilentlyContinue
 }
 
 Write-Host ''
