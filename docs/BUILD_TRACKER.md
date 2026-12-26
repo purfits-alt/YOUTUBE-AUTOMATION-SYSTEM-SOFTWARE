@@ -220,7 +220,7 @@ Each phase lists its steps and **your part** for that module.
 | Step | Status |
 |---|---|
 | Threat-model review and fixes | ⬜ |
-| Backups, key export, restore test | ✅ built 2026-12-25 (step A, ADR-0054): daily 03:00 PKT, Settings › Backups, key file, restore test, `tubeforge.ps1 backup/export-key/restore-test/restore` |
+| Backups, key export, restore test | ✅ built 2026-12-25 (step A, ADR-0054): daily 03:00 PKT, Settings › Backups, key file, restore test, `tubeforge.ps1 backup/export-key/restore-test/restore` · 2026-12-26: main folder + checked extra copy (external drive), restore from either copy, found backups, `allow-restore-test` |
 | Full end-to-end test on the test channel | ⬜ |
 | Deployment guide verified on a clean Windows machine; installer (G5) | ⬜ |
 | Performance tuning | ⬜ |

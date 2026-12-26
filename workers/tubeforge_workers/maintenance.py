@@ -1131,6 +1131,13 @@ def backup_db(label: str = "DAILY") -> dict[str, Any]:
         row = backup.run_backup(db, box, settings, label=label)
         if row.status != "OK":
             _backup_failed(db, "Backup failed", f"{row.error} Your earlier backups are kept.", str(row.id))
+        elif row.copy_error:
+            _backup_failed(
+                db,
+                "Backup made, extra copy missing",
+                f"{row.copy_error} The backup itself is fine.",
+                f"copy:{row.id}",
+            )
     log.info("mnt.backup", label=label, status=row.status, size=row.size_bytes)
     return {"id": str(row.id), "status": row.status}
 
@@ -1139,8 +1146,8 @@ def daily_backup(timestamp: int) -> dict[str, Any]:
     return backup_db("DAILY")
 
 
-def backup_restore_test(backup_id: str) -> dict[str, Any]:
-    """mnt.backup_restore_test: restore one backup into a test database with this PC's key."""
+def backup_restore_test(backup_id: str, source: str = "main") -> dict[str, Any]:
+    """mnt.backup_restore_test: restore one backup (its main file or its extra copy) into a test database."""
     from pathlib import Path as _Path
 
     from tubeforge import backup
@@ -1152,11 +1159,12 @@ def backup_restore_test(backup_id: str) -> dict[str, Any]:
         if row is None or row.kind != "DB":
             return {"status": "missing"}
         box = SecretBox(default_store(settings.env))
+        dump = _Path(row.copy_path) if source == "copy" and row.copy_path else _Path(row.path)
         report = backup.restore_test(
-            settings, _Path(row.path), box.master_key(), key_id=box.key_id, expected_sha256=row.sha256
+            settings, dump, box.master_key(), key_id=box.key_id, expected_sha256=row.sha256
         )
         backup.remember_test(db, row, report)
-        backup.write_report(settings, _Path(row.path), report)
+        backup.write_report(settings, dump, report)
         if not report.ok:
             failed = next(c for c in report.checks if not c.ok)
             _backup_failed(db, "Restore test failed", failed.detail, f"test:{row.id}")

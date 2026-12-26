@@ -2319,3 +2319,18 @@ Free-tier check: introduces no paid dependency ✔
   - integration against real PostgreSQL: backup → restore test opens the secrets; wrong key and changed file refused; failed dump recorded; pruning; full restore brings data back with a safety copy; API incl. re-auth; worker jobs and alert;
   - web: 3 tests.
 - Introduces no paid dependency ✔
+
+**Step A follow-up (2026-12-26, owner: "Restore test failed … fix it and also set where the backup file/folder went … (internal/external) source for backup restore", ADR-0054 amendment).**
+- **Cause of the failed restore test:** TubeForge's database login was not yet allowed to create the test database. Setup's question for the "postgres" password is optional, and it had been skipped.
+  - The test now checks this first and says exactly what to do. The new `tubeforge.ps1 allow-restore-test` asks for the password (no Enter-to-skip) and checks the result. Other failures show PostgreSQL's own message.
+- **Folders:** Settings › Backups › *Where backups are saved*:
+  - a main folder (blank = `data\backups`);
+  - an extra-copy folder for an external drive. Each backup is copied there and its checksum compared; a missing drive gives the alert *Backup made, extra copy missing*, and the backup stays OK.
+  - Migration 0040 adds `backups.copy_path`/`copy_error`; the folders are kept in `system_settings.settings`.
+- **Restore source:**
+  - **Test external copy** next to **Test restore**;
+  - *How to restore this backup* shows the `tubeforge.ps1 restore -File "…"` command for each copy, with a Copy button;
+  - *Backups found in your folders* lists dumps the list does not know (another PC, a reinstall), and **Add and test** adds one.
+- **Also fixed:** a restore of an older backup now upgrades the restored database before TubeForge records the safety copy in it. A30 counts backups in the chosen folder.
+- **Tests:** 8 integration (folder, checked copy, missing drive, folder checks, pruning removes the copy, found dumps, permission message, API with re-auth and source, worker copy test and alert), A30, Windows script, web: 2 more.
+- Introduces no paid dependency ✔

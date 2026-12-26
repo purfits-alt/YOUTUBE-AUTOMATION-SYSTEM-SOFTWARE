@@ -9,6 +9,10 @@
 - **Restore test:** the dump is restored into a scratch database ``tubeforge_restore_test``, then
   every sealed secret found there is opened with the key (from the key file, or this PC's), and the
   scratch database is dropped. The report has no secret material.
+- **Folders:** the main folder is ``<data>/backups`` unless the owner picks another one, and an
+  optional extra-copy folder (for example on an external drive) gets a checked copy of every backup.
+  A restore test or a restore can use either copy, and dumps found in those folders that the list
+  does not know (for example after moving to a new PC) can be added and tested.
 - **Restore:** the current database is backed up first, then the dump replaces it, and the key file's
   key is put into Credential Manager (a different key already there is saved to a key file first).
 
@@ -19,6 +23,7 @@ password is never put on a command line: it goes in ``PGPASSWORD`` for the child
 from __future__ import annotations
 
 import base64
+import contextlib
 import hashlib
 import json
 import os
@@ -41,7 +46,7 @@ from sqlalchemy.engine import URL, make_url
 from sqlalchemy.orm import Session
 
 from tubeforge.config import Settings
-from tubeforge.db.models import Backup
+from tubeforge.db.models import Backup, SystemSettings
 from tubeforge.secrets import CURRENT_KEY_ID, MemoryStore, SecretBox, aad
 
 KEY_FILE_FORMAT = "tubeforge-key-v1"
@@ -53,7 +58,10 @@ SCRYPT_P = 1
 DAILY_KEEP = 14
 WEEKLY_KEEP = 8
 SCRATCH_DB = "tubeforge_restore_test"
-LABELS = ("DAILY", "MANUAL", "BEFORE_RESTORE", "KEY_EXPORT")
+LABELS = ("DAILY", "MANUAL", "BEFORE_RESTORE", "KEY_EXPORT", "IMPORTED")
+FOLDER_KEY = "backup_folder"  # system_settings.settings: the main folder (absent = <data>/backups)
+COPY_KEY = "backup_copy_folder"  # system_settings.settings: the extra-copy folder (absent = none)
+DUMP_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,200}\.dump$")
 PG_TIMEOUT_S = 3 * 3600
 LINUX_PG_ROOT = Path("/usr/lib/postgresql")  # Debian/Ubuntu keep each version's tools here
 WINDOWS_PG_ROOT = Path("C:/Program Files/PostgreSQL")  # the EDB installer's folder, one per version
@@ -162,10 +170,155 @@ def key_file_fingerprint(blob: bytes) -> str | None:
 # ---------------------------------------------------------------- PostgreSQL tools
 
 
+def default_dir(settings: Settings) -> Path:
+    """TubeForge's own backups folder; restore-test reports and safety key files always go here."""
+    return settings.resolved_data_dir / "backups"
+
+
 def backups_dir(settings: Settings) -> Path:
-    folder = settings.resolved_data_dir / "backups"
+    folder = default_dir(settings)
     folder.mkdir(parents=True, exist_ok=True)
     return folder
+
+
+@dataclass(frozen=True)
+class Folders:
+    main: Path
+    copy: Path | None
+    main_is_default: bool
+
+
+def folders(db: Session, settings: Settings) -> Folders:
+    """The main folder and the optional extra-copy folder the owner chose (Settings › Backups)."""
+    row = db.get(SystemSettings, 1)
+    stored = (row.settings if row else None) or {}
+    chosen, copy = stored.get(FOLDER_KEY), stored.get(COPY_KEY)
+    return Folders(
+        main=Path(chosen) if chosen else default_dir(settings),
+        copy=Path(copy) if copy else None,
+        main_is_default=not chosen,
+    )
+
+
+def folder_problem(folder: Path) -> str | None:
+    """None if TubeForge can write backups into ``folder`` now, else a plain reason."""
+    if not folder.is_absolute():
+        return f"{folder} is not a full folder path (start with a drive, for example E:\\TubeForge backups)."
+    if not Path(folder.anchor).exists():
+        return f"Drive {folder.anchor} is not connected."
+    probe = folder / ".tubeforge-write-test"
+    try:
+        folder.mkdir(parents=True, exist_ok=True)
+        probe.write_bytes(b"ok")
+        probe.unlink()
+    except OSError as exc:
+        return f"TubeForge cannot write to {folder} ({exc.strerror or type(exc).__name__})."
+    return None
+
+
+def save_folders(db: Session, *, main: str | None, copy: str | None, settings: Settings) -> Folders:
+    """Check and store both folders (blank = the standard folder / no extra copy). Raises BackupError."""
+    main_path = Path(main.strip()) if main and main.strip() else None
+    copy_path = Path(copy.strip()) if copy and copy.strip() else None
+    for path in (main_path, copy_path):
+        if path is not None:
+            problem = folder_problem(path)
+            if problem:
+                raise BackupError(problem)
+    if copy_path is not None and _same(copy_path, main_path or default_dir(settings)):
+        raise BackupError("The extra copy must go to a different folder than the backups themselves.")
+    row = db.get_one(SystemSettings, 1)
+    stored = dict(row.settings or {})
+    for key, path in ((FOLDER_KEY, main_path), (COPY_KEY, copy_path)):
+        if path is None:
+            stored.pop(key, None)
+        else:
+            stored[key] = str(path)
+    row.settings = stored
+    db.flush()
+    return folders(db, settings)
+
+
+def _same(a: Path, b: Path) -> bool:
+    return os.path.normcase(os.path.normpath(a)) == os.path.normcase(os.path.normpath(b))
+
+
+def copy_out(dump: Path, folder: Path, sha256: str) -> tuple[str | None, str | None]:
+    """Copy ``dump`` into the extra-copy folder and check it: (copy path, None) or (None, reason)."""
+    problem = folder_problem(folder)
+    if problem:
+        return None, f"Extra copy not made: {problem}"
+    dest = folder / dump.name
+    try:
+        shutil.copyfile(dump, dest)
+        if sha256_file(dest) != sha256:
+            dest.unlink(missing_ok=True)
+            return None, "Extra copy not made: the copied file did not match (drive problem?)."
+    except OSError as exc:
+        return None, f"Extra copy not made: {exc.strerror or type(exc).__name__}."
+    return str(dest), None
+
+
+@dataclass(frozen=True)
+class Found:
+    source: str  # "main" | "copy"
+    file_name: str
+    path: Path
+    size_bytes: int
+    modified_at: datetime
+
+
+def found_dumps(db: Session, settings: Settings) -> list[Found]:
+    """Dumps in the main or extra-copy folder that the list does not know (another PC, a reinstall)."""
+    known: set[str] = set()
+    for main_file, copy_file in db.execute(select(Backup.path, Backup.copy_path).where(Backup.kind == "DB")):
+        known.add(os.path.normcase(os.path.normpath(main_file)))
+        if copy_file:
+            known.add(os.path.normcase(os.path.normpath(copy_file)))
+    where = folders(db, settings)
+    found: list[Found] = []
+    for source, folder in (("main", where.main), ("copy", where.copy)):
+        if folder is None:
+            continue
+        try:
+            if not folder.is_dir():
+                continue
+            files = sorted(folder.glob("*.dump"))
+        except OSError:
+            continue
+        for path in files:
+            if not DUMP_NAME.match(path.name) or os.path.normcase(os.path.normpath(path)) in known:
+                continue
+            try:
+                info = path.stat()
+            except OSError:
+                continue
+            found.append(
+                Found(source, path.name, path, info.st_size, datetime.fromtimestamp(info.st_mtime, UTC))
+            )
+    return sorted(found, key=lambda f: f.modified_at, reverse=True)[:50]
+
+
+def add_found(db: Session, settings: Settings, *, source: str, file_name: str) -> Backup:
+    """Add a found dump to the list (label IMPORTED) so it can be tested and restored."""
+    match = next(
+        (f for f in found_dumps(db, settings) if f.source == source and f.file_name == file_name), None
+    )
+    if match is None:
+        raise BackupError(f"{file_name} is not in that folder (or is already in the list).")
+    row = Backup(
+        id=uuid.uuid4(),
+        kind="DB",
+        path=str(match.path),
+        size_bytes=match.size_bytes,
+        started_at=match.modified_at,
+        finished_at=match.modified_at,
+        status="OK",
+        label="IMPORTED",
+    )
+    db.add(row)
+    db.flush()
+    return row
 
 
 def _tool_major(path: str) -> int | None:
@@ -340,7 +493,8 @@ def run_backup(
     if label not in LABELS or label == "KEY_EXPORT":
         raise ValueError(f"unknown backup label {label!r}")
     now = now or datetime.now(UTC)
-    folder = backups_dir(settings)
+    where = folders(db, settings)
+    folder = where.main
     path = folder / f"db-{label.lower().replace('_', '-')}-{now:%Y%m%d-%H%M%S}.dump"
     try:
         key_print: str | None = fingerprint(box.master_key())
@@ -359,6 +513,9 @@ def run_backup(
     db.commit()
     target = PgTarget.from_settings(settings)
     try:
+        problem = folder_problem(folder)
+        if problem:
+            raise BackupError(f"{problem} Choose another folder in Settings › Backups.")
         argv = [
             pg_tool("pg_dump", server_major(settings)),
             *target.args(),
@@ -380,6 +537,9 @@ def run_backup(
     else:
         row.status, row.error = "FAILED", f"pg_dump failed: {problem}"
     db.commit()
+    if ok and where.copy is not None and row.sha256:
+        row.copy_path, row.copy_error = copy_out(path, where.copy, row.sha256)
+        db.commit()
     if ok and label == "DAILY":
         prune(db, now=now)
     return row
@@ -412,6 +572,9 @@ def prune(db: Session, *, now: datetime) -> int:
         if r.status != "OK" or r.id in keep:
             continue
         Path(r.path).unlink(missing_ok=True)
+        if r.copy_path:
+            with contextlib.suppress(OSError):  # the external drive is not connected: that copy stays
+                Path(r.copy_path).unlink(missing_ok=True)
         r.status, r.error = (
             "PRUNED",
             f"Removed on {now:%Y-%m-%d} (keeps {DAILY_KEEP} daily + {WEEKLY_KEEP} weekly).",
@@ -563,6 +726,36 @@ def check_database(db: Session, report: Report) -> None:
     report.add("DATA", True, f"{channels} channel(s).")
 
 
+NO_CREATEDB = (
+    "TubeForge is not yet allowed to make its test database. Once, in PowerShell (in the "
+    "infra\\windows folder): powershell -ExecutionPolicy Bypass -File .\\tubeforge.ps1 allow-restore-test "
+    '- then type the PostgreSQL "postgres" password. Your backups are fine; only the test needs this.'
+)
+
+
+def may_create_databases(settings: Settings) -> bool | None:
+    """Whether TubeForge's database login may create databases (None if it cannot be asked)."""
+    try:
+        engine = create_engine(PgTarget.from_settings(settings).sqlalchemy_url())
+        try:
+            with engine.connect() as conn:
+                row = conn.execute(
+                    text("SELECT rolcreatedb OR rolsuper FROM pg_roles WHERE rolname = current_user")
+                ).first()
+        finally:
+            engine.dispose()
+    except Exception:
+        return None
+    return bool(row[0]) if row else None
+
+
+def _db_message(exc: Exception) -> str:
+    """The database's own first line (never holds a password), without SQLAlchemy's extra text."""
+    orig = getattr(exc, "orig", None) or exc
+    line = str(orig).strip().splitlines()[0] if str(orig).strip() else type(exc).__name__
+    return line[:300]
+
+
 def _admin_exec(settings: Settings, sql: str) -> None:
     """CREATE / DROP DATABASE on the server, through the main database's login."""
     engine = create_engine(PgTarget.from_settings(settings).sqlalchemy_url(), isolation_level="AUTOCOMMIT")
@@ -585,7 +778,9 @@ def restore_test(
     """Restore ``dump`` into a scratch database, open its secrets with ``master``, then drop it."""
     report = Report()
     if not report.add(
-        "FILE", dump.is_file(), f"{dump.name} found." if dump.is_file() else f"{dump} is missing."
+        "FILE",
+        dump.is_file(),
+        f"{dump} found." if dump.is_file() else f"{dump} is missing (drive not connected?).",
     ):
         return report
     if expected_sha256 is not None:
@@ -610,16 +805,14 @@ def restore_test(
         else f"pg_restore cannot read it: {_tail(listed.stderr)}",
     ):
         return report
+    if may_create_databases(settings) is False:
+        report.add("SCRATCH_DB", False, NO_CREATEDB)
+        return report
     try:
         _admin_exec(settings, f'DROP DATABASE IF EXISTS "{SCRATCH_DB}"')
         _admin_exec(settings, f'CREATE DATABASE "{SCRATCH_DB}"')
     except Exception as exc:
-        report.add(
-            "SCRATCH_DB",
-            False,
-            f"Could not make the test database ({type(exc).__name__}). "
-            "Run tubeforge.ps1 setup once (it allows TubeForge to create it).",
-        )
+        report.add("SCRATCH_DB", False, f"Could not make the test database: {_db_message(exc)}")
         return report
     try:
         argv = [

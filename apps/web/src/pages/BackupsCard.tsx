@@ -6,7 +6,7 @@ import { z } from "zod";
 import { useToast } from "../components/Toasts";
 import { Badge, Button, Card } from "../components/ui";
 import { t } from "../i18n";
-import { api, type BackupOut, call, ProblemError } from "../lib/api/client";
+import { api, type BackupOut, type BackupsOut, call, type FoundOut, ProblemError } from "../lib/api/client";
 
 const inputCls = "mt-1 w-full rounded-lg border border-line bg-bg px-3 py-2";
 const KEY = ["page", "settings", "backups"] as const;
@@ -29,8 +29,38 @@ function statusTone(status: string): "ok" | "danger" | "info" | "neutral" {
   return "neutral";
 }
 
-function BackupRow({ row, onTest }: { row: BackupOut; onTest: (id: string) => void }) {
+const folderSchema = z.object({ folder: z.string().max(400), copy_folder: z.string().max(400) });
+type FolderForm = z.infer<typeof folderSchema>;
+
+function Command({ text, testId }: { text: string; testId: string }) {
+  const toast = useToast();
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text);
+      toast(t("backupsCard.copied"), "ok");
+    } catch {
+      toast(t("backupsCard.copyFailed"), "danger");
+    }
+  };
+  return (
+    <span className="flex flex-wrap items-center gap-2">
+      <code className="min-w-0 break-all rounded bg-bg px-2 py-1 text-xs" data-testid={testId}>
+        {text}
+      </code>
+      <Button onClick={() => void copy()}>{t("backupsCard.copy")}</Button>
+    </span>
+  );
+}
+
+function BackupRow({
+  row,
+  onTest,
+}: {
+  row: BackupOut;
+  onTest: (id: string, source: "main" | "copy") => void;
+}) {
   const failed = row.restore_checks.find((c) => !c.ok);
+  const usable = row.kind === "DB" && row.status === "OK";
   return (
     <li className="space-y-1 py-2.5 text-sm" data-testid="backup-row">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -44,13 +74,25 @@ function BackupRow({ row, onTest }: { row: BackupOut; onTest: (id: string) => vo
           <Badge tone={statusTone(row.status)}>{t(`backupsCard.status.${row.status}`)}</Badge>
           {row.restore_ok === true && <Badge tone="ok">{t("backupsCard.testPassed")}</Badge>}
           {row.restore_ok === false && <Badge tone="danger">{t("backupsCard.testFailed")}</Badge>}
-          {row.kind === "DB" && row.status === "OK" && (
-            <Button onClick={() => onTest(row.id)} data-testid="backup-test">
+          {usable && (
+            <Button onClick={() => onTest(row.id, "main")} data-testid="backup-test">
               {t("backupsCard.test")}
+            </Button>
+          )}
+          {usable && row.copy_path && (
+            <Button onClick={() => onTest(row.id, "copy")} data-testid="backup-test-copy">
+              {t("backupsCard.testCopy")}
             </Button>
           )}
         </span>
       </div>
+      {usable && (
+        <p className="text-xs text-muted" data-testid="backup-where">
+          {t("backupsCard.savedIn", { path: row.path })}
+          {row.copy_path && ` · ${t("backupsCard.copyIn", { path: row.copy_path })}`}
+        </p>
+      )}
+      {row.copy_error && <p className="text-xs text-danger">{row.copy_error}</p>}
       {row.error && <p className="text-xs text-danger">{row.error}</p>}
       {failed && <p className="text-xs text-danger">{failed.detail}</p>}
       {row.restore_ok === true && (
@@ -59,7 +101,117 @@ function BackupRow({ row, onTest }: { row: BackupOut; onTest: (id: string) => vo
           {row.restore_checks.map((c) => c.detail).join(" ")}
         </p>
       )}
+      {row.restore_command && (
+        <details className="text-xs" data-testid="backup-restore-how">
+          <summary className="cursor-pointer text-muted">{t("backupsCard.howRestore")}</summary>
+          <div className="mt-1 space-y-1.5">
+            <p>{t("backupsCard.howRestoreHelp")}</p>
+            <p className="font-medium">{t("backupsCard.fromMain")}</p>
+            <Command text={row.restore_command} testId="backup-restore-command" />
+            {row.copy_restore_command && (
+              <>
+                <p className="font-medium">{t("backupsCard.fromCopy")}</p>
+                <Command text={row.copy_restore_command} testId="backup-restore-command-copy" />
+              </>
+            )}
+            <p className="text-muted">{t("backupsCard.newPc")}</p>
+          </div>
+        </details>
+      )}
     </li>
+  );
+}
+
+function Folders({ data }: { data: BackupsOut }) {
+  const toast = useToast();
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const form = useForm<FolderForm>({
+    resolver: zodResolver(folderSchema),
+    values: { folder: data.folder_is_default ? "" : data.folder, copy_folder: data.copy_folder ?? "" },
+  });
+  const save = form.handleSubmit(async (v) => {
+    setBusy(true);
+    try {
+      const out = await call(() =>
+        api.PUT("/api/v1/system/backups/folders", {
+          body: { folder: v.folder.trim() || null, copy_folder: v.copy_folder.trim() || null },
+        }),
+      );
+      toast(out.message, "ok");
+      await qc.invalidateQueries({ queryKey: KEY });
+    } catch (e) {
+      toast(e instanceof ProblemError ? (e.problem.detail ?? e.problem.title) : String(e), "danger");
+    } finally {
+      setBusy(false);
+    }
+  });
+  return (
+    <div className="space-y-2 rounded-lg border border-line p-3" data-testid="backup-folders">
+      <p className="font-medium">{t("backupsCard.foldersTitle")}</p>
+      <p className="text-sm text-muted">{t("backupsCard.foldersHelp")}</p>
+      <p className="text-sm">
+        {t("backupsCard.folderNow", { folder: data.folder })}{" "}
+        {!data.folder_connected && <Badge tone="danger">{t("backupsCard.notConnected")}</Badge>}
+      </p>
+      <p className="text-sm">
+        {data.copy_folder ? t("backupsCard.copyNow", { folder: data.copy_folder }) : t("backupsCard.copyOff")}{" "}
+        {data.copy_folder_connected === false && <Badge tone="danger">{t("backupsCard.notConnected")}</Badge>}
+      </p>
+      <form onSubmit={(e) => void save(e)} className="grid gap-2 sm:grid-cols-2" noValidate>
+        <label className="text-sm">
+          {t("backupsCard.mainLabel")}
+          <input
+            className={inputCls}
+            placeholder={data.default_folder}
+            data-testid="backup-folder-input"
+            {...form.register("folder")}
+          />
+          <span className="text-xs text-muted">{t("backupsCard.mainHint")}</span>
+        </label>
+        <label className="text-sm">
+          {t("backupsCard.copyLabel")}
+          <input
+            className={inputCls}
+            placeholder="E:\\TubeForge backups"
+            data-testid="backup-copy-input"
+            {...form.register("copy_folder")}
+          />
+          <span className="text-xs text-muted">{t("backupsCard.copyHint")}</span>
+        </label>
+        <div className="sm:col-span-2">
+          <Button type="submit" disabled={busy} data-testid="backup-folders-save">
+            {t("backupsCard.foldersSave")}
+          </Button>
+        </div>
+      </form>
+    </div>
+  );
+}
+
+function FoundFiles({ found, onAdd }: { found: FoundOut[]; onAdd: (f: FoundOut) => void }) {
+  if (found.length === 0) return null;
+  return (
+    <div className="space-y-2 rounded-lg border border-line p-3" data-testid="backup-found">
+      <p className="font-medium">{t("backupsCard.foundTitle")}</p>
+      <p className="text-sm text-muted">{t("backupsCard.foundHelp")}</p>
+      <ul className="divide-y divide-line">
+        {found.map((f) => (
+          <li key={f.path} className="flex flex-wrap items-center justify-between gap-2 py-2 text-sm">
+            <span className="min-w-0">
+              <span className="block truncate font-medium">{f.file_name}</span>
+              <span className="text-xs text-muted">
+                {t(f.source === "copy" ? "backupsCard.inCopy" : "backupsCard.inMain")} · {when(f.modified_at)}{" "}
+                · {mb(f.size_bytes)}
+              </span>
+            </span>
+            <Button onClick={() => onAdd(f)} data-testid="backup-found-test">
+              {t("backupsCard.foundTest")}
+            </Button>
+          </li>
+        ))}
+      </ul>
+    </div>
   );
 }
 
@@ -156,10 +308,18 @@ export function BackupsCard() {
     }
   };
   const backUp = () => void queued(() => call(() => api.POST("/api/v1/system/backups")));
-  const test = (id: string) =>
+  const test = (id: string, source: "main" | "copy") =>
     void queued(() =>
       call(() =>
-        api.POST("/api/v1/system/backups/{backup_id}/restore-test", { params: { path: { backup_id: id } } }),
+        api.POST("/api/v1/system/backups/{backup_id}/restore-test", {
+          params: { path: { backup_id: id }, query: { source } },
+        }),
+      ),
+    );
+  const addFound = (f: FoundOut) =>
+    void queued(() =>
+      call(() =>
+        api.POST("/api/v1/system/backups/found", { body: { source: f.source, file_name: f.file_name } }),
       ),
     );
   const data = query.data;
@@ -175,10 +335,7 @@ export function BackupsCard() {
                 : t("backupsCard.none")}{" "}
               {t("backupsCard.next", { when: when(data.next_daily_at) })}
             </p>
-            <p className="text-xs text-muted">
-              {t("backupsCard.folder", { folder: data.folder })} ·{" "}
-              {t("backupsCard.keeps", { keeps: data.keeps })}
-            </p>
+            <p className="text-xs text-muted">{t("backupsCard.keeps", { keeps: data.keeps })}</p>
             <Button onClick={backUp} data-testid="backup-now">
               {t("backupsCard.now")}
             </Button>
@@ -190,6 +347,8 @@ export function BackupsCard() {
                   <BackupRow key={r.id} row={r} onTest={test} />
                 ))}
             </ul>
+            <FoundFiles found={data.found} onAdd={addFound} />
+            <Folders data={data} />
             <KeyFile fingerprint={data.key_fingerprint} exportedAt={data.key_exported_at} />
           </>
         )}

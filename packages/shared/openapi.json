@@ -1841,6 +1841,40 @@
       },
       "BackupOut": {
         "properties": {
+          "copy_error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Copy Error"
+          },
+          "copy_path": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Copy Path"
+          },
+          "copy_restore_command": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The same, from the extra copy.",
+            "title": "Copy Restore Command"
+          },
           "error": {
             "anyOf": [
               {
@@ -1897,12 +1931,28 @@
             "title": "Label",
             "type": "string"
           },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
           "restore_checks": {
             "items": {
               "$ref": "#/components/schemas/RestoreCheckOut"
             },
             "title": "Restore Checks",
             "type": "array"
+          },
+          "restore_command": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "PowerShell, in infra\\windows: restore from the main file.",
+            "title": "Restore Command"
           },
           "restore_ok": {
             "anyOf": [
@@ -1968,7 +2018,12 @@
           "key_fingerprint",
           "restore_tested_at",
           "restore_ok",
-          "restore_checks"
+          "restore_checks",
+          "path",
+          "copy_path",
+          "copy_error",
+          "restore_command",
+          "copy_restore_command"
         ],
         "title": "BackupOut",
         "type": "object"
@@ -1993,9 +2048,53 @@
       },
       "BackupsOut": {
         "properties": {
+          "copy_folder": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "The extra-copy folder, e.g. on an external drive (None = off).",
+            "title": "Copy Folder"
+          },
+          "copy_folder_connected": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Copy Folder Connected"
+          },
+          "default_folder": {
+            "title": "Default Folder",
+            "type": "string"
+          },
           "folder": {
+            "description": "Where new backups are saved (the main folder).",
             "title": "Folder",
             "type": "string"
+          },
+          "folder_connected": {
+            "title": "Folder Connected",
+            "type": "boolean"
+          },
+          "folder_is_default": {
+            "title": "Folder Is Default",
+            "type": "boolean"
+          },
+          "found": {
+            "description": "Dumps in those folders that the list does not know.",
+            "items": {
+              "$ref": "#/components/schemas/FoundOut"
+            },
+            "title": "Found",
+            "type": "array"
           },
           "items": {
             "items": {
@@ -2053,6 +2152,12 @@
         "required": [
           "items",
           "folder",
+          "folder_is_default",
+          "default_folder",
+          "folder_connected",
+          "copy_folder",
+          "copy_folder_connected",
+          "found",
           "last_ok_at",
           "next_daily_at",
           "key_fingerprint",
@@ -5102,6 +5207,38 @@
         "title": "FieldError",
         "type": "object"
       },
+      "FoldersIn": {
+        "properties": {
+          "copy_folder": {
+            "anyOf": [
+              {
+                "maxLength": 400,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Blank = no extra copy.",
+            "title": "Copy Folder"
+          },
+          "folder": {
+            "anyOf": [
+              {
+                "maxLength": 400,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Blank = TubeForge's own folder.",
+            "title": "Folder"
+          }
+        },
+        "title": "FoldersIn",
+        "type": "object"
+      },
       "FontOut": {
         "properties": {
           "family": {
@@ -5162,6 +5299,68 @@
           "ok"
         ],
         "title": "ForecastOut",
+        "type": "object"
+      },
+      "FoundIn": {
+        "properties": {
+          "file_name": {
+            "maxLength": 210,
+            "minLength": 1,
+            "title": "File Name",
+            "type": "string"
+          },
+          "source": {
+            "enum": [
+              "main",
+              "copy"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "file_name"
+        ],
+        "title": "FoundIn",
+        "type": "object"
+      },
+      "FoundOut": {
+        "properties": {
+          "file_name": {
+            "title": "File Name",
+            "type": "string"
+          },
+          "modified_at": {
+            "format": "date-time",
+            "title": "Modified At",
+            "type": "string"
+          },
+          "path": {
+            "title": "Path",
+            "type": "string"
+          },
+          "size_bytes": {
+            "title": "Size Bytes",
+            "type": "integer"
+          },
+          "source": {
+            "enum": [
+              "main",
+              "copy"
+            ],
+            "title": "Source",
+            "type": "string"
+          }
+        },
+        "required": [
+          "source",
+          "file_name",
+          "path",
+          "size_bytes",
+          "modified_at"
+        ],
+        "title": "FoundOut",
         "type": "object"
       },
       "GenerateArtIn": {
@@ -51673,6 +51872,270 @@
         ]
       }
     },
+    "/api/v1/system/backups/folders": {
+      "put": {
+        "description": "Choose the main folder and the extra-copy folder (password re-entry first: it moves the backups).",
+        "operationId": "set_folders_api_v1_system_backups_folders_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FoldersIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupQueuedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR (field errors in errors[]) or a bad header"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "State conflict (e.g. IDEMPOTENCY_IN_PROGRESS)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_READY (master key or database missing)"
+          }
+        },
+        "summary": "Set Folders",
+        "tags": [
+          "system"
+        ]
+      }
+    },
+    "/api/v1/system/backups/found": {
+      "post": {
+        "description": "Add a dump found in a backup folder to the list, and test it straight away.",
+        "operationId": "add_found_api_v1_system_backups_found_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FoundIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "202": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BackupQueuedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR (field errors in errors[]) or a bad header"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "State conflict (e.g. IDEMPOTENCY_IN_PROGRESS)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_READY (master key or database missing)"
+          }
+        },
+        "summary": "Add Found",
+        "tags": [
+          "system"
+        ]
+      }
+    },
     "/api/v1/system/backups/key-export": {
       "post": {
         "description": "The master key, locked with the passphrase (password re-entry first, OAUTH_SECURITY \u00a73).",
@@ -51803,6 +52266,7 @@
     },
     "/api/v1/system/backups/{backup_id}/restore-test": {
       "post": {
+        "description": "Test the backup's main file, or (source=copy) its extra copy.",
         "operationId": "restore_test_api_v1_system_backups__backup_id__restore_test_post",
         "parameters": [
           {
@@ -51812,6 +52276,20 @@
             "schema": {
               "format": "uuid",
               "title": "Backup Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "source",
+            "required": false,
+            "schema": {
+              "default": "main",
+              "enum": [
+                "main",
+                "copy"
+              ],
+              "title": "Source",
               "type": "string"
             }
           }

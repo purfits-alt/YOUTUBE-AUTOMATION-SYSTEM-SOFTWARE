@@ -60,3 +60,12 @@ def test_worst_status() -> None:
     assert report.worst == "WARN"
     report.checks.append(a30.Check("D", "FAIL", "", ""))
     assert report.worst == "FAIL"
+
+
+def test_backups_in_the_chosen_folder_count(tmp_path: Path) -> None:
+    chosen = tmp_path / "elsewhere"
+    chosen.mkdir()
+    (chosen / "db-manual-1.dump").write_bytes(b"x")
+    backup, _ = a30.check_backups(tmp_path, datetime.now(UTC), chosen)
+    assert backup.status == "OK"
+    assert a30.check_backups(tmp_path, NOW, tmp_path / "unplugged")[0].status == "WARN"

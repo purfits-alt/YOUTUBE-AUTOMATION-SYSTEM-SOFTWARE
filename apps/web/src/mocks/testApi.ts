@@ -54,6 +54,7 @@ const OWNER: Me = {
 };
 
 /** A made-up master-key fingerprint (16 hex digits) for the Backups card. */
+const DATA_BACKUPS = "D:\\YOUTUBE AUTOMATION SYSTEM SOFTWARE\\data\\backups";
 const SAMPLE_PRINT = "a1b2c3d4" + "e5f60718";
 
 interface State {
@@ -612,9 +613,28 @@ export function backupsMock(): BackupsOut {
         restore_tested_at: null,
         restore_ok: null,
         restore_checks: [],
+        path: `${DATA_BACKUPS}\\db-daily-20261225-220000.dump`,
+        copy_path: null,
+        copy_error: null,
+        restore_command: `powershell -ExecutionPolicy Bypass -File .\\tubeforge.ps1 restore -File "${DATA_BACKUPS}\\db-daily-20261225-220000.dump"`,
+        copy_restore_command: null,
       },
     ],
-    folder: "D:\\YOUTUBE AUTOMATION SYSTEM SOFTWARE\\data\\backups",
+    folder: DATA_BACKUPS,
+    folder_is_default: true,
+    default_folder: DATA_BACKUPS,
+    folder_connected: true,
+    copy_folder: null,
+    copy_folder_connected: null,
+    found: [
+      {
+        source: "main",
+        file_name: "db-manual-20261101-090000.dump",
+        path: `${DATA_BACKUPS}\\db-manual-20261101-090000.dump`,
+        size_bytes: 7_340_032,
+        modified_at: "2026-11-01T04:00:00Z",
+      },
+    ],
     last_ok_at: "2026-12-25T22:00:00Z",
     next_daily_at: "2026-12-26T22:00:00Z",
     key_fingerprint: SAMPLE_PRINT,
@@ -713,6 +733,33 @@ export const testApiHandlers: HttpHandler[] = [
             }
           : b,
       ),
+    };
+    return HttpResponse.json({ queued: true, message: "Restore test started." }, { status: 202 });
+  }),
+  http.put("/api/v1/system/backups/folders", async ({ request }) => {
+    const body = (await request.json()) as { folder: string | null; copy_folder: string | null };
+    if (body.copy_folder && !/^[A-Za-z]:\\/.test(body.copy_folder)) {
+      return problem(
+        422,
+        "BACKUP_FOLDER",
+        "That folder cannot be used",
+        "Start with a drive, for example E:\\.",
+      );
+    }
+    state.backups = {
+      ...state.backups,
+      folder: body.folder ?? DATA_BACKUPS,
+      folder_is_default: !body.folder,
+      copy_folder: body.copy_folder,
+      copy_folder_connected: body.copy_folder ? true : null,
+    };
+    return HttpResponse.json({ queued: false, message: "Saved." });
+  }),
+  http.post("/api/v1/system/backups/found", async ({ request }) => {
+    const body = (await request.json()) as { source: string; file_name: string };
+    state.backups = {
+      ...state.backups,
+      found: state.backups.found.filter((f) => f.file_name !== body.file_name),
     };
     return HttpResponse.json({ queued: true, message: "Restore test started." }, { status: 202 });
   }),

@@ -1242,7 +1242,9 @@ CREATE TABLE backups (
   restore_tested_at timestamptz NULL,
   label text NOT NULL DEFAULT 'MANUAL',
   key_fingerprint text NULL,
-  restore_test jsonb NULL
+  restore_test jsonb NULL,
+  copy_path text NULL,
+  copy_error text NULL
 );
 
 CREATE TABLE provider_reverify_reminders (

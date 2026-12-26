@@ -117,7 +117,7 @@ def test_daily_pruning_removes_only_old_daily_files(env: Env) -> None:
 
 
 def test_full_restore_brings_back_data_and_keeps_a_safety_copy(
-    env: Env, monkeypatch: pytest.MonkeyPatch
+    env: Env, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
 ) -> None:
     from tubeforge import backup_cli
 
@@ -141,6 +141,7 @@ def test_full_restore_brings_back_data_and_keeps_a_safety_copy(
     monkeypatch.setenv(backup_cli.ENV_PASSPHRASE, PASS)
     get_engine.cache_clear()
     assert backup_cli.restore(row.path, str(key_file), yes=True) == 0
+    assert "[OK  ] UPGRADE" in capsys.readouterr().out  # an older backup is brought up to date first
     get_engine.cache_clear()
     assert env.sql("SELECT count(*) FROM notification_targets") == [(1,)]
     with _session(env) as db:
