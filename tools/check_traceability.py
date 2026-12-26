@@ -69,11 +69,13 @@ def check(root: Path = ROOT) -> list[str]:
 
     roadmap_path = docs / "IMPLEMENTATION_ROADMAP.md"
     roadmap = roadmap_path.read_text(encoding="utf-8") if roadmap_path.is_file() else ""
-    phases = re.findall(r"^## Phase (\d+) — ", roadmap, re.M)
+    # Numbered phases 1-16, plus inserted ones such as "15T" (Team edition, ADR-0055).
+    phases = re.findall(r"^## Phase (\d+[A-Z]?) — ", roadmap, re.M)
     free_check = re.compile(r"^\*\*Free-tier check:\*\* This phase introduces no paid dependency: ✔", re.M)
     free_checks = free_check.findall(roadmap)
-    if len(phases) != 16:
-        problems.append(f"roadmap should define 16 phases, found {len(phases)}")
+    numbered = [p for p in phases if p.isdigit()]
+    if len(numbered) != 16:
+        problems.append(f"roadmap should define 16 numbered phases, found {len(numbered)}")
     if len(free_checks) != len(phases):
         problems.append(f"roadmap: {len(phases)} phases but {len(free_checks)} free-tier checks")
 

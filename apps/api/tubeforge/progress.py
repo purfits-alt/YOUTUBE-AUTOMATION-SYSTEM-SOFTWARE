@@ -40,6 +40,7 @@ TRACKED: dict[str, str] = {
     "media.voice_preview": "Voice sample",
     "media.recording": "Your recording",
     "voice.verify": "Checking your voice consent",
+    "voice.clone_preview": "Making a sample in your cloned voice",
     "media.scene_media": "Scene from your file",
     "media.stock_import": "Scene from a stock photo or video",
     "media.stock_fill": "Stock videos and photos for the scenes",

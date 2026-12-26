@@ -17,7 +17,7 @@ from tubeforge_agents import voice_profiles as vp
 from tubeforge_media import audio
 from tubeforge_media.tts import clone, engines, registry
 
-from tests.integration.conftest import Env, login
+from tests.integration.conftest import OWNER_PASSWORD, Env, login
 from tests.integration.test_narration import NARRATION, voiceover_project
 from tubeforge.assets import blob_path
 from tubeforge.db.ids import uuid7
@@ -173,6 +173,10 @@ def test_own_voice_profile_live_consent_and_clone_narration(
     assert facts["voice_source"] == "owner_clone" and facts["voice_profile_id"] == pid
 
     # Delete: samples, consent audio, embedding and clone takes are gone; the consent record stays.
+    # A sensitive action: the password is asked again first (OAUTH_SECURITY §2, Phase 15 step B).
+    asked = client.post(f"/api/v1/voice-profiles/{pid}/commands/delete", headers=h)
+    assert asked.status_code == 403 and asked.json()["code"] == "REAUTH_REQUIRED"
+    assert client.post("/api/v1/auth/reauth", json={"password": OWNER_PASSWORD}, headers=h).status_code == 204
     gone = client.post(f"/api/v1/voice-profiles/{pid}/commands/delete", headers=h)
     assert gone.status_code == 200 and gone.json()["state"] == "DELETED"
     db.expire_all()
@@ -194,6 +198,7 @@ def test_a_half_finished_recording_can_be_deleted_to_start_over(
     sample = db.get_one(MediaAsset, db.get_one(VoiceProfile, uuid.UUID(pid)).sample_asset_ids[0])
     data_dir = client.app.state.settings.resolved_data_dir  # type: ignore[attr-defined]
     assert blob_path(data_dir, sample.sha256, sample.mime_type).exists()
+    assert client.post("/api/v1/auth/reauth", json={"password": OWNER_PASSWORD}, headers=h).status_code == 204
     gone = client.post(f"/api/v1/voice-profiles/{pid}/commands/delete", headers=h)
     assert gone.status_code == 200 and gone.json()["state"] == "DELETED"
     assert not blob_path(data_dir, sample.sha256, sample.mime_type).exists()
@@ -247,3 +252,189 @@ def test_styles_shape_the_free_voices_too(
     assert calm.seconds > plain.seconds + 0.8  # longer pauses between the sentences
     assert stand_ins[-1] == ("Three.", 0.88) and stand_ins[0] == ("One.", 1.0)
     assert "pause" in registry.style("NATURE_DOCUMENTARY").tip
+
+
+# ------------------------------------------- owner report 2026-12-26: the whole clone pipeline
+def _to_consent(client: TestClient, h: dict[str, str]) -> str:
+    pid = str(client.post("/api/v1/voice-profiles", json={"label": "Mine"}, headers=h).json()["id"])
+    for _ in range(2):
+        _, resp = record(client, h, pid, "SAMPLE")
+        assert resp.status_code == 200  # type: ignore[attr-defined]
+    assert client.post(f"/api/v1/voice-profiles/{pid}/commands/samples-done", headers=h).status_code == 200
+    return pid
+
+
+def _ready(client: TestClient, h: dict[str, str], db: Session, env: Env) -> str:
+    pid = _to_consent(client, h)
+    session, _ = record(client, h, pid, "CONSENT")
+    code = str(session["one_time_code"])
+    args = env.sql(
+        "SELECT args FROM procrastinate_jobs WHERE task_name LIKE '%voice.verify' ORDER BY id DESC"
+    )[0][0]
+    SPOKEN["consent"] = f"My code is {' '.join(code)}."
+    box, data_dir = client.app.state.secret_box, client.app.state.settings.resolved_data_dir  # type: ignore[attr-defined]
+    vp.verify(db, box, data_dir, uuid.UUID(pid), uuid.UUID(args["consent_asset_id"]),
+              uuid.UUID(args["token_id"]), now=datetime.now(UTC))  # fmt: skip
+    db.commit()
+    return pid
+
+
+def test_listen_to_my_recordings_and_remove_a_bad_sample(
+    api: tuple[TestClient, dict[str, str]], db: Session
+) -> None:
+    client, h = api
+    pid = str(client.post("/api/v1/voice-profiles", json={"label": "Mine"}, headers=h).json()["id"])
+    record(client, h, pid, "SAMPLE", seconds=1.5)
+    _, resp = record(client, h, pid, "SAMPLE", seconds=1.0)
+    listed = resp.json()  # type: ignore[attr-defined]
+    assert [r["kind"] for r in listed["recordings"]] == ["SAMPLE", "SAMPLE"]
+    first, second = listed["recordings"]
+
+    # Only the owner hears it, decrypted on request, never cached; each play is audited.
+    heard = client.get(first["audio_url"], headers=h)
+    assert heard.status_code == 200 and heard.content[:4] == b"RIFF"
+    assert heard.headers["content-type"] == "audio/wav" and heard.headers["cache-control"] == "no-store"
+    assert env_count(db, "voice_profile.recording_played") == 1
+    other = client.get(f"/api/v1/voice-profiles/{pid}/recordings/{uuid.uuid4()}/audio", headers=h)
+    assert other.status_code == 404
+
+    # Remove the take you did not like: the minutes go down and its file is gone.
+    data_dir = client.app.state.settings.resolved_data_dir  # type: ignore[attr-defined]
+    asset = db.get_one(MediaAsset, uuid.UUID(second["id"]))
+    removed = client.delete(f"/api/v1/voice-profiles/{pid}/samples/{second['id']}", headers=h)
+    assert removed.status_code == 200 and removed.json()["samples"] == 1
+    assert abs(removed.json()["sample_seconds"] - first["seconds"]) < 0.01
+    assert not blob_path(data_dir, asset.sha256, asset.mime_type).exists()
+    assert client.get(second["audio_url"], headers=h).status_code == 404
+
+
+def env_count(db: Session, action: str) -> int:
+    from sqlalchemy import func
+
+    from tubeforge.db.models import AuditLog
+
+    db.expire_all()
+    return int(db.scalar(select(func.count()).select_from(AuditLog).where(AuditLog.action == action)) or 0)
+
+
+def test_consent_is_never_left_checking(
+    api: tuple[TestClient, dict[str, str]], db: Session, env: Env
+) -> None:
+    """The profile stayed "Checking…" when the clone tools were missing (owner report 2026-12-26)."""
+    client, h = api
+    pid = _to_consent(client, h)
+
+    # Without the clone tools the consent is not even started: the owner is told to install them.
+    clone.use_clone(None)
+    try:
+        refused = client.post(
+            f"/api/v1/voice-profiles/{pid}/recording-session", json={"purpose": "CONSENT"}, headers=h
+        )
+        assert refused.status_code == 409 and refused.json()["code"] == "CLONE_NOT_INSTALLED"
+        assert "install-voice-clone" in refused.json()["detail"]
+        assert client.get("/api/v1/voice-profiles", headers=h).json()[0]["clone_installed"] is False
+    finally:
+        clone.use_clone(clone.StandIn(embed=lambda w: TONE, convert=lambda t, _g: t, stt=lambda _w, _l: ""))
+
+    # The check cannot run (an error): back to consent with the reason, consent playable.
+    record(client, h, pid, "CONSENT")
+    assert vp.check_failed(db, uuid.UUID(pid), "The speech-to-text tool stopped.", datetime.now(UTC))
+    db.commit()
+    shown = client.get("/api/v1/voice-profiles", headers=h).json()[0]
+    assert shown["state"] == "CONSENT_PENDING" and shown["problem"]
+    assert [r["kind"] for r in shown["recordings"]] == ["SAMPLE", "SAMPLE", "CONSENT"]
+    assert client.get(shown["recordings"][-1]["audio_url"], headers=h).content[:4] == b"RIFF"
+
+    # Stuck in VERIFYING with no check running: the owner can go back, or delete it.
+    record(client, h, pid, "CONSENT")
+    again = client.post(f"/api/v1/voice-profiles/{pid}/commands/record-consent-again", headers=h)
+    assert again.status_code == 200 and again.json()["state"] == "CONSENT_PENDING"
+    record(client, h, pid, "CONSENT")
+    assert client.post("/api/v1/auth/reauth", json={"password": OWNER_PASSWORD}, headers=h).status_code == 204
+    gone = client.post(f"/api/v1/voice-profiles/{pid}/commands/delete", headers=h)
+    assert gone.status_code == 200 and gone.json()["state"] == "DELETED"
+    data_dir = client.app.state.settings.resolved_data_dir  # type: ignore[attr-defined]
+    from tubeforge.db.models import RecordingToken
+
+    consents = db.scalars(select(RecordingToken.asset_id).where(
+        RecordingToken.voice_profile_id == uuid.UUID(pid), RecordingToken.purpose == "CONSENT"
+    )).all()  # fmt: skip
+    assert len(consents) == 3
+    db.expire_all()
+    for asset_id in consents:
+        asset = db.get_one(MediaAsset, asset_id)
+        assert (
+            asset.deleted_at is not None and not blob_path(data_dir, asset.sha256, asset.mime_type).exists()
+        )
+
+
+def test_worker_returns_the_profile_to_consent_without_clone_tools(
+    api: tuple[TestClient, dict[str, str]], db: Session, env: Env, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from tubeforge.config import get_settings
+    from tubeforge_workers import maintenance
+
+    client, h = api
+    pid = _to_consent(client, h)
+    record(client, h, pid, "CONSENT")
+    args = env.sql("SELECT args FROM procrastinate_jobs WHERE task_name LIKE '%voice.verify'")[0][0]
+    monkeypatch.setenv("TUBEFORGE_DATABASE_URL", env.db_url)
+    monkeypatch.setenv("TUBEFORGE_HOME", str(env.app_settings.home_dir))
+    get_settings.cache_clear()
+    clone.use_clone(None)  # the tools were never installed on this PC
+    try:
+        assert maintenance.voice_verify(**args) == "failed"
+    finally:
+        get_settings.cache_clear()
+    shown = client.get("/api/v1/voice-profiles", headers=h).json()[0]
+    assert shown["state"] == "CONSENT_PENDING" and "install-voice-clone" in shown["problem"]
+
+
+def test_hear_my_clone_then_apply_it_to_a_channel_or_one_video(
+    api: tuple[TestClient, dict[str, str]], db: Session, env: Env
+) -> None:
+    client, h = api
+    pid = _ready(client, h, db, env)
+    box, data_dir = client.app.state.secret_box, client.app.state.settings.resolved_data_dir  # type: ignore[attr-defined]
+
+    # Hear a sentence in my cloned voice (a job), then play it; it can never go into a video.
+    queued = client.post(
+        f"/api/v1/voice-profiles/{pid}/preview", json={"voice_id": "kokoro:bm_daniel"}, headers=h
+    )
+    assert queued.status_code == 202
+    sample = vp.make_preview(db, box, data_dir, uuid.UUID(pid), "kokoro:bm_daniel", "", datetime.now(UTC))
+    db.commit()
+    assert db.get(AssetRights, sample.id) is None
+    shown = client.get("/api/v1/voice-profiles", headers=h).json()[0]
+    (preview,) = [r for r in shown["recordings"] if r["kind"] == "PREVIEW"]
+    assert client.get(preview["audio_url"], headers=h).content[:4] == b"RIFF"
+
+    # One video only: its own voice, the channel keeps TubeForge's voice.
+    project = voiceover_project(db)
+    channel_url = f"/api/v1/channels/{project.channel_id}/voice"
+    client.put(channel_url, json={"source": "TTS", "voice_id": "kokoro:bm_daniel"}, headers=idem(h))
+    put = client.put(
+        f"/api/v1/projects/{project.id}/voice",
+        json={"use": "OWNER_CLONE", "voice_profile_id": pid},
+        headers=h,
+    )
+    assert put.status_code == 200, put.text
+    assert put.json()["video_voice"] == "OWNER_CLONE" and put.json()["voice"]["source"] == "OWNER_CLONE"
+    assert client.get(channel_url, headers=h).json()["source"] == "TTS"
+    db.expire_all()  # the API saved the video's voice in its own session
+    assert nar.run_narration(db, data_dir, project.id, box=box).spoken == 3
+    take = nar.selected_take(db, project.id, nar.text_sha(NARRATION[1]))
+    assert take is not None and take.source == "OWNER_CLONE"
+    back = client.put(f"/api/v1/projects/{project.id}/voice", json={"use": "CHANNEL"}, headers=h)
+    assert back.json()["video_voice"] == "CHANNEL" and back.json()["voice"]["source"] == "TTS"
+
+    # The whole channel in one step from My voice.
+    applied = client.post(f"/api/v1/voice-profiles/{pid}/apply",
+                          json={"channel_ids": [str(project.channel_id), str(uuid.uuid4())]}, headers=h)  # fmt: skip
+    assert applied.status_code == 200, applied.text
+    ok, missing = applied.json()
+    assert ok["applied"] and not missing["applied"]
+    voice = client.get(channel_url, headers=h).json()
+    assert voice["source"] == "OWNER_CLONE" and voice["voice_profile_id"] == pid and voice["blocked"] is None
+    listed = client.get("/api/v1/voice-profiles", headers=h).json()[0]
+    assert [c["channel_id"] for c in listed["channels"]] == [str(project.channel_id)]

@@ -18,7 +18,7 @@ from __future__ import annotations
 
 import hashlib
 import uuid
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from datetime import datetime
 from decimal import Decimal
 from pathlib import Path
@@ -96,8 +96,40 @@ def channel_language(channel: Channel) -> str:
     return channel.content_language or "en"
 
 
-def voice_choice(db: Session, channel: Channel, data_dir: Path | None = None) -> VoiceChoice:
-    """The channel's narration choice; with ``data_dir`` the clone's installation is checked too."""
+def voice_choice(
+    db: Session, channel: Channel, data_dir: Path | None = None, project: VideoProject | None = None
+) -> VoiceChoice:
+    """The narration choice: the video's own (``video_projects.voice``, owner 2026-12-26) or else the
+    channel's; with ``data_dir`` the clone's installation is checked too."""
+    own = (project.voice if project is not None else None) or {}
+    if own.get("source") == "OWNER_CLONE" and own.get("voice_profile_id"):
+        base = _channel_choice(db, channel, data_dir)
+        voice = base.voice or registry.default_voice(
+            channel_language(channel), monetised=bool(channel.is_monetised), accepted=accepted_voices(db)
+        )
+        if voice is None:
+            why = "No TubeForge voice can start your clone in this language yet: listen to one and accept it."
+            return VoiceChoice("OWNER_CLONE", None, base.speed, True, why, base.style)
+        return _clone_choice(
+            db, voice, uuid.UUID(str(own["voice_profile_id"])), base.speed, base.style, data_dir
+        )
+    return _channel_choice(db, channel, data_dir)
+
+
+def _clone_choice(
+    db: Session, voice: registry.Voice, profile_id: uuid.UUID | None, speed: float,
+    style: registry.Style, data_dir: Path | None,
+) -> VoiceChoice:  # fmt: skip
+    profile = db.get(VoiceProfile, profile_id) if profile_id else None
+    blocked = None
+    if profile is None or profile.state != "READY":
+        blocked = "Your voice profile is not ready: finish the consent step in My voice, or record yourself."
+    elif data_dir is not None and not clone.installed(data_dir):
+        blocked = "Your voice clone is not installed yet: run tubeforge.ps1 install-voice-clone."
+    return VoiceChoice("OWNER_CLONE", voice, speed, True, blocked, style, profile.id if profile else None)
+
+
+def _channel_choice(db: Session, channel: Channel, data_dir: Path | None = None) -> VoiceChoice:
     language = channel_language(channel)
     monetised = bool(channel.is_monetised)
     ok = accepted_voices(db)
@@ -121,14 +153,8 @@ def voice_choice(db: Session, channel: Channel, data_dir: Path | None = None) ->
             )  # fmt: skip
     blocked = registry.blocked_reason(voice, language=language, monetised=monetised, accepted=voice.id in ok)
     if row is not None and row.source == "OWNER_CLONE":
-        profile = db.get(VoiceProfile, row.voice_profile_id) if row.voice_profile_id else None
-        if profile is None or profile.state != "READY":
-            blocked = (
-                "Your voice profile is not ready: finish the consent step in My voice, or record yourself."
-            )
-        elif data_dir is not None and not clone.installed(data_dir):
-            blocked = "Your voice clone is not installed yet: run setup again with the voice clone option."
-        return VoiceChoice("OWNER_CLONE", voice, speed, True, blocked, style, profile.id if profile else None)
+        clone_choice = _clone_choice(db, voice, row.voice_profile_id, speed, style, data_dir)
+        return clone_choice if clone_choice.blocked else replace(clone_choice, blocked=blocked)
     return VoiceChoice("TTS", voice, speed, row is not None, blocked, style)
 
 
@@ -380,7 +406,7 @@ def run_narration(
     if not scenes:
         raise PipelineError("FAILED", "There is no storyboard yet.")
     channel = db.get_one(Channel, project.channel_id)
-    choice = voice_choice(db, channel, data_dir)
+    choice = voice_choice(db, channel, data_dir, project)
     todo: list[Scene] = []
     for s in scenes:
         take = selected_take(db, project.id, text_sha(s.narration))

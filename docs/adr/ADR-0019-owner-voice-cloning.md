@@ -45,5 +45,14 @@ OpenVoice V1/V2: MIT (verified in the README, 2026-11-08). Chatterbox: MIT (code
 - Clone quality on CPU must be measured in Phase 8. If OpenVoice quality is poor in a language, that language falls back to owner recording or stock TTS.
 - Chatterbox is archived, so it is pinned by hash and treated as frozen. If it breaks, the converter mode still works.
 
+## Amendment (2026-12-26, owner report: "no mechanism for cloned voice … not hearing what I record")
+The owner recorded samples and consent, but the profile stayed "Checking…" (the clone tools were never installed, and the check failed without telling anyone), so "My cloned voice" never became selectable. Decided, with the controls above unchanged (owner only, live recordings only, consent code + same speaker, encrypted, one-click delete):
+- **Listen to your own recordings.** The owner can play their samples, the latest consent and the clone sample: decrypted on request for the owner's session only, `Cache-Control: no-store`, every play audited. Still no download link in the asset library, no rights record, never rendered, never exported. This replaces "never served back".
+- **Remove one sample** while still recording samples.
+- **Never stuck at "Checking…".** No consent recording without the clone tools (the owner is shown `tubeforge.ps1 install-voice-clone`); a check that cannot run returns the profile to consent with the reason; the owner can go back or delete it from VERIFYING.
+- **Hear my cloned voice** before use (`voice.clone_preview`), kept encrypted on the profile and deleted with it.
+- **Apply in one step** to whole channels from My voice, or to **one video** (`video_projects.voice`) in the Voiceover Studio. Whose voice it is and the consent are unchanged; each use is audited.
+Free-tier check: local only, no new dependency ✔.
+
 ## References
 - `docs/FREE_TIER_PROVIDER_MATRIX.md` §3.3a · `docs/PRODUCT_REQUIREMENTS.md` US-5.3

@@ -402,6 +402,7 @@ CREATE TABLE video_projects (
   selected_thumbnail_id uuid NULL,
   seo_package_id uuid NULL,
   music jsonb NULL,
+  voice jsonb NULL,
   originality_score numeric(5,2) NULL,
   inauthentic_risk text NULL,
   youtube_video_id text NULL UNIQUE,
@@ -593,6 +594,7 @@ CREATE TABLE voice_profiles (
   embedding_enc bytea NULL,
   key_id text NULL,
   sample_seconds numeric(8,2) NOT NULL DEFAULT 0,
+  preview_asset_id uuid NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
   deleted_at timestamptz NULL
@@ -637,6 +639,7 @@ CREATE TABLE recording_tokens (
   one_time_code char(8) NULL,
   expires_at timestamptz NOT NULL,
   used_at timestamptz NULL,
+  asset_id uuid NULL,
   created_at timestamptz NOT NULL DEFAULT now()
 );
 

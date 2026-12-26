@@ -6,7 +6,8 @@ import { Badge, Button, Card } from "../../components/ui";
 import { t } from "../../i18n";
 import { api, call, type RecordingSessionOut, type VoiceProfileOut } from "../../lib/api/client";
 import { encodeWav, MIC_CONSTRAINTS, mono } from "../../lib/wav";
-import { problemText } from "../channels/common";
+import { useChannels } from "../../lib/useBackend";
+import { inputCls, problemText } from "../channels/common";
 
 export const PROFILES_KEY = ["voice-profiles"];
 
@@ -133,13 +134,173 @@ function LiveTake({
   );
 }
 
+type ProfileCommand = "samples-done" | "disable" | "enable" | "delete" | "record-consent-again";
+type Recording = VoiceProfileOut["recordings"][number];
+
+function minutes(sec: number): string {
+  return `${String(Math.floor(sec / 60))}:${String(Math.round(sec % 60)).padStart(2, "0")}`;
+}
+
+/** Listen to your own recordings (owner request 2026-12-26); a sample can be removed while recording. */
+function Recordings({ profile, onChanged }: { profile: VoiceProfileOut; onChanged: () => void }) {
+  const toast = useToast();
+  const list = profile.recordings ?? [];
+  if (list.length === 0) return null;
+  let n = 0;
+  const label = (r: Recording) => {
+    if (r.kind === "SAMPLE") {
+      n += 1;
+      return t("myVoice.sampleN", { n, len: minutes(r.seconds) });
+    }
+    return t(r.kind === "CONSENT" ? "myVoice.consentRec" : "myVoice.previewRec", { len: minutes(r.seconds) });
+  };
+  const remove = async (r: Recording) => {
+    try {
+      await call(() =>
+        api.DELETE("/api/v1/voice-profiles/{profile_id}/samples/{asset_id}", {
+          params: { path: { profile_id: profile.id, asset_id: r.id } },
+        }),
+      );
+      toast(t("myVoice.sampleRemoved"));
+      onChanged();
+    } catch (e) {
+      toast(problemText(e), "danger");
+    }
+  };
+  return (
+    <ul className="space-y-1" aria-label={t("myVoice.recordings")} data-testid="my-recordings">
+      {list.map((r) => {
+        const name = label(r);
+        return (
+          <li key={r.id} className="flex flex-wrap items-center gap-2">
+            <span className="min-w-40">{name}</span>
+            <audio
+              controls
+              preload="none"
+              src={r.audio_url}
+              className="h-8"
+              aria-label={t("myVoice.play", { name })}
+            />
+            {r.kind === "SAMPLE" && profile.state === "RECORDING_SAMPLES" && (
+              <Button onClick={() => void remove(r)}>{t("myVoice.removeSample")}</Button>
+            )}
+          </li>
+        );
+      })}
+    </ul>
+  );
+}
+
+/** Ready: hear a sentence in your cloned voice, then use it for whole channels in one step. */
+function UseMyVoice({
+  profile,
+  baseVoices,
+  baseVoiceId,
+  onChanged,
+}: {
+  profile: VoiceProfileOut;
+  baseVoices: { id: string; label: string }[];
+  baseVoiceId?: string | null | undefined;
+  onChanged: () => void;
+}) {
+  const toast = useToast();
+  const channels = useChannels().data?.items ?? [];
+  const using = new Set((profile.channels ?? []).map((c) => c.channel_id));
+  const [picked, setPicked] = useState<string[]>([]);
+  const [base, setBase] = useState(baseVoiceId ?? baseVoices[0]?.id ?? "");
+  const busy = Boolean(profile.job && ["QUEUED", "RUNNING"].includes(profile.job.status));
+  const hear = async () => {
+    try {
+      await call(() =>
+        api.POST("/api/v1/voice-profiles/{profile_id}/preview", {
+          params: { path: { profile_id: profile.id } },
+          body: { voice_id: base, text: "" },
+        }),
+      );
+      toast(t("myVoice.previewQueued"));
+      onChanged();
+    } catch (e) {
+      toast(problemText(e), "danger");
+    }
+  };
+  const apply = async () => {
+    try {
+      const results = await call(() =>
+        api.POST("/api/v1/voice-profiles/{profile_id}/apply", {
+          params: { path: { profile_id: profile.id } },
+          body: { channel_ids: picked },
+        }),
+      );
+      for (const r of results) toast(`${r.title}: ${r.message}`, r.applied ? "ok" : "danger");
+      setPicked([]);
+      onChanged();
+    } catch (e) {
+      toast(problemText(e), "danger");
+    }
+  };
+  return (
+    <div className="space-y-3 rounded-lg bg-surface-2 p-3" data-testid="use-my-voice">
+      <p className="font-medium">{t("myVoice.readyTitle")}</p>
+      {baseVoices.length > 0 && (
+        <div className="flex flex-wrap items-center gap-2">
+          <label className="flex items-center gap-2">
+            <span>{t("myVoice.startFrom")}</span>
+            <select className={inputCls} value={base} onChange={(e) => setBase(e.target.value)}>
+              {baseVoices.map((v) => (
+                <option key={v.id} value={v.id}>
+                  {v.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Button disabled={!base || busy || !profile.clone_installed} onClick={() => void hear()}>
+            {t("myVoice.hearClone")}
+          </Button>
+        </div>
+      )}
+      <fieldset className="space-y-1">
+        <legend className="font-medium">{t("myVoice.applyTitle")}</legend>
+        {channels.length === 0 && <p className="text-muted">{t("myVoice.noChannels")}</p>}
+        {channels.map((c) => (
+          <label key={c.id} className="flex items-center gap-2">
+            <input
+              type="checkbox"
+              disabled={using.has(c.id)}
+              checked={using.has(c.id) || picked.includes(c.id)}
+              onChange={(e) =>
+                setPicked((old) => (e.target.checked ? [...old, c.id] : old.filter((x) => x !== c.id)))
+              }
+            />
+            <span>{c.name}</span>
+            {using.has(c.id) && <Badge tone="ok">{t("myVoice.inUse")}</Badge>}
+          </label>
+        ))}
+      </fieldset>
+      <Button variant="primary" disabled={picked.length === 0} onClick={() => void apply()}>
+        {t("myVoice.apply")}
+      </Button>
+      <p className="text-xs text-muted">{t("myVoice.applyHint")}</p>
+    </div>
+  );
+}
+
 /** Voiceover Studio › My voice (Phase 8 step D, ADR-0019): your own voice profile from live samples
- * and a spoken consent; once READY, it can narrate in your voice. */
-export function MyVoice() {
+ * and a spoken consent; once READY, it can narrate in your voice. Owner report 2026-12-26: the full
+ * path is on one card — listen, install the clone tools, re-check, hear the clone, apply it. */
+export function MyVoice({
+  baseVoices = [],
+  baseVoiceId,
+}: {
+  baseVoices?: { id: string; label: string }[];
+  baseVoiceId?: string | null | undefined;
+} = {}) {
   const toast = useToast();
   const qc = useQueryClient();
   const profiles = useVoiceProfiles();
-  const refresh = () => void qc.invalidateQueries({ queryKey: PROFILES_KEY });
+  const refresh = () => {
+    void qc.invalidateQueries({ queryKey: PROFILES_KEY });
+    void qc.invalidateQueries({ queryKey: ["narration"] });
+  };
   const create = async () => {
     try {
       await call(() => api.POST("/api/v1/voice-profiles", { body: { label: t("myVoice.defaultLabel") } }));
@@ -148,7 +309,7 @@ export function MyVoice() {
       toast(problemText(e), "danger");
     }
   };
-  const command = async (id: string, cmd: "samples-done" | "disable" | "enable" | "delete") => {
+  const command = async (id: string, cmd: ProfileCommand) => {
     if (cmd === "delete" && !window.confirm(t("myVoice.confirmDelete"))) return;
     try {
       await call(() =>
@@ -167,80 +328,124 @@ export function MyVoice() {
     <Card title={t("myVoice.title")}>
       <div className="space-y-3 text-sm" data-testid="my-voice">
         <p className="text-muted">{t("myVoice.intro")}</p>
+        <ol
+          className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted"
+          aria-label={t("myVoice.stepsLabel")}
+        >
+          {(["1", "2", "3", "4"] as const).map((k) => (
+            <li key={k}>{t(`myVoice.steps.${k}`)}</li>
+          ))}
+        </ol>
         {list.length === 0 && profiles.data && (
           <Button onClick={() => void create()}>{t("myVoice.create")}</Button>
         )}
-        {list.map((p) => (
-          <div
-            key={p.id}
-            className="space-y-2 rounded-lg border border-line p-3"
-            data-testid={`profile-${p.id}`}
-          >
-            <p className="flex flex-wrap items-center gap-2">
-              <span className="font-medium">{p.label}</span>
-              <Badge tone={p.state === "READY" ? "ok" : p.state === "REJECTED" ? "danger" : "info"}>
-                {t(`myVoice.state.${p.state}`)}
-              </Badge>
-              {!p.clone_installed && <span className="text-xs text-muted">{t("myVoice.notInstalled")}</span>}
-            </p>
-            {p.job && <JobProgress job={p.job} compact />}
-            {p.state === "RECORDING_SAMPLES" && (
-              <>
-                <p>
-                  {t("myVoice.progress", {
-                    have: Math.floor(p.sample_seconds / 60),
-                    secs: String(Math.round(p.sample_seconds % 60)).padStart(2, "0"),
-                    need: Math.round(p.need_seconds / 60),
-                    n: p.samples,
+        {list.map((p) => {
+          const checking = p.job?.kind === "voice.verify" && p.job.status === "RUNNING";
+          return (
+            <div
+              key={p.id}
+              className="space-y-2 rounded-lg border border-line p-3"
+              data-testid={`profile-${p.id}`}
+            >
+              <p className="flex flex-wrap items-center gap-2">
+                <span className="font-medium">{p.label}</span>
+                <Badge tone={p.state === "READY" ? "ok" : p.state === "REJECTED" ? "danger" : "info"}>
+                  {t(`myVoice.state.${p.state}`)}
+                </Badge>
+              </p>
+              {!p.clone_installed && p.state !== "DISABLED" && (
+                <div
+                  className="rounded-lg border border-line bg-warn-soft p-3"
+                  data-testid="clone-not-installed"
+                >
+                  <p className="font-medium text-warn-text">{t("myVoice.notInstalled")}</p>
+                  <p>{t("myVoice.installHow")}</p>
+                  <code className="mt-1 block break-all rounded bg-surface-2 p-2 text-xs">
+                    {`powershell -ExecutionPolicy Bypass -File .\\tubeforge.ps1 install-voice-clone`}
+                  </code>
+                </div>
+              )}
+              {p.problem && (
+                <p className="text-warn-text" data-testid="voice-problem">
+                  {t("myVoice.problem", { why: p.problem })}
+                </p>
+              )}
+              {p.job && <JobProgress job={p.job} compact />}
+              {p.state === "RECORDING_SAMPLES" && (
+                <>
+                  <p>
+                    {t("myVoice.progress", {
+                      have: Math.floor(p.sample_seconds / 60),
+                      secs: String(Math.round(p.sample_seconds % 60)).padStart(2, "0"),
+                      need: Math.round(p.need_seconds / 60),
+                      n: p.samples,
+                    })}
+                  </p>
+                  <LiveTake profile={p} purpose="SAMPLE" onDone={refresh} />
+                  <Button
+                    disabled={p.sample_seconds < p.need_seconds}
+                    onClick={() => void command(p.id, "samples-done")}
+                  >
+                    {t("myVoice.samplesDone")}
+                  </Button>
+                </>
+              )}
+              {p.state === "CONSENT_PENDING" && p.clone_installed && (
+                <>
+                  <p>{t("myVoice.consentHint")}</p>
+                  <LiveTake profile={p} purpose="CONSENT" onDone={refresh} />
+                </>
+              )}
+              {p.state === "VERIFYING" && <p>{t("myVoice.verifying")}</p>}
+              {p.consent && (
+                <p className="text-xs text-muted">
+                  {t("myVoice.consentResult", {
+                    result: t(`myVoice.result.${p.consent.result}`),
+                    code: p.consent.code_matched ? t("myVoice.codeOk") : t("myVoice.codeWrong"),
+                    sim: p.consent.speaker_similarity.toFixed(2),
+                    min: p.consent.threshold.toFixed(2),
                   })}
                 </p>
-                <LiveTake profile={p} purpose="SAMPLE" onDone={refresh} />
-                <Button
-                  disabled={p.sample_seconds < p.need_seconds}
-                  onClick={() => void command(p.id, "samples-done")}
-                >
-                  {t("myVoice.samplesDone")}
-                </Button>
-              </>
-            )}
-            {p.state === "CONSENT_PENDING" && (
-              <>
-                <p>{t("myVoice.consentHint")}</p>
-                <LiveTake profile={p} purpose="CONSENT" onDone={refresh} />
-              </>
-            )}
-            {p.state === "VERIFYING" && <p>{t("myVoice.verifying")}</p>}
-            {p.consent && (
-              <p className="text-xs text-muted">
-                {t("myVoice.consentResult", {
-                  result: t(`myVoice.result.${p.consent.result}`),
-                  code: p.consent.code_matched ? t("myVoice.codeOk") : t("myVoice.codeWrong"),
-                  sim: p.consent.speaker_similarity.toFixed(2),
-                  min: p.consent.threshold.toFixed(2),
-                })}
-              </p>
-            )}
-            <div className="flex flex-wrap gap-2">
+              )}
+              <Recordings profile={p} onChanged={refresh} />
               {p.state === "READY" && (
-                <Button onClick={() => void command(p.id, "disable")}>{t("myVoice.disable")}</Button>
+                <UseMyVoice
+                  profile={p}
+                  baseVoices={baseVoices}
+                  baseVoiceId={baseVoiceId}
+                  onChanged={refresh}
+                />
               )}
-              {p.state === "DISABLED" && (
-                <Button onClick={() => void command(p.id, "enable")}>{t("myVoice.enable")}</Button>
-              )}
-              {["READY", "DISABLED"].includes(p.state) && (
-                <Button onClick={() => void command(p.id, "delete")}>{t("myVoice.delete")}</Button>
-              )}
-              {["RECORDING_SAMPLES", "CONSENT_PENDING"].includes(p.state) && (
-                <Button data-testid="voice-start-over" onClick={() => void command(p.id, "delete")}>
-                  {t("myVoice.startOver")}
-                </Button>
-              )}
-              {p.state === "REJECTED" && (
-                <Button onClick={() => void create()}>{t("myVoice.tryAgain")}</Button>
-              )}
+              <div className="flex flex-wrap gap-2">
+                {p.state === "VERIFYING" && !checking && (
+                  <Button
+                    data-testid="voice-consent-again"
+                    onClick={() => void command(p.id, "record-consent-again")}
+                  >
+                    {t("myVoice.consentAgain")}
+                  </Button>
+                )}
+                {p.state === "READY" && (
+                  <Button onClick={() => void command(p.id, "disable")}>{t("myVoice.disable")}</Button>
+                )}
+                {p.state === "DISABLED" && (
+                  <Button onClick={() => void command(p.id, "enable")}>{t("myVoice.enable")}</Button>
+                )}
+                {["READY", "DISABLED"].includes(p.state) && (
+                  <Button onClick={() => void command(p.id, "delete")}>{t("myVoice.delete")}</Button>
+                )}
+                {["RECORDING_SAMPLES", "CONSENT_PENDING", "VERIFYING"].includes(p.state) && (
+                  <Button data-testid="voice-start-over" onClick={() => void command(p.id, "delete")}>
+                    {t("myVoice.startOver")}
+                  </Button>
+                )}
+                {p.state === "REJECTED" && (
+                  <Button onClick={() => void create()}>{t("myVoice.tryAgain")}</Button>
+                )}
+              </div>
             </div>
-          </div>
-        ))}
+          );
+        })}
       </div>
     </Card>
   );

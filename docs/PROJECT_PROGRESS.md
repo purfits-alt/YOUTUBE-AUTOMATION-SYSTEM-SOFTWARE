@@ -2352,3 +2352,25 @@ Free-tier check: introduces no paid dependency ✔
   - moving from a backup (restore with the key file, media folder) or a brand-new start;
   - daily use, updates, troubleshooting.
 - `tubeforge.ps1 setup` (and so `update`) copies it to `D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE\Guides\TubeForge - New PC setup guide.txt`. Windows script test added.
+
+**Phase 15 step B (2026-12-26): threat-model review** (OAUTH_SECURITY §11).
+- Result: 0 critical, 0 high.
+- Fixed:
+  - B-1: browser protection headers on every response, and a page CSP;
+  - B-2: the password is asked before deleting a voice profile;
+  - B-3: the database reach check (A30 daily, `doctor`, and the new `tubeforge.ps1 db-local-only`).
+- Accepted (low): B-4 readable non-secret data in dumps; B-5 the public route list.
+- Tests: security headers, A30 database reach, the Windows command, voice-profile re-authentication. The e2e suite runs under the CSP.
+- Introduces no paid dependency ✔
+
+**Gap fix (2026-12-26): own-voice clone, from recording to applying** (owner: "there is no mechanism for cloned voice … not hearing what I record … full pipeline from recording to applying in channels").
+- Why it looked missing: the consent check needs the voice-clone tools (OpenVoice V2 + local speech-to-text, ~1.5 GB), only installed when setup's question was answered "y". Without them `voice.verify` failed quietly and the profile stayed VERIFYING ("Checking…"), so "My cloned voice" (which needs READY) stayed greyed out.
+- Built (ADR-0019 amendment, migration 0041): `tubeforge.ps1 install-voice-clone`; consent not started without the tools (409 `CLONE_NOT_INSTALLED`); a check that cannot run → back to CONSENT_PENDING with the reason (`check_failed`); **Record the consent again** / delete from VERIFYING; **Your recordings** player for samples, consent and the clone sample (owner only, decrypted on request, no-store, audited); **Remove this sample**; **Hear my cloned voice** (`voice.clone_preview`); **Narrate these channels in my voice** (`POST /voice-profiles/{id}/apply`); **Voice for this video** (`PUT /projects/{id}/voice`, `video_projects.voice`) then Make the voice-over again.
+- Tests: 4 new integration tests (listen/remove, never stuck incl. the worker job without tools, preview + per video + whole channel), 4 new web tests, ps1 test. Free-tier check: local only, introduces no paid dependency ✔.
+
+**Proposed: team roles, worker PCs and client onboarding (2026-12-26, owner request).**
+- Plan: `docs/TEAM_ROLES_PLAN.md`:
+  - Admin only on the owner's PC;
+  - Team edition (Editor / Author / Subscriber) on worker PCs, invited by e-mail, with a licence bound to the PC and revocable;
+  - channels owned by the owner, with earnings per user in the admin panel.
+- **Decided 2026-12-26 (owner: "Use recommended choices"), ADR-0055:** D1 Tailscale, D2 channels in the workers' own Gmail accounts, with the owner added as Owner and approving each channel in a client portal (owner's change, same day), D3 roles as in the plan's table, D4 build as Phase 15T after Phase 15.

@@ -10,6 +10,7 @@ the Audit & Security Center). Each check gives OK / WARN / FAIL / INFO with what
 - paid (Tier P) providers switched on;
 - requests to the internet refused by the allowlists in the last 24 h;
 - the newest database backup (< 48 h) and the last restore test (< 30 days) (Phase 15 step A);
+- the database answers only this PC (PostgreSQL ``listen_addresses``, OAUTH_SECURITY §6; Phase 15 step B);
 - dependency and secret scans — run by CI on every change, not on this PC;
 - Windows 10 without security updates (support ended 14 October 2025).
 
@@ -27,7 +28,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any, Literal
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from tubeforge.audit import security_event
@@ -263,6 +264,30 @@ def _chosen_backup_folder(db: Session) -> Path | None:
     return Path(chosen) if chosen else None
 
 
+LOCAL_ONLY = {"localhost", "127.0.0.1", "::1"}
+
+
+def check_database_reach(db: Session) -> Check:
+    """PostgreSQL must listen on this PC only (OAUTH_SECURITY §6). The EDB installer's default is '*'."""
+    try:
+        value = str(db.execute(text("SHOW listen_addresses")).scalar_one())
+    except Exception:
+        db.rollback()
+        return Check("DATABASE_REACH", "INFO", "Database reach", "Could not read the database setting.")
+    parts = {p.strip() for p in value.split(",") if p.strip()}
+    if parts and parts <= LOCAL_ONLY:
+        return Check("DATABASE_REACH", "OK", "Database reach", "The database answers only this PC.")
+    return Check(
+        "DATABASE_REACH",
+        "WARN",
+        "Database reach",
+        f"The database listens on '{value}', so other devices could try to reach it "
+        "(its login rules still refuse them).",
+        "In PowerShell, in the infra\\windows folder: powershell -ExecutionPolicy Bypass -File "
+        '.\\tubeforge.ps1 db-local-only (asks for the "postgres" password once), then restart the PC.',
+    )
+
+
 def check_scans() -> Check:
     return Check(
         "DEPENDENCY_SCANS",
@@ -307,6 +332,7 @@ def posture(
         check_paid(db, now),
         check_outbound(db, now),
         *check_backups(data_dir, now, _chosen_backup_folder(db)),
+        check_database_reach(db),
         check_scans(),
         check_windows(system or platform.system(), release or platform.release()),
     ]

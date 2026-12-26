@@ -890,24 +890,58 @@ def _similarity_threshold(db: Session) -> float:
     return float(((row.settings if row else None) or {}).get("voice_similarity_threshold", 0.75))
 
 
+NO_CLONE_TOOLS = (
+    "The voice-clone tools are not installed on this PC, so your consent could not be checked. "
+    "Run tubeforge.ps1 install-voice-clone, then record the consent again."
+)
+
+
 def voice_verify(profile_id: str, consent_asset_id: str, token_id: str) -> str:
-    """voice.verify: the owner's consent — spoken code (local STT) and same speaker as the samples."""
-    from tubeforge_agents.voice_profiles import VoiceError, verify
+    """voice.verify: the owner's consent — spoken code (local STT) and same speaker as the samples.
+
+    When the check cannot run (tools missing, an error), the profile goes back to consent with the
+    reason, so it never stays "Checking…" (owner report 2026-12-26)."""
+    from tubeforge_agents.voice_profiles import VoiceError, check_failed, verify
+    from tubeforge_media.audio import AudioError
+    from tubeforge_media.tts import clone
     from tubeforge_media.tts.engines import TtsError
 
     settings = get_settings()
+    data_dir = settings.resolved_data_dir
     with _tracked("voice.verify", profile_id=profile_id), _deps() as (db, box, *_):
         try:
+            if not clone.installed(data_dir):
+                raise VoiceError(NO_CLONE_TOOLS)
             consent = verify(
-                db, box, settings.resolved_data_dir, uuid.UUID(profile_id), uuid.UUID(consent_asset_id),
+                db, box, data_dir, uuid.UUID(profile_id), uuid.UUID(consent_asset_id),
                 uuid.UUID(token_id), threshold=_similarity_threshold(db), now=datetime.now(UTC),
             )  # fmt: skip
-        except (VoiceError, TtsError) as exc:
+        except (VoiceError, TtsError, AudioError, OSError) as exc:
+            db.rollback()
+            reason = str(exc) or "The check stopped with an error."
+            check_failed(db, uuid.UUID(profile_id), reason, datetime.now(UTC))
+            db.commit()
+            progress.finish("FAILED", reason)
+            return "failed"
+        db.commit()
+    return str(consent.result)
+
+
+def voice_clone_preview(profile_id: str, voice_id: str, text: str = "") -> str:
+    """voice.clone_preview: "hear my cloned voice" — a short sentence in the owner's own voice."""
+    from tubeforge_agents.voice_profiles import VoiceError, make_preview
+
+    settings = get_settings()
+    with _tracked("voice.clone_preview", profile_id=profile_id), _deps() as (db, box, *_):
+        try:
+            make_preview(db, box, settings.resolved_data_dir, uuid.UUID(profile_id), voice_id, text,
+                         datetime.now(UTC))  # fmt: skip
+        except VoiceError as exc:
             db.rollback()
             progress.finish("FAILED", str(exc))
             return "failed"
         db.commit()
-    return str(consent.result)
+    return "preview ready"
 
 
 def music_bed(mood: str, seconds: int = 90) -> str:

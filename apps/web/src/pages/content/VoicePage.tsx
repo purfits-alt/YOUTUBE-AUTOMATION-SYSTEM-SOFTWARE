@@ -31,6 +31,49 @@ function seconds(s: number | null | undefined): string {
   return s === null || s === undefined ? "—" : `${s.toFixed(1)} s`;
 }
 
+/** This video only: your cloned voice, or the channel's voice (owner request 2026-12-26). */
+function VideoVoice({ data, onChanged }: { data: NarrationOut; onChanged: () => void }) {
+  const toast = useToast();
+  const ready = (useVoiceProfiles().data ?? []).find((p) => p.state === "READY");
+  const choose = async (use: "CHANNEL" | "OWNER_CLONE") => {
+    try {
+      await call(() =>
+        api.PUT("/api/v1/projects/{project_id}/voice", {
+          params: { path: { project_id: data.project_id } },
+          body: use === "OWNER_CLONE" && ready ? { use, voice_profile_id: ready.id } : { use: "CHANNEL" },
+        }),
+      );
+      toast(t("voicePage.videoVoiceSaved"));
+      onChanged();
+    } catch (e) {
+      toast(problemText(e), "danger");
+    }
+  };
+  return (
+    <Card title={t("voicePage.videoVoice")}>
+      <div className="space-y-2 text-sm" data-testid="video-voice">
+        <p className="text-muted">{t("voicePage.videoVoiceIntro")}</p>
+        <fieldset className="flex flex-wrap gap-4">
+          <legend className="sr-only">{t("voicePage.videoVoice")}</legend>
+          {(["CHANNEL", "OWNER_CLONE"] as const).map((u) => (
+            <label key={u} className="flex items-center gap-2">
+              <input
+                type="radio"
+                name="video-voice"
+                checked={data.video_voice === u}
+                disabled={!data.editable || (u === "OWNER_CLONE" && !ready)}
+                onChange={() => void choose(u)}
+              />
+              {t(`voicePage.videoUses.${u}`)}
+            </label>
+          ))}
+        </fieldset>
+        {!ready && <p className="text-xs text-muted">{t("voicePage.videoVoiceNotReady")}</p>}
+      </div>
+    </Card>
+  );
+}
+
 /** Voice settings for the project's channel: your own recordings, or a licensed TTS voice. */
 function VoiceSettings({ data, onChanged }: { data: NarrationOut; onChanged: () => void }) {
   const toast = useToast();
@@ -118,6 +161,9 @@ function VoiceSettings({ data, onChanged }: { data: NarrationOut; onChanged: () 
                 onChange={() => setSource(s)}
               />
               {t(`voicePage.sources.${s}`)}
+              {s === "OWNER_CLONE" && !ready && (
+                <span className="text-xs text-muted">{t("voicePage.cloneNotReady")}</span>
+              )}
             </label>
           ))}
         </fieldset>
@@ -430,8 +476,14 @@ export function VoicePage() {
           </section>
           {data.job && <JobProgress job={data.job} />}
           {data.voice.job && <JobProgress job={data.voice.job} />}
+          <VideoVoice data={data} onChanged={refresh} />
           <VoiceSettings data={data} onChanged={refresh} />
-          <MyVoice />
+          <MyVoice
+            baseVoices={data.voice.voices
+              .filter((x) => x.language === data.voice.language && !x.blocked)
+              .map((x) => ({ id: x.id, label: x.label }))}
+            baseVoiceId={data.voice.voice_id}
+          />
           <MusicSection projectId={id} />
           {data.scenes.length === 0 ? (
             <StateCard message={t("pages.voice.empty")} />

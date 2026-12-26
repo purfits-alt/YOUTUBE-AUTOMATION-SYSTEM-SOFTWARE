@@ -69,3 +69,32 @@ def test_backups_in_the_chosen_folder_count(tmp_path: Path) -> None:
     backup, _ = a30.check_backups(tmp_path, datetime.now(UTC), chosen)
     assert backup.status == "OK"
     assert a30.check_backups(tmp_path, NOW, tmp_path / "unplugged")[0].status == "WARN"
+
+
+class _Db:
+    """A stand-in session answering only ``SHOW listen_addresses``."""
+
+    def __init__(self, value: str | Exception) -> None:
+        self.value = value
+
+    def execute(self, _stmt: object) -> _Db:
+        if isinstance(self.value, Exception):
+            raise self.value
+        return self
+
+    def scalar_one(self) -> str:
+        assert isinstance(self.value, str)
+        return self.value
+
+    def rollback(self) -> None:
+        pass
+
+
+def test_database_reach_wants_this_pc_only() -> None:
+    # Phase 15 step B (OAUTH_SECURITY §6): the EDB installer's default '*' is reported with the fix.
+    for local in ("localhost", "127.0.0.1", "localhost, ::1"):
+        assert a30.check_database_reach(_Db(local)).status == "OK"  # type: ignore[arg-type]
+    wide = a30.check_database_reach(_Db("*"))  # type: ignore[arg-type]
+    assert wide.status == "WARN" and "tubeforge.ps1 db-local-only" in wide.fix
+    assert a30.check_database_reach(_Db("localhost,192.168.1.5")).status == "WARN"  # type: ignore[arg-type]
+    assert a30.check_database_reach(_Db(RuntimeError("no"))).status == "INFO"  # type: ignore[arg-type]

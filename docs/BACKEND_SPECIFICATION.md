@@ -346,10 +346,15 @@ Legend: **Perm** = permission code (OAUTH_SECURITY §3) · 🔁 = `Idempotency-K
 | POST | `/projects/{id}/commands/retry-voice` · `finish-narration` | speak TubeForge's takes again (your recordings stay) · **Use this narration** → ASSEMBLY (guards `narration_complete`, `voice_consent_valid`) | `content.edit` |
 
 **Phase 8 step C (built 2026-11-28, ADR-0033).** Narration takes need no recording token: they are the owner's own content uploaded as WAV. Live-recording tokens stay for voice-profile samples and consent (step D, below). The browser recorder asks for the browser's noise suppression, echo cancellation and automatic gain; the worker trims and levels.
-| GET | `/voice-profiles` | own profiles (state, samples, seconds needed, last consent result, clone installed, verify job) | `voice.profile` (owner only) |
+| GET | `/voice-profiles` | own profiles (state, samples, seconds needed, last consent result, clone installed, verify/preview job, `problem` = why the last check could not run, `recordings[]`, `channels[]`) | `voice.profile` (owner only) |
 | POST | `/voice-profiles/{id}/recording-session` | `{purpose: SAMPLE\|CONSENT}` → `{token, prompt_text, one_time_code?, expires_at}` (single use, 10 min) — built in Phase 8 D | `voice.profile` |
 | POST | `/voice-profiles/{id}/samples` · `/consent` ⚙ | raw `audio/wav` + header `X-Recording-Token`; consent queues `voice.verify` | `voice.profile` |
-| POST | `/voice-profiles/{id}/commands/{cmd}` | `samples-done, disable, enable, delete` (delete wipes samples, consent audio, embedding, clone takes) | `voice.profile` |
+| POST | `/voice-profiles/{id}/commands/{cmd}` | `samples-done, disable, enable, delete, record-consent-again` (delete wipes samples, consent audio, the clone sample, embedding, clone takes; needs the password again; `record-consent-again` from VERIFYING when no check is running) | `voice.profile` |
+| GET | `/voice-profiles/{id}/recordings/{asset_id}/audio` | the owner's own recording (sample, consent or clone sample) as `audio/wav`, decrypted on request, `Cache-Control: no-store`, audited `voice_profile.recording_played`; the profile lists them in `recordings[]` — owner report 2026-12-26, ADR-0019 amendment | `voice.profile` |
+| DELETE | `/voice-profiles/{id}/samples/{asset_id}` | remove one sample while RECORDING_SAMPLES (file deleted, minutes reduced) | `voice.profile` |
+| POST | `/voice-profiles/{id}/preview` ⚙ | `{voice_id, text ≤ 300}` → 202, job `voice.clone_preview`: a sentence in the cloned voice, kept encrypted on the profile (`preview_asset_id`), no rights record (never rendered) | `voice.profile` |
+| POST | `/voice-profiles/{id}/apply` | `{channel_ids[], voice_id?}` → per channel `{applied, message}`: saves each channel's voice as OWNER_CLONE (base voice: the given one, else the channel's, else the default for its language; a blocked voice is refused per channel). The profile lists `channels[]` using it | `voice.profile` + `channel.manage` |
+| PUT | `/projects/{id}/voice` | `{use: CHANNEL\|OWNER_CLONE, voice_profile_id?}` → NarrationOut with `video_voice`: this video only narrates in the cloned voice (`video_projects.voice`); then `retry-voice` speaks the scenes again, own recordings stay | `content.edit` |
 | POST | `/voice-profiles` 🔁 | `{label, engine}` → RECORDING_SAMPLES | `voice.profile` |
 | POST | `/voice-profiles/{id}/samples/session` | → `{recording_token, prompt_text}` | `voice.profile` |
 | POST | `/voice-profiles/{id}/samples` (multipart) | live recording + token | `voice.profile` |

@@ -1,0 +1,60 @@
+# ADR-0055: Team edition: roles, worker PCs bound by licence, Tailscale link, owner-owned channels
+
+**Status:** Accepted (owner chose the recommended options 2026-12-26; build after Phase 15) · **Date:** 2026-12-26 · **Deciders:** Owner
+
+## Context
+- The owner wants to hire people (for example managing directors) and install TubeForge on their PCs as Editor, Author or Subscriber/Worker.
+- Workers create and run channels with the existing features. The owner's admin panel manages users, onboards them by e-mail with a chosen role, and shows their channels and earnings.
+- A worker's copy must have no admin panel and must not be movable to another PC without the admin.
+- This supersedes PRD NG-8 ("no multi-user team UI") and extends ADR-0013 (single owner).
+- Full plan: `docs/TEAM_ROLES_PLAN.md`.
+
+## Options considered
+1. **Link between PCs:**
+   - **Tailscale (chosen):** private network, devices signed in with the owner's account, free Personal plan;
+   - Cloudflare Tunnel (would change ADR-0028);
+   - offline report files (not live; revocation only on site).
+2. **Channel ownership:**
+   - **owner owns every channel as a Brand Account, workers are Managers (chosen);**
+   - workers own their channels (earnings unverifiable, channels can't be taken back).
+3. **Roles:** **the table in TEAM_ROLES_PLAN §2 (chosen):**
+   - an Editor approves and publishes on their channels;
+   - an Author sends videos for approval;
+   - a Subscriber/Worker produces only on the channels given to them.
+4. **Timing:** **after Phase 15 (chosen)**, as its own phase (roadmap "Phase 15T").
+
+## Decision
+- **One Admin:** only the owner's PC.
+  - It holds an Admin signing key (Ed25519) in Windows Credential Manager, included in the owner's backups and key file. It never goes to a worker PC.
+  - The admin panel, invitations, licences and earnings across users exist only there.
+- **Team edition:** `tubeforge.ps1 setup -Edition team` leaves the admin pages and commands out. The server also refuses admin actions without the Admin key.
+- **Licence bound to the PC:**
+  - contents: user, role, channels, machine ID (MachineGuid + system disk serial + CPU ID), expiry, signed with the Admin key;
+  - checked at start and at a daily check-in with the owner's hub over Tailscale;
+  - the app locks if the licence is revoked or expired, or after 7 days without a check-in;
+  - moving a worker to another PC needs the admin: a new activation code, and the old licence is revoked.
+- **Onboarding:**
+  - Admin panel › Users › Invite (name, e-mail, role, channels, optional expiry);
+  - the e-mail goes out through the owner's connected Gmail, with the owner's approval as now. It contains the Team-edition steps (new-PC guide PART A + B + C2) and a one-time code (7 days, single use);
+  - the owner installs it on the worker's PC.
+- **Channels and earnings:**
+  - channels are Brand Accounts owned by the owner's Google account, with workers added as Managers;
+  - the Admin PC reads views, subscribers and estimated earnings for those channels through the owner's own YouTube connection (adds the read-only monetary YouTube Analytics permission; own channels only, ADR-0015 unchanged);
+  - worker PCs send a daily signed work report (channels, videos made, approved and published). It never contains videos, scripts or secrets.
+- **Safeguards stay on every PC:** auditors, approvals, Emergency Stop, explicit privacy, no agent publishing, rights records. Voice clone stays owner-only (ADR-0019).
+- **Honest limit:** the repository is public, so the licence check stops ordinary users, not a programmer who rebuilds from source. The real control is ownership of the channels and the revocable licence.
+
+**Amendment 2026-12-26 (owner): channels in the workers' own Google accounts, through client portals.** This replaces "channels are Brand Accounts owned by the owner's Google account, with workers added as Managers".
+- The worker connects their own Gmail and creates the channel in it as a Brand Account channel.
+- Required onboarding step: the admin's Google account is invited as **Owner** of that Brand Account.
+- The worker requests approval in their **client portal**. The admin approves it in Admin panel › Users › *user* › Client portal after TubeForge confirms the admin is an Owner.
+- Only approved channels can upload from the worker PC.
+- The Admin PC reads analytics and estimated earnings itself, using the admin's Owner access (monetary read-only scope; co-owned channels, ADR-0015 unchanged).
+- Workers' Gmail addresses are added as test users of the owner's Google OAuth client while it is in Testing mode.
+- Details: TEAM_ROLES_PLAN §5.
+
+## Free-tier status
+Tailscale Personal (free; paid plans never enabled), Gmail sending, YouTube Analytics read: free ✔. Introduces no paid dependency ✔.
+
+## Licences
+Tailscale client: BSD-3-Clause (open-source client; coordination service free tier). `cryptography` (Ed25519) already in use.

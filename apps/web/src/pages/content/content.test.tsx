@@ -936,7 +936,7 @@ describe("Narration styles and My voice (Phase 8 step D)", () => {
       target: { value: "NATURE_DOCUMENTARY" },
     });
     expect(within(settings).getByTestId("style-tip")).toHaveTextContent("Calm and warm");
-    expect(within(settings).getByLabelText("My cloned voice (after my consent)")).toBeDisabled(); // no READY profile
+    expect(within(settings).getByLabelText(/^My cloned voice \(after my consent\)/)).toBeDisabled(); // no READY profile (with a hint where to finish it)
     fireEvent.click(within(settings).getByRole("button", { name: "Save the voice choice" }));
     await waitFor(() =>
       expect(content.narrationRequests).toContainEqual({
@@ -972,6 +972,75 @@ describe("Narration styles and My voice (Phase 8 step D)", () => {
       await within(screen.getByTestId("my-voice")).findByRole("button", { name: "Create my voice profile" }),
     ).toBeInTheDocument();
     confirm.mockRestore();
+  });
+});
+
+describe("My voice: from recording to applying (owner report 2026-12-26)", () => {
+  it("plays every recording and removes a sample you did not like", async () => {
+    content.profiles = [voiceProfileMock()];
+    renderAt("/settings");
+    const list = await screen.findByTestId("my-recordings");
+    const audio = list.querySelectorAll("audio");
+    expect(audio).toHaveLength(2);
+    expect(audio[0]).toHaveAttribute("src", "/api/v1/voice-profiles/vp-1/recordings/rec-1/audio");
+    expect(within(list).getByText("Sample 1 (0:50)")).toBeInTheDocument();
+    const [, second] = within(list).getAllByRole("button", { name: "Remove this sample" });
+    if (second) fireEvent.click(second);
+    await waitFor(() =>
+      expect(content.narrationRequests).toContainEqual({ kind: "sample-removed", body: "rec-2" }),
+    );
+  });
+
+  it("says how to install the clone tools and why the consent was not checked", async () => {
+    content.profiles = [
+      {
+        ...voiceProfileMock("CONSENT_PENDING"),
+        clone_installed: false,
+        problem: "The voice-clone tools are not installed on this PC.",
+      },
+    ];
+    renderAt("/settings");
+    const box = await screen.findByTestId("clone-not-installed");
+    expect(box).toHaveTextContent("tubeforge.ps1 install-voice-clone");
+    expect(screen.getByTestId("voice-problem")).toHaveTextContent("could not be checked");
+    expect(screen.queryByRole("button", { name: "Record my consent" })).toBeNull();
+  });
+
+  it("a stuck check can be recorded again", async () => {
+    content.profiles = [voiceProfileMock("VERIFYING")];
+    renderAt("/settings");
+    fireEvent.click(await screen.findByTestId("voice-consent-again"));
+    await waitFor(() =>
+      expect(content.narrationRequests).toContainEqual({
+        kind: "profile-command",
+        body: "record-consent-again",
+      }),
+    );
+  });
+
+  it("when Ready: hear my cloned voice, use it for a channel, or for this video only", async () => {
+    content.profiles = [voiceProfileMock("READY")];
+    renderAt("/projects/p-101/voice");
+    const use = await screen.findByTestId("use-my-voice");
+    fireEvent.click(within(use).getByRole("button", { name: "Hear my cloned voice" }));
+    await waitFor(() =>
+      expect(content.narrationRequests).toContainEqual(expect.objectContaining({ kind: "clone-preview" })),
+    );
+    const [first] = await within(use).findAllByRole("checkbox");
+    if (first) fireEvent.click(first);
+    fireEvent.click(within(use).getByRole("button", { name: "Use my voice for the ticked channels" }));
+    await waitFor(() =>
+      expect(content.narrationRequests).toContainEqual(expect.objectContaining({ kind: "clone-apply" })),
+    );
+
+    const video = screen.getByTestId("video-voice");
+    fireEvent.click(within(video).getByRole("radio", { name: "My cloned voice (this video only)" }));
+    await waitFor(() =>
+      expect(content.narrationRequests).toContainEqual({
+        kind: "video-voice",
+        body: { use: "OWNER_CLONE", voice_profile_id: "vp-1" },
+      }),
+    );
   });
 });
 

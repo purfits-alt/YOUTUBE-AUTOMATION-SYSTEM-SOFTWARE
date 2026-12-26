@@ -1928,7 +1928,16 @@
     "locked": "The narration can be changed while the project is at Voice-over.",
     "toVisuals": "Open the Visual Studio",
     "style": "Narration style (optional)",
-    "cloneBase": "Your clone starts from the TubeForge voice you pick below and gives it your voice; pick one close to yours."
+    "cloneBase": "Your clone starts from the TubeForge voice you pick below and gives it your voice; pick one close to yours.",
+    "cloneNotReady": "(finish My voice below first)",
+    "videoVoice": "Voice for this video",
+    "videoVoiceIntro": "Use your cloned voice for this video only, or keep the channel's voice settings below.",
+    "videoUses": {
+      "CHANNEL": "The channel's voice (settings below)",
+      "OWNER_CLONE": "My cloned voice (this video only)"
+    },
+    "videoVoiceSaved": "Saved. Press “Make the voice-over again” to hear this video in the new voice.",
+    "videoVoiceNotReady": "Your cloned voice can be chosen once My voice (further down) shows Ready."
   },
   "myVoice": {
     "title": "My voice (your own voice only)",
@@ -1936,7 +1945,33 @@
     "defaultLabel": "My voice",
     "create": "Create my voice profile",
     "tryAgain": "Start again",
-    "notInstalled": "(voice clone not installed yet: run setup with the voice clone option)",
+    "notInstalled": "The voice-clone tools are not installed on this PC yet.",
+    "installHow": "They check your consent and turn TubeForge's voice into yours (about 1.5 GB, free, everything stays on this PC). In PowerShell, in the TubeForge app\\infra\\windows folder, run this once, then come back here:",
+    "problem": "Your consent could not be checked: {why}",
+    "stepsLabel": "How it works",
+    "steps": {
+      "1": "1. Record about 3 minutes of samples",
+      "2": "2. Record the consent sentence with the code",
+      "3": "3. TubeForge checks it (Ready)",
+      "4": "4. Hear your cloned voice, then use it for a channel or one video"
+    },
+    "recordings": "Your recordings",
+    "sampleN": "Sample {n} ({len})",
+    "consentRec": "Consent ({len})",
+    "previewRec": "Your cloned voice ({len})",
+    "play": "Play {name}",
+    "removeSample": "Remove this sample",
+    "sampleRemoved": "Sample removed.",
+    "readyTitle": "Your cloned voice is ready",
+    "startFrom": "Start from this TubeForge voice:",
+    "hearClone": "Hear my cloned voice",
+    "previewQueued": "TubeForge is making a sample in your voice; it appears under Your recordings in a moment.",
+    "applyTitle": "Narrate these channels in my voice",
+    "noChannels": "No channels yet.",
+    "inUse": "uses my voice",
+    "apply": "Use my voice for the ticked channels",
+    "applyHint": "New narrations on these channels use your voice. For an existing video, open it in Voiceover Studio and press “Make the voice-over again”. For just one video, choose “My cloned voice” under Voice for this video.",
+    "consentAgain": "Record the consent again",
     "state": {
       "RECORDING_SAMPLES": "Recording samples",
       "CONSENT_PENDING": "Consent needed",
@@ -1972,7 +2007,8 @@
       "samples-done": "Now record your consent.",
       "disable": "Your cloned voice is turned off.",
       "enable": "Your cloned voice is on again.",
-      "delete": "Your voice profile and everything made from it are deleted."
+      "delete": "Your voice profile and everything made from it are deleted.",
+      "record-consent-again": "Record your consent again."
     }
   },
   "music": {

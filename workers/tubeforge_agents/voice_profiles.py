@@ -149,7 +149,7 @@ def _unseal(box: SecretBox, profile: VoiceProfile, blob: bytes) -> bytes:
 def add_sample(
     db: Session, box: SecretBox, data_dir: Path, profile: VoiceProfile, wav: bytes, token: str, now: datetime
 ) -> MediaAsset:
-    use_token(db, profile, "SAMPLE", token, now)
+    row = use_token(db, profile, "SAMPLE", token, now)
     pcm = audio.clean(audio.read_wav(wav))
     if pcm.seconds > MAX_SAMPLE_S:
         raise VoiceError("Keep each sample under 2 minutes.")
@@ -157,6 +157,7 @@ def add_sample(
         db, data_dir, _seal(box, profile, audio.to_wav(pcm)), kind="VOICE_SAMPLE",
         created_by=("USER", str(profile.owner_user_id)), duration_s=pcm.seconds,
     )  # fmt: skip
+    row.asset_id = asset.id
     profile.sample_asset_ids = [*(profile.sample_asset_ids or []), asset.id]
     profile.sample_seconds = Decimal(str(round(float(profile.sample_seconds or 0) + pcm.seconds, 2)))
     db.flush()
@@ -184,6 +185,7 @@ def add_consent(
         db, data_dir, _seal(box, profile, audio.to_wav(pcm)), kind="VOICE_SAMPLE",
         created_by=("USER", str(profile.owner_user_id)), duration_s=pcm.seconds,
     )  # fmt: skip
+    row.asset_id = asset.id
     engine.transition(
         db, MACHINES["voice_profile"], profile.id, "consent_recorded", actor=_owner(profile),
         payload={"consent_audio_asset_id": str(asset.id), "one_time_code": row.one_time_code,
@@ -239,6 +241,112 @@ def verify(
     return consent
 
 
+def check_failed(db: Session, profile_id: uuid.UUID, reason: str, now: datetime) -> bool:
+    """The consent check could not run (tools missing, an error): back to consent, with the reason."""
+    profile = db.get_one(VoiceProfile, profile_id, populate_existing=True)
+    if profile.state != "VERIFYING":
+        return False
+    engine.transition(
+        db, MACHINES["voice_profile"], profile.id, "check_failed", actor=SYSTEM,
+        payload={"reason": reason[:300]}, now=now,
+    )  # fmt: skip
+    return True
+
+
+def record_consent_again(db: Session, profile: VoiceProfile, now: datetime) -> None:
+    engine.transition(
+        db, MACHINES["voice_profile"], profile.id, "record_consent_again", actor=_owner(profile), now=now
+    )
+
+
+def consent_asset_ids(db: Session, profile: VoiceProfile) -> list[uuid.UUID]:
+    """Consent recordings, newest first (also the ones whose check did not run)."""
+    rows = db.scalars(
+        select(RecordingToken.asset_id)
+        .join(MediaAsset, MediaAsset.id == RecordingToken.asset_id)
+        .where(RecordingToken.voice_profile_id == profile.id, RecordingToken.purpose == "CONSENT")
+        .where(MediaAsset.deleted_at.is_(None))
+        .order_by(RecordingToken.used_at.desc())
+    )
+    return [a for a in rows if a is not None]
+
+
+def recording_wav(
+    db: Session, box: SecretBox, data_dir: Path, profile: VoiceProfile, asset_id: uuid.UUID
+) -> bytes:
+    """One of the owner's own recordings, decrypted for listening (owner request 2026-12-26)."""
+    allowed = {*(profile.sample_asset_ids or []), *consent_asset_ids(db, profile)}
+    if profile.preview_asset_id is not None:
+        allowed.add(profile.preview_asset_id)
+    asset = db.get(MediaAsset, asset_id)
+    if asset_id not in allowed or asset is None or asset.deleted_at is not None:
+        raise VoiceError("That recording is not part of your voice profile.")
+    return _unseal(box, profile, blob_path(data_dir, asset.sha256, asset.mime_type).read_bytes())
+
+
+def remove_sample(
+    db: Session, data_dir: Path, profile: VoiceProfile, asset_id: uuid.UUID, now: datetime
+) -> None:
+    """Remove one sample while recording (a take you did not like)."""
+    if profile.state != "RECORDING_SAMPLES":
+        raise VoiceError("Samples can be removed only while you are still recording them.")
+    ids = list(profile.sample_asset_ids or [])
+    if asset_id not in ids:
+        raise VoiceError("That sample is not part of your voice profile.")
+    asset = db.get_one(MediaAsset, asset_id)
+    blob_path(data_dir, asset.sha256, asset.mime_type).unlink(missing_ok=True)
+    asset.deleted_at = now
+    ids.remove(asset_id)
+    profile.sample_asset_ids = ids
+    left = float(profile.sample_seconds or 0) - float(asset.duration_s or 0)
+    profile.sample_seconds = Decimal(str(round(max(left, 0.0), 2)))
+    db.flush()
+
+
+PREVIEW_TEXT = (
+    "Hello! This is my own voice, made by TubeForge on my computer. "
+    "I am checking how it sounds before it narrates my videos."
+)
+
+
+def make_preview(
+    db: Session,
+    box: SecretBox,
+    data_dir: Path,
+    profile_id: uuid.UUID,
+    voice_id: str,
+    text: str,
+    now: datetime,
+) -> MediaAsset:
+    """ "Hear my cloned voice": a TubeForge voice speaks a sentence, the clone turns it into the owner's
+    voice. Kept encrypted on the profile (no rights record, so it can never go into a video)."""
+    from tubeforge_media.tts import engines, registry
+
+    profile = db.get_one(VoiceProfile, profile_id, populate_existing=True)
+    target = embedding_of(box, profile)
+    voice = registry.get(voice_id)
+    if voice is None:
+        raise VoiceError("Choose one of the listed voices to start from.")
+    if not clone.installed(data_dir):
+        raise VoiceError("The voice-clone tools are not installed: run tubeforge.ps1 install-voice-clone.")
+    try:
+        take = engines.speak(data_dir, voice, (text or PREVIEW_TEXT)[:300], 1.0)
+        pcm = audio.clean(audio.read_wav(clone.convert(data_dir, take, target)))
+    except (engines.TtsError, audio.AudioError) as exc:
+        raise VoiceError(str(exc)) from exc
+    asset = add_sensitive(
+        db, data_dir, _seal(box, profile, audio.to_wav(pcm)), kind="VOICE_SAMPLE",
+        created_by=("SYSTEM", "voice-preview"), duration_s=pcm.seconds,
+    )  # fmt: skip
+    old = db.get(MediaAsset, profile.preview_asset_id) if profile.preview_asset_id else None
+    if old is not None and old.deleted_at is None:
+        blob_path(data_dir, old.sha256, old.mime_type).unlink(missing_ok=True)
+        old.deleted_at = now
+    profile.preview_asset_id = asset.id
+    db.flush()
+    return asset
+
+
 def embedding_of(box: SecretBox, profile: VoiceProfile) -> clone.Embedding:
     if profile.state != "READY" or profile.embedding_enc is None or profile.key_id is None:
         raise VoiceError("Your voice profile is not ready.")
@@ -262,6 +370,9 @@ def delete_profile(db: Session, data_dir: Path, profile: VoiceProfile, now: date
     consent_ids = list(
         db.scalars(select(VoiceConsent.recording_asset_id).where(VoiceConsent.voice_profile_id == profile.id))
     )
+    consent_ids += [a for a in consent_asset_ids(db, profile) if a not in consent_ids]
+    if profile.preview_asset_id is not None:
+        consent_ids.append(profile.preview_asset_id)
     for asset_id in [*(profile.sample_asset_ids or []), *consent_ids]:
         asset = db.get(MediaAsset, asset_id)
         if asset is not None and asset.deleted_at is None:
@@ -281,6 +392,7 @@ def delete_profile(db: Session, data_dir: Path, profile: VoiceProfile, now: date
     ):
         db.delete(take)
     profile.embedding_enc, profile.key_id, profile.sample_asset_ids = None, None, []
+    profile.preview_asset_id = None
     profile.deleted_at = now
     db.flush()
     return removed
