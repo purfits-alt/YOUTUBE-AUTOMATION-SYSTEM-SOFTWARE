@@ -101,6 +101,7 @@ stateDiagram-v2
     VOICEOVER --> ASSEMBLY : narration complete (owner rec / owner clone / TTS)
     ASSEMBLY --> ROUGH_CUT_REVIEW : timeline JSON + proxy render ready
     ROUGH_CUT_REVIEW --> ASSEMBLY : OWNER requests changes
+    ROUGH_CUT_REVIEW --> VOICEOVER : OWNER narrates again (new voice)
     ROUGH_CUT_REVIEW --> RENDERING : OWNER approves cut
     ROUGH_CUT_REVIEW --> EXTERNAL_EDITING : OWNER picks Edit with external app (optional, ADR-0021)
     PACKAGING --> EXTERNAL_EDITING : OWNER edits final video externally (optional)
@@ -144,6 +145,7 @@ Universal: any non-terminal state → `PAUSED` | `CANCELLED` | `FAILED`.
 | ASSET_GENERATION → VOICEOVER | Every scene has ≥ 1 visual asset with a valid **rights record**. No asset with an editorial-only or non-commercial licence on a monetised channel. Stock purchases (if any) confirmed individually by the owner within budget. | ORCH |
 | VOICEOVER → ASSEMBLY | Every scene has narration audio. If `voice_source = owner_clone`, a valid consent record exists for the voice profile. TTS voices have commercial-OK licences. | ORCH |
 | ROUGH_CUT_REVIEW → RENDERING | Owner approved the specific timeline version hash. | OWNER |
+| ROUGH_CUT_REVIEW → VOICEOVER | Owner presses *Narrate again in my voice* (`redo_voice`, owner report 2026-12-26): the voice was changed after the narration was made. TubeForge's takes are spoken again in the voice chosen now (own recordings stay); the owner presses *Use this narration* and a new cut and preview follow. | OWNER |
 | RENDERING → PACKAGING | QC: duration matches the timeline (±0.1 s), required streams present, resolution and fps as configured, integrated loudness within ±1 LU of target, no black or frozen segment > 2 s (unless intended), no silence gap > 3 s (unless intended). | ORCH |
 | PACKAGING → QC_AUDIT | ≥ 3 thumbnails pass technical checks and one of them is chosen. SEO: title ≤ 100 chars, chapters validated against the final duration. Captions synced. The owner's explicit `made_for_kids` decision. `containsSyntheticMedia` decision + reason present (Phase 10 step D: the owner presses *Send to the final checks*; ORCH runs the transition with the checklist facts). | ORCH |
 | QC_AUDIT → PACKAGING | Owner reopens the package (`reopen_packaging`) to change it before the audits have run (Phase 10 step D). | OWNER |

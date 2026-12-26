@@ -56,6 +56,9 @@ ORCH = Actor("ORCH", "orchestrator")
 A15 = "A15_VOICEOVER"
 #: The owner may record or change takes until video assembly starts (Phase 9).
 NARRATION_STATES = {"VOICEOVER"}
+#: Past the voice-over, the owner can send a video back to be narrated again (owner report 2026-12-26:
+#: the clone applied after the narration was made did not reach the video).
+REVOICE_STATES = {"ROUGH_CUT_REVIEW"}
 SOURCES = ("OWNER_RECORDING", "TTS")
 
 
@@ -352,6 +355,28 @@ def status(db: Session, project: VideoProject) -> NarrationStatus:
             if channel.is_monetised and not commercial:
                 licence_ok = False
     return NarrationStatus(scenes, missing, sources, licence_ok)
+
+
+def stale_takes(db: Session, project: VideoProject, choice: VoiceChoice | None = None) -> int:
+    """How many scenes are narrated by TubeForge in another voice than the one chosen now (the channel's
+    or this video's): they are spoken again by "Make the voice-over again". Your own recordings never
+    count; nothing counts while the choice is to record yourself or is blocked."""
+    if choice is None:
+        choice = voice_choice(db, db.get_one(Channel, project.channel_id), None, project)
+    if choice.source == "OWNER_RECORDING" or choice.voice is None:
+        return 0
+    n = 0
+    for s in status(db, project).scenes:
+        take = selected_take(db, project.id, text_sha(s.narration))
+        if take is None or take.source not in ("TTS", "OWNER_CLONE"):
+            continue
+        lineage = db.get_one(AssetRights, take.audio_asset_id).lineage or {}
+        if choice.source == "OWNER_CLONE":
+            same = take.source == "OWNER_CLONE" and lineage.get("voice_profile_id") == str(choice.profile_id)
+        else:
+            same = take.source == "TTS" and lineage.get("voice_id") == choice.voice.id
+        n += not same
+    return n
 
 
 def facts(db: Session, project: VideoProject) -> dict[str, Any]:

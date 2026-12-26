@@ -907,6 +907,25 @@ describe("Voiceover Studio (Phase 8 step C)", () => {
     expect(await screen.findByText("Narration saved: the video moves on to editing.")).toBeInTheDocument();
   });
 
+  it("a video narrated before the voice changed says so and goes back with one button", async () => {
+    // Owner report 2026-12-26: the clone was applied after the narration; the preview kept the old voice.
+    content.narration = {
+      ...content.narration,
+      project_state: "ROUGH_CUT_REVIEW",
+      editable: false,
+      stale_takes: 3,
+      can_revoice: true,
+    };
+    renderAt("/projects/p-101/voice");
+    const stale = await screen.findByTestId("voice-stale");
+    expect(stale).toHaveTextContent("3 scene(s) speak in the old voice");
+    fireEvent.click(within(stale).getByRole("button", { name: "Narrate again in my voice" }));
+    expect(
+      await screen.findByText(/Back to the voice-over: the scenes are being narrated again/),
+    ).toBeInTheDocument();
+    content.narration = { ...content.narration, stale_takes: 0 };
+  });
+
   it("lists licensed voices for the channel's language and saves the choice", async () => {
     renderAt("/projects/p-101/voice");
     const settings = await screen.findByTestId("voice-settings");

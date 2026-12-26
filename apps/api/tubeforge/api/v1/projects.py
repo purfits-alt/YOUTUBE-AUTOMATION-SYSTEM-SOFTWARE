@@ -73,7 +73,7 @@ EDITABLE_STATES = {"IDEA", "RESEARCHING", "RESEARCH_REVIEW", "SCRIPTING", "SCRIP
 SCRIPT_EDIT_STATES = {"SCRIPTING", "SCRIPT_REVIEW"}
 Command = Literal[
     "start", "retry-research", "retry-script", "retry-storyboard", "retry-visuals", "retry-voice", "retry-assembly", "finish-narration", "reopen-script", "approve-research", "request-research-changes", "approve-script", "request-script-changes", "redo-research",
-    "approve-cut", "request-cut-changes", "retry", "pause", "resume", "cancel", "choose-fix-path",
+    "approve-cut", "request-cut-changes", "redo-voice", "retry", "pause", "resume", "cancel", "choose-fix-path",
     "reopen-cut", "start-upload",
 ]  # fmt: skip
 LATER: set[str] = set()
@@ -88,7 +88,7 @@ COMMANDS_BY_STATE: dict[str, list[str]] = {
     "ASSET_GENERATION": ["retry-visuals", "pause", "cancel"],
     "VOICEOVER": ["finish-narration", "retry-voice", "pause", "cancel"],
     "ASSEMBLY": ["retry-assembly", "pause", "cancel"],
-    "ROUGH_CUT_REVIEW": ["approve-cut", "request-cut-changes", "pause", "cancel"],
+    "ROUGH_CUT_REVIEW": ["approve-cut", "request-cut-changes", "redo-voice", "pause", "cancel"],
     "RENDERING": ["choose-fix-path", "pause", "cancel"],
     "PACKAGING": ["reopen-cut", "cancel"],  # gap G7: back to the cut (a new final follows)
     "APPROVED": ["start-upload", "cancel"],  # Phase 12 A: again, after a safety check held it back
@@ -535,6 +535,8 @@ def _queue(
     project: VideoProject,
     instruction: str = "",
     extra_queries: list[str] | None = None,
+    *,
+    redo: bool = False,
 ) -> list[int]:
     if state == "RENDERING":  # the final video of the approved cut (Phase 9 step B)
         from tubeforge_agents.rendering import request_render
@@ -554,6 +556,8 @@ def _queue(
         args["instruction"] = instruction
     if name == "content.research" and extra_queries:
         args["extra_queries"] = extra_queries
+    if name == "content.narration" and redo:
+        args["redo"] = True
     job = defer_in_transaction(db, name, queue=queue, args=args)
     return [job] if job is not None else []
 
@@ -835,6 +839,8 @@ def project_command(
         event, payload["timeline_sha256"] = "approve_cut", _approve_cut(db, project, p, body.note)
     elif cmd == "request-cut-changes":
         event = "request_changes"
+    elif cmd == "redo-voice":
+        event = "redo_voice"  # back to the voice-over; TubeForge's takes are spoken again in the chosen voice
     else:
         event = cmd  # pause, resume, cancel, retry (universal events)
     try:
@@ -861,7 +867,7 @@ def project_command(
     db.refresh(project)
     jobs: list[int] = []
     if result.from_state != result.to_state and cmd != "pause":
-        jobs = _queue(db, project.state, project, instruction, extra_queries)
+        jobs = _queue(db, project.state, project, instruction, extra_queries, redo=cmd == "redo-voice")
     _audit(
         request, db, p, f"project.{cmd}", project, from_state=result.from_state, to_state=result.to_state,
         **({"extra_queries": extra_queries} if extra_queries else {}),

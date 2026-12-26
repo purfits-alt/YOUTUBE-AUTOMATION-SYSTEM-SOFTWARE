@@ -29,7 +29,7 @@ from tubeforge.api.deps import Db, Principal, require, require_recent_reauth
 from tubeforge.api.errors import ProblemError, problem_doc
 from tubeforge.api.v1.pipeline import JobProgressOut
 from tubeforge.api.v1.projects import QueuedOut
-from tubeforge.api.v1.voice import _recent_job
+from tubeforge.api.v1.voice import _recent_job, channel_projects, revoice
 from tubeforge.audit import record
 from tubeforge.db.models import (
     Channel,
@@ -536,6 +536,15 @@ def apply_to_channels(
         record(db, actor=p.actor, action="voice.config_saved", entity_type="channel",
                entity_id=str(channel.id), details=details)  # fmt: skip
         done = f"Narrated in your voice (starting from {voice.label})."
+        queued, waiting = revoice(db, channel_projects(db, channel.id))
+        if queued:
+            done += f" {queued} video(s) at Voice-over are being narrated again in your voice."
+        if waiting:
+            names = ", ".join(f"“{w.working_title}”" for w in waiting[:3])
+            done += (
+                f" Already past the voice-over: {names}. Open it in the AI Video Studio and press "
+                "Narrate again in my voice."
+            )
         results.append(ApplyResultOut(channel_id=channel.id, title=channel.name, applied=True, message=done))
     db.commit()
     return results

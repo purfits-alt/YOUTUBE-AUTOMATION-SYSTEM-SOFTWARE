@@ -69,6 +69,7 @@ P1 Foundation ─┬─ P2 Frontend shell
 | D-10 Windows 10 EOL | **Accept risk** with mitigations: localhost-only, encrypted token store, OS-keyring key, updated browser/AV; recorded in RISK_REGISTER | Default |
 
 ## Open decisions (beyond C0 questions)
+- **Sound library (Phase 15S, owner request 2026-12-26):** more music moods plus separate nature/ambience sounds, automatic and by hand. Owner: build "After Phase 15". Open: before or after Phase 15T — ask when Phase 15 ends.
 
 | ID | Decision | Decide at |
 |---|---|---|
@@ -2379,3 +2380,25 @@ Free-tier check: introduces no paid dependency ✔
   - Team edition (Editor / Author / Subscriber) on worker PCs, invited by e-mail, with a licence bound to the PC and revocable;
   - channels owned by the owner, with earnings per user in the admin panel.
 - **Decided 2026-12-26 (owner: "Use recommended choices"), ADR-0055:** D1 Tailscale, D2 channels in the workers' own Gmail accounts, with the owner added as Owner and approving each channel in a client portal (owner's change, same day), D3 roles as in the plan's table, D4 build as Phase 15T after Phase 15.
+
+**Phase 15 step C1 (2026-12-26, owner: "Start step C"): one automated test from idea to scheduled private.**
+- `tests/integration/test_full_pipeline.py` runs one video through every stage, the way the workers and the dashboard do:
+  - approved idea → research → **Approve research** → script → **Approve script** → storyboard → pictures → narration → **Use this narration**;
+  - assembly → preview render (real FFmpeg) → **Approve the cut** → **Start now** → final render → A23 quality check → packaging;
+  - thumbnails, title, captions → made-for-kids and AI-label decisions → **Send to the final checks** → all 5 checks PASSED;
+  - Approval Center with re-auth: private, made for kids No, AI label No, `publishAt` 2 days ahead → upload → thumbnail, captions → **SCHEDULED**.
+- Every owner gate goes through the API; the worker jobs are taken from the real queue in order.
+- Stand-ins only at the edges: a scripted model behind the AI Provider Gateway, a fake Wikipedia, a one-second tone for TTS, FakeYouTube for Google's upload protocol.
+- It also checks what reaches YouTube: privacyStatus private, both flags explicit, publishAt as approved, the chosen title. Every input of the final video has a rights record.
+- Runs in about 70 s (CI has FFmpeg).
+- **C2:** the owner's real run on the test channel, guide `docs/TEST_CHANNEL_RUN.md`.
+- Free-tier check: test only, introduces no paid dependency ✔.
+
+**Gap fix (owner report 2026-12-26: "TubeForge did not apply my cloned voice" on a rendered Open Node AI video).**
+- Cause: the video's narration was made in TubeForge's voice before the clone was applied to the channel. Existing takes are never replaced by themselves, and once past Voice-over there was no way back.
+- Fix (ADR-0019 amendment):
+  - videos at Voice-over are narrated again by themselves when the voice changes;
+  - a video with its preview to review shows how many scenes speak in the old voice, with **Narrate again in my voice** (Voiceover Studio and AI Video Studio; new edge ROUGH_CUT_REVIEW → VOICEOVER);
+  - applying the clone names the videos already past it.
+- Tests: an integration test of the owner's case (apply → auto re-narration at Voice-over, the past video named, redo-voice, clone takes, nothing stale); a web test; the orchestrator table covers the new edge.
+- Free-tier check: introduces no paid dependency ✔.

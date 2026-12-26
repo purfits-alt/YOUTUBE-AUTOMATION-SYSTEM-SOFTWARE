@@ -1413,7 +1413,8 @@
       "retry-assembly": "Assemble again",
       "approve-cut": "Approve the cut",
       "request-cut-changes": "Ask for changes to the cut",
-      "redo-research": "Research again"
+      "redo-research": "Research again",
+      "redo-voice": "Narrate again in my voice"
     },
     "done": {
       "start": "Research started.",
@@ -1435,7 +1436,8 @@
       "retry-assembly": "The rough cut is being assembled again.",
       "approve-cut": "Cut approved: the final video is being rendered.",
       "request-cut-changes": "The cut is back in editing.",
-      "redo-research": "Back to research with your extra search words. Approve the new brief, then the script is written again."
+      "redo-research": "Back to research with your extra search words. Approve the new brief, then the script is written again.",
+      "redo-voice": "Back to the voice-over: the scenes are being narrated again in the chosen voice. Listen, then press Use this narration; a new preview follows."
     },
     "overrideTitle": "Accept this claim anyway",
     "overrideReason": "Why is it fine? (at least 20 characters)",
@@ -1922,7 +1924,8 @@
     "finish": "Use this narration",
     "done": {
       "retry-voice": "The voice-over is being made again; your own recordings stay.",
-      "finish-narration": "Narration saved: the video moves on to editing."
+      "finish-narration": "Narration saved: the video moves on to editing.",
+      "redo-voice": "Back to the voice-over: the scenes are being narrated again in the chosen voice. Listen, then press Use this narration; a new preview follows."
     },
     "hint": "Listen to every scene. Record any scene yourself (your take is trimmed and levelled), or keep TubeForge's voice. When it sounds right, press Use this narration.",
     "locked": "The narration can be changed while the project is at Voice-over.",
@@ -1940,7 +1943,10 @@
     "videoVoiceNotReady": "My cloned voice unlocks when My voice shows Ready.",
     "yourVoiceNow": "Your voice now: {state}.",
     "noProfile": "not started",
-    "goToMyVoice": "Go to My voice"
+    "goToMyVoice": "Go to My voice",
+    "staleNow": "{n} scene(s) still speak in the old voice. Press Make the voice-over again to narrate them in the voice chosen now (your own recordings stay).",
+    "stalePast": "This video was narrated before you changed the voice: {n} scene(s) speak in the old voice. Press Narrate again in my voice: the video goes back to the voice-over, then a new preview is made (changes you made to the cut are made again from the scenes).",
+    "redoVoice": "Narrate again in my voice"
   },
   "myVoice": {
     "title": "My voice (your own voice only)",
@@ -2212,7 +2218,8 @@
       "retry": "Render the final again",
       "choose-fix-path": "Back to the cut",
       "reopen-cut": "Back to the cut",
-      "start-upload": "Upload now"
+      "start-upload": "Upload now",
+      "redo-voice": "Narrate again in my voice"
     },
     "done": {
       "approve-cut": "Cut approved. The final video is queued.",
@@ -2220,7 +2227,8 @@
       "retry": "The final video is queued again.",
       "choose-fix-path": "Back to the cut. Edit it, then approve it again.",
       "reopen-cut": "Back to the cut. Change it, then approve it again; the final video is made again.",
-      "start-upload": "The upload has started. Follow it in the Upload Manager."
+      "start-upload": "The upload has started. Follow it in the Upload Manager.",
+      "redo-voice": "Back to the voice-over: the scenes are being narrated again in the chosen voice. Listen, then press Use this narration; a new preview follows."
     },
     "hint": {
       "ASSEMBLY": "TubeForge is putting the cut together. When the preview is ready you can review it here.",
