@@ -2278,6 +2278,7 @@ export const contentHandlers: HttpHandler[] = [
       disable: "DISABLED",
       enable: "READY",
       delete: "DELETED",
+      "record-consent-again": "CONSENT_PENDING",
     };
     content.profiles = content.profiles
       .map((p) => ({ ...p, state: next[String(params.cmd)] ?? p.state }))

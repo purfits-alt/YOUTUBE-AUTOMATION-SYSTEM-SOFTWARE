@@ -1986,7 +1986,7 @@
       "stuck": "The check is not running: press “Record the consent again” in My voice. If it stays like this, make sure the voice-clone tools are installed and TubeForge is started.",
       "READY": "Ready.",
       "DISABLED": "Next: press “Turn on” in My voice.",
-      "REJECTED": "The consent was not accepted (the code was not heard or the voice did not match): press “Start again” in My voice.",
+      "REJECTED": "The consent was not accepted: read why in the box under My voice, then press “Record the consent again” (your samples are kept).",
       "DELETED": "Next: create a new voice profile in My voice."
     },
     "state": {
@@ -2006,8 +2006,24 @@
     "consentSaved": "Consent saved: TubeForge is checking it.",
     "samplesDone": "I have recorded enough",
     "consentHint": "Read the consent sentence with the code aloud, in your normal voice.",
+    "codeNow": "Your code for this recording:",
+    "codeOnce": "A new code is made every time and works only for this one recording. You never need to remember it: read the digits shown here, one by one.",
     "verifying": "TubeForge is checking the code and that it is the same voice…",
     "consentResult": "Consent {result}: {code}; voice match {sim} (needs {min}).",
+    "remarks": {
+      "accepted": "Consent accepted: your cloned voice is ready.",
+      "rejected": "Consent not accepted. Here is why:",
+      "codeOk": "Code: correct. Shown {shown}, TubeForge heard {heard}.",
+      "codeWrong": "Code: not matched. Shown {shown}, TubeForge heard {heard}.",
+      "noDigits": "no digits",
+      "voiceOk": "Voice match: {sim} (needs {min} or more). The same voice as your samples.",
+      "voiceLow": "Voice match: {sim}, needs {min} or more. It did not sound enough like your samples.",
+      "whatNow": "What to do:",
+      "tipCode": "Read the code shown in the big box during that recording, digit by digit, with a short pause between digits. Say “zero”, not “oh”. The code is new every time.",
+      "tipVoice": "Record in the same quiet room, with the same microphone and distance as your samples, in your normal voice. If it stays low, press “Delete and start over” and record new samples in that same setup.",
+      "tipAgain": "Then press “Record the consent again”. Your samples are kept; you get a new code.",
+      "when": "Checked {at}."
+    },
     "result": {
       "ACCEPTED": "accepted",
       "REJECTED": "not accepted"

@@ -68,6 +68,8 @@ class VoiceConsentOut(BaseModel):
     speaker_similarity: float
     threshold: float
     recorded_at: datetime
+    code_shown: str = ""  # the one-time code of that recording (already used, never valid again)
+    code_heard: str = ""  # the digits the local speech-to-text heard, in order
 
 
 class RecordingOut(BaseModel):
@@ -184,7 +186,8 @@ def profile_out(db: Session, request: Request, p: VoiceProfile) -> VoiceProfileO
         consent=VoiceConsentOut(
             result=consent.result, code_matched=consent.code_matched,
             speaker_similarity=float(consent.speaker_similarity), threshold=float(consent.threshold),
-            recorded_at=consent.recorded_at,
+            recorded_at=consent.recorded_at, code_shown=consent.one_time_code,
+            code_heard=clone.spoken_digits(consent.stt_transcript or "")[:40],
         ) if consent else None,
         clone_installed=clone.installed(_data_dir(request)),
         job=_recent_job(db, JobProgress.entity_id == p.id, ("voice.verify", "voice.clone_preview")),

@@ -60,6 +60,55 @@ export function useLiveRecorder(onWav: (wav: Blob) => Promise<void>) {
   return { supported, recording, start, stop };
 }
 
+function spaced(digits: string): string {
+  return digits.split("").join(" ");
+}
+
+/** The result of the last consent check, with a remark for each test and what to do next. */
+export function ConsentRemarks({ consent }: { consent: NonNullable<VoiceProfileOut["consent"]> }) {
+  const accepted = consent.result === "ACCEPTED";
+  const voiceOk = consent.speaker_similarity >= consent.threshold;
+  const shown = consent.code_shown ?? "";
+  const heard = consent.code_heard ?? "";
+  return (
+    <div
+      className={`space-y-2 rounded-lg border-2 p-3 text-sm ${accepted ? "border-ok" : "border-danger"}`}
+      data-testid="consent-remarks"
+    >
+      <p className="font-medium">{t(accepted ? "myVoice.remarks.accepted" : "myVoice.remarks.rejected")}</p>
+      <ul className="space-y-1">
+        <li data-testid="remark-code">
+          {consent.code_matched ? "✓ " : "✗ "}
+          {t(consent.code_matched ? "myVoice.remarks.codeOk" : "myVoice.remarks.codeWrong", {
+            shown: spaced(shown),
+            heard: heard ? spaced(heard) : t("myVoice.remarks.noDigits"),
+          })}
+        </li>
+        <li data-testid="remark-voice">
+          {voiceOk ? "✓ " : "✗ "}
+          {t(voiceOk ? "myVoice.remarks.voiceOk" : "myVoice.remarks.voiceLow", {
+            sim: consent.speaker_similarity.toFixed(2),
+            min: consent.threshold.toFixed(2),
+          })}
+        </li>
+      </ul>
+      {!accepted && (
+        <div>
+          <p className="font-medium">{t("myVoice.remarks.whatNow")}</p>
+          <ul className="list-disc pl-5">
+            {!consent.code_matched && <li>{t("myVoice.remarks.tipCode")}</li>}
+            {!voiceOk && <li>{t("myVoice.remarks.tipVoice")}</li>}
+            <li>{t("myVoice.remarks.tipAgain")}</li>
+          </ul>
+        </div>
+      )}
+      <p className="text-xs text-muted">
+        {t("myVoice.remarks.when", { at: new Date(consent.recorded_at).toLocaleString() })}
+      </p>
+    </div>
+  );
+}
+
 function LiveTake({
   profile,
   purpose,
@@ -120,6 +169,15 @@ function LiveTake({
         >
           {session.prompt_text}
         </blockquote>
+      )}
+      {session?.one_time_code && (
+        <div className="rounded-lg border-2 border-brand p-3" data-testid="consent-code">
+          <p className="font-medium">{t("myVoice.codeNow")}</p>
+          <p className="font-mono text-3xl font-bold tracking-[0.4em]">
+            {session.one_time_code.split("").join(" ")}
+          </p>
+          <p className="text-muted">{t("myVoice.codeOnce")}</p>
+        </div>
       )}
       {rec.recording ? (
         <Button variant="primary" onClick={rec.stop}>
@@ -424,16 +482,7 @@ export function MyVoice({
                 </>
               )}
               {p.state === "VERIFYING" && <p>{t("myVoice.verifying")}</p>}
-              {p.consent && (
-                <p className="text-xs text-muted">
-                  {t("myVoice.consentResult", {
-                    result: t(`myVoice.result.${p.consent.result}`),
-                    code: p.consent.code_matched ? t("myVoice.codeOk") : t("myVoice.codeWrong"),
-                    sim: p.consent.speaker_similarity.toFixed(2),
-                    min: p.consent.threshold.toFixed(2),
-                  })}
-                </p>
-              )}
+              {p.consent && <ConsentRemarks consent={p.consent} />}
               <Recordings profile={p} onChanged={refresh} />
               {p.state !== "DELETED" && (
                 <UseMyVoice
@@ -461,13 +510,19 @@ export function MyVoice({
                 {["READY", "DISABLED"].includes(p.state) && (
                   <Button onClick={() => void command(p.id, "delete")}>{t("myVoice.delete")}</Button>
                 )}
-                {["RECORDING_SAMPLES", "CONSENT_PENDING", "VERIFYING"].includes(p.state) && (
+                {["RECORDING_SAMPLES", "CONSENT_PENDING", "VERIFYING", "REJECTED"].includes(p.state) && (
                   <Button data-testid="voice-start-over" onClick={() => void command(p.id, "delete")}>
                     {t("myVoice.startOver")}
                   </Button>
                 )}
                 {p.state === "REJECTED" && (
-                  <Button onClick={() => void create()}>{t("myVoice.tryAgain")}</Button>
+                  <Button
+                    variant="primary"
+                    data-testid="consent-retry"
+                    onClick={() => void command(p.id, "record-consent-again")}
+                  >
+                    {t("myVoice.consentAgain")}
+                  </Button>
                 )}
               </div>
             </div>

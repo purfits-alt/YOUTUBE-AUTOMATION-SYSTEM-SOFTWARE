@@ -1006,6 +1006,59 @@ describe("My voice: from recording to applying (owner report 2026-12-26)", () =>
     expect(screen.queryByRole("button", { name: "Record my consent" })).toBeNull();
   });
 
+  it("the consent shows this recording's one-time code in large digits", async () => {
+    content.profiles = [voiceProfileMock("CONSENT_PENDING")];
+    class FakeRecorder {
+      start() {}
+      stop() {}
+    }
+    vi.stubGlobal("MediaRecorder", FakeRecorder);
+    Object.defineProperty(navigator, "mediaDevices", {
+      configurable: true,
+      value: { getUserMedia: () => Promise.resolve({ getTracks: () => [] }) },
+    });
+    renderAt("/settings");
+    fireEvent.click(await screen.findByRole("button", { name: "Record my consent" }));
+    const box = await screen.findByTestId("consent-code");
+    expect(box).toHaveTextContent("4 7 1 9 2 0 3 8");
+    expect(box).toHaveTextContent("You never need to remember it");
+    vi.unstubAllGlobals();
+    Reflect.deleteProperty(navigator, "mediaDevices");
+  });
+
+  it("a consent that was not accepted says why, and can be recorded again", async () => {
+    content.profiles = [
+      {
+        ...voiceProfileMock("REJECTED"),
+        consent: {
+          result: "REJECTED",
+          code_matched: false,
+          speaker_similarity: 0.81,
+          threshold: 0.75,
+          recorded_at: "2026-12-26T10:00:00Z",
+          code_shown: "20413506",
+          code_heard: "20413560",
+        },
+      },
+    ];
+    renderAt("/settings");
+    const box = await screen.findByTestId("consent-remarks");
+    expect(box).toHaveTextContent("Consent not accepted");
+    expect(within(box).getByTestId("remark-code")).toHaveTextContent(
+      "✗ Code: not matched. Shown 2 0 4 1 3 5 0 6, TubeForge heard 2 0 4 1 3 5 6 0.",
+    );
+    expect(within(box).getByTestId("remark-voice")).toHaveTextContent("✓ Voice match: 0.81");
+    expect(box).toHaveTextContent("digit by digit");
+    expect(box).not.toHaveTextContent("same microphone");
+    fireEvent.click(screen.getByTestId("consent-retry"));
+    await waitFor(() =>
+      expect(content.narrationRequests).toContainEqual({
+        kind: "profile-command",
+        body: "record-consent-again",
+      }),
+    );
+  });
+
   it("a stuck check can be recorded again", async () => {
     content.profiles = [voiceProfileMock("VERIFYING")];
     renderAt("/settings");

@@ -10667,8 +10667,18 @@ export interface components {
         };
         /** VoiceConsentOut */
         VoiceConsentOut: {
+            /**
+             * Code Heard
+             * @default
+             */
+            code_heard: string;
             /** Code Matched */
             code_matched: boolean;
+            /**
+             * Code Shown
+             * @default
+             */
+            code_shown: string;
             /**
              * Recorded At
              * Format: date-time
