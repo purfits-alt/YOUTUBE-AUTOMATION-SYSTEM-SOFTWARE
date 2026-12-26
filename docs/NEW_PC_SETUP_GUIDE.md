@@ -49,11 +49,15 @@ ON THE NEW PC: the one-click installer
      powershell -ExecutionPolicy Bypass -File .\install-tubeforge.ps1
 
 3. Answer its questions. It shows "==== STEP ..." before each part:
-   - Who uses this PC?  Type 1 = Admin (your own main TubeForge PC).
-     (2 = a team member's PC for an Editor, Author or Subscriber: this comes with the
-     team edition, after Phase 15. Today the installer then says so and installs nothing.)
-   - New TubeForge, or moving?  1 = brand-new (PART C2)   2 = move from my old PC (PART C1).
-     For 2 it asks for the folder on the USB stick (for example E:\TubeForge move).
+   - "Which PC is this?"  Type the number:
+       1 = ADMIN PC, brand-new: your own TubeForge (you are the owner), nothing from before.
+       2 = ADMIN PC, moving from your OLD (backup) PC: it asks for the folder on the USB
+           stick that move-out filled (for example E:\TubeForge move).
+       3 = TEAM MEMBER PC: for a person you hire, as Editor, Author or Subscriber/Worker
+           (a manager gets one of these roles). This comes with the team edition, after
+           Phase 15; today the installer explains the roles and installs nothing.
+     Every step then shows "Installing: ADMIN PC (owner), ..." so you always see which
+     one is being installed, and the last lines say "Installed: ...".
    - STEP A2: Git, then uv, then Node.js. For each one it asks "Install ... now? (Y/N)".
      Type Y. Windows may show "Do you want to allow this app to make changes?": click Yes.
      A program that is already on the PC is skipped.

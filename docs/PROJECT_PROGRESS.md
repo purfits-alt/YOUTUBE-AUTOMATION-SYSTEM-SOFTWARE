@@ -2439,3 +2439,7 @@ Free-tier check: introduces no paid dependency ✔
 - **NEW_PC_SETUP_GUIDE:** the installer is the easy way at the top ("ON THE OLD PC", "ON THE NEW PC"); PART A, B, C1 and C2 stay as the by-hand steps.
 - **DEPLOYMENT_GUIDE §2** describes the installer and moving.
 - Free-tier check: winget, Git, uv, Node.js and PostgreSQL are free; introduces no paid dependency ✔.
+- **Owner follow-up (2026-12-26, "keep mentioned at time of installation: Admin (old backup PC) or the new one as Manager/Author/Editor"):**
+  - The installer's first question is now "Which PC is this?": 1 = Admin brand-new, 2 = Admin moving from the old backup PC, 3 = team member PC (Editor, Author, Subscriber/Worker; a manager gets one of these roles, ADR-0055).
+  - Every step shows "Installing: ...", and the end says "Installed: ...".
+  - The first CI run of the installer showed Windows PowerShell 5.1 refusing an empty value in `ValidateSet`, which broke every parameter. The choices are now checked in the script.

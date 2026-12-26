@@ -30,11 +30,10 @@ param(
     [string]$Branch = 'main',
     [string]$Repository = 'purfits-alt/YOUTUBE-AUTOMATION-SYSTEM-SOFTWARE',
 
-    # Leave these empty to be asked. admin = your own main PC; team = a team member's PC (Phase 15T).
-    [ValidateSet('', 'admin', 'team')]
+    # Leave these empty to be asked (checked below: Windows PowerShell 5.1 refuses an empty allowed value,
+    # which broke every parameter). admin = the owner's own PC; team = a team member's PC.
     [string]$Role = '',
     # new = brand-new TubeForge (C2); move = bring your old TubeForge back (C1).
-    [ValidateSet('', 'new', 'move')]
     [string]$Mode = '',
     # move: the folder "tubeforge.ps1 move-out" filled on the old PC (for example E:\TubeForge move).
     [string]$MoveFrom = '',
@@ -60,9 +59,13 @@ function Write-Check([string]$Name, [string]$Level, [string]$Detail) {
     Write-Host ('[{0,-4}] {1,-28} {2}' -f $Level, $Name, $Detail) -ForegroundColor $color
 }
 
+$script:Installing = ''
+
 function Write-Step([string]$Code, [string]$Title) {
+    # Owner request 2026-12-26: say at every step which PC this is (Admin, new or moved, or team member).
     Write-Host ''
     Write-Host ('==== STEP {0} - {1}' -f $Code, $Title) -ForegroundColor Cyan
+    if ($script:Installing) { Write-Host "     Installing: $script:Installing" -ForegroundColor DarkCyan }
 }
 
 function Stop-Installer([string]$Message) {
@@ -249,15 +252,26 @@ try {
     else { Write-Check "Free space on $drive" 'WARN' "$freeGb GB - 60 GB is recommended" }
 
     # ------------------------------------------------------------ who and how
+    if ($Role -notin @('', 'admin', 'team')) { Stop-Installer "-Role is admin or team (not '$Role')" }
+    if ($Mode -notin @('', 'new', 'move')) { Stop-Installer "-Mode is new or move (not '$Mode')" }
     if (-not $Role) {
-        $Role = @('admin', 'team')[(Read-Choice 'Who uses this PC?' @(
-                    'Admin - my own main TubeForge PC (I am the owner)',
-                    'Team member PC - Editor, Author or Subscriber')) - 1]
+        $pick = Read-Choice 'Which PC is this? (ADR-0055: one Admin = the owner; team members get a role)' @(
+            'ADMIN PC, brand-new - the owner''s own TubeForge, nothing from before (guide PART C2)',
+            'ADMIN PC, moving from my OLD (backup) PC - restore from the move-out folder (guide PART C1)',
+            'TEAM MEMBER PC - Editor, Author or Subscriber/Worker (a manager gets one of these roles)')
+        $Role = @('admin', 'admin', 'team')[$pick - 1]
+        if ($pick -le 2) { $Mode = @('new', 'move')[$pick - 1] }
     }
     if ($Role -eq 'team') {
+        $script:Installing = 'TEAM MEMBER PC (Editor / Author / Subscriber-Worker)'
+        Write-Step 'A1' 'Team member PC'
         Write-Check 'Team member PC' 'INFO' 'comes with the team edition (roadmap Phase 15T, after Phase 15)'
-        Write-Host 'Nothing was installed. When the team edition is ready, this installer sets up Editor, Author'
-        Write-Host 'and Subscriber PCs with a licence from your Admin PC. Today TubeForge runs on your Admin PC only.'
+        Write-Host 'Nothing was installed. Roles on a team member PC (TEAM_ROLES_PLAN section 2):'
+        Write-Host '  Editor             approves and publishes on the channels given to them'
+        Write-Host '  Author             makes videos and sends them for approval'
+        Write-Host '  Subscriber/Worker  produces only on the channels given to them'
+        Write-Host 'The role, channels and licence come from the owner''s ADMIN PC (Users > Invite).'
+        Write-Host 'When the team edition is ready, this installer sets these PCs up. Today TubeForge runs on the Admin PC only.'
         exit 0
     }
     if (-not $Mode) {
@@ -265,6 +279,12 @@ try {
                     'Brand-new TubeForge (nothing from before)  - guide PART C2',
                     'Move from my old PC (backup folder on a USB stick)  - guide PART C1')) - 1]
     }
+    $script:Installing = @{
+        new  = 'ADMIN PC (owner), brand-new TubeForge - guide PART C2'
+        move = 'ADMIN PC (owner), moving from the OLD backup PC - guide PART C1'
+    }[$Mode]
+    Write-Host ''
+    Write-Host "Installing: $script:Installing" -ForegroundColor Green
     $move = $null
     if ($Mode -eq 'move') {
         Write-Step 'C1' 'Find your backup folder (from "tubeforge.ps1 move-out" on the old PC)'
@@ -331,6 +351,7 @@ try {
 }
 
 Write-Host ''
+Write-Host "Installed: $script:Installing" -ForegroundColor Green
 Write-Host 'TubeForge is installed and running: http://127.0.0.1:8765' -ForegroundColor Green
 Write-Host 'From now on, start it with the TubeForge icon on the desktop. Restart the PC once today'
 Write-Host '(so the database answers this PC only).'

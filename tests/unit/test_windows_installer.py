@@ -42,7 +42,18 @@ def test_the_postgres_password_never_goes_on_a_command_line_or_into_a_file() -> 
 def test_a_team_member_pc_installs_nothing_until_the_team_edition() -> None:
     team = INSTALLER.index("if ($Role -eq 'team')")
     assert INSTALLER.index("exit 0", team) < INSTALLER.index("Install-Program 'Git'")
-    assert "Phase 15T" in INSTALLER[team : team + 400]
+    assert "Phase 15T" in INSTALLER[team : team + 600]
+
+
+def test_the_installer_says_which_pc_it_installs_at_every_step() -> None:
+    # Owner request 2026-12-26: keep it mentioned (Admin new / Admin moving from the old backup PC / team).
+    assert "ValidateSet" not in INSTALLER  # Windows PowerShell 5.1 refused ValidateSet('') (CI)
+    for text in ("ADMIN PC, brand-new", "ADMIN PC, moving from my OLD (backup) PC", "TEAM MEMBER PC"):
+        assert text in INSTALLER
+    for role in ("Editor", "Author", "Subscriber/Worker"):
+        assert role in INSTALLER
+    assert "Installing: $script:Installing" in _function("Write-Step")
+    assert 'Write-Host "Installed: $script:Installing"' in INSTALLER
 
 
 def test_moving_restores_the_backup_key_file_and_media_and_makes_no_throwaway_account() -> None:
