@@ -153,3 +153,46 @@ def test_consent_code_is_heard_in_digits_or_words_and_voices_are_compared() -> N
     assert {f.name for f in engine.files} >= {"openvoice/checkpoint.pth", "whisper-tiny/model.bin"}
     assert {s for s in registry.styles()} >= {"NONE", "NATURE_DOCUMENTARY"}
     assert registry.style("unknown").id == "NONE"
+
+
+def test_clone_stt_reads_the_wav_itself_not_through_pyav(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    """Owner PC, 2026-12-26: faster-whisper 1.1 passes ``metadata_errors`` to ``av.open``, which
+    PyAV 14 removed. The runner hands faster-whisper a 16 kHz float32 array instead of a path, so
+    PyAV is never used for the consent check; ``av`` is also pinned below 14."""
+    import importlib
+    import json
+    import sys
+    import types
+
+    import numpy as np
+
+    seen: dict[str, object] = {}
+
+    class Seg:
+        text = " hello code 1234 "
+
+    class Model:
+        def __init__(self, *_a: object, **_k: object) -> None: ...
+
+        def transcribe(self, audio: object, **_k: object) -> tuple[list[Seg], None]:
+            seen["audio"] = audio
+            return [Seg()], None
+
+    fw = types.ModuleType("faster_whisper")
+    fw.WhisperModel = Model  # type: ignore[attr-defined]
+    sf = types.ModuleType("soundfile")
+    sf.read = lambda *_a, **_k: (np.zeros((44100, 2), dtype=np.float32), 44100)  # type: ignore[attr-defined]
+    lr = types.ModuleType("librosa")
+    lr.resample = lambda y, orig_sr, target_sr: y[:: max(1, orig_sr // target_sr)]  # type: ignore[attr-defined]
+    for name, mod in {"faster_whisper": fw, "soundfile": sf, "librosa": lr}.items():
+        monkeypatch.setitem(sys.modules, name, mod)
+    runner = importlib.import_module("tubeforge_media.tts.clone_runner")
+    job = {"cmd": "stt", "model_dir": "m", "wav": "consent.wav", "language": "en"}
+    monkeypatch.setattr(sys, "argv", ["clone_runner.py", json.dumps(job)])
+    assert runner.main() == 0
+    audio = seen["audio"]
+    assert isinstance(audio, np.ndarray) and audio.dtype == np.float32 and audio.ndim == 1
+    assert json.loads(capsys.readouterr().out)["text"] == "hello code 1234"
+    assert "av>=11,<14" in registry.clone_engine().packages
