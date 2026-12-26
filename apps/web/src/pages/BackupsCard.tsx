@@ -1,8 +1,9 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
+import { ConfirmDialog } from "../components/ConfirmDialog";
 import { useToast } from "../components/Toasts";
 import { Badge, Button, Card } from "../components/ui";
 import { t } from "../i18n";
@@ -27,6 +28,84 @@ function statusTone(status: string): "ok" | "danger" | "info" | "neutral" {
   if (status === "FAILED") return "danger";
   if (status === "RUNNING") return "info";
   return "neutral";
+}
+
+/** A section that opens and closes (owner request 2026-12-26: "add the folding buttons"). */
+function Fold({
+  title,
+  testId,
+  open,
+  count,
+  children,
+}: {
+  title: string;
+  testId: string;
+  open: boolean;
+  count?: number;
+  children: ReactNode;
+}) {
+  return (
+    <details className="group rounded-lg border border-line" open={open} data-testid={testId}>
+      <summary className="flex cursor-pointer select-none items-center justify-between gap-2 px-3 py-2 font-medium">
+        <span>
+          {title}
+          {count !== undefined && <span className="ml-1.5 text-xs text-muted">({count})</span>}
+        </span>
+        <span aria-hidden className="text-muted transition group-open:rotate-180">
+          ▾
+        </span>
+      </summary>
+      <div className="space-y-2 px-3 pb-3">{children}</div>
+    </details>
+  );
+}
+
+const keepSchema = z.object({ keep: z.string() });
+type KeepFormValues = z.infer<typeof keepSchema>;
+
+function KeepNewest({ data }: { data: BackupsOut }) {
+  const toast = useToast();
+  const qc = useQueryClient();
+  const [busy, setBusy] = useState(false);
+  const form = useForm<KeepFormValues>({
+    resolver: zodResolver(keepSchema),
+    values: { keep: data.keep == null ? "" : String(data.keep) },
+  });
+  const save = form.handleSubmit(async ({ keep }) => {
+    setBusy(true);
+    try {
+      const out = await call(() =>
+        api.PUT("/api/v1/system/backups/keep", { body: { keep: keep ? Number(keep) : null } }),
+      );
+      toast(out.message, "ok");
+      await qc.invalidateQueries({ queryKey: KEY });
+    } catch (e) {
+      toast(e instanceof ProblemError ? (e.problem.detail ?? e.problem.title) : String(e), "danger");
+    } finally {
+      setBusy(false);
+    }
+  });
+  return (
+    <Fold title={t("backupsCard.keepTitle")} testId="backup-keep" open={false}>
+      <p className="text-sm text-muted">{t("backupsCard.keepHelp")}</p>
+      <form onSubmit={(e) => void save(e)} className="flex flex-wrap items-end gap-2" noValidate>
+        <label className="text-sm">
+          {t("backupsCard.keepLabel")}
+          <select className={inputCls} data-testid="backup-keep-select" {...form.register("keep")}>
+            <option value="">{t("backupsCard.keepAll")}</option>
+            {data.keep_choices.map((n) => (
+              <option key={n} value={String(n)}>
+                {t("backupsCard.keepN", { n })}
+              </option>
+            ))}
+          </select>
+        </label>
+        <Button type="submit" disabled={busy} data-testid="backup-keep-save">
+          {t("backupsCard.keepSave")}
+        </Button>
+      </form>
+    </Fold>
+  );
 }
 
 const folderSchema = z.object({ folder: z.string().max(400), copy_folder: z.string().max(400) });
@@ -55,9 +134,11 @@ function Command({ text, testId }: { text: string; testId: string }) {
 function BackupRow({
   row,
   onTest,
+  onDelete,
 }: {
   row: BackupOut;
   onTest: (id: string, source: "main" | "copy") => void;
+  onDelete: (row: BackupOut) => void;
 }) {
   const failed = row.restore_checks.find((c) => !c.ok);
   const usable = row.kind === "DB" && row.status === "OK";
@@ -82,6 +163,11 @@ function BackupRow({
           {usable && row.copy_path && (
             <Button onClick={() => onTest(row.id, "copy")} data-testid="backup-test-copy">
               {t("backupsCard.testCopy")}
+            </Button>
+          )}
+          {(usable || row.status === "FAILED") && (
+            <Button variant="ghost" onClick={() => onDelete(row)} data-testid="backup-delete">
+              {t("backupsCard.delete")}
             </Button>
           )}
         </span>
@@ -147,8 +233,7 @@ function Folders({ data }: { data: BackupsOut }) {
     }
   });
   return (
-    <div className="space-y-2 rounded-lg border border-line p-3" data-testid="backup-folders">
-      <p className="font-medium">{t("backupsCard.foldersTitle")}</p>
+    <Fold title={t("backupsCard.foldersTitle")} testId="backup-folders" open={false}>
       <p className="text-sm text-muted">{t("backupsCard.foldersHelp")}</p>
       <p className="text-sm">
         {t("backupsCard.folderNow", { folder: data.folder })}{" "}
@@ -185,15 +270,14 @@ function Folders({ data }: { data: BackupsOut }) {
           </Button>
         </div>
       </form>
-    </div>
+    </Fold>
   );
 }
 
 function FoundFiles({ found, onAdd }: { found: FoundOut[]; onAdd: (f: FoundOut) => void }) {
   if (found.length === 0) return null;
   return (
-    <div className="space-y-2 rounded-lg border border-line p-3" data-testid="backup-found">
-      <p className="font-medium">{t("backupsCard.foundTitle")}</p>
+    <Fold title={t("backupsCard.foundTitle")} testId="backup-found" open={false} count={found.length}>
       <p className="text-sm text-muted">{t("backupsCard.foundHelp")}</p>
       <ul className="divide-y divide-line">
         {found.map((f) => (
@@ -211,7 +295,7 @@ function FoundFiles({ found, onAdd }: { found: FoundOut[]; onAdd: (f: FoundOut) 
           </li>
         ))}
       </ul>
-    </div>
+    </Fold>
   );
 }
 
@@ -245,8 +329,7 @@ function KeyFile({ fingerprint, exportedAt }: { fingerprint: string | null; expo
     }
   });
   return (
-    <div className="space-y-2 rounded-lg border border-line p-3" data-testid="backup-key">
-      <p className="font-medium">{t("backupsCard.keyTitle")}</p>
+    <Fold title={t("backupsCard.keyTitle")} testId="backup-key" open={!exportedAt}>
       <p className="text-sm text-muted">{t("backupsCard.keyHelp")}</p>
       <p className="text-sm">
         {exportedAt ? t("backupsCard.keyLast", { when: when(exportedAt) }) : t("backupsCard.keyNever")}
@@ -285,7 +368,7 @@ function KeyFile({ fingerprint, exportedAt }: { fingerprint: string | null; expo
           </Button>
         </div>
       </form>
-    </div>
+    </Fold>
   );
 }
 
@@ -322,7 +405,23 @@ export function BackupsCard() {
         api.POST("/api/v1/system/backups/found", { body: { source: f.source, file_name: f.file_name } }),
       ),
     );
+  const [deleting, setDeleting] = useState<BackupOut | null>(null);
+  const remove = async () => {
+    if (!deleting) return;
+    try {
+      const out = await call(() =>
+        api.DELETE("/api/v1/system/backups/{backup_id}", { params: { path: { backup_id: deleting.id } } }),
+      );
+      toast(out.message, "ok");
+      await qc.invalidateQueries({ queryKey: KEY });
+    } catch (e) {
+      toast(e instanceof ProblemError ? (e.problem.detail ?? e.problem.title) : String(e), "danger");
+    } finally {
+      setDeleting(null);
+    }
+  };
   const data = query.data;
+  const rows = data?.items.filter((r) => r.kind === "DB") ?? [];
   return (
     <Card title={t("backupsCard.title")}>
       <div id="backups" className="space-y-3" data-testid="settings-backups">
@@ -335,24 +434,38 @@ export function BackupsCard() {
                 : t("backupsCard.none")}{" "}
               {t("backupsCard.next", { when: when(data.next_daily_at) })}
             </p>
-            <p className="text-xs text-muted">{t("backupsCard.keeps", { keeps: data.keeps })}</p>
+            <p className="text-xs text-muted">
+              {data.keep
+                ? t("backupsCard.keepsNewest", { n: data.keep })
+                : t("backupsCard.keeps", { keeps: data.keeps })}
+            </p>
             <Button onClick={backUp} data-testid="backup-now">
               {t("backupsCard.now")}
             </Button>
-            <ul className="divide-y divide-line">
-              {data.items
-                .filter((r) => r.kind === "DB")
-                .slice(0, 10)
-                .map((r) => (
-                  <BackupRow key={r.id} row={r} onTest={test} />
+            <Fold title={t("backupsCard.listTitle")} testId="backup-list" open count={rows.length}>
+              <ul className="divide-y divide-line">
+                {rows.map((r) => (
+                  <BackupRow key={r.id} row={r} onTest={test} onDelete={setDeleting} />
                 ))}
-            </ul>
+              </ul>
+            </Fold>
             <FoundFiles found={data.found} onAdd={addFound} />
+            <KeepNewest data={data} />
             <Folders data={data} />
             <KeyFile fingerprint={data.key_fingerprint} exportedAt={data.key_exported_at} />
           </>
         )}
       </div>
+      <ConfirmDialog
+        open={deleting !== null}
+        title={t("backupsCard.deleteTitle")}
+        body={t("backupsCard.deleteBody", { file: deleting?.file_name ?? "" })}
+        confirmLabel={t("backupsCard.delete")}
+        danger
+        onConfirm={remove}
+        onClose={() => setDeleting(null)}
+        testId="backup-delete-dialog"
+      />
     </Card>
   );
 }

@@ -15,6 +15,8 @@
 | 6 | A USB stick or second drive | Backup of the key file | — |
 
 ## 2. Install (🛠 `tubeforge.ps1 setup` automates most steps)
+> **Owner's step-by-step version:** `docs/NEW_PC_SETUP_GUIDE.md` (plain language, with moving to a new PC from a backup). `setup` and `update` copy it to `D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE\Guides\TubeForge - New PC setup guide.txt` (owner request 2026-12-26).
+
 1. **Download** the release zip (or `git clone`) into `D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE\app\`.
 2. Open **PowerShell as your user** (not admin, unless a step asks) and run:
    ```powershell
@@ -63,6 +65,10 @@ Removes the 7-day token expiry. In Google Cloud Console › OAuth consent screen
   - **Main folder** (internal, this PC's disk is best). Leave it blank for `data\backups`.
   - **Extra copy folder** (external drive or USB stick, for example `E:\TubeForge backups`). Every backup is copied there and checked. If the drive is not plugged in, the backup is still made and you get a **Backup made, extra copy missing** alert.
   - Backups found in those folders that are not in the list (from another PC or before a reinstall) are shown; **Add and test** adds one and tests it.
+- **Old backups:** Settings › Backups › *Old backups* › **Keep: only the newest 5 / 7 / 10 / 15 / 20**.
+  - Older backups and their extra copies are then deleted automatically. The newest one and the newest one whose restore test passed always stay.
+  - Every backup also has **Delete** (asks for your password; your last backup cannot be deleted).
+  - The page's sections fold open and closed.
   - TubeForge keeps the newest 14 daily backups plus one per week for 8 weeks. Backups you make yourself, and the copies made before an update or a restore, are never removed.
   - A failed backup sends a **Backup failed** alert.
   - Videos and pictures (`data\media`) are not in it: copy that folder to an external disk yourself.

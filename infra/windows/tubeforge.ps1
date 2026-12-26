@@ -78,6 +78,7 @@ $Paths = [ordered]@{
     Run     = Join-Path $InstallRoot 'data\run'
     PgData  = Join-Path $InstallRoot 'pgdata'
     Config  = Join-Path $InstallRoot 'config'
+    Guides  = Join-Path $InstallRoot 'Guides'
 }
 $ConfigFile = Join-Path $Paths.Config 'tubeforge.toml'
 $VenvScripts = Join-Path $AppDir '.venv\Scripts'
@@ -373,6 +374,7 @@ function Invoke-Setup {
         if ($key -ne 'App') { New-Item -ItemType Directory -Force -Path $Paths[$key] | Out-Null }
     }
     Write-Check 'Folders' 'OK' "created under $($Paths.Root)"
+    Copy-Guides
     Write-Config
     Set-TubeForgeEnvironment
 
@@ -534,6 +536,20 @@ function Invoke-ResetPassword {
     $email = Read-Host 'Owner e-mail address'
     & (Join-Path $VenvScripts 'tubeforge-admin.exe') reset-password --email $email
     if ($LASTEXITCODE -ne 0) { throw 'password reset failed' }
+}
+
+function Copy-Guides {
+    # Owner request 2026-12-26: the new-PC setup guide in a folder on D:, kept current by every
+    # setup and update (update runs setup). Plain text, so a double-click opens it in Notepad.
+    $source = Join-Path $AppDir 'docs\NEW_PC_SETUP_GUIDE.md'
+    if (-not (Test-Path -LiteralPath $source)) { return }
+    $target = Join-Path $Paths.Guides 'TubeForge - New PC setup guide.txt'
+    try {
+        Copy-Item -LiteralPath $source -Destination $target -Force
+        Write-Check 'Setup guide' 'OK' $target
+    } catch {
+        Write-Check 'Setup guide' 'WARN' "could not copy the guide to $($Paths.Guides)"
+    }
 }
 
 function New-DesktopShortcut {

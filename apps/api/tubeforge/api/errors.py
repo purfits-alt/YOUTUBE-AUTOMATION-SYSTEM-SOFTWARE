@@ -100,8 +100,12 @@ def problem_response(
 
 def allowed_methods(app: FastAPI, path: str) -> list[str]:
     """Methods the OpenAPI contract documents for a concrete path (templates like {id} match a segment)."""
+    paths: dict[str, dict[str, object]] = app.openapi().get("paths", {})
+    # A fixed path (/system/backups/keep) wins over a template (/system/backups/{backup_id}), as in routing.
+    if path in paths:
+        return sorted(m.upper() for m in paths[path])
     methods: set[str] = set()
-    for template, operations in app.openapi().get("paths", {}).items():
+    for template, operations in paths.items():
         pattern = "^" + re.sub(r"\\{[^/]+\\}", "[^/]+", re.escape(template)) + "$"
         if re.match(pattern, path):
             methods |= {m.upper() for m in operations}

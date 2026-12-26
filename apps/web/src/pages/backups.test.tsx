@@ -111,4 +111,35 @@ describe("Settings › Backups (Phase 15 step A)", () => {
     fireEvent.click(within(found).getByTestId("backup-found-test"));
     expect(await screen.findByText("Restore test started.")).toBeInTheDocument();
   });
+
+  it("folds its sections and keeps only the newest backups when asked", async () => {
+    resetTestApi();
+    renderSettings();
+    const list = await screen.findByTestId("backup-list");
+    expect(list).toHaveAttribute("open");
+    expect(list).toHaveTextContent("Your backups(1)");
+    expect(screen.getByTestId("backup-folders")).not.toHaveAttribute("open");
+    expect(screen.getByTestId("backup-key")).toHaveAttribute("open"); // no key file yet: open
+
+    const keep = screen.getByTestId("backup-keep");
+    expect(keep).not.toHaveAttribute("open");
+    fireEvent.change(within(keep).getByTestId("backup-keep-select"), { target: { value: "5" } });
+    fireEvent.click(within(keep).getByTestId("backup-keep-save"));
+    expect(await screen.findByText("Saved. Keeps the newest 5.")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(screen.getByTestId("settings-backups")).toHaveTextContent("Keeps the newest 5 backups"),
+    );
+  });
+
+  it("deletes a backup after asking, but never the only one", async () => {
+    resetTestApi();
+    renderSettings();
+    const row = await screen.findByTestId("backup-row");
+    fireEvent.click(within(row).getByTestId("backup-delete"));
+    const dialog = await screen.findByTestId("backup-delete-dialog");
+    expect(dialog).toHaveTextContent("db-daily-20261225-220000.dump and its extra copy are deleted");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+    expect(await screen.findByText("Make a new backup first, then delete this one.")).toBeInTheDocument();
+    expect(screen.getByTestId("backup-row")).toBeInTheDocument();
+  });
 });
