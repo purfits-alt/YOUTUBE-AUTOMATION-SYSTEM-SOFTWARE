@@ -292,6 +292,9 @@ function Initialize-RestoreTestRight([string]$psql, [switch]$Required) {
 function Test-DatabaseLocalOnly([string]$psql) {
     # Phase 15 step B (OAUTH_SECURITY §6): PostgreSQL should listen on this PC only. The EDB
     # installer's default is '*' (its login rules still refuse other devices, but this closes the door).
+    # Windows PowerShell turns psql's message on stderr into a stopping error under 'Stop' (doctor runs
+    # before setup in CI, when the login fails): read it with 'Continue' and judge by the exit code.
+    $ErrorActionPreference = 'Continue'
     $value = & $psql -w -h 127.0.0.1 -p 5432 -U tubeforge -d tubeforge -tA -c 'SHOW listen_addresses' 2>$null
     if ($LASTEXITCODE -ne 0) { Write-Check 'Database reach' 'INFO' 'could not read the setting (run setup first)'; return $null }
     $parts = @("$value".Split(',') | ForEach-Object { $_.Trim() } | Where-Object { $_ })

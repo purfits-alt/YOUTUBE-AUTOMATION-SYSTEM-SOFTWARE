@@ -139,6 +139,8 @@ def test_db_local_only_checks_first_and_says_to_restart() -> None:
     text = SCRIPT.read_text(encoding="utf-8")
     assert "'db-local-only' { exit (Invoke-DbLocalOnly) }" in text
     assert "Test-DatabaseLocalOnly $psql | Out-Null" in _function("Invoke-Doctor")
+    check = _function("Test-DatabaseLocalOnly")  # a failed login before setup must not stop doctor
+    assert check.index("$ErrorActionPreference = 'Continue'") < check.index("SHOW listen_addresses")
     fix = _function("Invoke-DbLocalOnly")
     assert fix.index("Test-DatabaseLocalOnly") < fix.index("Connect-PostgresSuperuser")
     assert "ALTER SYSTEM SET listen_addresses = 'localhost'" in fix and "restart the PC" in fix
