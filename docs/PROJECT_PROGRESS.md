@@ -2352,3 +2352,10 @@ Free-tier check: introduces no paid dependency ✔
   - moving from a backup (restore with the key file, media folder) or a brand-new start;
   - daily use, updates, troubleshooting.
 - `tubeforge.ps1 setup` (and so `update`) copies it to `D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE\Guides\TubeForge - New PC setup guide.txt`. Windows script test added.
+
+**Proposed: team roles, worker PCs and client onboarding (2026-12-26, owner request).**
+- Plan: `docs/TEAM_ROLES_PLAN.md`:
+  - Admin only on the owner's PC;
+  - Team edition (Editor / Author / Subscriber) on worker PCs, invited by e-mail, with a licence bound to the PC and revocable;
+  - channels owned by the owner, with earnings per user in the admin panel.
+- Open questions D1–D4 (link between PCs, channel ownership, roles, timing). Nothing is built until the owner answers and the ADRs are written.
