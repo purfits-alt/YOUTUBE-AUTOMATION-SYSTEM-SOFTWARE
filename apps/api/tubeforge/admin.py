@@ -10,6 +10,7 @@
   tubeforge-admin export-key [--out F]            key file for a USB stick (passphrase prompted twice)
   tubeforge-admin restore-test [--file D] [--key-file K]   restore into a test database and open the secrets
   tubeforge-admin restore --file D --key-file K   replace the database (backs up the current one first)
+  tubeforge-admin move-out --out DIR              backup + restore test + key file + media into DIR (new PC)
 
 Non-interactive (CI): the password can come from TUBEFORGE_OWNER_PASSWORD.
 """
@@ -281,14 +282,18 @@ def main(argv: list[str] | None = None) -> None:
     rtest = sub.add_parser("restore-test")
     rtest.add_argument("--file", default="", help="the .dump file (default: the newest backup)")
     rtest.add_argument("--key-file", default="", help="test with this key file instead of this PC's key")
+    move = sub.add_parser("move-out")
+    move.add_argument("--out", required=True, help="the folder to fill (a USB stick or external drive)")
     rest = sub.add_parser("restore")
     rest.add_argument("--file", required=True, help="the .dump file to restore")
     rest.add_argument("--key-file", default="", help="the key file (needed on a new PC)")
     rest.add_argument("--yes", action="store_true", help="do not ask to type YES")
     args = parser.parse_args(argv)
-    if args.cmd in ("backup", "export-key", "restore-test", "restore"):
+    if args.cmd in ("backup", "export-key", "restore-test", "restore", "move-out"):
         from tubeforge import backup_cli
 
+        if args.cmd == "move-out":
+            sys.exit(backup_cli.move_out(args.out))
         if args.cmd == "backup":
             sys.exit(backup_cli.run_backup("MANUAL"))
         if args.cmd == "export-key":

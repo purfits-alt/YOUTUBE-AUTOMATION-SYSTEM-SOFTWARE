@@ -267,8 +267,9 @@ jobs:
 
   clean-install:
     # Phase 15 step D: a fresh Windows machine following DEPLOYMENT_GUIDE §2 from the first command:
-    # download (get-tubeforge.ps1) → doctor → setup → start → sign in → backup → key file → restore test
-    # → restore → sign in again, into the owner's real path, timed against the 60-minute target.
+    # the one-click installer (programs found → download → doctor → setup → database local-only → start)
+    # → sign in → backup → key file → restore test → restore → sign in → move-out to a "USB stick" →
+    # the installer again in "move from my old PC" mode → sign in, timed against the 60-minute target.
     name: Windows — clean install following the deployment guide (timed)
     runs-on: windows-latest
     timeout-minutes: 75
@@ -300,6 +301,7 @@ jobs:
           $env:TUBEFORGE_KEY_PASSPHRASE = 'Key ' + [guid]::NewGuid().ToString('N')
           $root = $env:INSTALL_ROOT
           $script = Join-Path $root 'app\infra\windows\tubeforge.ps1'
+          $installer = "$env:GITHUB_WORKSPACE\infra\windows\install-tubeforge.ps1"
           $times = New-Object System.Collections.Generic.List[string]
           $total = [Diagnostics.Stopwatch]::StartNew()
           function Step([string]$Name, [scriptblock]$Body, [string]$Must = '') {
@@ -328,12 +330,9 @@ jobs:
             Write-Host "Signed in as the owner $When." -ForegroundColor Green
           }
           try {
-            Step 'Download (get-tubeforge.ps1)' {
-              & "$env:GITHUB_WORKSPACE\infra\windows\get-tubeforge.ps1" -InstallRoot $root -Branch $env:BRANCH
-            }
-            Step 'doctor' { & $script doctor }
-            Step 'setup' { & $script setup -NonInteractive } '\[OK\s*\] Dashboard build'
-            Step 'start' { & $script start -NonInteractive -NoBrowser }
+            Step 'One-click installer, new PC (install-tubeforge.ps1)' {
+              & $installer -InstallRoot $root -Branch $env:BRANCH -Role admin -Mode new -Yes -NonInteractive
+            } '\[OK\s*\] Dashboard build'
             Step 'status (all OK, web pages current)' { & $script status } '\[OK\s*\] Web pages\s+built from the installed version'
             SignIn 'after setup'
             Step 'backup' { & $script backup }
@@ -346,6 +345,12 @@ jobs:
             Step 'restore from the backup and key file' { & $script restore -File $dump -KeyFile $key -NonInteractive }
             Step 'status after restore' { & $script status } '\[OK\s*\] Readiness\s+ready'
             SignIn 'after the restore'
+            $moveDir = Join-Path $root 'usb-stick\TubeForge move'
+            Step 'move-out (old PC: backup, key file, media to the "USB stick")' { & $script move-out -Out $moveDir } '4/4 Media copied'
+            Step 'One-click installer, move from my old PC' {
+              & $installer -InstallRoot $root -Branch $env:BRANCH -Role admin -Mode move -MoveFrom $moveDir -Yes -NonInteractive
+            } '\[OK\s*\] Media'
+            SignIn 'after moving'
             Step 'stop' { & $script stop }
           } finally {
             $minutes = $total.Elapsed.TotalMinutes

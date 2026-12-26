@@ -19,6 +19,7 @@
     db-local-only      - once: the database answers only this PC (asks the "postgres" password; restart the PC after)
     install-voice-clone - install your own-voice clone tools (about 1.5 GB; needed to check your consent)
     restore -File <dump> [-KeyFile <key file>] - replace the database with a backup (saves the current one first)
+    move-out -Out <folder> - moving to a new PC: a tested backup, the key file and your media into one folder (USB stick)
 
   Install root (owner decision C3): D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE
   The program lives in <root>\app (this repository). Data, models, database and backups
@@ -32,7 +33,7 @@ param(
     [Parameter(Position = 0)]
     [ValidateSet('doctor', 'setup', 'start', 'stop', 'status', 'update', 'reset-password', 'benchmark',
         'backup', 'export-key', 'restore-test', 'restore', 'allow-restore-test', 'db-local-only',
-        'install-voice-clone')]
+        'install-voice-clone', 'move-out')]
     [string]$Command = 'status',
 
     # backup / restore (Phase 15 step A, ADR-0054): the .dump file, the key file, where to save a key file.
@@ -237,6 +238,14 @@ function Connect-PostgresSuperuser([string]$psql, [switch]$Optional) {
         & $psql @PsqlSuper -tA -c 'SELECT 1' | Out-Null
         if ($LASTEXITCODE -ne 0) { Remove-Item Env:\PGPASSWORD -ErrorAction SilentlyContinue; throw 'PostgreSQL login as "postgres" failed.' }
     } else {
+        # The one-click installer (install-tubeforge.ps1) already checked the password and passes it
+        # here for this run only, so the owner types it once. A wrong one falls back to asking.
+        if ($env:TUBEFORGE_PG_SUPERUSER_PASSWORD) {
+            $env:PGPASSWORD = $env:TUBEFORGE_PG_SUPERUSER_PASSWORD
+            & $psql @PsqlSuper -tA -c 'SELECT 1' | Out-Null
+            if ($LASTEXITCODE -eq 0) { return $true }
+            Remove-Item Env:\PGPASSWORD -ErrorAction SilentlyContinue
+        }
         for ($attempt = 1; $attempt -le 3; $attempt++) {
             $prompt = 'PostgreSQL "postgres" password (the one you chose in the PostgreSQL installer; a star shows per character, paste with right-click or Ctrl+V)'
             if ($Optional) { $prompt += ' - or just press Enter to skip' }
@@ -591,6 +600,12 @@ function Initialize-Owner {
     $admin = Join-Path $VenvScripts 'tubeforge-admin.exe'
     & $admin has-owner
     if ($LASTEXITCODE -eq 0) { Write-Check 'Owner account' 'OK' 'exists'; return }
+    if ($env:TUBEFORGE_RESTORE_PENDING -eq '1') {
+        # Moving from an old PC (install-tubeforge.ps1, "Move from my old PC"): the restore brings the
+        # real account back, so no throwaway account is made here.
+        Write-Check 'Owner account' 'INFO' 'comes back with your backup (restore is next)'
+        return
+    }
     if ($NonInteractive) {
         if (-not $env:TUBEFORGE_OWNER_EMAIL -or -not $env:TUBEFORGE_OWNER_PASSWORD) {
             Write-Check 'Owner account' 'WARN' 'not created (set TUBEFORGE_OWNER_EMAIL and TUBEFORGE_OWNER_PASSWORD)'
@@ -910,6 +925,16 @@ function Invoke-RestoreTest {
     return $LASTEXITCODE
 }
 
+function Invoke-MoveOut {
+    # Owner request 2026-12-26 ("easy shifting to another PC"): on the OLD PC, one command fills a folder
+    # (a USB stick) with a fresh backup that passed its restore test, the key file and the media folder.
+    if (-not $Out) { throw 'move-out needs -Out "<folder>", for example -Out "E:\TubeForge move"' }
+    Write-Host "Moving to a new PC: everything TubeForge needs goes into $Out" -ForegroundColor Cyan
+    Write-Host 'You choose a passphrase for the key file (at least 12 characters). Write it on paper.'
+    Invoke-Admin @('move-out', '--out', $Out)
+    return $LASTEXITCODE
+}
+
 function Invoke-Restore {
     # Stop -> back up the current database -> restore -> put the key file's key in Credential Manager
     # -> database upgrade -> start. If the restore fails, TubeForge stays stopped and nothing else changes.
@@ -948,4 +973,5 @@ switch ($Command) {
     'allow-restore-test' { exit (Invoke-AllowRestoreTest) }
     'db-local-only' { exit (Invoke-DbLocalOnly) }
     'install-voice-clone' { exit (Invoke-InstallVoiceClone) }
+    'move-out' { exit (Invoke-MoveOut) }
 }
