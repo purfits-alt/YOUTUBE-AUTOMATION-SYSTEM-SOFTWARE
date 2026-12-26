@@ -58,7 +58,8 @@ def test_the_installer_says_which_pc_it_installs_at_every_step() -> None:
 
 def test_moving_restores_the_backup_key_file_and_media_and_makes_no_throwaway_account() -> None:
     assert "TUBEFORGE_RESTORE_PENDING = '1'" in INSTALLER
-    assert "'restore' @('-File', $move.Dump, '-KeyFile', $move.Key)" in INSTALLER
+    assert "'restore' @{ File = $move.Dump; KeyFile = $move.Key }" in INSTALLER
+    assert "& $Manager $Command @named" in INSTALLER  # named settings (PowerShell 5.1)
     assert "& robocopy $move.Media" in INSTALLER
     owner = _function("Initialize-Owner", (WINDOWS / "tubeforge.ps1").read_text(encoding="utf-8"))
     assert owner.index("TUBEFORGE_RESTORE_PENDING") < owner.index("create-owner")

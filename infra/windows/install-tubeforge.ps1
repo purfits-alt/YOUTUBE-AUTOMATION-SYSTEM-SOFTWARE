@@ -196,12 +196,14 @@ function Read-PostgresPassword {
     Stop-Installer 'The "postgres" password was not accepted. If you lost it, uninstall PostgreSQL 16 and install it again.'
 }
 
-function Invoke-Manager([string]$Command, [string[]]$More = @()) {
-    # In this window (not a new one), so its questions and messages show here.
-    $managerArgs = @($Command, '-InstallRoot', $InstallRoot) + $More
-    if ($NonInteractive) { $managerArgs += '-NonInteractive' }
+function Invoke-Manager([string]$Command, [hashtable]$More = @{}) {
+    # In this window (not a new one), so its questions and messages show here. Named settings go in a
+    # hashtable: Windows PowerShell 5.1 passes '-InstallRoot' inside a word list as a plain word (CI).
+    $named = @{ InstallRoot = $InstallRoot }
+    foreach ($k in $More.Keys) { $named[$k] = $More[$k] }
+    if ($NonInteractive) { $named['NonInteractive'] = $true }
     # Out-Host: shown as it happens, and not mixed into this function's return value.
-    & $Manager @managerArgs | Out-Host
+    & $Manager $Command @named | Out-Host
     return $LASTEXITCODE
 }
 
@@ -324,7 +326,7 @@ try {
     if ($move) {
         Write-Step 'C1' 'Bring your old TubeForge back'
         Write-Host 'Type the key file''s passphrase (the one written on paper), then YES.'
-        if ((Invoke-Manager 'restore' @('-File', $move.Dump, '-KeyFile', $move.Key)) -ne 0) {
+        if ((Invoke-Manager 'restore' @{ File = $move.Dump; KeyFile = $move.Key }) -ne 0) {
             Stop-Installer 'the restore did not finish (the reason is above). Nothing of your backup was lost.'
         }
         if (Test-Path -LiteralPath $move.Media) {
@@ -343,8 +345,8 @@ try {
     }
 
     Write-Step 'B5' 'Start TubeForge'
-    $startArgs = @()
-    if ($NonInteractive) { $startArgs += '-NoBrowser' }
+    $startArgs = @{}
+    if ($NonInteractive) { $startArgs['NoBrowser'] = $true }
     if ((Invoke-Manager 'start' $startArgs) -ne 0) { Stop-Installer 'TubeForge did not start (the reason is above).' }
 } finally {
     Remove-Item Env:\TUBEFORGE_PG_SUPERUSER_PASSWORD, Env:\PGPASSWORD, Env:\TUBEFORGE_RESTORE_PENDING -ErrorAction SilentlyContinue
