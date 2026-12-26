@@ -1,6 +1,6 @@
 # Team roles, worker PCs and client onboarding: build plan
 
-**Status:** proposed. It waits for the owner's answers to the open decisions in §9; nothing is built yet.
+**Status:** accepted on 2026-12-26: the owner chose the recommended options (ADR-0055). The build is roadmap Phase 15T, after Phase 15.
 **Asked by the owner on 2026-12-26.** Summary of the request:
 - Add user roles: Admin (only on the owner's own PC), Author, Editor, Subscriber/Worker.
 - Hire people ("managing directors" or workers) and install TubeForge on their PCs, with the owner's permission only.

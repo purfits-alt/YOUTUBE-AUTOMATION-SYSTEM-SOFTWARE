@@ -227,6 +227,18 @@ Each phase lists its steps and **your part** for that module.
 | Your part (step A): download the key file to a USB stick, press Test restore once | ⬜ after the update |
 | Your part: none (a clean-machine check if you have one) | — |
 
+## Phase 15T — Team edition: roles, worker PCs, onboarding ⬜ (ADR-0055, decided 2026-12-26; after Phase 15)
+| Step | Status |
+|---|---|
+| T1 Roles and permission checks on one PC | ⬜ |
+| T2 Admin key, PC-bound licences, `setup -Edition team` | ⬜ |
+| T3 E-mail invitations and activation codes | ⬜ |
+| T4 Tailscale hub link: activate, check-in, revoke, daily report | ⬜ |
+| T5 Channels per user and earnings in the admin panel | ⬜ |
+| T6 Admin and Team new-PC guides | ⬜ |
+| T7 Full test on the test channel | ⬜ |
+| Your part: a free Tailscale account; channels as Brand Accounts you own, workers added as Managers | ⬜ (when T4/T5 come) |
+
 ## Phase 16 — Launch & monitoring ⬜
 | Step | Status |
 |---|---|

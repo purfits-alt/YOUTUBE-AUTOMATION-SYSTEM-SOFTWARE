@@ -2358,4 +2358,4 @@ Free-tier check: introduces no paid dependency ✔
   - Admin only on the owner's PC;
   - Team edition (Editor / Author / Subscriber) on worker PCs, invited by e-mail, with a licence bound to the PC and revocable;
   - channels owned by the owner, with earnings per user in the admin panel.
-- Open questions D1–D4 (link between PCs, channel ownership, roles, timing). Nothing is built until the owner answers and the ADRs are written.
+- **Decided 2026-12-26 (owner: "Use recommended choices"), ADR-0055:** D1 Tailscale, D2 owner owns every channel (workers are Managers), D3 roles as in the plan's table, D4 build as Phase 15T after Phase 15.

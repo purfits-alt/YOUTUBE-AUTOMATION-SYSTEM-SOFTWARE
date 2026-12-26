@@ -12,6 +12,8 @@ Localhost-only single owner. RBAC tables exist for future roles.
 ## Decision
 argon2-cffi (Argon2id), pyotp TOTP, server-side sessions in Postgres, HttpOnly + SameSite=Strict cookies, CSRF token, lockout after 5 failures in 15 min. Server binds to 127.0.0.1.
 
+**Later (ADR-0055, 2026-12-26):** roles Editor / Author / Subscriber on separate worker PCs (Team edition); the Admin stays only on the owner's PC. Each PC still binds to 127.0.0.1.
+
 ## Free-tier status
 Free. ✔
 

@@ -60,7 +60,7 @@ The 25-step workflow in master prompt §2.4, covered by the epics in §6 below.
 | NG-5 | Misleading titles, thumbnails or metadata |
 | NG-6 | Any claim or forecast that a niche or video **will** earn money |
 | NG-7 | Paid services enabled by default, or any automatic upgrade to a paid plan |
-| NG-8 | Remote/LAN dashboard access, multi-user team UI, mobile app (v1) |
+| NG-8 | Remote/LAN dashboard access, mobile app (v1). *Multi-user team UI: superseded by ADR-0055 (Team edition, after Phase 15).* |
 | NG-9 | Long-form generative AI video (adapter interface only, disabled) |
 | NG-10 | Local AI image generation on H-LITE (supported later on H1/H2 hardware via the same adapter) |
 
