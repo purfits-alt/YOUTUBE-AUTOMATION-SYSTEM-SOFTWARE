@@ -3,12 +3,14 @@
   tubeforge-admin init-keys                       create the master key in Credential Manager
   tubeforge-admin create-owner --email E --name N prompts for the password (twice, hidden)
   tubeforge-admin has-owner                       exit code 0 if an owner exists, 1 otherwise
+  tubeforge-admin check-password --email E [--name N]   TUBEFORGE_OWNER_PASSWORD acceptable? (setup)
   tubeforge-admin reset-password --email E         new password (prompted); unlocks; signs out everywhere
   tubeforge-admin import-brand-kit [--name semrs]  add a brand kit's pictures to the library (ADR-0044)
   tubeforge-admin backup                          database backup into <data>/backups (ADR-0054)
   tubeforge-admin export-key [--out F]            key file for a USB stick (passphrase prompted twice)
   tubeforge-admin restore-test [--file D] [--key-file K]   restore into a test database and open the secrets
   tubeforge-admin restore --file D --key-file K   replace the database (backs up the current one first)
+  tubeforge-admin move-out --out DIR              backup + restore test + key file + media into DIR (new PC)
 
 Non-interactive (CI): the password can come from TUBEFORGE_OWNER_PASSWORD.
 """
@@ -73,6 +75,17 @@ def _read_password(email: str, name: str) -> str:
             print("The two passwords differ. Try again.")
             continue
         return first
+
+
+def check_password(email: str, name: str) -> int:
+    """Gap G5: setup asks for the password in PowerShell (stars while typing, paste works) and checks it
+    here before creating the account: 0 = acceptable, 1 = the reasons are printed."""
+    problems = passwords.password_problems(
+        os.environ.get("TUBEFORGE_OWNER_PASSWORD", ""), user_inputs=[email, name]
+    )
+    for problem in problems:
+        print(problem)
+    return 1 if problems else 0
 
 
 def create_owner(email: str, name: str) -> int:
@@ -246,6 +259,9 @@ def main(argv: list[str] | None = None) -> None:
     owner.add_argument("--email", required=True)
     owner.add_argument("--name", default="Owner")
     sub.add_parser("has-owner")
+    check = sub.add_parser("check-password")
+    check.add_argument("--email", required=True)
+    check.add_argument("--name", default="Owner")
     reset = sub.add_parser("reset-password")
     reset.add_argument("--email", required=True)
     sub.add_parser("fetch-models")
@@ -266,14 +282,18 @@ def main(argv: list[str] | None = None) -> None:
     rtest = sub.add_parser("restore-test")
     rtest.add_argument("--file", default="", help="the .dump file (default: the newest backup)")
     rtest.add_argument("--key-file", default="", help="test with this key file instead of this PC's key")
+    move = sub.add_parser("move-out")
+    move.add_argument("--out", required=True, help="the folder to fill (a USB stick or external drive)")
     rest = sub.add_parser("restore")
     rest.add_argument("--file", required=True, help="the .dump file to restore")
     rest.add_argument("--key-file", default="", help="the key file (needed on a new PC)")
     rest.add_argument("--yes", action="store_true", help="do not ask to type YES")
     args = parser.parse_args(argv)
-    if args.cmd in ("backup", "export-key", "restore-test", "restore"):
+    if args.cmd in ("backup", "export-key", "restore-test", "restore", "move-out"):
         from tubeforge import backup_cli
 
+        if args.cmd == "move-out":
+            sys.exit(backup_cli.move_out(args.out))
         if args.cmd == "backup":
             sys.exit(backup_cli.run_backup("MANUAL"))
         if args.cmd == "export-key":
@@ -299,4 +319,6 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(create_owner(args.email, args.name))
     if args.cmd == "reset-password":
         sys.exit(reset_password(args.email))
+    if args.cmd == "check-password":
+        sys.exit(check_password(args.email, args.name))
     sys.exit(has_owner())

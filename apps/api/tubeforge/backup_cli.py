@@ -188,3 +188,66 @@ def restore(file: str, key_file: str, yes: bool) -> int:
         return 1
     print("Restore OK. Run tubeforge.ps1 start (restore runs the database upgrade for you).")
     return 0
+
+
+MOVE_README = """TubeForge - everything needed to move to another PC
+=====================================================
+
+Made on {made} by "tubeforge.ps1 move-out".
+
+  {dump}   the database backup (tested: restore test passed)
+  {key}   your key file (locked with the passphrase you typed; it is NOT in this folder)
+  media\\   your videos, pictures and sounds ({files} files)
+
+On the new PC, run the TubeForge installer and choose "Move from my old PC".
+When it asks for the folder, give this folder:
+
+  {folder}
+
+You need the key file's PASSPHRASE too. Keep this folder (a USB stick or external drive) safe:
+the backup holds your channel names, scripts and settings in readable form; passwords and
+sign-ins in it stay encrypted and only the key file plus its passphrase opens them.
+"""
+
+
+def move_out(out: str) -> int:
+    """Owner request 2026-12-26 ("easy shifting to another PC"): one step on the old PC puts a fresh,
+    tested backup, the key file and the media folder into one folder (a USB stick), with a note."""
+    import shutil
+
+    settings = get_settings()
+    folder = Path(out)
+    folder.mkdir(parents=True, exist_ok=True)
+    box = SecretBox(default_store(settings.env))
+    with Session(get_engine(settings.database_url), expire_on_commit=False) as db:
+        row = backup.run_backup(db, box, settings, label="MANUAL")
+    if row.status != "OK" or not row.path:
+        print(f"Backup FAILED: {row.error}. Nothing was copied.")
+        return 1
+    source = Path(row.path)
+    print(f"1/4 Backup made: {source.name}")
+    if restore_test(str(source), "") != 0:
+        print("The restore test of the new backup failed, so nothing was copied. Send the lines above.")
+        return 1
+    print("2/4 Restore test passed.")
+    dump = folder / source.name
+    shutil.copy2(source, dump)
+    now = datetime.now(UTC)
+    key = folder / f"tubeforge-key-{now:%Y%m%d-%H%M%S}{backup.KEY_FILE_SUFFIX}"
+    if export_key(str(key)) != 0:
+        return 1
+    print(f"3/4 Backup and key file copied to {folder}")
+    media = settings.resolved_data_dir / "media"
+    files = 0
+    if media.is_dir():
+        shutil.copytree(media, folder / "media", dirs_exist_ok=True)
+        files = sum(1 for p in (folder / "media").rglob("*") if p.is_file())
+    print(f"4/4 Media copied: {files} files")
+    (folder / "README - how to restore.txt").write_text(
+        MOVE_README.format(
+            made=f"{now:%Y-%m-%d %H:%M} UTC", dump=dump.name, key=key.name, files=files, folder=folder
+        ),
+        encoding="utf-8",
+    )
+    print(f"Done. Take {folder} to the new PC (and the passphrase, written on paper).")
+    return 0

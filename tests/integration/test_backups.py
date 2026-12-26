@@ -224,3 +224,32 @@ def test_worker_jobs_back_up_test_and_alert_on_failure(env: Env, monkeypatch: py
             assert note.title == "Backup failed" and note.link == "/settings#backups"
     finally:
         get_settings.cache_clear()
+
+
+def test_move_out_puts_a_tested_backup_key_file_and_media_in_one_folder(
+    env: Env, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    # Owner request 2026-12-26: moving to a new PC in one step on the old PC.
+    from tubeforge import backup_cli
+    from tubeforge.config import get_settings
+
+    monkeypatch.setenv("TUBEFORGE_DATABASE_URL", env.db_url)
+    monkeypatch.setenv("TUBEFORGE_HOME", str(env.app_settings.home_dir))
+    monkeypatch.setenv("TUBEFORGE_ENV", "test")
+    monkeypatch.setenv(backup_cli.ENV_PASSPHRASE, PASS)
+    get_settings.cache_clear()
+    media = get_settings().resolved_data_dir / "media" / "blobs" / "sha256" / "ab"
+    media.mkdir(parents=True, exist_ok=True)
+    (media / "abc123").write_bytes(b"a picture")
+    usb = env.app_settings.home_dir / "usb-stick" / "TubeForge move"
+
+    assert backup_cli.move_out(str(usb)) == 0
+    out = capsys.readouterr().out
+    assert "Restore test PASSED" in out and "4/4 Media copied: 1 files" in out
+    assert len(list(usb.glob("db-manual-*.dump"))) == 1
+    keys = list(usb.glob(f"tubeforge-key-*{backup.KEY_FILE_SUFFIX}"))
+    assert len(keys) == 1 and backup.read_key_file(keys[0].read_bytes(), PASS)  # opens with the passphrase
+    assert (usb / "media" / "blobs" / "sha256" / "ab" / "abc123").read_bytes() == b"a picture"
+    readme = (usb / "README - how to restore.txt").read_text(encoding="utf-8")
+    assert "Move from my old PC" in readme and "PASSPHRASE" in readme
+    get_settings.cache_clear()

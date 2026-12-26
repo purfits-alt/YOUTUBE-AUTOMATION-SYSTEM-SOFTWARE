@@ -19,6 +19,7 @@
     db-local-only      - once: the database answers only this PC (asks the "postgres" password; restart the PC after)
     install-voice-clone - install your own-voice clone tools (about 1.5 GB; needed to check your consent)
     restore -File <dump> [-KeyFile <key file>] - replace the database with a backup (saves the current one first)
+    move-out -Out <folder> - moving to a new PC: a tested backup, the key file and your media into one folder (USB stick)
 
   Install root (owner decision C3): D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE
   The program lives in <root>\app (this repository). Data, models, database and backups
@@ -32,7 +33,7 @@ param(
     [Parameter(Position = 0)]
     [ValidateSet('doctor', 'setup', 'start', 'stop', 'status', 'update', 'reset-password', 'benchmark',
         'backup', 'export-key', 'restore-test', 'restore', 'allow-restore-test', 'db-local-only',
-        'install-voice-clone')]
+        'install-voice-clone', 'move-out')]
     [string]$Command = 'status',
 
     # backup / restore (Phase 15 step A, ADR-0054): the .dump file, the key file, where to save a key file.
@@ -237,13 +238,18 @@ function Connect-PostgresSuperuser([string]$psql, [switch]$Optional) {
         & $psql @PsqlSuper -tA -c 'SELECT 1' | Out-Null
         if ($LASTEXITCODE -ne 0) { Remove-Item Env:\PGPASSWORD -ErrorAction SilentlyContinue; throw 'PostgreSQL login as "postgres" failed.' }
     } else {
+        # The one-click installer (install-tubeforge.ps1) already checked the password and passes it
+        # here for this run only, so the owner types it once. A wrong one falls back to asking.
+        if ($env:TUBEFORGE_PG_SUPERUSER_PASSWORD) {
+            $env:PGPASSWORD = $env:TUBEFORGE_PG_SUPERUSER_PASSWORD
+            & $psql @PsqlSuper -tA -c 'SELECT 1' | Out-Null
+            if ($LASTEXITCODE -eq 0) { return $true }
+            Remove-Item Env:\PGPASSWORD -ErrorAction SilentlyContinue
+        }
         for ($attempt = 1; $attempt -le 3; $attempt++) {
-            $prompt = 'PostgreSQL "postgres" superuser password (the one you chose in the PostgreSQL installer; typing is hidden)'
+            $prompt = 'PostgreSQL "postgres" password (the one you chose in the PostgreSQL installer; a star shows per character, paste with right-click or Ctrl+V)'
             if ($Optional) { $prompt += ' - or just press Enter to skip' }
-            $secure = Read-Host $prompt -AsSecureString
-            $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
-            try { $candidate = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) }
-            finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+            $candidate = ConvertFrom-SecurePassword (Read-Host $prompt -AsSecureString)
             if (-not $candidate -and $Optional) { return $false }
             if (-not $candidate) { Write-Check 'Database login' 'WARN' 'empty password - type it, then press Enter'; continue }
             $env:PGPASSWORD = $candidate
@@ -518,17 +524,23 @@ function Build-Dashboard {
     }
     $exe = $pnpm[0]
     $pre = @($pnpm | Select-Object -Skip 1)
-    & $exe @pre -C $web install --frozen-lockfile | Out-Host  # shown, not swallowed: the caller discards this function's output
-    if ($LASTEXITCODE -ne 0) {
-        Write-Check 'Dashboard build' 'FAIL' 'installing the web packages failed - the browser still shows the OLD pages. Send the messages above.'
-        return $false
-    }
     $version = Get-HeadCommit
-    & $exe @pre -C $web build | Out-Host  # shown, not swallowed: the caller discards this function's output
-    if ($LASTEXITCODE -ne 0) {
-        Write-Check 'Dashboard build' 'FAIL' 'building the web pages failed - the browser still shows the OLD pages. Send the messages above.'
-        return $false
-    }
+    # Run inside apps\web: corepack reads the pnpm version from the package.json of the folder it
+    # starts in. Started from the app folder it took the newest pnpm, which the web project refuses
+    # (ERR_PNPM_BAD_PM_VERSION; found by the clean-install CI job, Phase 15 step D).
+    Push-Location -LiteralPath $web
+    try {
+        & $exe @pre install --frozen-lockfile | Out-Host  # shown, not swallowed: the caller discards this function's output
+        if ($LASTEXITCODE -ne 0) {
+            Write-Check 'Dashboard build' 'FAIL' 'installing the web packages failed - the browser still shows the OLD pages. Send the messages above.'
+            return $false
+        }
+        & $exe @pre build | Out-Host  # shown, not swallowed: the caller discards this function's output
+        if ($LASTEXITCODE -ne 0) {
+            Write-Check 'Dashboard build' 'FAIL' 'building the web pages failed - the browser still shows the OLD pages. Send the messages above.'
+            return $false
+        }
+    } finally { Pop-Location }
     if ($version) {
         Set-Content -LiteralPath (Join-Path $web 'dist\tubeforge-version.txt') -Value $version -Encoding ASCII
     }
@@ -552,10 +564,48 @@ function Test-DashboardCurrent {
     return $false
 }
 
+function Read-OwnerPassword([string]$Email, [string]$Name) {
+    # Gap G5 (owner, Phase 1: "the hidden password prompt is awkward, paste unreliable"): PowerShell asks,
+    # showing a star for every character; paste with a right-click or Ctrl+V. TubeForge says what it
+    # needs first and why a password is not accepted, then asks for it once more to be sure.
+    # The password is handed over in this window's environment only and removed straight after.
+    $admin = Join-Path $VenvScripts 'tubeforge-admin.exe'
+    Write-Host 'Choose your TubeForge password: at least 12 characters and hard to guess, for example 3 or 4'
+    Write-Host 'unrelated words with a number. A star shows for every character; paste with right-click or Ctrl+V.'
+    for ($attempt = 1; $attempt -le 5; $attempt++) {
+        $first = ConvertFrom-SecurePassword (Read-Host 'Password' -AsSecureString)
+        if (-not $first) { Write-Check 'Password' 'WARN' 'empty - type a password, then press Enter'; continue }
+        $env:TUBEFORGE_OWNER_PASSWORD = $first
+        $problems = @(& $admin check-password --email $Email --name $Name)
+        if ($LASTEXITCODE -ne 0) {
+            Remove-Item Env:\TUBEFORGE_OWNER_PASSWORD -ErrorAction SilentlyContinue
+            Write-Check 'Password' 'WARN' ("not accepted: " + ($problems -join ' '))
+            continue
+        }
+        $second = ConvertFrom-SecurePassword (Read-Host 'Type the same password again' -AsSecureString)
+        if ($second -ceq $first) { return $true }
+        Remove-Item Env:\TUBEFORGE_OWNER_PASSWORD -ErrorAction SilentlyContinue
+        Write-Check 'Password' 'WARN' 'the two passwords differ - try again'
+    }
+    throw 'No password was chosen. Nothing was created; run setup again.'
+}
+
+function ConvertFrom-SecurePassword([securestring]$Secure) {
+    $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($Secure)
+    try { return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) }
+    finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+}
+
 function Initialize-Owner {
     $admin = Join-Path $VenvScripts 'tubeforge-admin.exe'
     & $admin has-owner
     if ($LASTEXITCODE -eq 0) { Write-Check 'Owner account' 'OK' 'exists'; return }
+    if ($env:TUBEFORGE_RESTORE_PENDING -eq '1') {
+        # Moving from an old PC (install-tubeforge.ps1, "Move from my old PC"): the restore brings the
+        # real account back, so no throwaway account is made here.
+        Write-Check 'Owner account' 'INFO' 'comes back with your backup (restore is next)'
+        return
+    }
     if ($NonInteractive) {
         if (-not $env:TUBEFORGE_OWNER_EMAIL -or -not $env:TUBEFORGE_OWNER_PASSWORD) {
             Write-Check 'Owner account' 'WARN' 'not created (set TUBEFORGE_OWNER_EMAIL and TUBEFORGE_OWNER_PASSWORD)'
@@ -567,7 +617,9 @@ function Initialize-Owner {
         $email = Read-Host 'Your e-mail address'
         $name = Read-Host 'Your name (shown in the dashboard)'
         if (-not $name) { $name = 'Owner' }
-        & $admin create-owner --email $email --name $name
+        Read-OwnerPassword $email $name | Out-Null
+        try { & $admin create-owner --email $email --name $name }
+        finally { Remove-Item Env:\TUBEFORGE_OWNER_PASSWORD -ErrorAction SilentlyContinue }
     }
     if ($LASTEXITCODE -ne 0) { throw 'creating the owner account failed' }
     Write-Check 'Owner account' 'OK' 'created'
@@ -576,7 +628,9 @@ function Initialize-Owner {
 function Invoke-ResetPassword {
     Set-TubeForgeEnvironment
     $email = Read-Host 'Owner e-mail address'
-    & (Join-Path $VenvScripts 'tubeforge-admin.exe') reset-password --email $email
+    Read-OwnerPassword $email '' | Out-Null
+    try { & (Join-Path $VenvScripts 'tubeforge-admin.exe') reset-password --email $email }
+    finally { Remove-Item Env:\TUBEFORGE_OWNER_PASSWORD -ErrorAction SilentlyContinue }
     if ($LASTEXITCODE -ne 0) { throw 'password reset failed' }
 }
 
@@ -871,6 +925,16 @@ function Invoke-RestoreTest {
     return $LASTEXITCODE
 }
 
+function Invoke-MoveOut {
+    # Owner request 2026-12-26 ("easy shifting to another PC"): on the OLD PC, one command fills a folder
+    # (a USB stick) with a fresh backup that passed its restore test, the key file and the media folder.
+    if (-not $Out) { throw 'move-out needs -Out "<folder>", for example -Out "E:\TubeForge move"' }
+    Write-Host "Moving to a new PC: everything TubeForge needs goes into $Out" -ForegroundColor Cyan
+    Write-Host 'You choose a passphrase for the key file (at least 12 characters). Write it on paper.'
+    Invoke-Admin @('move-out', '--out', $Out)
+    return $LASTEXITCODE
+}
+
 function Invoke-Restore {
     # Stop -> back up the current database -> restore -> put the key file's key in Credential Manager
     # -> database upgrade -> start. If the restore fails, TubeForge stays stopped and nothing else changes.
@@ -879,6 +943,7 @@ function Invoke-Restore {
     Invoke-Stop
     $adminArgs = @('restore', '--file', $File)
     if ($KeyFile) { $adminArgs += @('--key-file', $KeyFile) }
+    if ($NonInteractive) { $adminArgs += '--yes' }  # CI: the passphrase comes from TUBEFORGE_KEY_PASSPHRASE
     Invoke-Admin $adminArgs
     if ($LASTEXITCODE -ne 0) {
         Write-Check 'Restore' 'FAIL' 'see the lines above; TubeForge is stopped (start it with: tubeforge.ps1 start)'
@@ -908,4 +973,5 @@ switch ($Command) {
     'allow-restore-test' { exit (Invoke-AllowRestoreTest) }
     'db-local-only' { exit (Invoke-DbLocalOnly) }
     'install-voice-clone' { exit (Invoke-InstallVoiceClone) }
+    'move-out' { exit (Invoke-MoveOut) }
 }

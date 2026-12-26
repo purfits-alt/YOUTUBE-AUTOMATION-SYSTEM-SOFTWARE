@@ -2402,3 +2402,44 @@ Free-tier check: introduces no paid dependency ✔
   - applying the clone names the videos already past it.
 - Tests: an integration test of the owner's case (apply → auto re-narration at Voice-over, the past video named, redo-voice, clone takes, nothing stale); a web test; the orchestrator table covers the new edge.
 - Free-tier check: introduces no paid dependency ✔.
+
+**Phase 15 step D (2026-12-26, owner: "Start step D"): the deployment guide on a clean machine.**
+- **D1, CI job "Windows — clean install following the deployment guide (timed)":**
+  - a fresh GitHub Windows machine follows DEPLOYMENT_GUIDE §2 from the first command, in `D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE`, in Windows PowerShell 5.1;
+  - it runs `get-tubeforge.ps1` → `doctor` → `setup -NonInteractive` (all downloads, web build) → `start` → `status` (all OK) → owner sign-in;
+  - then `backup` → `export-key` to a "USB stick" folder → `restore-test -KeyFile` → `restore -File -KeyFile` → `status` → owner sign-in again → `stop`;
+  - each step is timed in the job summary, and the job fails over 60 minutes.
+  - This covers the acceptance criteria "Restore on clean install works" and "Clean-machine install < 60 min".
+- **D2, DEPLOYMENT_GUIDE v1.1:** corrected against the script:
+  - what you install yourself (winget: Git, uv, Node.js LTS; the EDB PostgreSQL 16 installer);
+  - what setup really does: Python comes from uv; the downloads are the similarity model, FFmpeg, the brand kit and the voices, with the clone optional;
+  - Gmail instead of Telegram as the first notification channel;
+  - update: no automatic rollback, the backup made before the update is restored by hand;
+  - uninstall by hand (there is no uninstall command); no tray icon.
+- **D3, gap G5 (friendlier password prompts):** PowerShell now asks for the owner password: a star per character, paste works, the rules are said first, the reason is given when a password is refused, and it is typed twice (`tubeforge-admin check-password`). The same applies to `reset-password`. The "postgres" prompt says that paste works. `restore -NonInteractive` passes `--yes`.
+- **D4, your part (optional):** follow `NEW_PC_SETUP_GUIDE.md` once on a second Windows user or a spare PC, restoring from your USB backup (roadmap demo script).
+- Free-tier check: GitHub Actions on a public repository, free downloads only; introduces no paid dependency ✔.
+- **Found by the first clean-install run (2026-12-26):** on a PC with only Node.js (no separate pnpm), as the guide installs it, the web pages were never built. corepack, started from the app folder, took the newest pnpm (12.31), and the web project refuses it (`ERR_PNPM_BAD_PM_VERSION`). Setup still ended "Setup complete", and the check passed too, because it only looked at exit codes.
+  - Fixed: the web build runs inside `apps\web`, so corepack uses the pinned pnpm 10.28.
+  - The CI job is now strict: any `[FAIL]` line fails the step, setup must print an OK line for the dashboard build, and status OK lines for "Web pages built from the installed version" and "Readiness ready".
+
+**One-click install and easy moving (2026-12-26, owner: "automatically install and download all requirements for a new PC at once ... accept/allow one by one ... update the guide/backup step for easy shifting to another PC").**
+- **`infra/windows/install-tubeforge.ps1`** does the whole NEW_PC_SETUP_GUIDE in one run:
+  - STEP A1: checks Windows, memory, free space and the D: drive;
+  - asks **Admin** or **team member PC**: Editor, Author and Subscriber PCs come with Phase 15T, so for now it says so and installs nothing;
+  - asks **new** (C2) or **move** (C1);
+  - STEP A2/A3: for every missing program it asks Y/N first, then winget installs it (Git, uv, Node.js LTS), and Windows asks to allow it;
+  - PostgreSQL 16 opens in its own installer window, with the data folder and port to choose shown first, so the password never goes on a command line or into winget's log;
+  - it checks the "postgres" password once, and setup, restore and db-local-only reuse it in that window only;
+  - STEP B: download, doctor, setup, database local-only, start;
+  - STEP C1: restore with the key file, then the media copied back; no throwaway owner account.
+  - It can be run again: what is done is skipped.
+- **`tubeforge.ps1 move-out -Out <folder>`** (and `tubeforge-admin move-out --out`), on the old PC: a fresh backup → its restore test → the backup and a new key file into the folder → the media folder → a "README - how to restore" note.
+- **CI clean install** now runs the installer as a new PC, then move-out, then the installer again in move mode, and signs in after each.
+- **NEW_PC_SETUP_GUIDE:** the installer is the easy way at the top ("ON THE OLD PC", "ON THE NEW PC"); PART A, B, C1 and C2 stay as the by-hand steps.
+- **DEPLOYMENT_GUIDE §2** describes the installer and moving.
+- Free-tier check: winget, Git, uv, Node.js and PostgreSQL are free; introduces no paid dependency ✔.
+- **Owner follow-up (2026-12-26, "keep mentioned at time of installation: Admin (old backup PC) or the new one as Manager/Author/Editor"):**
+  - The installer's first question is now "Which PC is this?": 1 = Admin brand-new, 2 = Admin moving from the old backup PC, 3 = team member PC (Editor, Author, Subscriber/Worker; a manager gets one of these roles, ADR-0055).
+  - Every step shows "Installing: ...", and the end says "Installed: ...".
+  - The first CI run of the installer showed Windows PowerShell 5.1 refusing an empty value in `ValidateSet`, which broke every parameter. The choices are now checked in the script.

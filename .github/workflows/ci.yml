@@ -264,3 +264,101 @@ jobs:
           $left = @(Get-Process -Name 'tubeforge-api', 'tubeforge-worker' -ErrorAction SilentlyContinue)
           if ($left.Count -gt 0) { Write-Error "processes left after stop: $($left.Id -join ', ')"; exit 1 }
           exit $status
+
+  clean-install:
+    # Phase 15 step D: a fresh Windows machine following DEPLOYMENT_GUIDE §2 from the first command:
+    # the one-click installer (programs found → download → doctor → setup → database local-only → start)
+    # → sign in → backup → key file → restore test → restore → sign in → move-out to a "USB stick" →
+    # the installer again in "move from my old PC" mode → sign in, timed against the 60-minute target.
+    name: Windows — clean install following the deployment guide (timed)
+    runs-on: windows-latest
+    timeout-minutes: 75
+    defaults:
+      run:
+        shell: pwsh
+    env:
+      INSTALL_ROOT: 'D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE'
+      BRANCH: ${{ github.head_ref || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4  # only for the bootstrap script; the install itself is downloaded
+      - uses: astral-sh/setup-uv@v6  # the guide's "winget install astral-sh.uv" (doctor names it)
+        with:
+          version: ${{ env.UV_VERSION }}
+      - name: PostgreSQL 16 as the guide installs it (the runner's copy, service started, localhost)
+        run: |
+          $svc = Get-Service -Name 'postgresql*' | Select-Object -First 1
+          Set-Service -InputObject $svc -StartupType Manual
+          Start-Service -InputObject $svc
+      - name: Follow the deployment guide (Windows PowerShell 5.1)
+        shell: powershell
+        env:
+          TUBEFORGE_PG_SUPERUSER_PASSWORD: root  # the runner image's own PostgreSQL password, not a secret
+          TUBEFORGE_OWNER_EMAIL: owner@clean-install.test
+        run: |
+          $ErrorActionPreference = 'Stop'
+          # Throwaway values made on this machine for this run only (nothing to keep or leak).
+          $env:TUBEFORGE_OWNER_PASSWORD = 'Clean ' + [guid]::NewGuid().ToString('N') + ' install'
+          $env:TUBEFORGE_KEY_PASSPHRASE = 'Key ' + [guid]::NewGuid().ToString('N')
+          $root = $env:INSTALL_ROOT
+          $script = Join-Path $root 'app\infra\windows\tubeforge.ps1'
+          $installer = "$env:GITHUB_WORKSPACE\infra\windows\install-tubeforge.ps1"
+          $times = New-Object System.Collections.Generic.List[string]
+          $total = [Diagnostics.Stopwatch]::StartNew()
+          function Step([string]$Name, [scriptblock]$Body, [string]$Must = '') {
+            # Strict: a red FAIL line fails the step even when the script carries on (it did once:
+            # the web build failed and setup still ended "Setup complete").
+            Write-Host "==== $Name" -ForegroundColor Cyan
+            $watch = [Diagnostics.Stopwatch]::StartNew()
+            $global:LASTEXITCODE = 0
+            # A transcript, not a redirect: redirecting turns a program's stderr (git's "Cloning into
+            # ...") into an error that the scripts' ErrorActionPreference=Stop ends on. The owner never
+            # redirects, so the scripts run here exactly as in their PowerShell window.
+            $log = Join-Path $env:RUNNER_TEMP ('step-{0}.log' -f [guid]::NewGuid().ToString('N'))
+            Start-Transcript -LiteralPath $log | Out-Null
+            try { & $Body; $code = $LASTEXITCODE } finally { Stop-Transcript | Out-Null }
+            $out = Get-Content -LiteralPath $log -Raw
+            $times.Add(('| {0} | {1:n1} min | exit {2} |' -f $Name, $watch.Elapsed.TotalMinutes, $code))
+            if ($code -ne 0) { throw "$Name failed (exit $code)" }
+            if ($out -match '\[FAIL\]') { throw "$Name printed a FAIL line" }
+            if ($Must -and $out -notmatch $Must) { throw "$Name did not print: $Must" }
+          }
+          function SignIn([string]$When) {
+            $body = @{ email = $env:TUBEFORGE_OWNER_EMAIL; password = $env:TUBEFORGE_OWNER_PASSWORD } | ConvertTo-Json
+            $r = Invoke-WebRequest -UseBasicParsing -Method Post -Uri 'http://127.0.0.1:8765/api/v1/auth/login' `
+              -ContentType 'application/json' -Body $body
+            if ($r.StatusCode -ne 200) { throw "sign-in $When failed: $($r.StatusCode)" }
+            Write-Host "Signed in as the owner $When." -ForegroundColor Green
+          }
+          try {
+            Step 'One-click installer, new PC (install-tubeforge.ps1)' {
+              & $installer -InstallRoot $root -Branch $env:BRANCH -Role admin -Mode new -Yes -NonInteractive
+            } '\[OK\s*\] Dashboard build'
+            Step 'status (all OK, web pages current)' { & $script status } '\[OK\s*\] Web pages\s+built from the installed version'
+            SignIn 'after setup'
+            Step 'backup' { & $script backup }
+            $key = Join-Path $root 'usb-stick\tubeforge.tfkey'
+            New-Item -ItemType Directory -Force -Path (Split-Path $key) | Out-Null
+            Step 'export-key (to the "USB stick")' { & $script export-key -Out $key }
+            Step 'restore-test with the key file' { & $script restore-test -KeyFile $key }
+            $dump = (Get-ChildItem (Join-Path $root 'data\backups') -Filter 'db-manual-*.dump' |
+              Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
+            Step 'restore from the backup and key file' { & $script restore -File $dump -KeyFile $key -NonInteractive }
+            Step 'status after restore' { & $script status } '\[OK\s*\] Readiness\s+ready'
+            SignIn 'after the restore'
+            $moveDir = Join-Path $root 'usb-stick\TubeForge move'
+            Step 'move-out (old PC: backup, key file, media to the "USB stick")' { & $script move-out -Out $moveDir } '4/4 Media copied'
+            Step 'One-click installer, move from my old PC' {
+              & $installer -InstallRoot $root -Branch $env:BRANCH -Role admin -Mode move -MoveFrom $moveDir -Yes -NonInteractive
+            } '\[OK\s*\] Media'
+            SignIn 'after moving'
+            Step 'stop' { & $script stop }
+          } finally {
+            $minutes = $total.Elapsed.TotalMinutes
+            $summary = @('### Clean install following the deployment guide', '', '| Step | Time | Result |', '|---|---|---|') +
+              $times + @('', ('**Total: {0:n1} minutes** (target: under 60)' -f $minutes))
+            $summary -join "`n" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+            $summary | ForEach-Object { Write-Host $_ }
+            Get-ChildItem (Join-Path $root 'data\logs') -ErrorAction SilentlyContinue |
+              ForEach-Object { Write-Host "== $($_.Name)"; Get-Content $_.FullName -Tail 15 }
+          }
+          if ($minutes -ge 60) { throw ('The clean install took {0:n1} minutes; the guide promises under 60.' -f $minutes) }
