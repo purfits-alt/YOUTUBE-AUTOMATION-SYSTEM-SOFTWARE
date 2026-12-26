@@ -2422,3 +2422,20 @@ Free-tier check: introduces no paid dependency ✔
 - **Found by the first clean-install run (2026-12-26):** on a PC with only Node.js (no separate pnpm), as the guide installs it, the web pages were never built. corepack, started from the app folder, took the newest pnpm (12.31), and the web project refuses it (`ERR_PNPM_BAD_PM_VERSION`). Setup still ended "Setup complete", and the check passed too, because it only looked at exit codes.
   - Fixed: the web build runs inside `apps\web`, so corepack uses the pinned pnpm 10.28.
   - The CI job is now strict: any `[FAIL]` line fails the step, setup must print an OK line for the dashboard build, and status OK lines for "Web pages built from the installed version" and "Readiness ready".
+
+**One-click install and easy moving (2026-12-26, owner: "automatically install and download all requirements for a new PC at once ... accept/allow one by one ... update the guide/backup step for easy shifting to another PC").**
+- **`infra/windows/install-tubeforge.ps1`** does the whole NEW_PC_SETUP_GUIDE in one run:
+  - STEP A1: checks Windows, memory, free space and the D: drive;
+  - asks **Admin** or **team member PC**: Editor, Author and Subscriber PCs come with Phase 15T, so for now it says so and installs nothing;
+  - asks **new** (C2) or **move** (C1);
+  - STEP A2/A3: for every missing program it asks Y/N first, then winget installs it (Git, uv, Node.js LTS), and Windows asks to allow it;
+  - PostgreSQL 16 opens in its own installer window, with the data folder and port to choose shown first, so the password never goes on a command line or into winget's log;
+  - it checks the "postgres" password once, and setup, restore and db-local-only reuse it in that window only;
+  - STEP B: download, doctor, setup, database local-only, start;
+  - STEP C1: restore with the key file, then the media copied back; no throwaway owner account.
+  - It can be run again: what is done is skipped.
+- **`tubeforge.ps1 move-out -Out <folder>`** (and `tubeforge-admin move-out --out`), on the old PC: a fresh backup → its restore test → the backup and a new key file into the folder → the media folder → a "README - how to restore" note.
+- **CI clean install** now runs the installer as a new PC, then move-out, then the installer again in move mode, and signs in after each.
+- **NEW_PC_SETUP_GUIDE:** the installer is the easy way at the top ("ON THE OLD PC", "ON THE NEW PC"); PART A, B, C1 and C2 stay as the by-hand steps.
+- **DEPLOYMENT_GUIDE §2** describes the installer and moving.
+- Free-tier check: winget, Git, uv, Node.js and PostgreSQL are free; introduces no paid dependency ✔.

@@ -227,7 +227,8 @@ Each phase lists its steps and **your part** for that module.
 | Full end-to-end test on the test channel | 🟡 C1 ✅ 2026-12-26: `tests/integration/test_full_pipeline.py` runs one video through every stage (idea → research → script → storyboard → visuals → narration → assembly → render → quality check → packaging → 5 final checks → approval → upload → scheduled private), owner gates through the API, stand-ins only for the AI, the web and YouTube · C2: your run ⬜ |
 | Your part (step C): one video from idea to scheduled private on the test channel, following `docs/TEST_CHANNEL_RUN.md` | ⬜ now |
 | Deployment guide verified on a clean Windows machine; installer (G5) | 🟡 2026-12-26 (step D): CI job "Windows — clean install following the deployment guide (timed)" follows the guide from the first command and restores from a backup + key file; DEPLOYMENT_GUIDE v1.1 corrected; G5 done · the green CI run confirms it |
-| Your part (step D, optional): follow NEW_PC_SETUP_GUIDE once on a second Windows user or spare PC, restoring from your USB backup | ⬜ optional |
+| One-click installer `install-tubeforge.ps1` (asks before each program; Admin / team PC; new or move) + `tubeforge.ps1 move-out` (owner request 2026-12-26) | 🟡 built; the CI clean-install job runs it as a new PC and as a move · your check below |
+| Your part (step D): on a second Windows user or spare PC, run move-out on the old PC, then the one-click installer ("Move from my old PC") | ⬜ |
 | Performance tuning | ⬜ |
 | Your part (step A): download the key file to a USB stick, press Test restore once | ⬜ after the update |
 | Your part: none (a clean-machine check if you have one) | — |

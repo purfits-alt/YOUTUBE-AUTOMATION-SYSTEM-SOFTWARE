@@ -17,7 +17,28 @@
 ## 2. Install (verified 2026-12-26)
 > **Owner's step-by-step version:** `docs/NEW_PC_SETUP_GUIDE.md` (plain language, with moving to a new PC from a backup). `setup` and `update` copy it to `D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE\Guides\TubeForge - New PC setup guide.txt` (owner request 2026-12-26).
 
-**What you install yourself (once, all free):**
+**One-click installer (recommended, owner request 2026-12-26):** `infra/windows/install-tubeforge.ps1` runs everything below in order, in one PowerShell window:
+1. It checks the PC.
+2. It asks **Admin** (the owner's own main PC) or **team member PC**. Team member PCs are for Editor, Author and Subscriber, and come with the team edition (Phase 15T, ADR-0055). Until then the installer installs nothing on them.
+3. It asks **new** (C2) or **move from my old PC** (C1, the folder that `tubeforge.ps1 move-out` filled on the old PC).
+4. It asks before each missing program: Git, uv, Node.js LTS, then PostgreSQL 16.
+   - PostgreSQL 16 opens in its own installer window, so the "postgres" password is never on a command line or in a log.
+   - Windows shows its own "allow" prompt for each install.
+5. It checks the "postgres" password once and passes it to the steps below for that window only.
+6. It downloads TubeForge (git), then runs `doctor` and `setup`. When moving it runs `restore` with the key file and copies the media folder back.
+7. Then `db-local-only` and `start`.
+
+It can be run again: it skips what is done. The CI clean-install job runs it twice, once as a new PC and once as a move.
+
+**Moving to another PC:** on the old PC, `tubeforge.ps1 move-out -Out "E:\TubeForge move"` fills one folder with:
+- a fresh backup that passed its restore test;
+- the key file (locked with a passphrase typed twice);
+- the `data\media` folder;
+- a how-to-restore note.
+
+On the new PC, the installer's "move" choice uses that folder.
+
+**By hand, what you install yourself (once, all free):**
 1. **Git, uv and Node.js LTS**: `winget install --id Git.Git -e`, `winget install --id astral-sh.uv -e`, `winget install --id OpenJS.NodeJS.LTS -e`.
 2. **PostgreSQL 16**: the EDB installer from postgresql.org.
    - Program files go on C: (~300 MB).

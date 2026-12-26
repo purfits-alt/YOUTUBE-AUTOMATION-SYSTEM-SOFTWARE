@@ -8,29 +8,76 @@ Source: docs/NEW_PC_SETUP_GUIDE.md in the TubeForge repository.
 Everything here is free. Nothing asks for a credit card.
 Time: about 45-60 minutes (most of it is downloads).
 
-There are two ways to use this guide:
-  PART A + PART B + PART C1  = moving to a new PC and bringing your old TubeForge back
-  PART A + PART B + PART C2  = a brand-new TubeForge with nothing from before
+THE EASY WAY: the one-click installer (recommended)
+  1. Moving from an old PC? First do "ON THE OLD PC" below (one command).
+  2. On the new PC do "ON THE NEW PC" below: one download, one command. The installer
+     then does PART A, PART B and PART C1 or C2 for you, in order, and asks you before
+     every program it installs.
+  The step-by-step parts further down (PART A, B, C1, C2) are the same steps by hand:
+  use them only if the installer stops and tells you to.
 
 
 ---------------------------------------------------------------------------
-BEFORE YOU START: what to bring from the OLD PC (only for moving, PART C1)
+ON THE OLD PC (only when moving): put everything on a USB stick in one step
 ---------------------------------------------------------------------------
-Copy these to a USB stick or external drive while the old PC still works:
+1. Plug in a USB stick or external drive (for example it becomes E:).
+2. Open PowerShell and paste these one at a time:
 
-  1. A recent backup: a file named db-....dump
-     - It is in D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE\data\backups
-       (or in your extra-copy folder, for example E:\TubeForge backups).
-     - Make a fresh one first: Settings > Backups > Back up now,
-       then Test restore. Use one that says "Restore test passed".
-  2. Your key file: tubeforge-key-....tfkey
-     - Settings > Backups > Key file > type a passphrase twice > Download key file.
-  3. The key file's PASSPHRASE (written on paper, not stored on the PC).
-  4. Your videos and pictures: the whole folder
-     D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE\data\media
-     (backups do not include this folder).
+     cd "D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE\app\infra\windows"
+     powershell -ExecutionPolicy Bypass -File .\tubeforge.ps1 move-out -Out "E:\TubeForge move"
 
-Without the key file AND its passphrase, a backup cannot be opened on another PC.
+3. It asks for a passphrase for your key file (at least 12 characters), twice.
+   WRITE THE PASSPHRASE ON PAPER. Without it the backup cannot be opened on the new PC.
+4. It does 4 things and says "Done":
+     1/4 makes a fresh backup of the database
+     2/4 tests that backup (restore test)
+     3/4 copies the backup and your key file to E:\TubeForge move
+     4/4 copies your videos, pictures and sounds (the media folder)
+   It also writes "README - how to restore.txt" in that folder.
+5. Take the USB stick and the paper with the passphrase to the new PC.
+   The old PC still works; nothing was removed from it.
+
+
+---------------------------------------------------------------------------
+ON THE NEW PC: the one-click installer
+---------------------------------------------------------------------------
+1. Press the Windows key, type PowerShell, press Enter (a normal window is fine).
+2. Paste these one at a time and press Enter after each:
+
+     cd $env:USERPROFILE\Downloads
+     curl.exe -L -o install-tubeforge.ps1 https://raw.githubusercontent.com/purfits-alt/YOUTUBE-AUTOMATION-SYSTEM-SOFTWARE/main/infra/windows/install-tubeforge.ps1
+     powershell -ExecutionPolicy Bypass -File .\install-tubeforge.ps1
+
+3. Answer its questions. It shows "==== STEP ..." before each part:
+   - Who uses this PC?  Type 1 = Admin (your own main TubeForge PC).
+     (2 = a team member's PC for an Editor, Author or Subscriber: this comes with the
+     team edition, after Phase 15. Today the installer then says so and installs nothing.)
+   - New TubeForge, or moving?  1 = brand-new (PART C2)   2 = move from my old PC (PART C1).
+     For 2 it asks for the folder on the USB stick (for example E:\TubeForge move).
+   - STEP A2: Git, then uv, then Node.js. For each one it asks "Install ... now? (Y/N)".
+     Type Y. Windows may show "Do you want to allow this app to make changes?": click Yes.
+     A program that is already on the PC is skipped.
+   - STEP A3: PostgreSQL 16. Type Y. PostgreSQL's own installer window opens. Choose:
+       Data Directory: D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE\pgdata
+       Password: choose one for "postgres" and WRITE IT DOWN
+       Port: 5432 ; at the end untick Stack Builder.
+     Back in PowerShell, give that password once (stars show; paste works).
+     TubeForge uses it for the rest of the install and does not ask again.
+   - STEP B1-B3: it downloads TubeForge, checks the PC and runs setup (10-30 minutes).
+     Brand-new: it asks for your e-mail, name and an owner password (at least 12
+     characters, hard to guess, typed twice).
+     Moving: no account is made here; your old one comes back in the next step.
+     "Install your own-voice clone too? (y/N)": y if you narrate in your own voice.
+   - STEP C1 (moving only): type the key file's passphrase (from the paper), then YES.
+     Your database, key and media come back.
+   - STEP B4-B5: the database is set to answer this PC only, and TubeForge starts.
+4. At the end it says "TubeForge is installed and running" and opens http://127.0.0.1:8765.
+   - Brand-new: sign in, then do PART C2 below (C2-1 to C2-5).
+   - Moving: sign in with your OLD e-mail and password, then do C1-4 and C1-5 below.
+5. Restart the PC once (so the database answers this PC only).
+
+If it stops with a red FAIL line, it says why. Fix that and run the same command again:
+it skips what is done and continues where it stopped.
 
 
 ---------------------------------------------------------------------------
