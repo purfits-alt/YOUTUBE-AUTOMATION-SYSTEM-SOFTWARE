@@ -1937,7 +1937,10 @@
       "OWNER_CLONE": "My cloned voice (this video only)"
     },
     "videoVoiceSaved": "Saved. Press “Make the voice-over again” to hear this video in the new voice.",
-    "videoVoiceNotReady": "Your cloned voice can be chosen once My voice (further down) shows Ready."
+    "videoVoiceNotReady": "My cloned voice unlocks when My voice shows Ready.",
+    "yourVoiceNow": "Your voice now: {state}.",
+    "noProfile": "not started",
+    "goToMyVoice": "Go to My voice"
   },
   "myVoice": {
     "title": "My voice (your own voice only)",
@@ -1972,6 +1975,18 @@
     "apply": "Use my voice for the ticked channels",
     "applyHint": "New narrations on these channels use your voice. For an existing video, open it in Voiceover Studio and press “Make the voice-over again”. For just one video, choose “My cloned voice” under Voice for this video.",
     "consentAgain": "Record the consent again",
+    "next": {
+      "none": "Next: press “Create my voice profile” in My voice.",
+      "RECORDING_SAMPLES": "Next: record more samples ({have} of {need} minutes so far), then press “I have recorded enough”.",
+      "install": "Next: install the voice-clone tools (the command is shown in My voice), then press “Record my consent” and read the sentence with the code.",
+      "CONSENT_PENDING": "Next: press “Record my consent” in My voice and read the sentence with the code aloud.",
+      "VERIFYING": "TubeForge is checking your consent; this takes a minute or two (TubeForge must be running).",
+      "stuck": "The check is not running: press “Record the consent again” in My voice. If it stays like this, make sure the voice-clone tools are installed and TubeForge is started.",
+      "READY": "Ready.",
+      "DISABLED": "Next: press “Turn on” in My voice.",
+      "REJECTED": "The consent was not accepted (the code was not heard or the voice did not match): press “Start again” in My voice.",
+      "DELETED": "Next: create a new voice profile in My voice."
+    },
     "state": {
       "RECORDING_SAMPLES": "Recording samples",
       "CONSENT_PENDING": "Consent needed",
