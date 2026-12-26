@@ -21,7 +21,7 @@ import { getPage } from "../registry";
 import { OtherChannelNote, ProjectProblem, ProjectSwitcher, useRememberProject } from "./ProjectMissing";
 import { StepGuide } from "./StepGuide";
 import { MusicSection } from "./MusicSection";
-import { MyVoice, useVoiceProfiles } from "./MyVoice";
+import { goToMyVoice, MyVoice, useVoiceProfiles, voiceNextStep } from "./MyVoice";
 
 type Command = "retry-voice" | "finish-narration";
 
@@ -34,7 +34,9 @@ function seconds(s: number | null | undefined): string {
 /** This video only: your cloned voice, or the channel's voice (owner request 2026-12-26). */
 function VideoVoice({ data, onChanged }: { data: NarrationOut; onChanged: () => void }) {
   const toast = useToast();
-  const ready = (useVoiceProfiles().data ?? []).find((p) => p.state === "READY");
+  const profiles = useVoiceProfiles().data ?? [];
+  const ready = profiles.find((p) => p.state === "READY");
+  const profile = profiles[0];
   const choose = async (use: "CHANNEL" | "OWNER_CLONE") => {
     try {
       await call(() =>
@@ -68,7 +70,20 @@ function VideoVoice({ data, onChanged }: { data: NarrationOut; onChanged: () => 
             </label>
           ))}
         </fieldset>
-        {!ready && <p className="text-xs text-muted">{t("voicePage.videoVoiceNotReady")}</p>}
+        {!ready && (
+          <div className="rounded-lg bg-warn-soft p-3" data-testid="clone-next-step">
+            <p className="font-medium text-warn-text">{t("voicePage.videoVoiceNotReady")}</p>
+            <p>
+              {t("voicePage.yourVoiceNow", {
+                state: profile ? t(`myVoice.state.${profile.state}`) : t("voicePage.noProfile"),
+              })}{" "}
+              {voiceNextStep(profile)}
+            </p>
+            <Button className="mt-2" onClick={goToMyVoice}>
+              {t("voicePage.goToMyVoice")}
+            </Button>
+          </div>
+        )}
       </div>
     </Card>
   );

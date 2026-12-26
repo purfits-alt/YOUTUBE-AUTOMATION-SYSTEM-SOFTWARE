@@ -134,6 +134,27 @@ function LiveTake({
   );
 }
 
+/** Where your voice is and the one thing to do next (owner 2026-12-26: the clone option was greyed
+ * out with no hint why). */
+export function voiceNextStep(p: VoiceProfileOut | undefined): string {
+  if (!p) return t("myVoice.next.none");
+  if (p.state === "RECORDING_SAMPLES") {
+    return t("myVoice.next.RECORDING_SAMPLES", {
+      have: minutes(p.sample_seconds),
+      need: Math.round(p.need_seconds / 60),
+    });
+  }
+  if (p.state === "CONSENT_PENDING" && !p.clone_installed) return t("myVoice.next.install");
+  if (p.state === "VERIFYING" && p.job?.status !== "RUNNING" && p.job?.status !== "QUEUED") {
+    return t("myVoice.next.stuck");
+  }
+  return t(`myVoice.next.${p.state}`);
+}
+
+export function goToMyVoice() {
+  document.getElementById("my-voice-card")?.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
 type ProfileCommand = "samples-done" | "disable" | "enable" | "delete" | "record-consent-again";
 type Recording = VoiceProfileOut["recordings"][number];
 
@@ -326,7 +347,7 @@ export function MyVoice({
   const list = profiles.data ?? [];
   return (
     <Card title={t("myVoice.title")}>
-      <div className="space-y-3 text-sm" data-testid="my-voice">
+      <div className="space-y-3 text-sm" data-testid="my-voice" id="my-voice-card">
         <p className="text-muted">{t("myVoice.intro")}</p>
         <ol
           className="flex flex-wrap gap-x-4 gap-y-1 text-xs text-muted"

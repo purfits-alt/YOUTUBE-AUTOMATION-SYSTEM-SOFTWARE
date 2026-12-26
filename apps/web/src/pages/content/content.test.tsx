@@ -1018,6 +1018,18 @@ describe("My voice: from recording to applying (owner report 2026-12-26)", () =>
     );
   });
 
+  it("before Ready, Voice for this video says where your voice is and what to do next", async () => {
+    content.profiles = [{ ...voiceProfileMock("CONSENT_PENDING"), clone_installed: false }];
+    renderAt("/projects/p-101/voice");
+    const step = await screen.findByTestId("clone-next-step");
+    await waitFor(() => expect(step).toHaveTextContent("Your voice now: Consent needed."));
+    expect(step).toHaveTextContent("install the voice-clone tools");
+    expect(
+      within(screen.getByTestId("video-voice")).getByRole("radio", { name: /My cloned voice/ }),
+    ).toBeDisabled();
+    expect(within(step).getByRole("button", { name: "Go to My voice" })).toBeInTheDocument();
+  });
+
   it("when Ready: hear my cloned voice, use it for a channel, or for this video only", async () => {
     content.profiles = [voiceProfileMock("READY")];
     renderAt("/projects/p-101/voice");
