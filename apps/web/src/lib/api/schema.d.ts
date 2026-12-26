@@ -3699,6 +3699,46 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/system/backups/folders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /**
+         * Set Folders
+         * @description Choose the main folder and the extra-copy folder (password re-entry first: it moves the backups).
+         */
+        put: operations["set_folders_api_v1_system_backups_folders_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/system/backups/found": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Add Found
+         * @description Add a dump found in a backup folder to the list, and test it straight away.
+         */
+        post: operations["add_found_api_v1_system_backups_found_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/system/backups/key-export": {
         parameters: {
             query?: never;
@@ -3728,7 +3768,10 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Restore Test */
+        /**
+         * Restore Test
+         * @description Test the backup's main file, or (source=copy) its extra copy.
+         */
         post: operations["restore_test_api_v1_system_backups__backup_id__restore_test_post"];
         delete?: never;
         options?: never;
@@ -4872,6 +4915,15 @@ export interface components {
         };
         /** BackupOut */
         BackupOut: {
+            /** Copy Error */
+            copy_error: string | null;
+            /** Copy Path */
+            copy_path: string | null;
+            /**
+             * Copy Restore Command
+             * @description The same, from the extra copy.
+             */
+            copy_restore_command: string | null;
             /** Error */
             error: string | null;
             /** File Name */
@@ -4892,8 +4944,15 @@ export interface components {
             kind: "DB" | "SECRETS" | "MEDIA";
             /** Label */
             label: string;
+            /** Path */
+            path: string;
             /** Restore Checks */
             restore_checks: components["schemas"]["RestoreCheckOut"][];
+            /**
+             * Restore Command
+             * @description PowerShell, in infra\windows: restore from the main file.
+             */
+            restore_command: string | null;
             /** Restore Ok */
             restore_ok: boolean | null;
             /** Restore Tested At */
@@ -4914,8 +4973,29 @@ export interface components {
         };
         /** BackupsOut */
         BackupsOut: {
-            /** Folder */
+            /**
+             * Copy Folder
+             * @description The extra-copy folder, e.g. on an external drive (None = off).
+             */
+            copy_folder: string | null;
+            /** Copy Folder Connected */
+            copy_folder_connected: boolean | null;
+            /** Default Folder */
+            default_folder: string;
+            /**
+             * Folder
+             * @description Where new backups are saved (the main folder).
+             */
             folder: string;
+            /** Folder Connected */
+            folder_connected: boolean;
+            /** Folder Is Default */
+            folder_is_default: boolean;
+            /**
+             * Found
+             * @description Dumps in those folders that the list does not know.
+             */
+            found: components["schemas"]["FoundOut"][];
             /** Items */
             items: components["schemas"]["BackupOut"][];
             /** Keeps */
@@ -6185,6 +6265,19 @@ export interface components {
             /** Message */
             message: string;
         };
+        /** FoldersIn */
+        FoldersIn: {
+            /**
+             * Copy Folder
+             * @description Blank = no extra copy.
+             */
+            copy_folder?: string | null;
+            /**
+             * Folder
+             * @description Blank = TubeForge's own folder.
+             */
+            folder?: string | null;
+        };
         /** FontOut */
         FontOut: {
             /** Family */
@@ -6211,6 +6304,35 @@ export interface components {
             planned_uploads: number;
             /** Upload Calls Left */
             upload_calls_left: number;
+        };
+        /** FoundIn */
+        FoundIn: {
+            /** File Name */
+            file_name: string;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "main" | "copy";
+        };
+        /** FoundOut */
+        FoundOut: {
+            /** File Name */
+            file_name: string;
+            /**
+             * Modified At
+             * Format: date-time
+             */
+            modified_at: string;
+            /** Path */
+            path: string;
+            /** Size Bytes */
+            size_bytes: number;
+            /**
+             * Source
+             * @enum {string}
+             */
+            source: "main" | "copy";
         };
         /** GenerateArtIn */
         GenerateArtIn: {
@@ -33076,6 +33198,192 @@ export interface operations {
             };
         };
     };
+    set_folders_api_v1_system_backups_folders_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FoldersIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupQueuedOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR (field errors in errors[]) or a bad header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description State conflict (e.g. IDEMPOTENCY_IN_PROGRESS) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description NOT_READY (master key or database missing) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    add_found_api_v1_system_backups_found_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["FoundIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["BackupQueuedOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR (field errors in errors[]) or a bad header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description State conflict (e.g. IDEMPOTENCY_IN_PROGRESS) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description NOT_READY (master key or database missing) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     key_export_api_v1_system_backups_key_export_post: {
         parameters: {
             query?: never;
@@ -33171,7 +33479,9 @@ export interface operations {
     };
     restore_test_api_v1_system_backups__backup_id__restore_test_post: {
         parameters: {
-            query?: never;
+            query?: {
+                source?: "main" | "copy";
+            };
             header?: never;
             path: {
                 backup_id: string;

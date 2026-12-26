@@ -100,5 +100,16 @@ def test_restore_test_right_is_optional_and_new_roles_get_it() -> None:
     setup = _function("Invoke-Setup")
     assert setup.index("Initialize-AuditorRole") < setup.index("Initialize-RestoreTestRight")
     right = _function("Initialize-RestoreTestRight")
-    assert "-Optional" in right and "ALTER ROLE tubeforge CREATEDB" in right and "throw" not in right
+    assert "-Optional:(-not $Required)" in right and "ALTER ROLE tubeforge CREATEDB" in right
+    assert "throw" not in right
     assert "CREATE ROLE tubeforge LOGIN CREATEDB" in _function("Initialize-Database")
+
+
+def test_allow_restore_test_asks_plainly_and_checks_the_result() -> None:
+    # Owner report 2026-12-26: setup's optional question was skipped, so the restore test failed.
+    assert "'allow-restore-test'" in SCRIPT.read_text(encoding="utf-8").split("[string]$Command")[0]
+    allow = _function("Invoke-AllowRestoreTest")
+    assert "-Required" in allow and "return 1" in allow
+    right = _function("Initialize-RestoreTestRight")
+    assert right.count("SELECT rolcreatedb") == 2  # checked again after ALTER ROLE
+    assert "tubeforge.ps1 allow-restore-test" in right

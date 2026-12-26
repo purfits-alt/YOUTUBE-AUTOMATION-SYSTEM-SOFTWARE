@@ -12,9 +12,10 @@
     update  - stop, download the newest version, run setup, start again (one step; needs git)
     reset-password - set a new owner password (if you forgot it); signs out all sessions
     benchmark - time a 2-minute sample render, the quality check and a voice on this PC
-    backup  - back up the database now into data\backups (it also runs daily at 03:00)
+    backup  - back up the database now into the backup folder (Settings › Backups; daily at 03:00 too)
     export-key [-Out E:\tubeforge.tfkey] - save the master key, locked with a passphrase, for a USB stick
     restore-test [-File <dump>] [-KeyFile <key file>] - restore a backup into a test database and check it
+    allow-restore-test - once: let TubeForge make its restore-test database (asks the "postgres" password)
     restore -File <dump> [-KeyFile <key file>] - replace the database with a backup (saves the current one first)
 
   Install root (owner decision C3): D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE
@@ -28,7 +29,7 @@
 param(
     [Parameter(Position = 0)]
     [ValidateSet('doctor', 'setup', 'start', 'stop', 'status', 'update', 'reset-password', 'benchmark',
-        'backup', 'export-key', 'restore-test', 'restore')]
+        'backup', 'export-key', 'restore-test', 'restore', 'allow-restore-test')]
     [string]$Command = 'status',
 
     # backup / restore (Phase 15 step A, ADR-0054): the .dump file, the key file, where to save a key file.
@@ -254,7 +255,7 @@ function Connect-PostgresSuperuser([string]$psql, [switch]$Optional) {
     return $true
 }
 
-function Initialize-RestoreTestRight([string]$psql) {
+function Initialize-RestoreTestRight([string]$psql, [switch]$Required) {
     # Phase 15 step A (ADR-0054): the restore test restores a backup into its own scratch database
     # (tubeforge_restore_test) and removes it again, so the tubeforge role may create databases.
     # New installs get this when the role is made; older ones need the "postgres" password once.
@@ -262,20 +263,33 @@ function Initialize-RestoreTestRight([string]$psql) {
     $can = & $psql -w -h 127.0.0.1 -p 5432 -U tubeforge -d tubeforge -tA -c 'SELECT rolcreatedb FROM pg_roles WHERE rolname = current_user'
     if ($LASTEXITCODE -eq 0 -and "$can".Trim() -eq 't') {
         Write-Check 'Restore test' 'OK' 'TubeForge can make its test database'
-        return
+        return $true
     }
-    Write-Check 'Restore test' 'INFO' 'optional: allow the backup restore test (needs the "postgres" password once)'
+    Write-Check 'Restore test' 'INFO' 'allow the backup restore test (needs the "postgres" password once)'
     $done = $false
     try {
-        if (Connect-PostgresSuperuser $psql -Optional) {
+        if (Connect-PostgresSuperuser $psql -Optional:(-not $Required)) {
             & $psql @PsqlSuper -q -c 'ALTER ROLE tubeforge CREATEDB' | Out-Null
             $done = ($LASTEXITCODE -eq 0)
         }
     } finally {
         Remove-Item Env:\PGPASSWORD -ErrorAction SilentlyContinue
     }
-    if ($done) { Write-Check 'Restore test' 'OK' 'allowed' }
-    else { Write-Check 'Restore test' 'WARN' 'skipped - backups still run; run setup again to allow the restore test' }
+    if ($done) {
+        $can = & $psql -w -h 127.0.0.1 -p 5432 -U tubeforge -d tubeforge -tA -c 'SELECT rolcreatedb FROM pg_roles WHERE rolname = current_user'
+        $done = ($LASTEXITCODE -eq 0 -and "$can".Trim() -eq 't')
+    }
+    if ($done) { Write-Check 'Restore test' 'OK' 'allowed - press Test restore in Settings > Backups' }
+    else { Write-Check 'Restore test' 'WARN' 'not allowed yet - backups still run; run: tubeforge.ps1 allow-restore-test' }
+    return $done
+}
+
+function Invoke-AllowRestoreTest {
+    # Owner report 2026-12-26: the restore test said it could not make its test database. This does
+    # only that one step (no update, no restart) and asks for the "postgres" password plainly.
+    Write-Host 'Allow the restore test: TubeForge may create (and remove) its own test database.'
+    if (Initialize-RestoreTestRight (Find-Psql) -Required) { return 0 }
+    return 1
 }
 
 function Initialize-AuditorRole([string]$psql) {
@@ -377,7 +391,7 @@ function Invoke-Setup {
         if ($LASTEXITCODE -ne 0) { throw 'database migration failed' }
         Write-Check 'Database schema' 'OK' 'migrations applied'
         Initialize-AuditorRole (Find-Psql)
-        Initialize-RestoreTestRight (Find-Psql)
+        Initialize-RestoreTestRight (Find-Psql) | Out-Null
 
         # Master key in Windows Credential Manager (encrypts tokens, keys and the 2FA secret).
         & (Join-Path $VenvScripts 'tubeforge-admin.exe') init-keys
@@ -818,4 +832,5 @@ switch ($Command) {
     'export-key' { exit (Invoke-ExportKey) }
     'restore-test' { exit (Invoke-RestoreTest) }
     'restore' { exit (Invoke-Restore) }
+    'allow-restore-test' { exit (Invoke-AllowRestoreTest) }
 }

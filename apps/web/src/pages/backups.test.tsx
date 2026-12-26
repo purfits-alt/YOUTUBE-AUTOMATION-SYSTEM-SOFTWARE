@@ -77,4 +77,38 @@ describe("Settings › Backups (Phase 15 step A)", () => {
     expect(document.body).not.toHaveTextContent("blue river 2026 lantern");
     clicked.mockRestore();
   });
+
+  it("folders: main and extra copy, a bad path is refused, the restore command can be copied", async () => {
+    resetTestApi();
+    const wrote = vi.fn(() => Promise.resolve());
+    Object.assign(navigator, { clipboard: { writeText: wrote } });
+    renderSettings();
+    const folders = await screen.findByTestId("backup-folders");
+    expect(folders).toHaveTextContent("No extra copy yet");
+    const copyInput = within(folders).getByTestId("backup-copy-input");
+    fireEvent.input(copyInput, { target: { value: "TubeForge backups" } });
+    fireEvent.click(within(folders).getByTestId("backup-folders-save"));
+    expect(await screen.findByText("Start with a drive, for example E:\\.")).toBeInTheDocument();
+    fireEvent.input(copyInput, { target: { value: "E:\\TubeForge backups" } });
+    fireEvent.click(within(folders).getByTestId("backup-folders-save"));
+    expect(await screen.findByText("Saved.")).toBeInTheDocument();
+    await waitFor(() => expect(folders).toHaveTextContent("Extra copy goes to: E:\\TubeForge backups"));
+
+    const row = screen.getByTestId("backup-row");
+    expect(row).toHaveTextContent("Saved in D:\\YOUTUBE AUTOMATION SYSTEM SOFTWARE\\data\\backups");
+    const command = within(row).getByTestId("backup-restore-command");
+    expect(command).toHaveTextContent('tubeforge.ps1 restore -File "D:\\YOUTUBE');
+    fireEvent.click(within(within(row).getByTestId("backup-restore-how")).getByText("Copy"));
+    await waitFor(() => expect(wrote).toHaveBeenCalledWith(command.textContent));
+  });
+
+  it("lists backups found in the folders and adds one with a test", async () => {
+    resetTestApi();
+    renderSettings();
+    const found = await screen.findByTestId("backup-found");
+    expect(found).toHaveTextContent("db-manual-20261101-090000.dump");
+    expect(found).toHaveTextContent("main folder");
+    fireEvent.click(within(found).getByTestId("backup-found-test"));
+    expect(await screen.findByText("Restore test started.")).toBeInTheDocument();
+  });
 });

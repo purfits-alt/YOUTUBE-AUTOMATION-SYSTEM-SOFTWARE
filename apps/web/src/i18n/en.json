@@ -3095,7 +3095,6 @@
     "last": "Last backup: {when}.",
     "none": "No backup yet.",
     "next": "Next automatic backup: {when}.",
-    "folder": "Folder: {folder}",
     "keeps": "Keeps {keeps}.",
     "now": "Back up now",
     "test": "Test restore",
@@ -3106,7 +3105,8 @@
       "DAILY": "daily",
       "MANUAL": "made by you",
       "BEFORE_RESTORE": "saved before a restore",
-      "KEY_EXPORT": "key file"
+      "KEY_EXPORT": "key file",
+      "IMPORTED": "found in a folder"
     },
     "status": {
       "OK": "Done",
@@ -3124,6 +3124,33 @@
     "passphraseShort": "Use at least 12 characters.",
     "passphraseDiffer": "The two passphrases are different.",
     "keySave": "Download key file",
-    "keySaved": "Key file downloaded. Copy it to a USB stick, then delete it from Downloads."
+    "keySaved": "Key file downloaded. Copy it to a USB stick, then delete it from Downloads.",
+    "testCopy": "Test external copy",
+    "savedIn": "Saved in {path}",
+    "copyIn": "extra copy: {path}",
+    "howRestore": "How to restore this backup",
+    "howRestoreHelp": "A restore replaces everything in TubeForge with this backup, so TubeForge stops while it runs. TubeForge saves the current database first. Open PowerShell, go to the app's infra\\windows folder (cd \"D:\\YOUTUBE AUTOMATION SYSTEM SOFTWARE\\app\\infra\\windows\"), paste the command and type YES when asked.",
+    "fromMain": "From the main folder:",
+    "fromCopy": "From the extra copy (external drive):",
+    "newPc": "On a new PC add -KeyFile \"E:\\tubeforge-key-….tfkey\" (your key file) at the end; it asks for its passphrase.",
+    "copy": "Copy",
+    "copied": "Command copied. Paste it into PowerShell.",
+    "copyFailed": "Could not copy: select the command and copy it by hand.",
+    "foldersTitle": "Where backups are saved",
+    "foldersHelp": "Main folder: where every backup is made (this PC's disk is best: it is always there). Extra copy: TubeForge also copies each backup there and checks the copy, for example to an external drive or USB stick, so a broken PC disk does not take your backups with it.",
+    "folderNow": "Backups go to: {folder}",
+    "copyNow": "Extra copy goes to: {folder}",
+    "copyOff": "No extra copy yet (recommended: an external drive).",
+    "notConnected": "not connected",
+    "mainLabel": "Main folder (leave blank for TubeForge's own folder)",
+    "mainHint": "Internal: this PC, for example D:\\TubeForge backups.",
+    "copyLabel": "Extra copy folder (leave blank for none)",
+    "copyHint": "External: a drive letter of your USB or external drive, for example E:\\TubeForge backups. If it is not plugged in, the backup is still made and you are told the copy is missing.",
+    "foldersSave": "Save folders",
+    "foundTitle": "Backups found in your folders",
+    "foundHelp": "These backup files are in your folders but not in the list (for example from another PC or before a reinstall). Test one to add it; then it can be restored.",
+    "inMain": "main folder",
+    "inCopy": "extra copy folder",
+    "foundTest": "Add and test"
   }
 }

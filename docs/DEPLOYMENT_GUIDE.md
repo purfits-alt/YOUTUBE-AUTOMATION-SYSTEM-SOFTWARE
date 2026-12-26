@@ -58,7 +58,11 @@ Removes the 7-day token expiry. In Google Cloud Console › OAuth consent screen
 - The API sends `index.html` with `Cache-Control: no-cache` (assets with a hash in their name: one year, immutable), so a normal reload shows the new version.
 
 ## 7. Backup & restore (built in Phase 15 step A, ADR-0054)
-- **Automatic daily backup at 03:00 PKT:** the whole database (`pg_dump -Fc`) into `data\backups\db-daily-<time>.dump`. The sign-ins and keys inside are encrypted.
+- **Automatic daily backup at 03:00 PKT:** the whole database (`pg_dump -Fc`) into the main backup folder (`data\backups` unless you choose another), as `db-daily-<time>.dump`. The sign-ins and keys inside are encrypted.
+- **Where backups go:** Settings › Backups › *Where backups are saved*:
+  - **Main folder** (internal, this PC's disk is best). Leave it blank for `data\backups`.
+  - **Extra copy folder** (external drive or USB stick, for example `E:\TubeForge backups`). Every backup is copied there and checked. If the drive is not plugged in, the backup is still made and you get a **Backup made, extra copy missing** alert.
+  - Backups found in those folders that are not in the list (from another PC or before a reinstall) are shown; **Add and test** adds one and tests it.
   - TubeForge keeps the newest 14 daily backups plus one per week for 8 weeks. Backups you make yourself, and the copies made before an update or a restore, are never removed.
   - A failed backup sends a **Backup failed** alert.
   - Videos and pictures (`data\media`) are not in it: copy that folder to an external disk yourself.
@@ -70,8 +74,9 @@ Removes the 7-day token expiry. In Google Cloud Console › OAuth consent screen
   - Settings › Backups › **Test restore** on a backup.
   - To check that the USB key file works, run `tubeforge.ps1 restore-test -KeyFile "E:\tubeforge.tfkey"` (newest backup; add `-File "<dump>"` for another one).
   - The test restores into a separate test database, opens the saved secrets and removes the test database. Your real data is not touched.
-  - First time only: `setup` asks once for the PostgreSQL "postgres" password so TubeForge may create that test database. Press Enter to skip; backups still run.
-- **Restore** (same PC, or a new PC after `get-tubeforge.ps1` + `setup`):
+  - A backup with an extra copy also has **Test external copy**.
+  - First time only: TubeForge needs permission to create that test database. `setup` asks once for the PostgreSQL "postgres" password (Enter skips). If it was skipped, the test says so; then run `tubeforge.ps1 allow-restore-test` once and type that password.
+- **Restore** (same PC, or a new PC after `get-tubeforge.ps1` + `setup`). Each backup in Settings › Backups › *How to restore this backup* shows this command with its own path (main folder or extra copy) and a **Copy** button:
   ```
   powershell -ExecutionPolicy Bypass -File .\tubeforge.ps1 restore -File "D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE\data\backups\db-daily-<time>.dump" -KeyFile "E:\tubeforge.tfkey"
   ```

@@ -154,6 +154,18 @@ def restore(file: str, key_file: str, yes: bool) -> int:
         return 1
     print(f"Current database saved first: {before.path}")
     report = backup.restore(settings, dump)
+    if report.ok:
+        # An older backup has an older table layout: bring it up to date before writing to it.
+        from alembic import command
+
+        from tubeforge.cli import alembic_config
+
+        engine.dispose()
+        try:
+            command.upgrade(alembic_config(), "head")
+            report.add("UPGRADE", True, "The restored database was brought up to this version.")
+        except Exception as exc:
+            report.add("UPGRADE", False, f"Upgrading the restored database failed: {type(exc).__name__}")
     if report.ok and key_file:
         print(backup.install_key(box, key_id, master, passphrase or "", settings))
     with Session(engine, expire_on_commit=False) as db:

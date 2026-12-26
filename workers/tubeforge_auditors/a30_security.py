@@ -38,6 +38,7 @@ from tubeforge.db.models import (
     ProviderRegistry,
     Role,
     SecurityEvent,
+    SystemSettings,
     User,
     UserRole,
 )
@@ -204,15 +205,20 @@ def check_outbound(db: Session, now: datetime) -> Check:
 
 
 def _newest(folder: Path, pattern: str) -> datetime | None:
-    if not folder.is_dir():
+    try:
+        if not folder.is_dir():
+            return None
+        times = [p.stat().st_mtime for p in folder.glob(pattern) if p.is_file()]
+    except OSError:  # a folder on a drive that is not connected
         return None
-    times = [p.stat().st_mtime for p in folder.glob(pattern) if p.is_file()]
     return datetime.fromtimestamp(max(times), UTC) if times else None
 
 
-def check_backups(data_dir: Path, now: datetime) -> list[Check]:
+def check_backups(data_dir: Path, now: datetime, chosen: Path | None = None) -> list[Check]:
+    """``chosen``: the main folder picked in Settings › Backups (reports stay in <data>/backups)."""
     folder = data_dir / "backups"
-    newest = _newest(folder, "db-*.dump")
+    found = [t for t in (_newest(folder, "db-*.dump"), _newest(chosen, "db-*.dump") if chosen else None) if t]
+    newest = max(found) if found else None
     if newest is None:
         return [
             Check(
@@ -249,6 +255,12 @@ def check_backups(data_dir: Path, now: datetime) -> list[Check]:
     else:
         checks.append(Check("RESTORE_TEST", "OK", "Restore test", "Tested in the last 30 days."))
     return checks
+
+
+def _chosen_backup_folder(db: Session) -> Path | None:
+    row = db.get(SystemSettings, 1)
+    chosen = ((row.settings if row else None) or {}).get("backup_folder")
+    return Path(chosen) if chosen else None
 
 
 def check_scans() -> Check:
@@ -294,7 +306,7 @@ def posture(
         check_tokens(db, now),
         check_paid(db, now),
         check_outbound(db, now),
-        *check_backups(data_dir, now),
+        *check_backups(data_dir, now, _chosen_backup_folder(db)),
         check_scans(),
         check_windows(system or platform.system(), release or platform.release()),
     ]

@@ -1406,3 +1406,5 @@ class Backup(Base):
     label: Mapped[str] = mapped_column(Text, default="MANUAL")
     key_fingerprint: Mapped[str | None] = mapped_column(Text)
     restore_test: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)
+    copy_path: Mapped[str | None] = mapped_column(Text)
+    copy_error: Mapped[str | None] = mapped_column(Text)
