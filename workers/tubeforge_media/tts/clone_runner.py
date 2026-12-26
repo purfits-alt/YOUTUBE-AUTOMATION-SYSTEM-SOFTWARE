@@ -24,6 +24,21 @@ def _converter(path: str):  # type: ignore[no-untyped-def]
     return converter
 
 
+def _audio_16k(path: str):  # type: ignore[no-untyped-def]
+    """The WAV as 16 kHz mono float32, read with soundfile. faster-whisper's own reader uses PyAV, and
+    PyAV 14 removed an argument faster-whisper 1.1 still passes (owner PC, 2026-12-26: "open() got an
+    unexpected keyword argument 'metadata_errors'"), so PyAV is not used at all."""
+    import librosa  # type: ignore[import-not-found]
+    import numpy as np
+    import soundfile as sf  # type: ignore[import-not-found]
+
+    data, rate = sf.read(path, dtype="float32", always_2d=True)
+    mono = data.mean(axis=1)
+    if rate != 16000:
+        mono = librosa.resample(mono, orig_sr=rate, target_sr=16000)
+    return np.ascontiguousarray(mono, dtype=np.float32)
+
+
 def main() -> int:
     job = json.loads(sys.argv[1])
     cmd = job["cmd"]
@@ -31,7 +46,8 @@ def main() -> int:
         from faster_whisper import WhisperModel  # type: ignore[import-not-found]
 
         model = WhisperModel(job["model_dir"], device="cpu", compute_type="int8")
-        segments, _info = model.transcribe(job["wav"], language=job.get("language") or None, beam_size=1)
+        audio = _audio_16k(job["wav"])
+        segments, _info = model.transcribe(audio, language=job.get("language") or None, beam_size=1)
         print(json.dumps({"text": " ".join(s.text.strip() for s in segments)}))
         return 0
     import torch  # type: ignore[import-not-found]

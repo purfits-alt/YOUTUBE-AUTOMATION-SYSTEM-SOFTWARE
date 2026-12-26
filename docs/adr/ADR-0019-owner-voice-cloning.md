@@ -56,3 +56,5 @@ Free-tier check: local only, no new dependency ✔.
 
 ## References
 - `docs/FREE_TIER_PROVIDER_MATRIX.md` §3.3a · `docs/PRODUCT_REQUIREMENTS.md` US-5.3
+
+**Amendment (2026-12-26, consent check fix):** the local consent check (faster-whisper tiny) gets the recording as a 16 kHz mono array read with soundfile, not a file path, so PyAV is never used for it. PyAV 14 removed an argument faster-whisper 1.1 passes, which stopped the check on the owner's PC. `av>=11,<14` is pinned in the clone packages as a second guard. Nothing else changes; still local, offline and free.
