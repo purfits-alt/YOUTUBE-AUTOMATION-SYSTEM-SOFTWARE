@@ -112,6 +112,37 @@ class RequestContextMiddleware(BaseHTTPMiddleware):
         return response
 
 
+# Phase 15 step B (OAUTH_SECURITY §1): standard browser protections on every response. The page may
+# not be framed by another site, files are not type-guessed, and no address leaks to other sites.
+SECURITY_HEADERS = {
+    "X-Content-Type-Options": "nosniff",
+    "X-Frame-Options": "DENY",
+    "Referrer-Policy": "no-referrer",
+    "Cross-Origin-Opener-Policy": "same-origin",
+    "Permissions-Policy": "camera=(), geolocation=(), payment=(), usb=(), microphone=(self)",
+}
+# Only for TubeForge's own pages: scripts, styles, fonts and pictures from this PC; the page can talk
+# only to this PC. 'unsafe-inline' styles are needed by the chart and animation libraries.
+PAGE_CSP = (
+    "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data: blob:; media-src 'self' data: blob:; font-src 'self' data:; "
+    "connect-src 'self'; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; "
+    "form-action 'self'; frame-ancestors 'none'"
+)
+
+
+class SecurityHeadersMiddleware(BaseHTTPMiddleware):
+    async def dispatch(self, request: Request, call_next: RequestResponseEndpoint) -> Response:
+        response = await call_next(request)
+        for name, value in SECURITY_HEADERS.items():
+            response.headers.setdefault(name, value)
+        # /api/docs (development only) loads its viewer from a CDN, so it keeps the browser default.
+        is_page = response.headers.get("content-type", "").startswith("text/html")
+        if is_page and not request.url.path.startswith("/api/docs"):
+            response.headers.setdefault("Content-Security-Policy", PAGE_CSP)
+        return response
+
+
 class HostGuardMiddleware(BaseHTTPMiddleware):
     """Reject requests whose Host header is not a loopback name (blocks DNS rebinding)."""
 
@@ -184,6 +215,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
         if settings.env == "dev"
         else frozenset()
     )
+    app.add_middleware(SecurityHeadersMiddleware)
     app.add_middleware(RequestContextMiddleware, allowed_origins=origins)
     app.add_middleware(HostGuardMiddleware, allowed_hosts=settings.allowed_hosts)
     install_error_handlers(app)

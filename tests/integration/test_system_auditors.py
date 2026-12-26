@@ -80,13 +80,15 @@ def test_posture_flags_sign_ins_paid_and_keyring_once_a_day(db: Session, tmp_pat
     assert by["YOUTUBE_TOKENS"].status == "INFO"
     assert by["BACKUPS"].status == "WARN"  # no database backup yet (Phase 15 step A)
     assert by["WINDOWS"].status == "OK"
+    # Phase 15 step B: where PostgreSQL listens (the test server listens on localhost only).
+    assert by["DATABASE_REACH"].status in ("OK", "WARN") and by["DATABASE_REACH"].title == "Database reach"
     assert report.worst == "FAIL"
 
     assert _count(db, "SECURITY_POSTURE") == 1
     notes = list(db.scalars(select(Notification).where(Notification.event_type == "security.report")))
     assert len(notes) == 1 and notes[0].link == "/security" and notes[0].severity == "CRITICAL"
     run = db.scalars(select(AgentRun).where(AgentRun.agent_code == a30.CODE)).one()
-    assert run.output is not None and run.output["worst"] == "FAIL" and len(run.output["checks"]) == 9
+    assert run.output is not None and run.output["worst"] == "FAIL" and len(run.output["checks"]) == 10
 
     a30.posture(db, keystore_ok=lambda: False, data_dir=tmp_path, now=NOW + timedelta(hours=1))
     assert db.scalar(select(func.count()).select_from(Notification)) == 1  # one notification a day

@@ -17,7 +17,7 @@ from tubeforge_agents import voice_profiles as vp
 from tubeforge_media import audio
 from tubeforge_media.tts import clone, engines, registry
 
-from tests.integration.conftest import Env, login
+from tests.integration.conftest import OWNER_PASSWORD, Env, login
 from tests.integration.test_narration import NARRATION, voiceover_project
 from tubeforge.assets import blob_path
 from tubeforge.db.ids import uuid7
@@ -173,6 +173,10 @@ def test_own_voice_profile_live_consent_and_clone_narration(
     assert facts["voice_source"] == "owner_clone" and facts["voice_profile_id"] == pid
 
     # Delete: samples, consent audio, embedding and clone takes are gone; the consent record stays.
+    # A sensitive action: the password is asked again first (OAUTH_SECURITY §2, Phase 15 step B).
+    asked = client.post(f"/api/v1/voice-profiles/{pid}/commands/delete", headers=h)
+    assert asked.status_code == 403 and asked.json()["code"] == "REAUTH_REQUIRED"
+    assert client.post("/api/v1/auth/reauth", json={"password": OWNER_PASSWORD}, headers=h).status_code == 204
     gone = client.post(f"/api/v1/voice-profiles/{pid}/commands/delete", headers=h)
     assert gone.status_code == 200 and gone.json()["state"] == "DELETED"
     db.expire_all()
@@ -194,6 +198,7 @@ def test_a_half_finished_recording_can_be_deleted_to_start_over(
     sample = db.get_one(MediaAsset, db.get_one(VoiceProfile, uuid.UUID(pid)).sample_asset_ids[0])
     data_dir = client.app.state.settings.resolved_data_dir  # type: ignore[attr-defined]
     assert blob_path(data_dir, sample.sha256, sample.mime_type).exists()
+    assert client.post("/api/v1/auth/reauth", json={"password": OWNER_PASSWORD}, headers=h).status_code == 204
     gone = client.post(f"/api/v1/voice-profiles/{pid}/commands/delete", headers=h)
     assert gone.status_code == 200 and gone.json()["state"] == "DELETED"
     assert not blob_path(data_dir, sample.sha256, sample.mime_type).exists()

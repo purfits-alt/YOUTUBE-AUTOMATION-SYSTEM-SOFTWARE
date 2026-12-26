@@ -65,6 +65,7 @@ Removes the 7-day token expiry. In Google Cloud Console › OAuth consent screen
   - **Main folder** (internal, this PC's disk is best). Leave it blank for `data\backups`.
   - **Extra copy folder** (external drive or USB stick, for example `E:\TubeForge backups`). Every backup is copied there and checked. If the drive is not plugged in, the backup is still made and you get a **Backup made, extra copy missing** alert.
   - Backups found in those folders that are not in the list (from another PC or before a reinstall) are shown; **Add and test** adds one and tests it.
+- **Keep the external drive safe:** backup files hold your channel names, scripts and settings in readable form. Every password and sign-in in them stays encrypted, and only your key file plus its passphrase opens those (OAUTH_SECURITY §11, B-4).
 - **Old backups:** Settings › Backups › *Old backups* › **Keep: only the newest 5 / 7 / 10 / 15 / 20**.
   - Older backups and their extra copies are then deleted automatically. The newest one and the newest one whose restore test passed always stay.
   - Every backup also has **Delete** (asks for your password; your last backup cannot be deleted).

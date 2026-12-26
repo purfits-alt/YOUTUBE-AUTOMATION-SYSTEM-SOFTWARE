@@ -2353,9 +2353,19 @@ Free-tier check: introduces no paid dependency ✔
   - daily use, updates, troubleshooting.
 - `tubeforge.ps1 setup` (and so `update`) copies it to `D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE\Guides\TubeForge - New PC setup guide.txt`. Windows script test added.
 
+**Phase 15 step B (2026-12-26): threat-model review** (OAUTH_SECURITY §11).
+- Result: 0 critical, 0 high.
+- Fixed:
+  - B-1: browser protection headers on every response, and a page CSP;
+  - B-2: the password is asked before deleting a voice profile;
+  - B-3: the database reach check (A30 daily, `doctor`, and the new `tubeforge.ps1 db-local-only`).
+- Accepted (low): B-4 readable non-secret data in dumps; B-5 the public route list.
+- Tests: security headers, A30 database reach, the Windows command, voice-profile re-authentication. The e2e suite runs under the CSP.
+- Introduces no paid dependency ✔
+
 **Proposed: team roles, worker PCs and client onboarding (2026-12-26, owner request).**
 - Plan: `docs/TEAM_ROLES_PLAN.md`:
   - Admin only on the owner's PC;
   - Team edition (Editor / Author / Subscriber) on worker PCs, invited by e-mail, with a licence bound to the PC and revocable;
   - channels owned by the owner, with earnings per user in the admin panel.
-- **Decided 2026-12-26 (owner: "Use recommended choices"), ADR-0055:** D1 Tailscale, D2 owner owns every channel (workers are Managers), D3 roles as in the plan's table, D4 build as Phase 15T after Phase 15.
+- **Decided 2026-12-26 (owner: "Use recommended choices"), ADR-0055:** D1 Tailscale, D2 channels in the workers' own Gmail accounts, with the owner added as Owner and approving each channel in a client portal (owner's change, same day), D3 roles as in the plan's table, D4 build as Phase 15T after Phase 15.

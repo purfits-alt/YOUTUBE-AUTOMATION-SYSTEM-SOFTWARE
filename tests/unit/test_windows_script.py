@@ -132,3 +132,14 @@ def test_setup_puts_the_new_pc_guide_on_the_install_drive() -> None:
         "tubeforge.ps1 restore -File",
     ):
         assert step in doc, step
+
+
+def test_db_local_only_checks_first_and_says_to_restart() -> None:
+    # Phase 15 step B: doctor reports where the database listens; one command limits it to this PC.
+    text = SCRIPT.read_text(encoding="utf-8")
+    assert "'db-local-only' { exit (Invoke-DbLocalOnly) }" in text
+    assert "Test-DatabaseLocalOnly $psql | Out-Null" in _function("Invoke-Doctor")
+    fix = _function("Invoke-DbLocalOnly")
+    assert fix.index("Test-DatabaseLocalOnly") < fix.index("Connect-PostgresSuperuser")
+    assert "ALTER SYSTEM SET listen_addresses = 'localhost'" in fix and "restart the PC" in fix
+    assert "Remove-Item Env:\\PGPASSWORD" in fix

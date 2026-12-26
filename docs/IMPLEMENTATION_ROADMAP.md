@@ -558,7 +558,7 @@ Phases 2 and 3 can run in parallel after Phase 1. Phase 14 can start any time af
 
 **Dependencies:** Phase 15
 
-**Tasks** (one PR each): T1 roles and permission checks on one PC · T2 Admin key, licences, `setup -Edition team` · T3 e-mail invitations and activation codes · T4 Tailscale hub link (activate, check-in, revoke, daily report, 7-day offline lock) · T5 channels per user and earnings on the Admin PC · T6 Admin and Team new-PC guides · T7 full test on the test channel
+**Tasks** (one PR each): T1 roles and permission checks on one PC · T2 Admin key, licences, `setup -Edition team` · T3 e-mail invitations and activation codes · T4 Tailscale hub link (activate, check-in, revoke, daily report, 7-day offline lock) · T5 client portals: channels in the workers' own Google accounts, admin added as Owner and approving each channel; earnings on the Admin PC · T6 Admin and Team new-PC guides · T7 full test on the test channel
 
 **Acceptance criteria**
 - [ ] A worker PC has no admin pages and refuses admin actions
@@ -568,7 +568,7 @@ Phases 2 and 3 can run in parallel after Phase 1. Phase 14 can start any time af
 
 **Owner demo script:** Invite yourself as an Author on a second PC, install the Team edition with the code, make a video on a test channel, approve it as Admin, then revoke the user and see the PC lock.
 
-**Owner actions:** Tailscale account (free) on your PC and each worker PC; channels as Brand Accounts you own, with workers added as Managers.
+**Owner actions:** Tailscale account (free) on your PC and each worker PC; each worker adds your Google account as Owner of their channel's Brand Account; add workers' Gmail addresses as test users of your Google OAuth client.
 
 **Free-tier check:** This phase introduces no paid dependency: ✔
 

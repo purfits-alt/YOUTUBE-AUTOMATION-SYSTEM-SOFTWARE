@@ -48,7 +48,7 @@ The defaults below are proposed. The owner can change any line (decision D3).
 | Admin panel: users, roles, invitations, PCs, licences | ✅ | – | – | – |
 | See all users' channels and earnings | ✅ | – | – | – |
 | See own channels' analytics and earnings | ✅ | ✅ | ✅ (own channels) | ✅ (own channels) |
-| Create / connect a channel | ✅ | ✅ | ✅ (needs admin OK) | – |
+| Create / connect a channel (own Gmail, admin added as Owner, admin approves) | ✅ | ✅ | ✅ | – |
 | Discovery, ideas, scripts, storyboards, voice, render | ✅ | ✅ | ✅ | ✅ (only on channels given to them) |
 | Approve a video for upload | ✅ | ✅ | – (sends to Editor/Admin) | – |
 | Upload / schedule / publish | ✅ | ✅ (after approval, as now) | – | – |
@@ -104,19 +104,35 @@ The hub's API is small:
 
 It never receives videos, scripts or secrets.
 
-## 5. Channels and earnings (decision D2)
+## 5. Channels, client portals and earnings (decision D2, changed by the owner 2026-12-26)
 
-**Recommended: you own every channel.** Each channel is made as a **Brand Account owned by your Google account**. The worker's Google account is added as a **Manager** of that channel.
-- **Earnings:** your Admin PC reads the earnings itself through your own YouTube connection. Revenue numbers need the *monetary* read-only YouTube Analytics permission, and only for channels in the YouTube Partner Program. Your earnings figures don't depend on worker reports, so a worker can't change them.
-- **Your own data:** the channels are yours, so this is your own data (ADR-0015 forbids reading *other people's* channels, not your own).
-- **Removing a worker:** remove them as Manager in YouTube. They lose the channel at once, whatever happens on their PC.
-- **Worker reports:** a worker PC's daily report adds the work numbers. Admin panel › Users › *profile* shows, per user:
-  - channels (count and list);
-  - videos made, approved and published;
-  - views, watch time and subscribers;
-  - **estimated earnings** per channel and in total (from your PC's own reading), by day, month and lifetime.
+**Owner's decision (2026-12-26, replaces "the owner owns every channel"):**
+> "the user adds their own Gmail (user Google account), to make established new channel in their accounts, and in users profiles I can see/watch and managed and approved their channel in (client portal section built for this). In short, I can control every channel and earning, but users use their own gmail accounts …, under the administration of the main admin panel."
 
-The alternative is that workers use their **own** Google accounts and own the channels. Then earnings would come only from their PC's report: you couldn't verify them, and you couldn't take the channel back.
+**How it works:**
+1. **The worker's own Google account.** On their PC, the worker connects their own Gmail (Google account) and creates the new channel in it, as a **Brand Account** channel (YouTube offers this when a channel is made).
+2. **The admin's Google account is added as Owner** of that Brand Account. This is a required onboarding step: in YouTube, *Settings › Permissions › Invite*, using your Google account, role **Owner**.
+   - The worker stays the primary owner and keeps working as now.
+   - You get the same control as an owner: you can see everything (including revenue), manage the channel, and remove the worker's access if needed.
+   - Primary ownership can be transferred to you later, at your choice.
+3. **The worker sends the channel for approval** in their **client portal** (their own profile area on their PC). The request reaches your admin panel through the hub (§4).
+4. **You approve the channel** in Admin panel › Users › *user* › Client portal › Channels:
+   - TubeForge checks that your Google account is an Owner of the channel. Your admin PC connects to it with your own YouTube sign-in.
+   - Only an approved channel can upload from the worker's PC. Until then, the worker can prepare videos but not publish them.
+5. **Earnings and numbers.**
+   - Your admin PC reads views, subscribers and estimated earnings for every approved channel itself, using your Owner access. It adds the read-only *monetary* YouTube Analytics permission, and earnings exist only for channels in the YouTube Partner Program.
+   - So the figures don't depend on the worker's PC. These are channels you co-own, so this is not reading other people's channels (ADR-0015).
+   - The worker's daily report adds the work numbers: videos made, approved and published.
+6. **Each user's profile in the admin panel** shows:
+   - their client portal: channels pending, approved and removed;
+   - per channel: owners, status, views, watch time, subscribers;
+   - estimated earnings by day, month and lifetime, plus the total per user;
+   - their PC, last check-in and version.
+7. **If a worker won't add you as Owner:** the channel is not approved, and it cannot upload through TubeForge.
+
+**Google sign-in for workers:**
+- Workers sign in through the same Google OAuth client as yours. While that client is in *Testing* mode, add each worker's Gmail as a **test user** in your Google Cloud project (up to 100). Testing-mode sign-ins expire after 7 days, as now.
+- Publishing the client to *Production* removes that expiry, but Google may then ask for app verification. That stays your choice, as before.
 
 ## 6. "The worker cannot move TubeForge to another PC"
 
@@ -138,7 +154,7 @@ How it works:
 
 **To be honest about the limits:**
 - The repository is **public**, so a skilled programmer could rebuild TubeForge from the source without these checks.
-- The real protection is therefore the **ownership** in §5 (you own the channels and can remove a worker in YouTube) and the **revocable licence**, not secrecy of the code.
+- The real protection is therefore the **ownership** in §5 (you are an Owner of every approved channel and can remove a worker in YouTube) and the **revocable licence**, not secrecy of the code.
 - If you want the source closed, that is the "licence for future versions" item in the roadmap's white-label section (a separate decision).
 
 ## 7. The two install paths (new-PC guide)
@@ -161,7 +177,7 @@ How it works:
 | **T2** | Admin key, licences, editions: key in Credential Manager and in backups; machine ID; signed licence check at start; `setup -Edition team` leaves admin out | Team edition install on a test PC |
 | **T3** | Invitations by e-mail: invite form, one-time codes, e-mail through the existing Gmail sender (approval as now), activation | Invite yourself on a second PC |
 | **T4** | Hub link (option from D1): activate, check-in, revoke, daily report; offline lock after 7 days | PCs list: last seen, version, revoke |
-| **T5** | Channels per user and earnings: channel assignment; monetary analytics read on the Admin PC; user profile page with channels, work and earnings | Users › profile › earnings |
+| **T5** | Client portals: the worker's own Gmail channel, you added as Owner, approval in your admin panel (uploads only after approval); monetary analytics read on the Admin PC; user profile with channels, work and earnings | Users › profile › client portal › earnings |
 | **T6** | Guides: Admin vs Team new-PC guides; the invitation e-mail text; the update command per edition | Two guides in `D:\…\Guides` |
 | **T7** | Full test: invite → install → work → approve → upload to the **test channel** → revoke → move PC | Demo script |
 
@@ -175,6 +191,6 @@ How it works:
 ## 9. Open decisions for the owner
 
 - **D1 – Link between PCs:** A. Tailscale (recommended), B. Cloudflare Tunnel, or C. offline report files.
-- **D2 – Channel ownership:** you own every channel and workers are Managers (recommended), or workers own their channels.
+- **D2 – Channel ownership:** decided — channels in the workers' own Google accounts, you added as Owner, each channel approved in their client portal (§5).
 - **D3 – Roles:** keep the table in §2, or change it (for example, should an Editor publish without you?).
 - **D4 – When:** finish Phase 15 first and then build this as the next phase (recommended), or start T1 now.

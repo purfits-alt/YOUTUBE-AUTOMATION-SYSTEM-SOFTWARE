@@ -219,7 +219,8 @@ Each phase lists its steps and **your part** for that module.
 ## Phase 15 — Security, testing & deployment hardening 🟡 started 2026-12-25
 | Step | Status |
 |---|---|
-| Threat-model review and fixes | ⬜ |
+| Threat-model review and fixes | ✅ 2026-12-26 (step B, OAUTH_SECURITY §11): 0 critical/high; fixed: browser protection headers + page CSP, password before deleting a voice profile, database reach check (A30, doctor, `db-local-only`) |
+| Your part (step B): run `tubeforge.ps1 db-local-only` once if Security posture or doctor shows "Database reach" WARN, then restart the PC | ⬜ after the update |
 | Backups, key export, restore test | ✅ built 2026-12-25 (step A, ADR-0054): daily 03:00 PKT, Settings › Backups, key file, restore test, `tubeforge.ps1 backup/export-key/restore-test/restore` · 2026-12-26: main folder + checked extra copy (external drive), restore from either copy, found backups, `allow-restore-test`; folding sections, keep only the newest 5–20, Delete button |
 | Full end-to-end test on the test channel | ⬜ |
 | Deployment guide verified on a clean Windows machine; installer (G5) | ⬜ |
@@ -234,10 +235,10 @@ Each phase lists its steps and **your part** for that module.
 | T2 Admin key, PC-bound licences, `setup -Edition team` | ⬜ |
 | T3 E-mail invitations and activation codes | ⬜ |
 | T4 Tailscale hub link: activate, check-in, revoke, daily report | ⬜ |
-| T5 Channels per user and earnings in the admin panel | ⬜ |
+| T5 Client portals: workers' own Gmail channels, you added as Owner, approve each channel; earnings in the admin panel | ⬜ |
 | T6 Admin and Team new-PC guides | ⬜ |
 | T7 Full test on the test channel | ⬜ |
-| Your part: a free Tailscale account; channels as Brand Accounts you own, workers added as Managers | ⬜ (when T4/T5 come) |
+| Your part: a free Tailscale account; workers add your Google account as Owner of their channels; their Gmail as test users of your Google client | ⬜ (when T4/T5 come) |
 
 ## Phase 16 — Launch & monitoring ⬜
 | Step | Status |

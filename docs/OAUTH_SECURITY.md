@@ -117,7 +117,7 @@ Implementation rules (Phase 4, `youtube/oauth.py`):
 
 | Rule | Detail |
 |---|---|
-| Inbound | Only `127.0.0.1:8765` (API + SPA). PostgreSQL `listen_addresses = 'localhost'`. |
+| Inbound | Only `127.0.0.1:8765` (API + SPA). PostgreSQL `listen_addresses = 'localhost'` (checked daily by A30 and by `doctor`; set with `tubeforge.ps1 db-local-only`, Phase 15 step B). |
 | Outbound allowlist per adapter (enforced in the shared HTTP client) | YouTube/Google: `www.googleapis.com`, `youtube.googleapis.com`, `youtubeanalytics.googleapis.com`, `oauth2.googleapis.com`, `accounts.google.com` · Gemini: `generativelanguage.googleapis.com` · Groq: `api.groq.com` · Telegram: `api.telegram.org` · Wikipedia: `wikimedia.org` APIs · RSS: owner-approved hosts · Stock: `api.pexels.com`, `pixabay.com` (+ paid provider hosts when configured) |
 | Blocked | Any `*.youtube.com` HTML page (anti-scraping test), private, link-local and loopback IPs for research fetches |
 | Limits | Research fetch: 2 MB max, 15 s timeout, ≤ 3 redirects (each re-checked against the allowlist), text/html or application/xml or json only |
@@ -177,3 +177,32 @@ Implementation rules (Phase 4, `youtube/oauth.py`):
 | secret scanning | gitleaks clean |
 | dependency audit | no HIGH/CRITICAL |
 | backup/restore | Restore on a clean DB + key file → tokens decrypt (**built, Phase 15 A, ADR-0054:** `tests/integration/test_backups.py` restores into a scratch DB and the main DB and opens the secrets; key file = scrypt + AES-256-GCM, wrong passphrase or changed header refused) |
+
+## 11. Threat-model review (Phase 15 step B, 2026-12-26)
+
+**Method:**
+- Every row of §1 and every rule in §2–§10 was checked against the code and its tests. Code scans covered: shell, eval, pickle and YAML loads; raw SQL built from strings; TLS checks switched off; redirects; outbound clients; file paths; upload limits; re-authentication on sensitive actions; route permissions.
+- Dependency audits (`pip-audit`, `pnpm audit --audit-level high`) and gitleaks over the whole history were run.
+
+**Result:** 0 CRITICAL, 0 HIGH. Three MEDIUM findings were fixed; two LOW findings were accepted and are explained below.
+
+| # | Severity | Finding | Fix / decision |
+|---|---|---|---|
+| B-1 | MEDIUM | Responses had no browser protection headers: nothing stopped another site from framing the dashboard (SameSite=Strict cookies already blocked signed-in actions there) or forced the declared file type, and there was no content policy | Every response now carries `X-Content-Type-Options: nosniff`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer`, `Cross-Origin-Opener-Policy: same-origin` and a `Permissions-Policy`. Pages also get a CSP: scripts, styles, fonts and pictures from this PC only, `connect-src 'self'`, `object-src 'none'`, `frame-ancestors 'none'`. `/api/docs` is exempt (development only). Test: `tests/unit/test_security_headers.py`; the e2e suite runs under the CSP |
+| B-2 | MEDIUM | Deleting a voice profile did not ask for the password again, although §2 lists it as a sensitive action | `POST /voice-profiles/{id}/commands/delete` now needs re-authentication within 5 minutes; the web page shows the password prompt. Test: `test_voice_profiles.py` |
+| B-3 | MEDIUM | §6 requires PostgreSQL `listen_addresses = 'localhost'`, but nothing set or checked it. The EDB installer's default is `'*'`; its `pg_hba.conf` still refuses other devices | A30 checks `SHOW listen_addresses` every day (Security posture page, WARN with the fix). `tubeforge.ps1 doctor` shows it. `tubeforge.ps1 db-local-only` sets it (asks for the "postgres" password once; then restart the PC). Tests: A30 unit test, Windows script test |
+| B-4 | LOW (accepted) | Backup files (`.dump`), including the extra copy on an external drive, hold the non-secret data (channel names, scripts, settings) in readable form; every secret in them stays AES-256-GCM ciphertext | Accepted. The key file and its passphrase protect the secrets. DEPLOYMENT_GUIDE §7 says to keep the external drive somewhere safe. Encrypting whole dumps can follow with the Team edition if wanted |
+| B-5 | LOW (accepted) | `/api/openapi.json` is readable without signing in | Accepted: it lists routes only (no data), the server answers only 127.0.0.1, and every data route needs a session |
+
+**Checked and in order:**
+- **Network:** bound to 127.0.0.1; Host and Origin guards; CSRF double-submit on every write; no CORS.
+- **Sign-in:** Argon2id; lockout; optional TOTP; sessions with 8 h idle and 7-day absolute limits.
+- **Permissions:** every API route declares its access rule (CI test). Re-authentication on: password change; TOTP enrol and disable; channel delete, mode, Private-only, auto rules and data delete; paid activation steps 1 and 2; raising a budget; Emergency Stop clear; backups (key file, folders, keep, delete).
+- **Secrets:** AES-GCM with AAD; an environment master key refused in production on Windows; log redaction (keys and token patterns).
+- **Outbound:** every HTTP client is fixed-host or allowlisted with redirects off, except the two model downloaders, which allow redirects only to their own hosts and check sha256.
+- **SQL:** raw SQL is built only from fixed names.
+- **Processes:** subprocesses use argument lists.
+- **Uploads:** size limits on uploads; file downloads by content hash only.
+- **Scans:** dependency audits clean (apart from the known Pillow exception in §1); gitleaks clean.
+
+**Next review:** Phase 15T (Team edition: the hub link, licences and invitations are new attack surface; ADR-0055).

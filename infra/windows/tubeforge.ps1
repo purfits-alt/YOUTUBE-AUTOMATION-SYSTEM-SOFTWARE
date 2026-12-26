@@ -16,6 +16,7 @@
     export-key [-Out E:\tubeforge.tfkey] - save the master key, locked with a passphrase, for a USB stick
     restore-test [-File <dump>] [-KeyFile <key file>] - restore a backup into a test database and check it
     allow-restore-test - once: let TubeForge make its restore-test database (asks the "postgres" password)
+    db-local-only      - once: the database answers only this PC (asks the "postgres" password; restart the PC after)
     restore -File <dump> [-KeyFile <key file>] - replace the database with a backup (saves the current one first)
 
   Install root (owner decision C3): D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE
@@ -29,7 +30,7 @@
 param(
     [Parameter(Position = 0)]
     [ValidateSet('doctor', 'setup', 'start', 'stop', 'status', 'update', 'reset-password', 'benchmark',
-        'backup', 'export-key', 'restore-test', 'restore', 'allow-restore-test')]
+        'backup', 'export-key', 'restore-test', 'restore', 'allow-restore-test', 'db-local-only')]
     [string]$Command = 'status',
 
     # backup / restore (Phase 15 step A, ADR-0054): the .dump file, the key file, where to save a key file.
@@ -173,6 +174,7 @@ function Invoke-Doctor {
     $svc = Get-Service -Name 'postgresql*' -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($svc) { Write-Check 'PostgreSQL service' $(if ($svc.Status -eq 'Running') { 'OK' } else { 'WARN' }) "$($svc.Name): $($svc.Status)" }
     else { Write-Check 'PostgreSQL service' 'WARN' 'no Windows service found' }
+    if ($psql) { Test-DatabaseLocalOnly $psql | Out-Null }
 
     $ffmpeg = Find-Ffmpeg
     if ($ffmpeg) { Write-Check 'FFmpeg' 'OK' $ffmpeg } else { Write-Check 'FFmpeg' 'WARN' 'not found - run setup (it installs FFmpeg for video rendering)' }
@@ -283,6 +285,41 @@ function Initialize-RestoreTestRight([string]$psql, [switch]$Required) {
     if ($done) { Write-Check 'Restore test' 'OK' 'allowed - press Test restore in Settings > Backups' }
     else { Write-Check 'Restore test' 'WARN' 'not allowed yet - backups still run; run: tubeforge.ps1 allow-restore-test' }
     return $done
+}
+
+function Test-DatabaseLocalOnly([string]$psql) {
+    # Phase 15 step B (OAUTH_SECURITY §6): PostgreSQL should listen on this PC only. The EDB
+    # installer's default is '*' (its login rules still refuse other devices, but this closes the door).
+    $value = & $psql -w -h 127.0.0.1 -p 5432 -U tubeforge -d tubeforge -tA -c 'SHOW listen_addresses' 2>$null
+    if ($LASTEXITCODE -ne 0) { Write-Check 'Database reach' 'INFO' 'could not read the setting (run setup first)'; return $null }
+    $parts = @("$value".Split(',') | ForEach-Object { $_.Trim() } | Where-Object { $_ })
+    $local = @($parts | Where-Object { $_ -notin @('localhost', '127.0.0.1', '::1') }).Count -eq 0
+    if ($local -and $parts.Count -gt 0) { Write-Check 'Database reach' 'OK' 'answers only this PC'; return $true }
+    Write-Check 'Database reach' 'WARN' "listens on '$("$value".Trim())' - run: tubeforge.ps1 db-local-only"
+    return $false
+}
+
+function Invoke-DbLocalOnly {
+    # Asks for the "postgres" password once, sets listen_addresses = 'localhost' (kept in
+    # postgresql.auto.conf) and says to restart the PC, which restarts PostgreSQL with it.
+    $psql = Find-Psql
+    if (-not $psql) { Write-Check 'Database reach' 'FAIL' 'PostgreSQL client not found'; return 1 }
+    if (Test-DatabaseLocalOnly $psql) { return 0 }
+    $done = $false
+    try {
+        if (Connect-PostgresSuperuser $psql) {
+            & $psql @PsqlSuper -q -c "ALTER SYSTEM SET listen_addresses = 'localhost'" | Out-Null
+            $done = ($LASTEXITCODE -eq 0)
+        }
+    } finally {
+        Remove-Item Env:\PGPASSWORD -ErrorAction SilentlyContinue
+    }
+    if ($done) {
+        Write-Check 'Database reach' 'OK' 'saved - restart the PC once; then the database answers only this PC'
+        return 0
+    }
+    Write-Check 'Database reach' 'WARN' 'not changed - try again and type the "postgres" password'
+    return 1
 }
 
 function Invoke-AllowRestoreTest {
@@ -849,4 +886,5 @@ switch ($Command) {
     'restore-test' { exit (Invoke-RestoreTest) }
     'restore' { exit (Invoke-Restore) }
     'allow-restore-test' { exit (Invoke-AllowRestoreTest) }
+    'db-local-only' { exit (Invoke-DbLocalOnly) }
 }

@@ -20,7 +20,7 @@ from tubeforge_agents import voice_profiles as vp
 from tubeforge_media.audio import MAX_BYTES, AudioError
 from tubeforge_media.tts import clone
 
-from tubeforge.api.deps import Db, Principal, require
+from tubeforge.api.deps import Db, Principal, require, require_recent_reauth
 from tubeforge.api.errors import ProblemError, problem_doc
 from tubeforge.api.v1.pipeline import JobProgressOut
 from tubeforge.api.v1.projects import QueuedOut
@@ -266,6 +266,8 @@ def profile_command(
     from tubeforge.orchestrator import engine
     from tubeforge.orchestrator.machines import MACHINES
 
+    if cmd == "delete":
+        require_recent_reauth(p)  # OAUTH_SECURITY §2: deleting a voice profile is a sensitive action
     profile = _mine(db, profile_id, p.user, lock=True)
     now = datetime.now(UTC)
     try:

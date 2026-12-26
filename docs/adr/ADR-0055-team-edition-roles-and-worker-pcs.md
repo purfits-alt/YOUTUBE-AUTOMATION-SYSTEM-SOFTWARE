@@ -44,6 +44,15 @@
 - **Safeguards stay on every PC:** auditors, approvals, Emergency Stop, explicit privacy, no agent publishing, rights records. Voice clone stays owner-only (ADR-0019).
 - **Honest limit:** the repository is public, so the licence check stops ordinary users, not a programmer who rebuilds from source. The real control is ownership of the channels and the revocable licence.
 
+**Amendment 2026-12-26 (owner): channels in the workers' own Google accounts, through client portals.** This replaces "channels are Brand Accounts owned by the owner's Google account, with workers added as Managers".
+- The worker connects their own Gmail and creates the channel in it as a Brand Account channel.
+- Required onboarding step: the admin's Google account is invited as **Owner** of that Brand Account.
+- The worker requests approval in their **client portal**. The admin approves it in Admin panel › Users › *user* › Client portal after TubeForge confirms the admin is an Owner.
+- Only approved channels can upload from the worker PC.
+- The Admin PC reads analytics and estimated earnings itself, using the admin's Owner access (monetary read-only scope; co-owned channels, ADR-0015 unchanged).
+- Workers' Gmail addresses are added as test users of the owner's Google OAuth client while it is in Testing mode.
+- Details: TEAM_ROLES_PLAN §5.
+
 ## Free-tier status
 Tailscale Personal (free; paid plans never enabled), Gmail sending, YouTube Analytics read: free ✔. Introduces no paid dependency ✔.
 
