@@ -2421,4 +2421,4 @@ Free-tier check: introduces no paid dependency ✔
 - Free-tier check: GitHub Actions on a public repository, free downloads only; introduces no paid dependency ✔.
 - **Found by the first clean-install run (2026-12-26):** on a PC with only Node.js (no separate pnpm), as the guide installs it, the web pages were never built. corepack, started from the app folder, took the newest pnpm (12.31), and the web project refuses it (`ERR_PNPM_BAD_PM_VERSION`). Setup still ended "Setup complete", and the check passed too, because it only looked at exit codes.
   - Fixed: the web build runs inside `apps\web`, so corepack uses the pinned pnpm 10.28.
-  - The CI job is now strict: any `[FAIL]` line fails the step, setup must print "Dashboard build OK", and status must print "Web pages built from the installed version" and "Readiness ready".
+  - The CI job is now strict: any `[FAIL]` line fails the step, setup must print an OK line for the dashboard build, and status OK lines for "Web pages built from the installed version" and "Readiness ready".

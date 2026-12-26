@@ -332,9 +332,9 @@ jobs:
               & "$env:GITHUB_WORKSPACE\infra\windows\get-tubeforge.ps1" -InstallRoot $root -Branch $env:BRANCH
             }
             Step 'doctor' { & $script doctor }
-            Step 'setup' { & $script setup -NonInteractive } 'Dashboard build\s+OK'
+            Step 'setup' { & $script setup -NonInteractive } '\[OK\s*\] Dashboard build'
             Step 'start' { & $script start -NonInteractive -NoBrowser }
-            Step 'status (all OK, web pages current)' { & $script status } 'Web pages\s+built from the installed version'
+            Step 'status (all OK, web pages current)' { & $script status } '\[OK\s*\] Web pages\s+built from the installed version'
             SignIn 'after setup'
             Step 'backup' { & $script backup }
             $key = Join-Path $root 'usb-stick\tubeforge.tfkey'
@@ -344,7 +344,7 @@ jobs:
             $dump = (Get-ChildItem (Join-Path $root 'data\backups') -Filter 'db-manual-*.dump' |
               Sort-Object LastWriteTime -Descending | Select-Object -First 1).FullName
             Step 'restore from the backup and key file' { & $script restore -File $dump -KeyFile $key -NonInteractive }
-            Step 'status after restore' { & $script status } 'Readiness\s+ready'
+            Step 'status after restore' { & $script status } '\[OK\s*\] Readiness\s+ready'
             SignIn 'after the restore'
             Step 'stop' { & $script stop }
           } finally {
