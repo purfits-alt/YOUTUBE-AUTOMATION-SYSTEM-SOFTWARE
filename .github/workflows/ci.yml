@@ -308,11 +308,13 @@ jobs:
             Write-Host "==== $Name" -ForegroundColor Cyan
             $watch = [Diagnostics.Stopwatch]::StartNew()
             $global:LASTEXITCODE = 0
-            # Windows PowerShell 5.1 turns a program's stderr (git's "Cloning into ...") into an error
-            # record once it is redirected; 'Continue' keeps it as text (the exit code is checked below).
-            $out = & { $ErrorActionPreference = 'Continue'; & $Body } *>&1 | Out-String
-            $code = $LASTEXITCODE
-            Write-Host $out
+            # A transcript, not a redirect: redirecting turns a program's stderr (git's "Cloning into
+            # ...") into an error that the scripts' ErrorActionPreference=Stop ends on. The owner never
+            # redirects, so the scripts run here exactly as in their PowerShell window.
+            $log = Join-Path $env:RUNNER_TEMP ('step-{0}.log' -f [guid]::NewGuid().ToString('N'))
+            Start-Transcript -LiteralPath $log | Out-Null
+            try { & $Body; $code = $LASTEXITCODE } finally { Stop-Transcript | Out-Null }
+            $out = Get-Content -LiteralPath $log -Raw
             $times.Add(('| {0} | {1:n1} min | exit {2} |' -f $Name, $watch.Elapsed.TotalMinutes, $code))
             if ($code -ne 0) { throw "$Name failed (exit $code)" }
             if ($out -match '\[FAIL\]') { throw "$Name printed a FAIL line" }
