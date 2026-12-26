@@ -250,6 +250,9 @@ IF SOMETHING GOES WRONG
 - "uv / git / psql not found" after installing: close PowerShell and open a new one.
 - The postgres password is not accepted: type it (do not paste). Caps Lock off.
 - Page does not open: run  tubeforge.ps1 status  then  tubeforge.ps1 start.
+- The page says "The TubeForge backend is not responding": the database is not answering
+  (often after a restart). Run  tubeforge.ps1 repair-db  and click Yes when Windows asks.
+  (start and update do this by themselves too.)
 - Old pages still show after an update: press Ctrl+F5 in Edge.
 - Restore test says TubeForge is not allowed to make its test database:
     tubeforge.ps1 allow-restore-test  (then type the postgres password).

@@ -2443,3 +2443,20 @@ Free-tier check: introduces no paid dependency ✔
   - The installer's first question is now "Which PC is this?": 1 = Admin brand-new, 2 = Admin moving from the old backup PC, 3 = team member PC (Editor, Author, Subscriber/Worker; a manager gets one of these roles, ADR-0055).
   - Every step shows "Installing: ...", and the end says "Installed: ...".
   - The first CI run of the installer showed Windows PowerShell 5.1 refusing an empty value in `ValidateSet`, which broke every parameter. The choices are now checked in the script.
+
+### Fix — "The TubeForge backend is not responding" (owner report 2026-12-26)
+- **What the owner saw:** the dashboard loaded but showed only "The TubeForge backend is not responding. Data may be out of date." and Retry.
+- **What that means:** the page comes from the API, so the API was running. The sign-in check (`/auth/me`) failed, and it fails when the database does not answer.
+- **Likely causes:**
+  - the PostgreSQL service did not start after a restart;
+  - or it listens only on `::1`. Step B's `db-local-only` set `listen_addresses = 'localhost'`, and on some Windows PCs "localhost" is only ::1, while TubeForge connects to 127.0.0.1.
+- **Fixes:**
+  - **New `tubeforge.ps1 repair-db`:**
+    - checks port 127.0.0.1:5432;
+    - starts a stopped PostgreSQL service and sets it to start with Windows (Windows asks to allow it);
+    - if the database answers only on ::1, sets `listen_addresses = '127.0.0.1'` (one "postgres" password) and restarts PostgreSQL.
+  - `start`, `setup` and `update` run the repair first when the port does not answer.
+  - `status` and `doctor` show a Database line.
+  - `db-local-only` now sets `'127.0.0.1'` itself.
+- **CI clean install:** stops PostgreSQL; `start` must bring it back, and the owner signs in again.
+- Free-tier check: introduces no paid dependency ✔

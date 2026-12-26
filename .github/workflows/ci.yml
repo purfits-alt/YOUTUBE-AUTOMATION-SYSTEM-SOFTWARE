@@ -351,6 +351,12 @@ jobs:
               & $installer -InstallRoot $root -Branch $env:BRANCH -Role admin -Mode move -MoveFrom $moveDir -Yes -NonInteractive
             } '\[OK\s*\] Media'
             SignIn 'after moving'
+            # Owner report 2026-12-26 ("backend is not responding"): the database stopped, as after a
+            # restart. start must bring it back by itself.
+            & $script stop
+            Get-Service -Name 'postgresql*' | Stop-Service -Force
+            Step 'start with the database stopped (repairs it)' { & $script start -NonInteractive -NoBrowser } '\[OK\s*\] Database\s+started'
+            SignIn 'after the database was repaired'
             Step 'stop' { & $script stop }
           } finally {
             $minutes = $total.Elapsed.TotalMinutes

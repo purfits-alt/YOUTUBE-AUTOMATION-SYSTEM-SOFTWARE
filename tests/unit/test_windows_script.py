@@ -143,7 +143,7 @@ def test_db_local_only_checks_first_and_says_to_restart() -> None:
     assert check.index("$ErrorActionPreference = 'Continue'") < check.index("SHOW listen_addresses")
     fix = _function("Invoke-DbLocalOnly")
     assert fix.index("Test-DatabaseLocalOnly") < fix.index("Connect-PostgresSuperuser")
-    assert "ALTER SYSTEM SET listen_addresses = 'localhost'" in fix and "restart the PC" in fix
+    assert "ALTER SYSTEM SET listen_addresses = '127.0.0.1'" in fix and "restart the PC" in fix
     assert "Remove-Item Env:\\PGPASSWORD" in fix
 
 
@@ -151,7 +151,7 @@ def test_install_voice_clone_is_one_command() -> None:
     # Owner report 2026-12-26: the clone tools were only offered during setup; now one command adds them.
     text = SCRIPT.read_text(encoding="utf-8")
     assert "'install-voice-clone' { exit (Invoke-InstallVoiceClone) }" in text
-    assert "'install-voice-clone', 'move-out')]" in text
+    assert "'install-voice-clone', 'move-out', 'repair-db')]" in text
     body = _function("Invoke-InstallVoiceClone")
     assert "fetch-voices --clone | Out-Host" in body and "Record the consent again" in body
 
@@ -179,3 +179,18 @@ def test_the_web_build_runs_inside_the_web_folder() -> None:
     body = _function("Build-Dashboard")
     assert body.index("Push-Location -LiteralPath $web") < body.index("install --frozen-lockfile")
     assert "-C $web" not in body and "finally { Pop-Location }" in body
+
+
+def test_repair_db_brings_the_database_back_and_start_and_setup_use_it() -> None:
+    # Owner report 2026-12-26: "The TubeForge backend is not responding" - the page loads, the database
+    # does not answer on 127.0.0.1 (service stopped after a restart, or listening on ::1 only).
+    text = SCRIPT.read_text(encoding="utf-8")
+    assert "'repair-db' { exit (Invoke-RepairDb) }" in text and "'repair-db')]" in text
+    body = _function("Invoke-RepairDb")
+    assert "Start-Service" in body and "Test-DatabasePort '::1'" in body
+    assert "ALTER SYSTEM SET listen_addresses = '127.0.0.1'" in body and "Restart-Service" in body
+    assert "Invoke-RepairDb" in _function("Invoke-Start") and "Invoke-RepairDb" in _function("Invoke-Setup")
+    assert "repair-db" in _function("Invoke-Status") and "repair-db" in _function("Invoke-Doctor")
+    # db-local-only names the address itself: 'localhost' can mean ::1 only on Windows.
+    local_only = _function("Invoke-DbLocalOnly")
+    assert "listen_addresses = '127.0.0.1'" in local_only and "listen_addresses = 'localhost'" not in local_only
