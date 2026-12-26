@@ -2402,3 +2402,20 @@ Free-tier check: introduces no paid dependency ✔
   - applying the clone names the videos already past it.
 - Tests: an integration test of the owner's case (apply → auto re-narration at Voice-over, the past video named, redo-voice, clone takes, nothing stale); a web test; the orchestrator table covers the new edge.
 - Free-tier check: introduces no paid dependency ✔.
+
+**Phase 15 step D (2026-12-26, owner: "Start step D"): the deployment guide on a clean machine.**
+- **D1, CI job "Windows — clean install following the deployment guide (timed)":**
+  - a fresh GitHub Windows machine follows DEPLOYMENT_GUIDE §2 from the first command, in `D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE`, in Windows PowerShell 5.1;
+  - it runs `get-tubeforge.ps1` → `doctor` → `setup -NonInteractive` (all downloads, web build) → `start` → `status` (all OK) → owner sign-in;
+  - then `backup` → `export-key` to a "USB stick" folder → `restore-test -KeyFile` → `restore -File -KeyFile` → `status` → owner sign-in again → `stop`;
+  - each step is timed in the job summary, and the job fails over 60 minutes.
+  - This covers the acceptance criteria "Restore on clean install works" and "Clean-machine install < 60 min".
+- **D2, DEPLOYMENT_GUIDE v1.1:** corrected against the script:
+  - what you install yourself (winget: Git, uv, Node.js LTS; the EDB PostgreSQL 16 installer);
+  - what setup really does: Python comes from uv; the downloads are the similarity model, FFmpeg, the brand kit and the voices, with the clone optional;
+  - Gmail instead of Telegram as the first notification channel;
+  - update: no automatic rollback, the backup made before the update is restored by hand;
+  - uninstall by hand (there is no uninstall command); no tray icon.
+- **D3, gap G5 (friendlier password prompts):** PowerShell now asks for the owner password: a star per character, paste works, the rules are said first, the reason is given when a password is refused, and it is typed twice (`tubeforge-admin check-password`). The same applies to `reset-password`. The "postgres" prompt says that paste works. `restore -NonInteractive` passes `--yes`.
+- **D4, your part (optional):** follow `NEW_PC_SETUP_GUIDE.md` once on a second Windows user or a spare PC, restoring from your USB backup (roadmap demo script).
+- Free-tier check: GitHub Actions on a public repository, free downloads only; introduces no paid dependency ✔.

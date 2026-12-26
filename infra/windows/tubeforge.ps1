@@ -238,12 +238,9 @@ function Connect-PostgresSuperuser([string]$psql, [switch]$Optional) {
         if ($LASTEXITCODE -ne 0) { Remove-Item Env:\PGPASSWORD -ErrorAction SilentlyContinue; throw 'PostgreSQL login as "postgres" failed.' }
     } else {
         for ($attempt = 1; $attempt -le 3; $attempt++) {
-            $prompt = 'PostgreSQL "postgres" superuser password (the one you chose in the PostgreSQL installer; typing is hidden)'
+            $prompt = 'PostgreSQL "postgres" password (the one you chose in the PostgreSQL installer; a star shows per character, paste with right-click or Ctrl+V)'
             if ($Optional) { $prompt += ' - or just press Enter to skip' }
-            $secure = Read-Host $prompt -AsSecureString
-            $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($secure)
-            try { $candidate = [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) }
-            finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+            $candidate = ConvertFrom-SecurePassword (Read-Host $prompt -AsSecureString)
             if (-not $candidate -and $Optional) { return $false }
             if (-not $candidate) { Write-Check 'Database login' 'WARN' 'empty password - type it, then press Enter'; continue }
             $env:PGPASSWORD = $candidate
@@ -552,6 +549,38 @@ function Test-DashboardCurrent {
     return $false
 }
 
+function Read-OwnerPassword([string]$Email, [string]$Name) {
+    # Gap G5 (owner, Phase 1: "the hidden password prompt is awkward, paste unreliable"): PowerShell asks,
+    # showing a star for every character; paste with a right-click or Ctrl+V. TubeForge says what it
+    # needs first and why a password is not accepted, then asks for it once more to be sure.
+    # The password is handed over in this window's environment only and removed straight after.
+    $admin = Join-Path $VenvScripts 'tubeforge-admin.exe'
+    Write-Host 'Choose your TubeForge password: at least 12 characters and hard to guess, for example 3 or 4'
+    Write-Host 'unrelated words with a number. A star shows for every character; paste with right-click or Ctrl+V.'
+    for ($attempt = 1; $attempt -le 5; $attempt++) {
+        $first = ConvertFrom-SecurePassword (Read-Host 'Password' -AsSecureString)
+        if (-not $first) { Write-Check 'Password' 'WARN' 'empty - type a password, then press Enter'; continue }
+        $env:TUBEFORGE_OWNER_PASSWORD = $first
+        $problems = @(& $admin check-password --email $Email --name $Name)
+        if ($LASTEXITCODE -ne 0) {
+            Remove-Item Env:\TUBEFORGE_OWNER_PASSWORD -ErrorAction SilentlyContinue
+            Write-Check 'Password' 'WARN' ("not accepted: " + ($problems -join ' '))
+            continue
+        }
+        $second = ConvertFrom-SecurePassword (Read-Host 'Type the same password again' -AsSecureString)
+        if ($second -ceq $first) { return $true }
+        Remove-Item Env:\TUBEFORGE_OWNER_PASSWORD -ErrorAction SilentlyContinue
+        Write-Check 'Password' 'WARN' 'the two passwords differ - try again'
+    }
+    throw 'No password was chosen. Nothing was created; run setup again.'
+}
+
+function ConvertFrom-SecurePassword([securestring]$Secure) {
+    $bstr = [Runtime.InteropServices.Marshal]::SecureStringToBSTR($Secure)
+    try { return [Runtime.InteropServices.Marshal]::PtrToStringBSTR($bstr) }
+    finally { [Runtime.InteropServices.Marshal]::ZeroFreeBSTR($bstr) }
+}
+
 function Initialize-Owner {
     $admin = Join-Path $VenvScripts 'tubeforge-admin.exe'
     & $admin has-owner
@@ -567,7 +596,9 @@ function Initialize-Owner {
         $email = Read-Host 'Your e-mail address'
         $name = Read-Host 'Your name (shown in the dashboard)'
         if (-not $name) { $name = 'Owner' }
-        & $admin create-owner --email $email --name $name
+        Read-OwnerPassword $email $name | Out-Null
+        try { & $admin create-owner --email $email --name $name }
+        finally { Remove-Item Env:\TUBEFORGE_OWNER_PASSWORD -ErrorAction SilentlyContinue }
     }
     if ($LASTEXITCODE -ne 0) { throw 'creating the owner account failed' }
     Write-Check 'Owner account' 'OK' 'created'
@@ -576,7 +607,9 @@ function Initialize-Owner {
 function Invoke-ResetPassword {
     Set-TubeForgeEnvironment
     $email = Read-Host 'Owner e-mail address'
-    & (Join-Path $VenvScripts 'tubeforge-admin.exe') reset-password --email $email
+    Read-OwnerPassword $email '' | Out-Null
+    try { & (Join-Path $VenvScripts 'tubeforge-admin.exe') reset-password --email $email }
+    finally { Remove-Item Env:\TUBEFORGE_OWNER_PASSWORD -ErrorAction SilentlyContinue }
     if ($LASTEXITCODE -ne 0) { throw 'password reset failed' }
 }
 
@@ -879,6 +912,7 @@ function Invoke-Restore {
     Invoke-Stop
     $adminArgs = @('restore', '--file', $File)
     if ($KeyFile) { $adminArgs += @('--key-file', $KeyFile) }
+    if ($NonInteractive) { $adminArgs += '--yes' }  # CI: the passphrase comes from TUBEFORGE_KEY_PASSPHRASE
     Invoke-Admin $adminArgs
     if ($LASTEXITCODE -ne 0) {
         Write-Check 'Restore' 'FAIL' 'see the lines above; TubeForge is stopped (start it with: tubeforge.ps1 start)'

@@ -1,8 +1,8 @@
 # Deployment Guide (Windows, native install)
 
-**Version:** 1.0 (approved at C6, 2026-11-08) · **Date:** 2026-11-08
-**Status:** Plan. The exact commands are finalised and **verified on a clean machine in Phase 15**. Steps marked 🛠 are created during the build phases.
-**Target:** Windows 10 (22H2) / 11, 8 GB RAM, no GPU · **Install root:** `D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE` (changeable) · **Cost:** €0
+**Version:** 1.1 · **Date:** 2026-12-26 (Phase 15 step D) · v1.0 approved at C6, 2026-11-08
+**Status:** Verified. §2 is run from the first command on a fresh Windows machine by the CI job **Windows — clean install following the deployment guide (timed)**. That job covers download → doctor → setup → start → sign in → backup → key file → restore test → restore → sign in again, in `D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE`, against the 60-minute target. The times of each run are in the job's summary. The owner followed the plain-language version on their PC (2026-11-08, `NEW_PC_SETUP_GUIDE.md`).
+**Target:** Windows 10 (22H2) / 11, 8 GB RAM, no GPU · **Install root:** `D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE` (changeable with `-InstallRoot`) · **Cost:** €0
 
 ## 1. Before you start (owner checklist)
 | # | Item | Why | Cost |
@@ -11,37 +11,55 @@
 | 2 | ≥ 60 GB free on **D:** | Models, renders, database | — |
 | 3 | A Google account for a **test channel** and one for the real channel | Safe testing | Free |
 | 4 | A Google Cloud project **without billing** (YouTube) and one for Gemini (also **no billing**) | API access, zero cost | Free |
-| 5 | A Telegram account (for notifications) | Alerts | Free |
+| 5 | A Gmail account for notifications (Telegram also works where its sign-up is available) | Alerts | Free |
 | 6 | A USB stick or second drive | Backup of the key file | — |
 
-## 2. Install (🛠 `tubeforge.ps1 setup` automates most steps)
+## 2. Install (verified 2026-12-26)
 > **Owner's step-by-step version:** `docs/NEW_PC_SETUP_GUIDE.md` (plain language, with moving to a new PC from a backup). `setup` and `update` copy it to `D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE\Guides\TubeForge - New PC setup guide.txt` (owner request 2026-12-26).
 
-1. **Download** the release zip (or `git clone`) into `D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE\app\`.
-2. Open **PowerShell as your user** (not admin, unless a step asks) and run:
-   ```powershell
-   Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
-   & "D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE\app\infra\windows\tubeforge.ps1" doctor
-   ```
-   `doctor` checks: Windows build, RAM, D: free space, time sync, PowerShell version, existing installs.
-3. **PostgreSQL 16:** the installer from postgresql.org (EDB). Program files go on C: (~300 MB). **Data directory:** `D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE\pgdata`, port 5432, listen on localhost only. Choose a strong postgres password (`setup` stores it encrypted). 🛠 `setup` can run the installer silently with these options.
-4. **Python & tools:** `setup` installs **uv** (user-level), which installs Python 3.12 into `app\.python\` and creates the venv. All caches are redirected to `D:\…\app\.cache`.
-5. **FFmpeg:** `setup` downloads a pinned, hash-verified Windows build into `tools\` (LGPL/GPL build, used as an external program).
-6. **Models** (prompted downloads, hash-checked) into `models\`: Kokoro-82M (Apache-2.0), Piper voices you choose (licences shown), faster-whisper small (int8), OpenVoice V2 (optional), Chatterbox (optional, large). Ollama is optional (`OLLAMA_MODELS` set to `models\ollama`).
-7. **Database:** `setup` creates DB `tubeforge` and its login role `tubeforge` (password kept in `%APPDATA%\postgresql\pgpass.conf`), then runs migrations (all tables, roles/permissions seed). It also creates the auditors' role `tf_auditor` (no login, granted to `tubeforge`), the only role that may write audit reports (Phase 11 step D, migration 0030; migration 0032 repairs a database that ran 0030's first version, owner report 2026-12-19); on an install from before Phase 11, `setup` offers to create it with the PostgreSQL "postgres" password; pressing Enter skips, and TubeForge works without it (ADR-0040). Append-only tables are protected by triggers. A read-only role (`tf_readonly`) is not needed yet and is not created.
-8. **Master key:** `setup` creates the master key in **Windows Credential Manager** (`TubeForge / master-key-v1`).
-9. **Owner account:** `setup` asks for e-mail, display name and password (≥ 12 chars, hard to guess; typed twice, hidden). Enable 2FA later in Settings (recommended). If you forget it, run `tubeforge.ps1 reset-password` on this PC (it signs out every session).
-10. **Desktop shortcut:** `TubeForge.lnk` → `tubeforge.ps1 start` + opens `http://127.0.0.1:8765`.
+**What you install yourself (once, all free):**
+1. **Git, uv and Node.js LTS**: `winget install --id Git.Git -e`, `winget install --id astral-sh.uv -e`, `winget install --id OpenJS.NodeJS.LTS -e`.
+2. **PostgreSQL 16**: the EDB installer from postgresql.org.
+   - Program files go on C: (~300 MB).
+   - **Data directory:** `D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE\pgdata`, port 5432.
+   - Choose a password for the "postgres" user and write it down.
+   - After setup, `tubeforge.ps1 db-local-only` makes it answer this PC only (step B of Phase 15).
+3. Open a **new** PowerShell window, so it sees the new programs.
+
+**What TubeForge does (`get-tubeforge.ps1`, then `tubeforge.ps1 doctor`, `setup`, `start`):**
+1. **Download:** `get-tubeforge.ps1` clones the repository into `D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE\app` with git (or downloads a ZIP without git; then `update` is not possible).
+2. **`doctor`:** checks the Windows build, RAM, free space on D:, the program files, uv, PostgreSQL client and service, the database's reach, FFmpeg, pnpm and the time zone. A red **FAIL** says what to install. WARN and INFO do not block.
+3. **`setup`:**
+   - **Folders and config:** folders under the install root; `config\tubeforge.toml`, which holds no secrets.
+   - **Python:** `uv sync` makes the environment in `app\.venv` (uv downloads Python 3.12 itself). uv's cache is in `app\.cache\uv`.
+   - **Database:** setup asks once for the "postgres" password. It creates the login role and database `tubeforge` (random password kept only in `%APPDATA%\postgresql\pgpass.conf`) and the auditors' role `tf_auditor` (ADR-0040).
+   - **Migrations:** a backup is made first (`data\backups\db-before-update-<time>.dump`), then all migrations run.
+   - **Restore test:** setup gives the right to make the restore-test database (ADR-0054).
+   - **Master key:** created in **Windows Credential Manager** (`TubeForge / master-key-v1`).
+   - **Owner account:** your e-mail, name and password, at least 12 characters and hard to guess (gap G5, 2026-12-26). A star shows for every character, paste works (right-click or Ctrl+V), the reason is shown when a password is not accepted, and it is typed twice. Forgot it? `tubeforge.ps1 reset-password` (it signs out every session).
+   - **Downloads, each one checked:**
+     - the local similarity model (~512 MB, ADR-0029);
+     - FFmpeg 7.1.1 (~92 MB, sha256, ADR-0038);
+     - the SEMRS brand kit into the Asset Library (ADR-0044);
+     - the free voices, Kokoro and Piper for all 5 languages (~700 MB, sha256, ADR-0033);
+     - optional, when you answer y: your own-voice clone tools (~1.5 GB, ADR-0019; later with `install-voice-clone`).
+   - **Web pages:** setup builds the dashboard (pnpm, or Node.js's corepack) and stamps it with its version.
+   - **Desktop shortcut:** `TubeForge.lnk` runs `tubeforge.ps1 start` and opens `http://127.0.0.1:8765`.
+4. **`start`:** starts the API and both workers, waits for `/healthz` and prints `status`. Readiness and **Web pages** must say OK.
+
+**Not automated (decided):**
+- TubeForge does not install PostgreSQL, Git, uv or Node.js itself. These are official free installers that you run once; winget or the EDB installer is simpler and safer than a script choosing passwords and data folders for you.
+- A packaged one-click installer is a Phase 16 product item (BUILD_TRACKER "Windows installer").
 
 ## 3. First-run configuration (in the dashboard)
 1. Settings › General: timezone Asia/Karachi (default), quiet hours, night render window (01:00–07:00), disk budget.
 2. Channels › Add channel → **Onboarding** (11 steps): create the test channel, verify by phone, put the logo, banner and description on it, Google Cloud project (**no billing**), enable YouTube Data API v3 + Analytics API, OAuth consent screen (External, add yourself as test user), OAuth **Desktop** client, privacy policy on GitHub Pages, Connect, test private upload. Click-by-click: `docs/OWNER_GUIDE_YOUTUBE_CONNECTION.md`.
 3. Cost & Usage › providers: paste your **Gemini API key** (from a no-billing project) and enter the free limits shown in AI Studio. Add **Groq** (optional) the same way. Leave Tier P providers disabled.
-4. Notifications › Telegram: create a bot with @BotFather, paste the token, send `/start` to your bot, confirm the code.
-5. Settings › Storage & backups: run the first backup and **export the key file** to a USB stick (passphrase ≥ 12 chars).
+4. Notifications › Channels › E-mail: connect your Gmail account (or Telegram where its sign-up works: create a bot with @BotFather, paste the token, send `/start`, confirm the code).
+5. Settings › Backups: **Back up now**, **Test restore**, and **Download key file** to a USB stick (passphrase ≥ 12 chars).
 
 ## 4. Daily use
-- Start: double-click **TubeForge** on the desktop. Stop: `tubeforge.ps1 stop` (or the tray/menu option 🛠).
+- Start: double-click **TubeForge** on the desktop. Stop: `tubeforge.ps1 stop`. Check: `tubeforge.ps1 status`.
 - Leave the PC on overnight when long renders are queued (night window).
 - If a Testing-mode OAuth token is about to expire (7 days), click **Re-authorise** in the banner.
 
@@ -49,7 +67,13 @@
 Removes the 7-day token expiry. In Google Cloud Console › OAuth consent screen › Publish app. Because the YouTube scopes are sensitive, Google may show your own account an "unverified app" screen, which you can accept for your personal use. Full verification is only needed if other people would use the app (Phase 4: a single-owner personal app can stay unverified; see `docs/OWNER_GUIDE_YOUTUBE_CONNECTION.md`).
 
 ## 6. Updates
-`tubeforge.ps1 update`: stop → backup → pull release → `uv sync` → migrate → start. It rolls back automatically if migrations fail (restores the pre-update DB dump).
+`tubeforge.ps1 update`, one step:
+1. Download the newest version while TubeForge keeps running (3 tries; nothing changes without a connection).
+2. Stop TubeForge. Changed files in the app folder are put aside with `git stash`.
+3. Run setup with the new script: `uv sync`, a database backup, then the migrations.
+4. Start TubeForge.
+
+If a migration fails, setup stops and TubeForge stays stopped. The database copy made just before is in `data\backups\db-before-update-<time>.dump`; restore it with `tubeforge.ps1 restore -File <that file>` (§7). Nothing is rolled back by itself.
 
 **The web pages are checked too (owner report 2026-12-08):**
 - Setup checks that installing and building the web pages worked.
@@ -95,8 +119,13 @@ Removes the 7-day token expiry. In Google Cloud Console › OAuth consent screen
 ## 8. Linux / developer setup
 `infra/compose/docker-compose.dev.yml` (Postgres 16 + API + workers + Vite dev server), `uv sync`, `pnpm install`, `pre-commit install`. Used by CI and contributors, not on the owner's PC.
 
-## 9. Uninstall
-`tubeforge.ps1 uninstall`: revokes OAuth tokens (optional), deletes the API data per DP-4, removes the master key from Credential Manager, and leaves `data\` in place unless `--purge` is given.
+## 9. Uninstall (by hand; there is no uninstall command)
+1. Optional: in Channels, **Disconnect** each YouTube channel (this revokes its sign-in at Google).
+2. `tubeforge.ps1 stop`.
+3. Make a last backup and key file if you may want the data again (§7).
+4. Delete the folder `D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE\app`. Keep `data\` unless you are sure: it holds your videos and backups.
+5. Windows Credential Manager › Windows Credentials › remove **TubeForge / master-key-v1**.
+6. Optional: uninstall PostgreSQL 16 (Apps › Installed apps), or drop only the `tubeforge` database.
 
 ## 10. Troubleshooting (runbooks in Phase 16)
 | Symptom | Fix |

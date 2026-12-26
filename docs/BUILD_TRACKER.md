@@ -36,7 +36,7 @@ Each phase lists its steps and **your part** for that module.
 | G2 | Confirm Wikimedia's terms on the Research sources panel | Phase 6 | ✅ built | Open **Terms**, read them, press **I checked the terms** | ✅ 2026-11-15 |
 | G3 | Check the similarity model's scores | Phase 7 step A | ✅ built (`fetch-models`, `similarity-check`) | Run `uv run tubeforge-admin similarity-check` once after `setup` and send me the output | ✅ 2026-11-15: model2vec installed; limits calibrated (ADR-0029) |
 | G4 | Duplicate-upload guard after an expired upload session | Phase 4 → moved | built in Phase 12 step A (uploads playlist; same title, ± 2 h, ± 1 s → adopt; else a new session) | none | ✅ |
-| G5 | Friendlier password prompt in `setup` | Phase 1 | deferred to the Phase 15 installer | none | ⬜ (Phase 15) |
+| G5 | Friendlier password prompt in `setup` | Phase 1 | ✅ 2026-12-26 (Phase 15 step D): stars while typing, paste works, rules said first, the reason shown, typed twice; also `reset-password` | none | ✅ |
 | G6 | Add a contact to research requests (Wikimedia asks for one) | Phase 6 | ✅ built (`research_contact`) | Optional: add `research_contact = "..."` to `config\tubeforge.toml` | ⬜ optional |
 | G7 | Long scenes held one picture; no captions on the video (owner, 2026-12-13) | Phase 9 | ✅ built (ADR-0041): a picture about every 5 s changing at sentence starts, captions drawn on the picture, *More pictures for long scenes* and *Back to the cut* in the Video Studio | Optional: turn on free stock sources (Settings › Providers) for real extra pictures; press *More pictures for long scenes* on your existing project | 🟡 waiting for your check |
 
@@ -226,7 +226,8 @@ Each phase lists its steps and **your part** for that module.
 | Your part (voice): run `tubeforge.ps1 install-voice-clone`, then in My voice press "Record the consent again", read it; when Ready, hear the sample and tick your channels | ⬜ after the update |
 | Full end-to-end test on the test channel | 🟡 C1 ✅ 2026-12-26: `tests/integration/test_full_pipeline.py` runs one video through every stage (idea → research → script → storyboard → visuals → narration → assembly → render → quality check → packaging → 5 final checks → approval → upload → scheduled private), owner gates through the API, stand-ins only for the AI, the web and YouTube · C2: your run ⬜ |
 | Your part (step C): one video from idea to scheduled private on the test channel, following `docs/TEST_CHANNEL_RUN.md` | ⬜ now |
-| Deployment guide verified on a clean Windows machine; installer (G5) | ⬜ |
+| Deployment guide verified on a clean Windows machine; installer (G5) | 🟡 2026-12-26 (step D): CI job "Windows — clean install following the deployment guide (timed)" follows the guide from the first command and restores from a backup + key file; DEPLOYMENT_GUIDE v1.1 corrected; G5 done · the green CI run confirms it |
+| Your part (step D, optional): follow NEW_PC_SETUP_GUIDE once on a second Windows user or spare PC, restoring from your USB backup | ⬜ optional |
 | Performance tuning | ⬜ |
 | Your part (step A): download the key file to a USB stick, press Test restore once | ⬜ after the update |
 | Your part: none (a clean-machine check if you have one) | — |

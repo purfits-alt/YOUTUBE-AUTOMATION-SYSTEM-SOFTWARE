@@ -154,3 +154,20 @@ def test_install_voice_clone_is_one_command() -> None:
     assert "'install-voice-clone')]" in text
     body = _function("Invoke-InstallVoiceClone")
     assert "fetch-voices --clone | Out-Host" in body and "Record the consent again" in body
+
+
+def test_setup_asks_for_the_owner_password_friendlier() -> None:
+    # Gap G5 (Phase 1): the hidden prompt with no echo was awkward and paste unreliable.
+    ask = _function("Read-OwnerPassword")
+    assert "-AsSecureString" in ask and "star" in ask and "Ctrl+V" in ask
+    assert "check-password" in ask and "not accepted" in ask and "-ceq $first" in ask
+    for name in ("Initialize-Owner", "Invoke-ResetPassword"):
+        body = _function(name)
+        assert "Read-OwnerPassword" in body
+        assert "finally { Remove-Item Env:\\TUBEFORGE_OWNER_PASSWORD" in body  # never left behind
+
+
+def test_restore_runs_unattended_only_when_asked() -> None:
+    # Phase 15 step D: the clean-install CI job restores without anyone typing YES.
+    restore = _function("Invoke-Restore")
+    assert "if ($NonInteractive) { $adminArgs += '--yes' }" in restore

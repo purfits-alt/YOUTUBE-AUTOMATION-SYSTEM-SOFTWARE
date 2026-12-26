@@ -94,10 +94,12 @@ B4. Run setup (10-30 minutes; it downloads the voices, FFmpeg and a small AI mod
       powershell -ExecutionPolicy Bypass -File .\tubeforge.ps1 setup
 
     It asks you a few things:
-    - PostgreSQL "postgres" password: TYPE the password from step A3 (do not paste;
-      nothing shows while you type - that is normal), then press Enter.
-      It may ask more than once; type the same password each time.
-    - Owner account: your e-mail, your name and a password (12+ characters, typed twice).
+    - PostgreSQL "postgres" password: the password from step A3. A star shows for every
+      character; you can paste it with a right-click or Ctrl+V. Then press Enter.
+      It may ask more than once; give the same password each time.
+    - Owner account: your e-mail, your name and a password: at least 12 characters and
+      hard to guess (for example 3 or 4 unrelated words with a number). Stars show while
+      you type. If it is not accepted, TubeForge says why; then you type it once more.
       If you are moving from an old PC (PART C1), any account is fine here:
       the restore brings your real account back.
     - "Install your own-voice clone too? (y/N)": press N unless you want TubeForge to
