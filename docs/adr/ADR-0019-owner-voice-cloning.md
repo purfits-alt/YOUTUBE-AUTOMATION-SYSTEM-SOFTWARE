@@ -61,3 +61,9 @@ Free-tier check: local only, no new dependency ✔.
 The converter is built through OpenVoice's base class with no watermark model (the pinned commit's `enable_watermark=False` reaches a base class that rejects it), and `torch.jit.script` is made a no-op when torch no longer has it.
 
 **Amendment (2026-12-26, consent remarks and retry):** the owner asked for a fixed, reusable consent code. Kept one-time: a fixed code would let an old or someone else's recording of the sentence be replayed, which is what the live code prevents. Instead the code is shown large while recording, the result shows the code shown against the digits heard and the voice match against the threshold, and a consent that was not accepted can be recorded again with a new code without losing the samples (REJECTED → CONSENT_PENDING).
+
+**Amendment (2026-12-26, a voice change reaches videos already narrated):** the owner applied the clone to two channels after a video's narration was made, and the video kept the old TubeForge voice: narration takes are never replaced by themselves, and past Voice-over there was no way back. Now:
+- `stale_takes` counts the scenes TubeForge narrated in another voice than the one chosen now (the video's own choice, else the channel's). The owner's own recordings never count.
+- Changing the voice narrates videos at Voice-over again by itself: applying the clone to channels, saving a channel's voice, or setting this video's voice.
+- A video past it (preview to review) gets **Narrate again in my voice**: the new edge ROUGH_CUT_REVIEW → VOICEOVER (`redo_voice`, OWNER) plus a narration job with `redo`. The owner listens, presses Use this narration, and a new cut and preview follow.
+- It is not automatic there, because going back drops edits made to the cut. Apply names those videos.

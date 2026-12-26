@@ -542,6 +542,8 @@ export function narrationMock(projectId: string): NarrationOut {
     working_title: sb.working_title,
     editable: true,
     video_voice: "CHANNEL",
+    stale_takes: 0,
+    can_revoice: false,
     voice: {
       channel_id: CHANNEL,
       language: "en",
@@ -2203,6 +2205,18 @@ export const contentHandlers: HttpHandler[] = [
         transition_id: 9,
         job_ids: [],
       });
+    }
+    if (params.cmd === "redo-voice") {
+      content.narration = {
+        ...content.narration,
+        project_state: "VOICEOVER",
+        editable: true,
+        can_revoice: false,
+      };
+      return HttpResponse.json(
+        { project: { ...content.project, state: "VOICEOVER" }, transition_id: 13, job_ids: [79] },
+        { status: 202 },
+      );
     }
     if (params.cmd === "retry-storyboard" || params.cmd === "retry-visuals" || params.cmd === "retry-voice")
       return HttpResponse.json(

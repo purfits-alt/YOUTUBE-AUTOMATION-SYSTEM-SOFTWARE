@@ -20,10 +20,17 @@ const MOTIONS = ["none", "zoom_in", "zoom_out", "pan_left", "pan_right"] as cons
 type Transition = (typeof TRANSITIONS)[number];
 type Motion = (typeof MOTIONS)[number];
 type ProjectCommand =
-  "approve-cut" | "request-cut-changes" | "retry" | "choose-fix-path" | "reopen-cut" | "start-upload";
+  | "approve-cut"
+  | "request-cut-changes"
+  | "redo-voice"
+  | "retry"
+  | "choose-fix-path"
+  | "reopen-cut"
+  | "start-upload";
 const SHOWN: ProjectCommand[] = [
   "approve-cut",
   "request-cut-changes",
+  "redo-voice",
   "retry",
   "choose-fix-path",
   "reopen-cut",

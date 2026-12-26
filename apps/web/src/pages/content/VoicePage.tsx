@@ -23,7 +23,7 @@ import { StepGuide } from "./StepGuide";
 import { MusicSection } from "./MusicSection";
 import { goToMyVoice, MyVoice, useVoiceProfiles, voiceNextStep } from "./MyVoice";
 
-type Command = "retry-voice" | "finish-narration";
+type Command = "retry-voice" | "finish-narration" | "redo-voice";
 
 const LICENCE_TONE = { OK: "ok", UNVERIFIED: "warn", NO: "danger" } as const;
 
@@ -489,6 +489,26 @@ export function VoicePage() {
               </Link>
             </span>
           </section>
+          {data.stale_takes > 0 && (data.editable || data.can_revoice) && (
+            <div
+              role="status"
+              data-testid="voice-stale"
+              className="tf-card flex flex-wrap items-center gap-3 rounded-xl border border-warning bg-surface p-4 text-sm"
+            >
+              <span>
+                {t(data.editable ? "voicePage.staleNow" : "voicePage.stalePast", {
+                  n: String(data.stale_takes),
+                })}
+              </span>
+              <Button
+                variant="primary"
+                data-testid="voice-stale-redo"
+                onClick={() => void command(data.editable ? "retry-voice" : "redo-voice")}
+              >
+                {t(data.editable ? "voicePage.again" : "voicePage.redoVoice")}
+              </Button>
+            </div>
+          )}
           {data.job && <JobProgress job={data.job} />}
           {data.voice.job && <JobProgress job={data.voice.job} />}
           <VideoVoice data={data} onChanged={refresh} />

@@ -222,6 +222,7 @@ PROJECT = Machine(
         E("VOICEOVER", "ASSEMBLY", "narration_ready", [ORCH], ["narration_complete", "voice_consent_valid"]),
         E("ASSEMBLY", "ROUGH_CUT_REVIEW", "cut_ready", [AGENT, ORCH], ["timeline_and_proxy_ready"]),
         E("ROUGH_CUT_REVIEW", "ASSEMBLY", "request_changes", [OWNER]),
+        E("ROUGH_CUT_REVIEW", "VOICEOVER", "redo_voice", [OWNER]),  # narrate again (new voice)
         E("ROUGH_CUT_REVIEW", "RENDERING", "approve_cut", [OWNER], ["cut_version_approved"], gate=""),
         E(
             ["ROUGH_CUT_REVIEW", "PACKAGING"],

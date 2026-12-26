@@ -2393,3 +2393,12 @@ Free-tier check: introduces no paid dependency ✔
 - Runs in about 70 s (CI has FFmpeg).
 - **C2:** the owner's real run on the test channel, guide `docs/TEST_CHANNEL_RUN.md`.
 - Free-tier check: test only, introduces no paid dependency ✔.
+
+**Gap fix (owner report 2026-12-26: "TubeForge did not apply my cloned voice" on a rendered Open Node AI video).**
+- Cause: the video's narration was made in TubeForge's voice before the clone was applied to the channel. Existing takes are never replaced by themselves, and once past Voice-over there was no way back.
+- Fix (ADR-0019 amendment):
+  - videos at Voice-over are narrated again by themselves when the voice changes;
+  - a video with its preview to review shows how many scenes speak in the old voice, with **Narrate again in my voice** (Voiceover Studio and AI Video Studio; new edge ROUGH_CUT_REVIEW → VOICEOVER);
+  - applying the clone names the videos already past it.
+- Tests: an integration test of the owner's case (apply → auto re-narration at Voice-over, the past video named, redo-voice, clone takes, nothing stale); a web test; the orchestrator table covers the new edge.
+- Free-tier check: introduces no paid dependency ✔.

@@ -7340,6 +7340,12 @@
       },
       "NarrationOut": {
         "properties": {
+          "can_revoice": {
+            "default": false,
+            "description": "Past the voice-over: redo-voice sends it back to be narrated again.",
+            "title": "Can Revoice",
+            "type": "boolean"
+          },
           "editable": {
             "title": "Editable",
             "type": "boolean"
@@ -7373,6 +7379,12 @@
             },
             "title": "Scenes",
             "type": "array"
+          },
+          "stale_takes": {
+            "default": 0,
+            "description": "Scenes TubeForge narrated in another voice than the one chosen now.",
+            "title": "Stale Takes",
+            "type": "integer"
           },
           "total_s": {
             "title": "Total S",
@@ -40023,6 +40035,7 @@
                 "redo-research",
                 "approve-cut",
                 "request-cut-changes",
+                "redo-voice",
                 "retry",
                 "pause",
                 "resume",

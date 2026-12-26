@@ -25,8 +25,11 @@ from tubeforge.db.models import (
     AssetRights,
     MediaAsset,
     NarrationSegment,
+    Scene,
     SecurityEvent,
+    Storyboard,
     SystemSettings,
+    VideoProject,
     VoiceConfiguration,
     VoiceConsent,
     VoiceProfile,
@@ -445,3 +448,66 @@ def test_hear_my_clone_then_apply_it_to_a_channel_or_one_video(
     assert voice["source"] == "OWNER_CLONE" and voice["voice_profile_id"] == pid and voice["blocked"] is None
     listed = client.get("/api/v1/voice-profiles", headers=h).json()[0]
     assert [c["channel_id"] for c in listed["channels"]] == [str(project.channel_id)]
+
+
+def test_a_video_narrated_before_the_clone_is_narrated_again_in_it(
+    api: tuple[TestClient, dict[str, str]], db: Session, env: Env
+) -> None:
+    """Owner report 2026-12-26: the clone was applied to the channel after the video's narration was
+    made, and the preview still spoke in the old TubeForge voice. A video at Voice-over is narrated
+    again at once; a video past it shows how many scenes use the old voice and can be sent back."""
+    client, h = api
+    pid = _ready(client, h, db, env)
+    box, data_dir = client.app.state.secret_box, client.app.state.settings.resolved_data_dir  # type: ignore[attr-defined]
+    past = voiceover_project(db)  # narrated in TubeForge's voice, now with its preview to review
+    assert nar.run_narration(db, data_dir, past.id, box=box).spoken == 3
+    past.state = "ROUGH_CUT_REVIEW"
+    waiting = VideoProject(id=uuid7(), channel_id=past.channel_id, working_title="Second video", format="LONG",
+                           state="VOICEOVER", target_duration_s=480, render_profile={})  # fmt: skip
+    db.add(waiting)
+    db.commit()
+    board = db.scalars(select(Storyboard).where(Storyboard.project_id == past.id)).one()
+    board2 = Storyboard(
+        id=uuid7(), project_id=waiting.id, channel_id=past.channel_id, version=1, author_type="AGENT"
+    )
+    db.add(board2)
+    db.flush()
+    for s in db.scalars(select(Scene).where(Scene.storyboard_id == board.id)):
+        db.add(Scene(id=uuid7(), storyboard_id=board2.id, position=s.position, narration=s.narration,
+                     visual_instruction="x", duration_s=s.duration_s, is_hook=s.is_hook))  # fmt: skip
+    db.commit()
+    assert nar.run_narration(db, data_dir, waiting.id, box=box).spoken == 3
+    db.commit()
+    before = env.sql("SELECT count(*) FROM procrastinate_jobs WHERE task_name LIKE '%content.narration'")[0][
+        0
+    ]
+
+    # Narrate the channel in my voice: the video at Voice-over is narrated again by itself …
+    applied = client.post(f"/api/v1/voice-profiles/{pid}/apply",
+                          json={"channel_ids": [str(past.channel_id)]}, headers=h).json()  # fmt: skip
+    assert applied[0]["applied"] and "1 video(s) at Voice-over" in applied[0]["message"]
+    assert "Late dinners and sleep" in applied[0]["message"]  # … the one past it is named
+    jobs = env.sql(
+        "SELECT args FROM procrastinate_jobs WHERE task_name LIKE '%content.narration' ORDER BY id"
+    )[before:]
+    assert [dict(j[0]) for j in jobs] == [{"project_id": str(waiting.id), "redo": True}]
+
+    # The video past the voice-over says so, and goes back with one button.
+    shown = client.get(f"/api/v1/projects/{past.id}/narration", headers=h).json()
+    assert shown["stale_takes"] == 3 and shown["can_revoice"] is True
+    project = client.get(f"/api/v1/projects/{past.id}", headers=h).json()
+    assert "redo-voice" in project["allowed_commands"]
+    back = client.post(f"/api/v1/projects/{past.id}/commands/redo-voice", headers=idem(h))
+    assert back.status_code == 202, back.text
+    assert back.json()["project"]["state"] == "VOICEOVER"
+    (args,) = env.sql(
+        "SELECT args FROM procrastinate_jobs WHERE task_name LIKE '%content.narration' ORDER BY id DESC LIMIT 1"
+    )[0]
+    assert dict(args) == {"project_id": str(past.id), "redo": True}
+    db.expire_all()
+    assert nar.run_narration(db, data_dir, past.id, redo=True, box=box).spoken == 3
+    db.commit()
+    take = nar.selected_take(db, past.id, nar.text_sha(NARRATION[1]))
+    assert take is not None and take.source == "OWNER_CLONE"
+    again = client.get(f"/api/v1/projects/{past.id}/narration", headers=h).json()
+    assert again["stale_takes"] == 0 and again["can_revoice"] is False

@@ -155,6 +155,12 @@ class NarrationOut(BaseModel):
     voice: VoiceSettingsOut
     scenes: list[SceneNarrationOut]
     missing: int
+    stale_takes: int = Field(
+        default=0, description="Scenes TubeForge narrated in another voice than the one chosen now."
+    )
+    can_revoice: bool = Field(
+        default=False, description="Past the voice-over: redo-voice sends it back to be narrated again."
+    )
     total_s: float
     job: JobProgressOut | None
 
@@ -162,6 +168,34 @@ class NarrationOut(BaseModel):
 def _data_dir(request: Request) -> Path:
     path: Path = request.app.state.settings.resolved_data_dir
     return path
+
+
+def revoice(db: Session, projects: list[VideoProject]) -> tuple[int, list[VideoProject]]:
+    """After the voice changed (owner report 2026-12-26): a video still at Voice-over is narrated again
+    at once; a video past it (preview to review) is listed, so the owner can press "Narrate again in
+    the new voice". Your own recordings stay; videos already in the new voice are left alone."""
+    queued, waiting = 0, []
+    for project in projects:
+        if project.state in nar.NARRATION_STATES and nar.stale_takes(db, project):
+            args = {"project_id": str(project.id), "redo": True}
+            defer_in_transaction(db, "content.narration", queue="heavy", args=args)
+            queued += 1
+        elif project.state in nar.REVOICE_STATES and nar.stale_takes(db, project):
+            waiting.append(project)
+    return queued, waiting
+
+
+def channel_projects(db: Session, channel_id: uuid.UUID) -> list[VideoProject]:
+    """The channel's videos at Voice-over or with a preview to review (a video with its own voice is
+    never stale for a channel change: ``stale_takes`` compares with the video's own choice)."""
+    return list(
+        db.scalars(
+            select(VideoProject).where(
+                VideoProject.channel_id == channel_id,
+                VideoProject.state.in_(nar.NARRATION_STATES | nar.REVOICE_STATES),
+            )
+        )
+    )
 
 
 def _recent_job(db: Session, where: Any, kinds: tuple[str, ...]) -> JobProgressOut | None:
@@ -277,6 +311,7 @@ def put_voice(channel_id: uuid.UUID, body: VoiceSettingsIn, request: Request, db
                "style": body.style, "voice_profile_id": str(profile.id) if profile else None}  # fmt: skip
     record(db, actor=p.actor, action="voice.config_saved", entity_type="channel", entity_id=str(channel.id),
            details=details)  # fmt: skip
+    revoice(db, channel_projects(db, channel.id))
     out = voice_settings_out(db, request, channel)
     idem.store(200, out.model_dump(mode="json"))
     db.commit()
@@ -356,6 +391,8 @@ def narration_out(db: Session, request: Request, project_id: uuid.UUID) -> Narra
         voice=voice_settings_out(db, request, channel, project),
         scenes=scenes,
         missing=len(st.missing),
+        stale_takes=(stale := nar.stale_takes(db, project)),
+        can_revoice=project.state in nar.REVOICE_STATES and stale > 0,
         total_s=round(float(nar.total_seconds(db, project)), 1),
         job=_recent_job(db, JobProgress.project_id == project.id, ("content.narration", "media.recording")),
     )
@@ -382,6 +419,7 @@ def put_video_voice(
     else:
         project.voice = None
     db.flush()
+    revoice(db, [project])
     _audit(request, db, p, "narration.video_voice", project, use=body.use)
     db.commit()
     return narration_out(db, request, project.id)

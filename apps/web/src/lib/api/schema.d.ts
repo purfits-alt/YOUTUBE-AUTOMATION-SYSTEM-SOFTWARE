@@ -7220,6 +7220,12 @@ export interface components {
         };
         /** NarrationOut */
         NarrationOut: {
+            /**
+             * Can Revoice
+             * @description Past the voice-over: redo-voice sends it back to be narrated again.
+             * @default false
+             */
+            can_revoice: boolean;
             /** Editable */
             editable: boolean;
             job: components["schemas"]["JobProgressOut"] | null;
@@ -7234,6 +7240,12 @@ export interface components {
             project_state: string;
             /** Scenes */
             scenes: components["schemas"]["SceneNarrationOut"][];
+            /**
+             * Stale Takes
+             * @description Scenes TubeForge narrated in another voice than the one chosen now.
+             * @default 0
+             */
+            stale_takes: number;
             /** Total S */
             total_s: number;
             /**
@@ -25677,7 +25689,7 @@ export interface operations {
             header?: never;
             path: {
                 project_id: string;
-                cmd: "start" | "retry-research" | "retry-script" | "retry-storyboard" | "retry-visuals" | "retry-voice" | "retry-assembly" | "finish-narration" | "reopen-script" | "approve-research" | "request-research-changes" | "approve-script" | "request-script-changes" | "redo-research" | "approve-cut" | "request-cut-changes" | "retry" | "pause" | "resume" | "cancel" | "choose-fix-path" | "reopen-cut" | "start-upload";
+                cmd: "start" | "retry-research" | "retry-script" | "retry-storyboard" | "retry-visuals" | "retry-voice" | "retry-assembly" | "finish-narration" | "reopen-script" | "approve-research" | "request-research-changes" | "approve-script" | "request-script-changes" | "redo-research" | "approve-cut" | "request-cut-changes" | "redo-voice" | "retry" | "pause" | "resume" | "cancel" | "choose-fix-path" | "reopen-cut" | "start-upload";
             };
             cookie?: never;
         };
