@@ -308,7 +308,9 @@ jobs:
             Write-Host "==== $Name" -ForegroundColor Cyan
             $watch = [Diagnostics.Stopwatch]::StartNew()
             $global:LASTEXITCODE = 0
-            $out = & $Body *>&1 | Out-String
+            # Windows PowerShell 5.1 turns a program's stderr (git's "Cloning into ...") into an error
+            # record once it is redirected; 'Continue' keeps it as text (the exit code is checked below).
+            $out = & { $ErrorActionPreference = 'Continue'; & $Body } *>&1 | Out-String
             $code = $LASTEXITCODE
             Write-Host $out
             $times.Add(('| {0} | {1:n1} min | exit {2} |' -f $Name, $watch.Elapsed.TotalMinutes, $code))
