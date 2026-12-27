@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { BrandName } from "./Brand";
 import { Link, useLocation, useNavigate } from "react-router";
 import { t } from "../i18n";
 import { applyTheme, readTheme, type ThemeChoice } from "../lib/theme";
@@ -157,7 +158,9 @@ export function TopBar() {
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-surface/80 backdrop-blur-md">
       <div className="flex flex-wrap items-center gap-2 px-3 py-2 sm:px-4">
-        <span className="me-1 font-bold sm:hidden">{t("app.name")}</span>
+        <span className="me-1 font-bold sm:hidden">
+          <BrandName />
+        </span>
         <EmergencyStop />
         <GlobalSearch />
         <div className="ms-auto flex items-center gap-2">

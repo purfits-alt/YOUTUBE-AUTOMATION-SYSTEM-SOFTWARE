@@ -52,6 +52,14 @@ export const FOREIGN_ADMIN_PC: TeamStatusOut = {
   code: "NOT_THE_ADMIN_PC",
   message: "This copy of TubeForge is not the owner's Admin PC (its Admin key is 0000-1111-2222-3333).",
 };
+/** A new Admin PC (C3, D-18) before the owner's Admin licence: locked, shows its code. */
+export const NEW_ADMIN_PC: TeamStatusOut = {
+  ...ADMIN_PC,
+  licensed: false,
+  pc_code: "QX7KM-M3YL3-4YAQJ-7IHK2",
+  code: "NO_ADMIN_KEY",
+  message: "This PC is not the owner's Admin PC. A new, separate Admin PC opens with an Admin licence.",
+};
 /** A worker PC (Team edition) before its licence (Phase 15T T2). */
 export const LOCKED_PC: TeamStatusOut = {
   edition: "team",
@@ -152,6 +160,8 @@ interface State {
   users: UsersOut;
   userRequests: unknown[];
   team: TeamStatusOut;
+  brand: Schemas["BrandOut"];
+  adminLicences: Schemas["AdminLicencesOut"];
   controls: Controls;
   reauthUntil: number;
   settings: SettingsOut;
@@ -326,6 +336,8 @@ function initial(): State {
     users: usersMock(),
     userRequests: [],
     team: ADMIN_PC,
+    brand: { name: null, has_logo: false, logo_type: null, editable: true },
+    adminLicences: { owner_pc: true, this_pc: null, items: [] },
     controls: {
       emergency_stop: { active: false, reason: null, since: null, by: null },
       publishing_kill_switch: false,
@@ -766,6 +778,76 @@ export const testApiHandlers: HttpHandler[] = [
     }
     state.team = { ...state.team, licensed: true, code: null, message: null, has_account: true };
     return HttpResponse.json(state.team);
+  }),
+  http.post("/api/v1/team/admin-activate", async ({ request }) => {
+    const body = (await request.json()) as Schemas["ActivateIn"];
+    state.userRequests.push({ kind: "admin-activate", body });
+    if (!body.licence.startsWith("TFA1.")) {
+      return problem(
+        422,
+        "ADMIN_LICENCE_INVALID",
+        "The Admin licence did not open this PC",
+        "This is not a TubeForge Admin licence.",
+      );
+    }
+    state.team = { ...state.team, licensed: true, code: null, message: null, has_account: true };
+    return HttpResponse.json(state.team);
+  }),
+  http.get("/api/v1/brand", () => HttpResponse.json(state.brand)),
+  http.get("/api/v1/brand/logo", () => new HttpResponse(null, { status: 404 })),
+  http.put("/api/v1/brand", async ({ request }) => {
+    const body = (await request.json()) as Schemas["BrandIn"];
+    state.userRequests.push({ kind: "brand", body });
+    state.brand = { ...state.brand, name: body.name ?? null };
+    return HttpResponse.json(state.brand);
+  }),
+  http.put("/api/v1/brand/logo", () => {
+    state.brand = { ...state.brand, has_logo: true, logo_type: "image/png" };
+    return HttpResponse.json(state.brand);
+  }),
+  http.delete("/api/v1/brand/logo", () => {
+    state.brand = { ...state.brand, has_logo: false, logo_type: null };
+    return HttpResponse.json(state.brand);
+  }),
+  http.get("/api/v1/admin-licences", () => HttpResponse.json(state.adminLicences)),
+  http.post("/api/v1/admin-licences", async ({ request }) => {
+    const body = (await request.json()) as Schemas["AdminLicenceIn"];
+    state.userRequests.push({ kind: "admin-licence", body });
+    const licence: Schemas["AdminLicenceOut"] = {
+      id: `al-${String(state.userRequests.length)}`,
+      email: body.email,
+      display_name: body.display_name,
+      brand_name: body.brand_name ?? null,
+      pc_code: body.pc_code.toUpperCase(),
+      issued_at: "2026-12-27T09:00:00Z",
+      expires_at: "2027-12-27T09:00:00Z",
+      revoked_at: null,
+      status: "ACTIVE",
+    };
+    state.adminLicences = { ...state.adminLicences, items: [licence, ...state.adminLicences.items] };
+    const out: Schemas["AdminIssuedOut"] = {
+      licence,
+      token: ["TFA1", "sample", "signature"].join("."),
+      file_name: `${body.email.split("@")[0] ?? "admin"}.tfadmin`,
+    };
+    return HttpResponse.json(out, { status: 201 });
+  }),
+  http.post("/api/v1/admin-licences/:id/key", ({ params }) => {
+    state.userRequests.push({ kind: "admin-key", id: params.id });
+    const licence = state.adminLicences.items.find((l) => l.id === params.id);
+    if (!licence) return problem(404, "NOT_FOUND", "Not found", "There is no such Admin licence.");
+    return HttpResponse.json({
+      licence,
+      token: ["TFA1", "saved", "signature"].join("."),
+      file_name: "saved.tfadmin",
+    });
+  }),
+  http.post("/api/v1/admin-licences/:id/revoke", ({ params }) => {
+    const items = state.adminLicences.items.map((l) =>
+      l.id === params.id ? { ...l, status: "REVOKED", revoked_at: "2026-12-27T10:00:00Z" } : l,
+    );
+    state.adminLicences = { ...state.adminLicences, items };
+    return HttpResponse.json(items.find((l) => l.id === params.id));
   }),
   http.post("/api/v1/users/:id/licences", async ({ params, request }) => {
     const body = (await request.json()) as Schemas["LicenceIn"];

@@ -5,6 +5,8 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { ProblemDisplay } from "../components/ProblemDisplay";
 import { BackupsCard } from "./BackupsCard";
+import { AdminLicencesCard } from "./AdminLicencesCard";
+import { BrandCard } from "./BrandCard";
 import { UsersCard } from "./UsersCard";
 import { useToast } from "../components/Toasts";
 import { Badge, Button, Card } from "../components/ui";
@@ -363,6 +365,13 @@ function AdminSettings() {
           <Sessions />
           <div className="xl:col-span-2">
             <UsersCard />
+          </div>
+          {/* Phase 15T T2c (owner decision D-18): new Admin PCs, and this PC's own name and logo. */}
+          <div className="xl:col-span-2">
+            <AdminLicencesCard />
+          </div>
+          <div className="xl:col-span-2">
+            <BrandCard />
           </div>
           <div className="xl:col-span-2">
             <BackupsCard />
