@@ -722,6 +722,7 @@ class RenderJob(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
     idempotency_key: Mapped[str] = mapped_column(Text, unique=True)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # 0042: owner deleted it
 
 
 class Thumbnail(Base):

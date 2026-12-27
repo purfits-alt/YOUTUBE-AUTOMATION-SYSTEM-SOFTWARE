@@ -7,6 +7,8 @@
 - ``GET /renders/{id}``: one render with its quality report (A23 findings) and any override.
 - ``POST /renders/{id}/commands/{cancel|retry|start-now}``: stop a render, render it again, or start
   a final render now instead of in the night window.
+- ``DELETE /renders/{id}`` (owner request 2026-12-27): delete an old render; its video file leaves the
+  disk. The project's final video, the preview waiting for review and a running render are kept.
 - ``POST /renders/{id}/override`` (step D): the owner accepts the WARNING findings of a failed quality
   check with a reason (≥ 20 characters, password again); the project moves on to packaging. Critical
   findings (a broken file, no sound, a Short too long or the wrong shape) can never be accepted.
@@ -18,7 +20,8 @@ The finished file is a media asset (``output_asset_id``): play or download it wi
 from __future__ import annotations
 
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
+from pathlib import Path
 from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Query, Request, Response
@@ -100,6 +103,8 @@ class RenderOut(BaseModel):
         default=None, description="Edited in this external app (ADR-0021); None: rendered by TubeForge."
     )
     is_master: bool = Field(default=False, description="The project's final video right now.")
+    can_delete: bool = Field(default=False, description="The owner may delete this old render.")
+    delete_blocked: str | None = Field(default=None, description="Why this render is kept.")
 
 
 class RenderIn(BaseModel):
@@ -160,6 +165,7 @@ def render_out(db: Session, job: RenderJob) -> RenderOut:
     version = db.get(TimelineVersion, job.timeline_version_id)
     project = db.get_one(VideoProject, job.project_id)
     preset = job.preset or {}
+    blocked = rendering.delete_problem(db, job, project)
     return RenderOut(
         id=job.id, project_id=job.project_id, kind=job.kind, state=job.state,
         timeline_version=version.version if version else None, width=int(preset.get("width", 0)),
@@ -172,6 +178,7 @@ def render_out(db: Session, job: RenderJob) -> RenderOut:
         started_at=job.started_at, finished_at=job.finished_at, allowed_commands=_commands(job),
         editor_name=(preset.get("external") or {}).get("editor_name"),
         is_master=job.kind == "FINAL" and project.final_render_job_id == job.id,
+        can_delete=blocked is None, delete_blocked=blocked,
     )  # fmt: skip
 
 
@@ -187,7 +194,7 @@ def project_renders(project_id: uuid.UUID, db: Db, p: View) -> list[RenderOut]:
     _project(db, project_id)
     rows = db.scalars(
         select(RenderJob)
-        .where(RenderJob.project_id == project_id)
+        .where(RenderJob.project_id == project_id, RenderJob.deleted_at.is_(None))
         .order_by(RenderJob.created_at.desc(), RenderJob.id.desc())
         .limit(50)
     )
@@ -200,7 +207,12 @@ def list_renders(
     p: View,
     active: Annotated[bool, Query(description="Only renders still running or waiting.")] = False,
 ) -> list[RenderOut]:
-    stmt = select(RenderJob).order_by(RenderJob.created_at.desc(), RenderJob.id.desc()).limit(100)
+    stmt = (
+        select(RenderJob)
+        .where(RenderJob.deleted_at.is_(None))
+        .order_by(RenderJob.created_at.desc(), RenderJob.id.desc())
+        .limit(100)
+    )
     if active:
         stmt = stmt.where(RenderJob.state.in_(rendering.ACTIVE))
     return [render_out(db, r) for r in db.scalars(stmt)]
@@ -278,6 +290,30 @@ def render_command(render_id: uuid.UUID, cmd: RenderCommand, request: Request, d
     idem.store(200, out.model_dump(mode="json"))
     db.commit()
     return out
+
+
+class DeletedOut(BaseModel):
+    id: uuid.UUID
+    freed_bytes: int = Field(description="Disk space given back.")
+
+
+@router.delete(
+    "/renders/{render_id}", response_model=DeletedOut, responses={409: problem_doc("NOT_DELETABLE")}
+)
+def delete_render(render_id: uuid.UUID, request: Request, db: Db, p: Edit) -> DeletedOut:
+    """Delete an old render you no longer need (its video file is removed from the disk)."""
+    job = _job(db, render_id, lock=True)
+    project = _project(db, job.project_id, lock=True)
+    data_dir: Path = request.app.state.settings.resolved_data_dir
+    try:
+        freed = rendering.delete_render(db, data_dir, job, project, datetime.now(UTC))
+    except rendering.NotAllowedError as exc:
+        db.rollback()
+        raise ProblemError(409, "NOT_DELETABLE", "Kept", str(exc)) from exc
+    _audit(request, db, p, "render.deleted", project, render_id=str(job.id), kind=job.kind,
+           freed_bytes=freed)  # fmt: skip
+    db.commit()
+    return DeletedOut(id=job.id, freed_bytes=freed)
 
 
 @router.post(

@@ -93,7 +93,7 @@ flowchart TB
 | Heavy worker | `tubeforge start` | ~80 MB idle; jobs run in subprocesses (0.3–3 GB, one at a time) | Same |
 | Ollama | Only if a local-LLM provider is enabled; idle unload after 5 min | 0 idle / 1.5–2.5 GB while loaded | On demand |
 
-**RAM guard:** before a heavy job starts, the heavy worker checks available system RAM against the job's declared need (`ram_required_mb` in the job spec). If there isn't enough, the job waits (state `WAITING_RESOURCES`) and the dashboard shows why. Ollama is told to unload before a render or clone job.
+**RAM guard:** before a heavy job starts, the heavy worker checks available system RAM against the job's declared need (`ram_required_mb` in the job spec). If there isn't enough, the job waits (state `WAITING_RESOURCES`) and the dashboard shows why; a render waits at most 20 minutes, then starts anyway (slower while memory is short), so an 8 GB PC is never stuck. Ollama is told to unload before a render or clone job.
 
 ---
 

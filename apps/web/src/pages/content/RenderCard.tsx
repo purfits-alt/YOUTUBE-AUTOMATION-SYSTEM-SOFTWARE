@@ -5,6 +5,7 @@ import { t } from "../../i18n";
 import { api, call, idempotencyKey, type QualityOut, type RenderOut } from "../../lib/api/client";
 import { inputCls, problemText } from "../channels/common";
 import { useToast } from "../../components/Toasts";
+import { ConfirmDialog } from "../../components/ConfirmDialog";
 
 export const RENDER_TONE: Record<string, Tone> = {
   QUEUED: "info",
@@ -161,6 +162,19 @@ export function RenderCard({
       toast(problemText(e), "danger");
     }
   };
+  const [confirming, setConfirming] = useState(false);
+  const remove = async () => {
+    try {
+      const out = await call(() =>
+        api.DELETE("/api/v1/renders/{render_id}", { params: { path: { render_id: render.id } } }),
+      );
+      toast(t("renders.deleted", { mb: (out.freed_bytes / 1e6).toFixed(0) }));
+      setConfirming(false);
+      onChanged();
+    } catch (e) {
+      toast(problemText(e), "danger");
+    }
+  };
   const active = ACTIVE.includes(render.state);
   const pct = render.segments_total ? Math.round((100 * render.segments_done) / render.segments_total) : 0;
   return (
@@ -197,6 +211,11 @@ export function RenderCard({
               {t(`renders.cmd.${c}`)}
             </Button>
           ))}
+          {render.can_delete && (
+            <Button variant="danger" onClick={() => setConfirming(true)} data-testid={`delete-${render.id}`}>
+              {t("renders.delete")}
+            </Button>
+          )}
         </span>
       </header>
       {active && (
@@ -236,6 +255,16 @@ export function RenderCard({
         />
       )}
       {render.quality && <QualityReport render={render} quality={render.quality} onChanged={onChanged} />}
+      <ConfirmDialog
+        open={confirming}
+        title={t("renders.deleteTitle")}
+        body={t("renders.deleteBody")}
+        confirmLabel={t("renders.delete")}
+        danger
+        onConfirm={remove}
+        onClose={() => setConfirming(false)}
+        testId={`confirm-delete-${render.id}`}
+      />
     </article>
   );
 }

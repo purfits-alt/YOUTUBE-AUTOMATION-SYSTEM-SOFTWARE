@@ -3357,7 +3357,11 @@ export interface paths {
         get: operations["get_render_api_v1_renders__render_id__get"];
         put?: never;
         post?: never;
-        delete?: never;
+        /**
+         * Delete Render
+         * @description Delete an old render you no longer need (its video file is removed from the disk).
+         */
+        delete: operations["delete_render_api_v1_renders__render_id__delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -6177,11 +6181,6 @@ export interface components {
              */
             plan: "FREE" | "PAID";
         };
-        /** DeletedOut */
-        DeletedOut: {
-            /** Deleted */
-            deleted: number;
-        };
         /** DeletionOut */
         DeletionOut: {
             /**
@@ -8721,10 +8720,21 @@ export interface components {
             /** Attempt */
             attempt: number;
             /**
+             * Can Delete
+             * @description The owner may delete this old render.
+             * @default false
+             */
+            can_delete: boolean;
+            /**
              * Created At
              * Format: date-time
              */
             created_at: string;
+            /**
+             * Delete Blocked
+             * @description Why this render is kept.
+             */
+            delete_blocked?: string | null;
             /**
              * Editor Name
              * @description Edited in this external app (ADR-0021); None: rendered by TubeForge.
@@ -10986,6 +10996,11 @@ export interface components {
              */
             status: "QUEUED";
         };
+        /** DeletedOut */
+        tubeforge__api__v1__notifications__DeletedOut: {
+            /** Deleted */
+            deleted: number;
+        };
         /** CommandIn */
         tubeforge__api__v1__projects__CommandIn: {
             /** Note */
@@ -11035,6 +11050,19 @@ export interface components {
             status: "QUEUED";
             /** Transition Id */
             transition_id?: number | null;
+        };
+        /** DeletedOut */
+        tubeforge__api__v1__renders__DeletedOut: {
+            /**
+             * Freed Bytes
+             * @description Disk space given back.
+             */
+            freed_bytes: number;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
         };
         /** FindingOut */
         tubeforge__api__v1__renders__FindingOut: {
@@ -24032,7 +24060,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": components["schemas"]["DeletedOut"];
+                    "application/json": components["schemas"]["tubeforge__api__v1__notifications__DeletedOut"];
                 };
             };
             /** @description VALIDATION_ERROR (field errors in errors[]) or a bad header */
@@ -31267,6 +31295,97 @@ export interface operations {
                 };
             };
             /** @description State conflict (e.g. IDEMPOTENCY_IN_PROGRESS) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description NOT_READY (master key or database missing) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    delete_render_api_v1_renders__render_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                render_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["tubeforge__api__v1__renders__DeletedOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR (field errors in errors[]) or a bad header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_DELETABLE */
             409: {
                 headers: {
                     [name: string]: unknown;

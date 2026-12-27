@@ -1361,6 +1361,8 @@ function renderMock(projectId: string, kind: string, id: string, extra: Partial<
     quality: null,
     editor_name: null,
     is_master: kind === "FINAL",
+    can_delete: false,
+    delete_blocked: null,
     created_at: NOW,
     started_at: NOW,
     finished_at: NOW,
@@ -1404,7 +1406,7 @@ export function rendersMock(projectId: string): RenderOut[] {
         ],
       },
     }),
-    renderMock(projectId, "PROXY", "r-proxy"),
+    renderMock(projectId, "PROXY", "r-proxy", { can_delete: true }),
     renderMock(projectId, "PROXY", "r-next", {
       state: "QUEUED",
       allowed_commands: ["start-now", "cancel"],
@@ -2033,6 +2035,13 @@ export const contentHandlers: HttpHandler[] = [
           : { state: "QUEUED", allowed_commands: ["start-now", "cancel"] };
     content.renders = content.renders.map((x) => (x.id === r.id ? { ...x, ...next } : x));
     return HttpResponse.json({ ...r, ...next });
+  }),
+  http.delete("/api/v1/renders/:id", ({ params }) => {
+    const r = content.renders.find((x) => x.id === params.id);
+    if (!r) return problem(404, "NOT_FOUND", "No such render.");
+    if (!r.can_delete) return problem(409, "NOT_DELETABLE", r.delete_blocked ?? "This render is kept.");
+    content.renders = content.renders.filter((x) => x.id !== r.id);
+    return HttpResponse.json({ id: r.id, freed_bytes: 42_000_000 });
   }),
   http.post("/api/v1/renders/:id/override", async ({ params, request }) => {
     const { reason } = (await request.json()) as { reason: string };

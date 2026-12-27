@@ -389,6 +389,7 @@ Legend: **Perm** = permission code (OAUTH_SECURITY §3) · 🔁 = `Idempotency-K
 | POST | `/projects/{id}/renders` 🔁⚙ | `{kind: PROXY\|FINAL, timeline_version_id}` | `render.run` |
 | GET | `/renders` · `/renders/{id}` | Page[RenderJobOut] (filter state, kind, channel) incl. QC report | `content.view` |
 | POST | `/renders/{id}/commands/{cmd}` 🔁 | `cancel, retry, start-now` | `render.run` |
+| DELETE | `/renders/{id}` | → `{id, freed_bytes}`. Deletes an old render: its video file leaves the disk and it is hidden from the lists (row kept for the history; `render_jobs.deleted_at`, 0042). 409 `NOT_DELETABLE` for the project's final video, the preview waiting for review, or a render still running (owner request 2026-12-27). `RenderOut` has `can_delete` and `delete_blocked` | `render.run` |
 | POST | `/renders/{id}/override` 🔁🔒 | `{reason}` (20–1000 characters; re-auth) → RenderOut. Accepts the WARNING findings of the newest final's quality report (Phase 9 step D) | `content.approve` |
 | GET | `/projects/{id}/captions` | tracks | `content.view` |
 | POST | `/projects/{id}/captions/generate` 🔁⚙ | `{languages[]}` | `content.edit` |

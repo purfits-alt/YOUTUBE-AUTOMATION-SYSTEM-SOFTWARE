@@ -496,7 +496,7 @@ The router reads `/auth/me` permissions. Pages the user can't view show a 403 pa
 |---|---|
 | **Route** | `/renders` |
 | **Purpose** | All proxy/final render jobs with progress, QC reports and resource waits. |
-| **Built (Phase 9 step D)** | Real API (`GET /renders?active=`). One card per render, newest first: preview or final, state, cut version, size, a link to the project's Video Studio, scene progress, the error, the player and the quality report. Actions: Start now · Cancel · Render again. Filter: *only renders that are running or waiting*. |
+| **Built (Phase 9 step D)** | Real API (`GET /renders?active=`). One card per render, newest first: preview or final, state, cut version, size, a link to the project's Video Studio, scene progress, the error, the player and the quality report. Actions: Start now · Cancel · Render again · **Delete** (old renders only, after a confirmation; frees the disk space; never the final video or the preview waiting for review; owner request 2026-12-27). Filter: *only renders that are running or waiting*. |
 | **Layout — desktop** | Table with filters; detail drawer with segments progress, QC report (duration, streams, loudness, black/freeze/silence findings), logs. |
 | **Layout — mobile** | Cards. |
 | **Components** | RenderTable, SegmentProgress, QCReportView, ResourceWaitBadge, NightWindowInfo |

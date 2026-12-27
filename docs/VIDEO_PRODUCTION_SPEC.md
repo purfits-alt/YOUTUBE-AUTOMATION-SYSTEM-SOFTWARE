@@ -122,7 +122,7 @@ Validation: every `asset_id` exists **and has a rights record allowed for the ch
 - **Mux:** segments joined with the concat demuxer (`-c copy`) plus the sound, `+faststart`. FFmpeg always runs from an argument list (never a shell) and reads filter graphs from files, so the install path with spaces and long videos are safe.
 - **Proxy:** half the size (LONG_1080 → 960×540), CRF 28 `ultrafast`. It is queued after every assembly and edit; when it is ready the project goes to the rough-cut review. A final is rendered after the owner approves exactly that cut.
 - **Rights:** each input is checked again right before rendering (rights record, not deleted or quarantined, commercial-OK on a monetised channel). The video gets a `SYSTEM_GENERATED` rights record that is commercial-OK only if every input is, with the timeline SHA-256, the input ids and any credits in its lineage.
-- **Waiting:** free RAM below the preset's need (proxy 1 GB, final 1.8–2.5 GB) → wait 5 min; a long-form final outside the night window → wait for it (or **Start now**). See WORKFLOW_STATE_MACHINE §4.
+- **Waiting:** free RAM below the preset's need (proxy 600 MB, final 900 MB at 720p or 1.2 GB at 1080p; measured 2026-12-27: a 1080p final's FFmpeg peaks at about 1.1 GB) → check again every 5 min, for at most 20 min, then render anyway (Windows pages; slower, never stuck; owner PC 2026-12-27: a final rendered with 877 MB free); a long-form final outside the night window → wait for it (or **Start now**). See WORKFLOW_STATE_MACHINE §4.
 - **Check after a render:** a proxy gets the technical check (one video and one audio stream, the right size, length within 0.1 s). A final gets the full quality check by A23 (§8).
 
 ## 5. Visual styles available on H-LITE (procedural template registry v1)
@@ -238,7 +238,16 @@ These numbers are placeholders until benchmarks run on the owner's PC. The UI sh
 
 The heavy worker runs at below-normal Windows priority (Phase 15 step E), so the PC stays usable while a render runs; renders use every CPU thread (`-threads 0`). An 8 GB home PC with a slower CPU can take 1.5–2× longer; the job summary of every CI clean install repeats this table, so a slowdown shows.
 
-The owner's PC (H-LITE) results replace this table when `benchmark` has run there.
+**Owner's PC (H-LITE, 8 GB, 4 CPU threads, 877 MB free while TubeForge and other programs ran), `tubeforge.ps1 benchmark` 2026-12-27**, for a 10-minute long video:
+
+| Job | Measured | Speed |
+|---|---|---|
+| Preview 960×540 | about 12 min | 0.85× real time |
+| Final 1920×1080 | about 60 min | 0.17× real time |
+| Quality check | about 6 min | 1.69× real time |
+| Narration (Kokoro, Bella) | about 23 min | 0.43× real time |
+
+About 3× slower than GitHub's machine: low free memory (Windows moves data to disk) and a slower CPU. A long final therefore belongs in the night window (01:00–07:00, the default). Closing Edge tabs and other programs before a daytime render helps.
 
 ## 12. Acceptance tests (Phases 8–9)
 - The same timeline rendered twice gives the same duration, streams and resolution (determinism).

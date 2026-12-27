@@ -5,7 +5,7 @@ from __future__ import annotations
 import subprocess
 import uuid
 from collections.abc import Iterator, Sequence
-from datetime import UTC, datetime, time
+from datetime import UTC, datetime, time, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -21,7 +21,7 @@ from tubeforge_media.render import loudness, tools
 
 from tests.integration.conftest import OWNER_PASSWORD, Env, login
 from tests.integration.test_storyboard_api import jobs, project_with_storyboard
-from tubeforge.assets import Rights, add_asset
+from tubeforge.assets import Rights, add_asset, blob_path
 from tubeforge.content import timeline as tlm
 from tubeforge.db.ids import uuid7
 from tubeforge.db.models import (
@@ -423,7 +423,8 @@ def test_ram_guard_and_emergency_stop(
     _project, proxy = assembled(db, data_dir, tmp_path)
     monkeypatch.setattr(rendering.tools, "available_mb", lambda: 300)
     low = run(env, db, data_dir, proxy.id, now=lambda: NOON)
-    assert low.state == "WAITING_RESOURCES" and "free memory: 300 MB free, 1000 MB needed" in low.message
+    assert low.state == "WAITING_RESOURCES" and "free memory: 300 MB free, 600 MB is best" in low.message
+    assert "starts anyway at" in low.message
     db.expire_all()
     assert db.get_one(RenderJob, proxy.id).state == "WAITING_RESOURCES"
     assert scheduled(env, proxy.id)[-1] == datetime(2026, 12, 4, 12, 5, tzinfo=UTC)
@@ -437,6 +438,25 @@ def test_ram_guard_and_emergency_stop(
     db.commit()
     assert run(env, db, data_dir, proxy.id).state == "SUCCEEDED"
     assert run(env, db, data_dir, proxy.id).state == "SUCCEEDED"  # a duplicate job does nothing
+
+
+def test_a_render_short_of_memory_starts_anyway_after_20_minutes(
+    db: Session, env: Env, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Owner PC 2026-12-27: a final waited forever with 670-1926 MB free on 8 GB; it rendered fine with
+    877 MB free in the benchmark (Windows pages). The wait is now at most 20 minutes."""
+    data_dir = tmp_path / "data"
+    _project, proxy = assembled(db, data_dir, tmp_path)
+    monkeypatch.setattr(rendering.tools, "available_mb", lambda: 300)
+    first = run(env, db, data_dir, proxy.id, now=lambda: NOON)
+    assert first.state == "WAITING_RESOURCES" and "starts anyway at" in first.message
+    later = run(env, db, data_dir, proxy.id, now=lambda: NOON + timedelta(minutes=17))
+    assert later.state == "WAITING_RESOURCES"
+    assert scheduled(env, proxy.id)[-1] == NOON + timedelta(minutes=20)  # not past the 20 minutes
+    started = run(env, db, data_dir, proxy.id, now=lambda: NOON + timedelta(minutes=20))
+    assert started.state == "SUCCEEDED"
+    db.expire_all()
+    assert "ram_wait_since" not in db.get_one(RenderJob, proxy.id).preset
 
 
 def test_a_file_without_rights_is_never_rendered(db: Session, env: Env, tmp_path: Path) -> None:
@@ -620,3 +640,58 @@ def test_critical_findings_can_never_be_accepted(
     assert r.status_code == 409 and r.json()["code"] == "NOT_OVERRIDABLE"
     db.expire_all()
     assert db.get_one(VideoProject, project.id).state == "FAILED"
+
+
+def test_old_renders_can_be_deleted_but_the_final_and_the_review_preview_are_kept(
+    api: tuple[TestClient, dict[str, str]], db: Session, env: Env, tmp_path: Path
+) -> None:
+    """Owner request 2026-12-27: "there is no delete button … to remove old rendered videos"."""
+    client, h = api
+    data_dir, project, final = final_rendered(api, db, env, tmp_path)
+    (proxy,) = renders(db, project.id, "PROXY")
+    asset = db.get_one(MediaAsset, proxy.output_asset_id)
+    file = blob_path(data_dir, asset.sha256, asset.mime_type)
+    assert file.exists()
+    listed = {r["id"]: r for r in client.get(f"/api/v1/projects/{project.id}/renders", headers=h).json()}
+    assert listed[str(proxy.id)]["can_delete"] is True  # the cut is approved: the preview is old now
+    assert listed[str(final.id)]["can_delete"] is False
+    assert "running" in listed[str(final.id)]["delete_blocked"]
+    refused = client.delete(f"/api/v1/renders/{final.id}", headers=h)
+    assert refused.status_code == 409 and refused.json()["code"] == "NOT_DELETABLE"
+
+    gone = client.delete(f"/api/v1/renders/{proxy.id}", headers=h)
+    assert gone.status_code == 200, gone.text
+    assert gone.json()["freed_bytes"] > 0 and not file.exists()
+    db.expire_all()
+    assert db.get_one(RenderJob, proxy.id).deleted_at is not None
+    assert db.get_one(MediaAsset, asset.id).deleted_at is not None
+    ids = [r["id"] for r in client.get(f"/api/v1/projects/{project.id}/renders", headers=h).json()]
+    assert str(proxy.id) not in ids and str(final.id) in ids
+    assert str(proxy.id) not in [r["id"] for r in client.get("/api/v1/renders", headers=h).json()]
+    assert client.delete(f"/api/v1/renders/{proxy.id}", headers=h).status_code == 409  # already
+    assert (
+        env.sql(
+            "SELECT count(*) FROM audit_log WHERE action = 'render.deleted' AND details->>'render_id' = :r",
+            r=str(proxy.id),
+        )[0][0]
+        == 1
+    )
+
+    # The video's final video is never deleted.
+    job = db.get_one(RenderJob, final.id)
+    job.state = "SUCCEEDED"
+    db.get_one(VideoProject, project.id).final_render_job_id = job.id
+    db.commit()
+    kept = client.delete(f"/api/v1/renders/{final.id}", headers=h)
+    assert kept.status_code == 409 and "final video" in kept.json()["detail"]
+
+
+def test_the_preview_waiting_for_review_is_kept(
+    api: tuple[TestClient, dict[str, str]], db: Session, env: Env, tmp_path: Path
+) -> None:
+    client, h = api
+    data_dir: Path = client.app.state.settings.resolved_data_dir  # type: ignore[attr-defined]
+    _project, proxy = assembled(db, data_dir, tmp_path)
+    assert run(env, db, data_dir, proxy.id, now=lambda: NOON).state == "SUCCEEDED"
+    kept = client.delete(f"/api/v1/renders/{proxy.id}", headers=h)
+    assert kept.status_code == 409 and "waiting for your review" in kept.json()["detail"]

@@ -29,6 +29,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -65,6 +66,8 @@ ACTIVE = {"QUEUED", "WAITING_RESOURCES", "RUNNING", "SEGMENT_DONE", "CONCATENATI
 REDO = {"FAILED", "CANCELLED", "QC_FAILED"}
 BACKOFF_S = (60, 300)
 RAM_WAIT_S = 300
+#: After this long waiting for free memory the render starts anyway (slower while memory is short).
+RAM_MAX_WAIT = timedelta(minutes=20)
 JOB = "render.run"
 QC_JOB = "a23.quality_check"
 MAX_FIXES = 2
@@ -191,13 +194,22 @@ def _waiting(db: Session, job: RenderJob, reason: str, until: datetime) -> Outco
 def _must_wait(
     db: Session, job: RenderJob, project: VideoProject, now: datetime
 ) -> tuple[str, datetime] | None:
-    need = int(job.preset.get("ram_mb", 1500))
+    need = int(job.preset.get("ram_mb", 1200))
     free = tools.available_mb()
     if free is not None and free < need:
-        return (
-            f"Waiting for free memory: {free} MB free, {need} MB needed. Close other programs.",
-            now + timedelta(seconds=RAM_WAIT_S),
-        )
+        since_text = job.preset.get("ram_wait_since")
+        since = datetime.fromisoformat(since_text) if since_text else now
+        if since_text is None:
+            job.preset = {**job.preset, "ram_wait_since": now.isoformat()}
+        if now - since < RAM_MAX_WAIT:
+            s = _settings(db)
+            zone = ZoneInfo(s.owner_timezone if s is not None else "UTC")
+            start_by = (since + RAM_MAX_WAIT).astimezone(zone).strftime("%H:%M")
+            return (
+                f"Waiting for free memory: {free} MB free, {need} MB is best. Closing other programs "
+                f"helps; it starts anyway at {start_by} (slower while memory is short).",
+                min(now + timedelta(seconds=RAM_WAIT_S), since + RAM_MAX_WAIT),
+            )
     s = _settings(db)
     night = job.kind == "FINAL" and project.format == "LONG" and not job.preset.get("start_now")
     if (
@@ -376,6 +388,8 @@ def run_render(
     wait = _must_wait(db, job, project, now())
     if wait is not None:
         return _waiting(db, job, *wait)
+    if "ram_wait_since" in job.preset:  # a later retry waits afresh
+        job.preset = {k: v for k, v in job.preset.items() if k != "ram_wait_since"}
     if job.state == "WAITING_RESOURCES":
         engine.transition(db, RENDER, job.id, "resources_ok", actor=RENDERER)
     version = db.get_one(TimelineVersion, job.timeline_version_id)
@@ -689,3 +703,59 @@ def fix_cut(db: Session, project: VideoProject, *, actor: Actor) -> int | None:
     if queued is None and proxy.state == "SUCCEEDED":  # the preview of this cut exists: review it now
         _proxy_ready(db, proxy, version, again=True)
     return queued
+
+
+# ----------------------------------------------------------------------------- deleting old renders
+#: A preview made in these project states may be the one waiting for the owner's review.
+_REVIEW_STATES = {"ASSEMBLY", "ROUGH_CUT_REVIEW"}
+
+
+def delete_problem(db: Session, job: RenderJob, project: VideoProject) -> str | None:
+    """Why this render cannot be deleted now (owner request 2026-12-27), or None."""
+    if job.deleted_at is not None:
+        return "This render is already deleted."
+    if job.state in ACTIVE or job.state == "QC_CHECK":
+        return "This render is still running or waiting: cancel it first."
+    if job.kind == "FINAL" and project.final_render_job_id == job.id:
+        return "This is the video's final video (the one that is checked and uploaded); it is kept."
+    if job.kind == "PROXY" and job.state == "SUCCEEDED" and project.state in _REVIEW_STATES:
+        newest = db.scalar(
+            select(RenderJob.id)
+            .where(
+                RenderJob.project_id == project.id,
+                RenderJob.kind == "PROXY",
+                RenderJob.state == "SUCCEEDED",
+                RenderJob.deleted_at.is_(None),
+            )
+            .order_by(RenderJob.created_at.desc(), RenderJob.id.desc())
+            .limit(1)
+        )
+        if newest == job.id:
+            return "This is the preview waiting for your review; it is kept until you approve the cut."
+    return None
+
+
+def delete_render(db: Session, data_dir: Path, job: RenderJob, project: VideoProject, now: datetime) -> int:
+    """Delete an old render: its video file leaves the disk, the render is hidden from the lists.
+
+    Returns the bytes freed. The row stays for the history (audit log, quality reports)."""
+    problem = delete_problem(db, job, project)
+    if problem:
+        raise NotAllowedError(problem)
+    freed = 0
+    asset = db.get(MediaAsset, job.output_asset_id) if job.output_asset_id else None
+    if asset is not None and asset.deleted_at is None:
+        asset.deleted_at = now
+        db.flush()
+        shared = db.scalar(
+            select(MediaAsset.id)
+            .where(MediaAsset.sha256 == asset.sha256, MediaAsset.deleted_at.is_(None))
+            .limit(1)
+        )
+        path = blob_path(data_dir, asset.sha256, asset.mime_type)
+        if shared is None and path.exists():  # the same file can belong to another asset
+            freed = path.stat().st_size
+            path.unlink(missing_ok=True)
+    job.deleted_at = now
+    db.flush()
+    return freed
