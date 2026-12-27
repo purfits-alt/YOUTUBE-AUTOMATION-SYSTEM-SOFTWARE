@@ -46,6 +46,15 @@ class LicenceError(Exception):
 
 
 @dataclass(frozen=True)
+class Brand:
+    """The name (and logo) a dashboard shows instead of "TubeForge" (D-18 a)."""
+
+    name: str
+    logo: bytes | None = None
+    logo_type: str | None = None
+
+
+@dataclass(frozen=True)
 class LicenceData:
     licence_id: uuid.UUID
     email: str
@@ -56,6 +65,7 @@ class LicenceData:
     issued_at: datetime
     expires_at: datetime | None
     admin_public_key: bytes
+    brand: Brand | None = None  # the Admin's own name and logo (a new Admin PC, D-18 a)
 
     @property
     def admin_fingerprint(self) -> str:
@@ -102,7 +112,7 @@ def admin_public_key(db: Session) -> bytes | None:
     return row.public_key if row is not None else None
 
 
-def _signing_key(db: Session, box: SecretBox) -> Ed25519PrivateKey:
+def signing_key(db: Session, box: SecretBox) -> Ed25519PrivateKey:
     row = ensure_admin_key(db, box)
     private = box.open(
         row.private_key_enc,
@@ -129,10 +139,11 @@ def sign(
     machine_id: str,
     issued_at: datetime,
     expires_at: datetime | None,
+    brand: Brand | None = None,
 ) -> str:
     if role not in TEAM_ROLES:
         raise ValueError(f"not a team role: {role}")
-    key = _signing_key(db, box)
+    key = signing_key(db, box)
     payload: dict[str, Any] = {
         "v": 1,
         "id": str(licence_id),
@@ -145,9 +156,28 @@ def sign(
         "expires": expires_at.astimezone(UTC).isoformat() if expires_at else None,
         "admin": _b64(_public_bytes(key)),
     }
+    if brand is not None:  # only when the Admin set their own name (an Admin PC made by Admin licence)
+        payload["brand"] = {
+            "name": brand.name,
+            "logo": _b64(brand.logo) if brand.logo else None,
+            "type": brand.logo_type if brand.logo else None,
+        }
     body = _b64(json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8"))
     signature = key.sign((PREFIX + body).encode("ascii"))
     return f"{PREFIX}{body}.{_b64(signature)}"
+
+
+def _brand(raw: Any) -> Brand | None:
+    if not isinstance(raw, dict) or not str(raw.get("name") or "").strip():
+        return None
+    logo = _unb64(str(raw["logo"])) if raw.get("logo") else None
+    kind = str(raw.get("type")) if logo and raw.get("type") in LOGO_TYPES else None
+    return Brand(name=str(raw["name"]).strip()[:60], logo=logo if kind else None, logo_type=kind)
+
+
+#: Logo pictures a brand may use (no SVG: it can carry scripts), and their largest size.
+LOGO_TYPES = ("image/png", "image/jpeg", "image/webp")
+LOGO_MAX_BYTES = 48 * 1024
 
 
 def read(token: str) -> LicenceData:
@@ -172,6 +202,7 @@ def read(token: str) -> LicenceData:
             issued_at=datetime.fromisoformat(str(raw["issued"])),
             expires_at=datetime.fromisoformat(str(raw["expires"])) if raw.get("expires") else None,
             admin_public_key=public,
+            brand=_brand(raw.get("brand")),
         )
     except (InvalidSignature, ValueError, KeyError, TypeError) as exc:
         raise LicenceError(

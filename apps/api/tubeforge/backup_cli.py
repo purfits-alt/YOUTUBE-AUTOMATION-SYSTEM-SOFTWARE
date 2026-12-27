@@ -198,13 +198,12 @@ def restore(file: str, key_file: str, yes: bool) -> int:
     if not report.ok:
         print(f"Restore FAILED. Your previous database is in {before.path}.")
         return 1
-    from tubeforge.team import admin_pin
-    from tubeforge.team.licence import admin_public_key
+    from tubeforge.team import pc
 
     with Session(engine) as db:
-        locked = admin_pin.problem(admin_public_key(db))
-    if locked:
-        print(f"Restore OK, but this PC stays locked: {locked[1]}")
+        found = pc.state(db, get_settings())
+    if not found.licensed:  # e.g. a new Admin PC (C3) moved here: it needs an Admin licence for this PC
+        print(f"Restore OK, but this PC stays locked: {found.message}")
         return 0
     print("Restore OK. Run tubeforge.ps1 start (restore runs the database upgrade for you).")
     return 0

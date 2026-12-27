@@ -87,6 +87,19 @@ CREATE TABLE installed_licence (                      -- Phase 15T T2: a worker 
   user_id uuid NOT NULL REFERENCES users, admin_public_key bytea NOT NULL, installed_at timestamptz NOT NULL DEFAULT now()
 );
 
+CREATE TABLE admin_licences (                         -- Phase 15T T2c (D-18): on the owner's Admin PC (C1), an Admin licence for a new, separate Admin PC (C3: white label or a second business); always an end date; the full text sealed with the master key (migration 0047)
+  id uuid PRIMARY KEY, email text NOT NULL, display_name text NOT NULL, brand_name text NULL,
+  machine_id text NOT NULL, issued_by uuid NULL REFERENCES users, issued_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL, revoked_at timestamptz NULL, revoked_by uuid NULL REFERENCES users,
+  token_enc bytea NOT NULL, key_id text NOT NULL
+);
+CREATE INDEX ON admin_licences (email);
+
+CREATE TABLE installed_admin_licence (                -- Phase 15T T2c: on a new Admin PC (C3), the Admin licence that opens it, single row id = 1
+  id smallint PRIMARY KEY CHECK (id = 1), token text NOT NULL, licence_id uuid NOT NULL,
+  email text NOT NULL, installed_at timestamptz NOT NULL DEFAULT now()
+);
+
 CREATE TABLE user_recovery_codes (                    -- 10 one-time TOTP recovery codes, Argon2-hashed (added in Phase 3)
   id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES users,
   code_hash text NOT NULL, used_at timestamptz NULL, created_at
@@ -102,6 +115,7 @@ CREATE TABLE system_settings (                        -- single row, id = 1
   quiet_hours_start time NOT NULL DEFAULT '23:00', quiet_hours_end time NOT NULL DEFAULT '08:00',
   owner_timezone text NOT NULL DEFAULT 'Asia/Karachi',
   disk_budget_gb int NOT NULL DEFAULT 200,
+  brand_name text NULL, brand_logo bytea NULL, brand_logo_type text NULL,  -- Phase 15T T2c (D-18 a): the name and logo shown instead of "TubeForge" (PNG/JPEG/WebP ≤ 64 KB)
   settings jsonb NOT NULL DEFAULT '{}',              -- validated by schema system_settings.json
   version int NOT NULL DEFAULT 1, updated_at
 );

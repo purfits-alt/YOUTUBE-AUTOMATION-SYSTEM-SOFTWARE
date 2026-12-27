@@ -65,5 +65,8 @@ def test_only_login_is_public(settings: Settings) -> None:
         "/api/v1/auth/login",
         "/api/v1/team/status",
         "/api/v1/team/activate",
+        "/api/v1/team/admin-activate",
+        "/api/v1/brand",
+        "/api/v1/brand/logo",
         "/oauth/callback",
     ]

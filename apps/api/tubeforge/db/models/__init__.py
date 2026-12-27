@@ -130,6 +130,35 @@ class Licence(Base):
     key_id: Mapped[str | None] = mapped_column(Text)
 
 
+class AdminLicence(Base):
+    """Phase 15T T2c (D-18): on the owner's PC, an Admin licence for a new, separate Admin PC (C3)."""
+
+    __tablename__ = "admin_licences"
+    id: Mapped[uuid.UUID] = _id()
+    email: Mapped[str] = mapped_column(Text)
+    display_name: Mapped[str] = mapped_column(Text)
+    brand_name: Mapped[str | None] = mapped_column(Text)
+    machine_id: Mapped[str] = mapped_column(Text)
+    issued_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    issued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    token_enc: Mapped[bytes]
+    key_id: Mapped[str] = mapped_column(Text)
+
+
+class InstalledAdminLicence(Base):
+    """Phase 15T T2c: on a new Admin PC (C3), the Admin licence from the owner that opens it."""
+
+    __tablename__ = "installed_admin_licence"
+    id: Mapped[int] = mapped_column(SmallInteger, primary_key=True, default=1)
+    token: Mapped[str] = mapped_column(Text)
+    licence_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    email: Mapped[str] = mapped_column(Text)
+    installed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
+
+
 class InstalledLicence(Base):
     """Phase 15T T2: on a worker PC (Team edition), the licence that opens it."""
 
@@ -180,6 +209,9 @@ class SystemSettings(Base):
     quiet_hours_end: Mapped[time] = mapped_column(Time)
     owner_timezone: Mapped[str] = mapped_column(Text)
     disk_budget_gb: Mapped[int] = mapped_column(Integer)
+    brand_name: Mapped[str | None] = mapped_column(Text)
+    brand_logo: Mapped[bytes | None]
+    brand_logo_type: Mapped[str | None] = mapped_column(Text)
     settings: Mapped[dict[str, Any]] = mapped_column(JSONB)
     version: Mapped[int] = mapped_column(Integer, default=1)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")

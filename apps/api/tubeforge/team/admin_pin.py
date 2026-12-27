@@ -28,6 +28,23 @@ def pinned() -> frozenset[str]:
     return frozenset() if os.environ.get(TEST_SWITCH) == "1" else OWNER_ADMIN_KEYS
 
 
+def issuers() -> frozenset[str]:
+    """Whose Admin licences open a new Admin PC (C3, D-18): only the owner's. CI may name a test key."""
+    keys = pinned()
+    if keys:
+        return keys
+    extra = os.environ.get("TUBEFORGE_CI_OWNER_KEYS", "")
+    return frozenset(k.strip().upper() for k in extra.split(",") if k.strip())
+
+
+def is_owner_key(public_key: bytes | None) -> bool:
+    """The owner's own Admin PC (C1). Unpinned (tests, CI) every Admin key counts as the owner's."""
+    keys = pinned()
+    if not keys:
+        return True
+    return public_key is not None and fingerprint(public_key) in keys
+
+
 def problem(public_key: bytes | None) -> tuple[str, str] | None:
     """Why this Admin-edition PC must stay locked, or None when it holds the owner's key."""
     keys = pinned()
@@ -36,9 +53,10 @@ def problem(public_key: bytes | None) -> tuple[str, str] | None:
     if public_key is None:
         return (
             "NO_ADMIN_KEY",
-            "This PC is not the owner's Admin PC. An Admin PC is set up only by moving the owner's "
-            "TubeForge here with their backup and USB key file. Team members install TubeForge as a "
-            "team member PC and open it with the licence from their Admin.",
+            "This PC is not the owner's Admin PC. The owner's Admin PC is set up only by moving it here "
+            "with the owner's backup and USB key file. A new, separate Admin PC opens with an Admin "
+            "licence from the owner: paste it below. Team members install TubeForge as a team member "
+            "PC and open it with the licence from their Admin.",
         )
     found = fingerprint(public_key)
     if found in keys:
@@ -47,5 +65,6 @@ def problem(public_key: bytes | None) -> tuple[str, str] | None:
         "NOT_THE_ADMIN_PC",
         f"This copy of TubeForge is not the owner's Admin PC (its Admin key is {found}). An Admin PC "
         "opens only with the owner's Admin key, which comes back with the owner's backup and key "
-        "file. Team members install TubeForge as a team member PC.",
+        "file, or with an Admin licence from the owner (paste it below). Team members install "
+        "TubeForge as a team member PC.",
     )
