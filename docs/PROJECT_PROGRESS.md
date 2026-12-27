@@ -2642,3 +2642,14 @@ Free-tier check: introduces no paid dependency ✔.
     3. In **Nature and ambience sounds**, press Make this sound (e.g. Rain).
     4. In **Sound studio for this video**, add Rain for the whole video, or press a scene's suggestion, set the volume, and press **Save the sounds**.
     5. On an edited video a new preview is made: listen in the Video Studio.
+
+## Fix 2026-12-27: a video stayed at editing and did not move on (owner report)
+- **Cause:** when a cut came out the same as one already previewed (assembled again after *Request changes*, or the same sounds saved again), no new preview was rendered. Nothing then moved the video to the rough-cut review, so it waited at editing for ever.
+- **Fix:** `request_proxy` sends that preview to the review at once, and a deleted preview is rendered again.
+- **Every other way a video could wait for ever between editing and packaging** is now handled by `rendering.recover`, run every 2 minutes with the reconciler:
+  - a render or check whose worker stopped (PC restart, sleep) runs again;
+  - a render, quality check or after-check step whose job was lost is queued again;
+  - a video already stuck at editing with its preview goes on to the review.
+- **Tests:** `tests/integration/test_stuck_pipeline.py`, 7 tests. Each stuck case is reproduced first; the same-cut test fails without the fix.
+- **Docs:** WORKFLOW_STATE_MACHINE (Reconciler).
+- Free-tier check: introduces no paid dependency ✔.
