@@ -61,7 +61,10 @@
   - everything owner-only (overrides, paid activation, kill switches, the security log, the voice clone and so on) is refused there whatever the database says;
   - the channel filter of T1 is off on a worker PC: everything on it is the licence holder's.
 - **Admin key trust on a worker PC:** the first licence pins the Admin's public key. The owner checks it against *Your Admin key* in Settings › Users. Later licences from another key are refused.
-- **Open question for the owner (raised 2026-12-27):** the plan gives Authors and Subscribers no provider keys, so who enters the free AI keys on their PCs? Proposed: the owner does it at install time from the worker PC, through a one-time Admin step in T3. Until answered, only an Editor's PC can set its own keys.
+- **AI keys on worker PCs — decided by the owner 2026-12-27 (D-17):**
+  - every team member creates their **own free AI keys** on the provider's website (Google AI Studio, Groq and so on), signed in with their own Gmail, and pastes them into **their own PC**. Every role has `providers.manage` on its own PC; paid providers and budgets stay Admin-PC-only;
+  - the **Admin's AI keys are never shared**: no licence, invitation or check-in carries a provider key, and nothing on the Admin PC can send one (a test checks the licence fields);
+  - what the Admin gives is the **authorization key** (the PC licence): one person, their Gmail, their role, their PC. A copy that anyone downloads and installs as a worker PC stays locked without it.
 
 ## Free-tier status
 Tailscale Personal (free; paid plans never enabled), Gmail sending, YouTube Analytics read: free ✔. Introduces no paid dependency ✔.

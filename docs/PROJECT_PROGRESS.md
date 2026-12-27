@@ -88,7 +88,7 @@ P1 Foundation ─┬─ P2 Frontend shell
 | D-13 | Owner voice cloning — **decided: OpenVoice V2 converter (default) + Chatterbox zero-shot (optional), owner-only with consent (ADR-0019)** | ✅ C2 |
 | D-15 | Install location — **decided: `D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE`** (all program/data/DB/models on D:) | ✅ C3 |
 | D-14 | Stock media — **decided: manual import always; Pexels/Pixabay optional; paid APIs disabled, budget 0 (ADR-0020)** | ✅ C2 |
-| D-17 | Team edition: who enters the free AI provider keys on an Author's or Subscriber's PC (they have no provider rights, TEAM_ROLES_PLAN §2)? **Open** (raised 2026-12-27, ADR-0055 amendment) | before T3 |
+| D-17 | Team edition AI keys — **decided (owner, 2026-12-27): every member uses their own free keys from their own Gmail, entered on their own PC; the Admin's keys are never shared; the Admin gives only the PC licence (Gmail + role + PC)** (ADR-0055 amendment) | ✅ |
 | D-16 | Optional external editors (Canva, CapCut, InShot, Filmora, any other) — **decided: built-in default + optional hand-off/re-import picker (ADR-0021)** | ✅ owner request, Step 0.5 |
 
 ---
@@ -2687,7 +2687,7 @@ Free-tier check: introduces no paid dependency ✔.
   - e-mailed invitations and one-time codes (T3);
   - revocation and the daily check-in, and the 7-day offline lock (T4);
   - channels given to a Subscriber arriving on their PC (T5).
-- **Open question D-17:** who enters the free AI keys on an Author's or Subscriber's PC.
+- **D-17 decided (owner, 2026-12-27):** every team member enters their own free AI keys (their own Gmail) on their own PC; Authors and Subscribers now have that right too. The Admin's keys are never shared; the Admin issues only the PC licence.
 - **Tests:**
   - `tests/unit/test_team_licence.py` (PC code; signing and checking; changed, foreign, other PC and ended licences);
   - `tests/integration/test_team_licences.py` (the Admin side; the locked worker PC; activation; a copied, ended or foreign licence; rights on a worker PC);

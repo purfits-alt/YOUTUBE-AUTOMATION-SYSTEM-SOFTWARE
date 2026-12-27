@@ -79,7 +79,7 @@ Enforced by a FastAPI dependency `require(permission, channel_id)` on every rout
 - **Worker PC lock** (`api/deps.py`, `team/pc.py`): until a valid licence for this PC is installed, login and every signed-in route answer **423**. The codes are `LICENCE_REQUIRED`, `LICENCE_OTHER_PC` (copied to another PC), `LICENCE_EXPIRED` and `LICENCE_INVALID` (changed). Only `GET /team/status` and `POST /team/activate` answer before that.
 - **Rights on a worker PC:**
   - the licence decides the role, never the database alone, so there is no OWNER there;
-  - every PC gets `team_pc_permissions(role)`: the role's rights plus "own PC" rights (Editor: provider keys, settings, backups; everyone: clear an Emergency Stop pressed there) minus `ADMIN_PC_ONLY`;
+  - every PC gets `team_pc_permissions(role)`: the role's rights plus "own PC" rights (everyone: their own free AI keys, D-17; Editor also: settings, backups; everyone: clear an Emergency Stop pressed there) minus `ADMIN_PC_ONLY`;
   - only the licence holder can sign in;
   - every channel on a worker PC is theirs (no channel filter there).
 - **Activation** makes the holder's account with the password they choose. A renewal keeps their password; a password sent with a renewal is ignored, so a licence cannot take over the account.

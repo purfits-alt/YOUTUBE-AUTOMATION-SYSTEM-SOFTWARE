@@ -52,7 +52,8 @@ The defaults below are proposed. The owner can change any line (decision D3).
 | Discovery, ideas, scripts, storyboards, voice, render | ✅ | ✅ | ✅ | ✅ (only on channels given to them) |
 | Approve a video for upload | ✅ | ✅ | – (sends to Editor/Admin) | – |
 | Upload / schedule / publish | ✅ | ✅ (after approval, as now) | – | – |
-| Provider keys, budgets | ✅ | own PC only | – | – |
+| Free AI provider keys (their own, from their own Gmail; D-17) | ✅ | own PC only | own PC only | own PC only |
+| Paid providers, budgets | ✅ | – | – | – |
 | Emergency Stop | ✅ (all PCs) | own PC | own PC | own PC |
 | Voice clone | owner only (ADR-0019 stays) | – | – | – |
 | Backups / restore | ✅ | own PC | – | – |

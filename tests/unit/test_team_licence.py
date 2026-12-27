@@ -132,3 +132,17 @@ def test_a_changed_or_foreign_licence_is_refused() -> None:
             licence.read(junk)
     with pytest.raises(ValueError):
         _sign(db, box, role="OWNER")  # no licence makes another Admin
+
+
+def test_a_licence_carries_no_ai_keys_and_every_member_uses_their_own() -> None:
+    """D-17 (owner, 2026-12-27): the Admin gives only the licence; AI keys are each member's own."""
+    from tubeforge.auth.permissions import TEAM_ROLES, team_pc_permissions
+
+    token = _sign(_FakeDb(), _box())
+    payload = json.loads(base64.urlsafe_b64decode(token.split(".")[1] + "=="))
+    assert set(payload) == {
+        "v", "id", "email", "name", "role", "channels", "pc", "issued", "expires", "admin",
+    }  # fmt: skip
+    for role in TEAM_ROLES:
+        rights = team_pc_permissions(role)
+        assert "providers.manage" in rights and "providers.paid" not in rights
