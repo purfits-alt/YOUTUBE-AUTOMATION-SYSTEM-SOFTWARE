@@ -17,6 +17,10 @@
   drift wrong → one more render with the sound fixed (``preset.fix``, at most 2); anything else →
   the project fails and the owner is told what the check found.
 - A failure is retried twice (after 1 and 5 minutes), then the owner is told.
+- :func:`recover` (every 2 minutes, with the reconciler; owner report 2026-12-27 "the video stays in
+  editing") moves on what would otherwise wait for ever: a render or check whose worker stopped
+  (the PC restarted mid-render), a render, check or after-check step whose job was lost, and a
+  video at editing whose cut already has its preview.
 """
 
 from __future__ import annotations
@@ -50,6 +54,7 @@ from tubeforge.db.models import (
     SystemSettings,
     TimelineVersion,
     VideoProject,
+    WorkflowTransition,
 )
 from tubeforge.notifications import notify_owners
 from tubeforge.orchestrator import approvals, engine
@@ -126,7 +131,7 @@ def request_render(
         .where(RenderJob.idempotency_key.startswith(key))
         .order_by(RenderJob.created_at.desc(), RenderJob.id.desc())
     ).all()
-    if same and same[0].state not in REDO:
+    if same and same[0].state not in REDO and same[0].deleted_at is None:
         return same[0], None
     for old in db.scalars(
         select(RenderJob).where(
@@ -153,10 +158,18 @@ def request_render(
 
 
 def request_proxy(db: Session, project: VideoProject) -> int | None:
-    """After an assembly or an edit: a proxy of the latest cut for the owner's review."""
-    if tlm.latest(db, project.id) is None:
+    """After an assembly or an edit: a proxy of the latest cut for the owner's review.
+
+    When the cut is the same as one already previewed (assembled again after *Request changes*, or
+    the same sounds saved again), no new render runs: that preview goes to the review at once.
+    Before 2026-12-27 the video then stayed at editing for ever (owner report)."""
+    version = tlm.latest(db, project.id)
+    if version is None:
         return None
-    return request_render(db, project, "PROXY")[1]
+    job, queued = request_render(db, project, "PROXY", version=version)
+    if queued is None and job.state == "SUCCEEDED":
+        _proxy_ready(db, job, version, again=True)
+    return queued
 
 
 def start_now(db: Session, job: RenderJob) -> int | None:
@@ -759,3 +772,175 @@ def delete_render(db: Session, data_dir: Path, job: RenderJob, project: VideoPro
     job.deleted_at = now
     db.flush()
     return freed
+
+
+# ------------------------------------------------------------------------ nothing waits for ever
+#: Give a job that was just queued (or a state that was just reached) time to be picked up.
+RECOVER_GRACE = timedelta(minutes=2)
+#: A running job whose worker has not reported for this long has stopped (as the reconciler).
+STALLED_AFTER = timedelta(minutes=5)
+_RECOVER_TASKS = (JOB, QC_JOB, "render.after_qc", "content.assemble")
+CRASHED = (
+    "TubeForge stopped while rendering (for example the PC restarted or went to sleep). "
+    "Rendering again; finished scenes are kept."
+)
+
+
+@dataclass
+class Recovered:
+    restarted: list[str]  # jobs whose worker stopped, run again ("task:id")
+    requeued: list[str]  # renders, checks and after-check steps whose job was lost ("task:render id")
+    to_review: list[str]  # videos at editing whose cut had its preview: on to the review
+
+
+def _live_job(db: Session, task: str, arg: str, value: str) -> bool:
+    from sqlalchemy import text
+
+    from tubeforge.queue import task_name
+
+    return (
+        db.execute(
+            text(
+                "SELECT 1 FROM procrastinate_jobs WHERE task_name = :t AND status IN ('todo', 'doing') "
+                "AND args ->> :a = :v LIMIT 1"
+            ),
+            {"t": task_name(task), "a": arg, "v": value},
+        ).first()
+        is not None
+    )
+
+
+def _restart_stalled(db: Session, now: datetime) -> list[str]:
+    """Jobs marked running whose worker is gone: the render goes back to the queue and runs again."""
+    from sqlalchemy import text
+
+    from tubeforge.queue import task_name
+
+    names = {task_name(t): t for t in _RECOVER_TASKS}
+    rows: list[tuple[int, str, dict[str, Any]]] = db.execute(  # type: ignore[assignment]
+        text(
+            "SELECT job.id, job.task_name, job.args FROM procrastinate_jobs job "
+            "LEFT JOIN procrastinate_workers w ON w.id = job.worker_id "
+            "WHERE job.status = 'doing' AND job.task_name = ANY(:tasks) "
+            "AND (w.id IS NULL OR w.last_heartbeat < :cutoff)"
+        ),
+        {"tasks": list(names), "cutoff": now - STALLED_AFTER},
+    ).all()
+    out: list[str] = []
+    for job_id, name, args in rows:
+        if names[name] == JOB:
+            render = db.get(RenderJob, uuid.UUID(str(args["render_id"])), with_for_update=True)
+            if render is not None and render.state == "RUNNING":
+                _crashed(db, render)
+        db.execute(text("SELECT procrastinate_retry_job_v2(:id, now(), NULL, NULL, NULL)"), {"id": job_id})
+        out.append(f"{names[name]}:{job_id}")
+    return out
+
+
+def _crashed(db: Session, job: RenderJob) -> None:
+    """A render that was running when TubeForge stopped: queued again (this does not count as a
+    failed attempt, unless it was already the last one)."""
+    engine.transition(db, RENDER, job.id, "error", actor=RENDERER, reason="the worker stopped")
+    job.error_detail = CRASHED
+    with contextlib.suppress(TransitionRejected):
+        engine.transition(db, RENDER, job.id, "backoff_elapsed", actor=RENDERER)
+
+
+def _requeue_lost(db: Session, now: datetime) -> list[str]:
+    """Renders and checks in a waiting or working state with no job to move them on: queued again."""
+    out: list[str] = []
+    old = now - RECOVER_GRACE
+    for job in db.scalars(
+        select(RenderJob).where(RenderJob.state.in_((*ACTIVE, "QC_CHECK")), RenderJob.created_at < old)
+    ):
+        rid = str(job.id)
+        if job.state == "QC_CHECK":
+            if job.kind == "FINAL" and not _live_job(db, QC_JOB, "render_id", rid):
+                defer_in_transaction(
+                    db, QC_JOB, queue="heavy", args={"render_id": rid, "project_id": str(job.project_id)},
+                    queueing_lock=f"qc:{job.id}",
+                )  # fmt: skip
+                out.append(f"{QC_JOB}:{rid}")
+            continue
+        if _live_job(db, JOB, "render_id", rid):
+            continue
+        if job.state == "RUNNING":
+            _crashed(db, job)
+        _defer(db, job)
+        out.append(f"{JOB}:{rid}")
+    # A final that passed or failed its check while the video still waits at rendering.
+    for project in db.scalars(select(VideoProject).where(VideoProject.state == "RENDERING")):
+        latest = tlm.latest(db, project.id)
+        newest = db.scalars(
+            select(RenderJob)
+            .where(RenderJob.project_id == project.id, RenderJob.kind == "FINAL")
+            .order_by(RenderJob.created_at.desc(), RenderJob.id.desc())
+            .limit(1)
+        ).first()
+        if (
+            latest is None
+            or newest is None
+            or newest.timeline_version_id != latest.id
+            or newest.state not in ("SUCCEEDED", "QC_FAILED")
+            or (newest.finished_at is not None and newest.finished_at > old)
+            or _live_job(db, "render.after_qc", "render_id", str(newest.id))
+        ):
+            continue
+        defer_in_transaction(
+            db, "render.after_qc", queue="orchestrator",
+            args={"render_id": str(newest.id), "project_id": str(project.id)},
+            queueing_lock=f"after_qc:{newest.id}",
+        )  # fmt: skip
+        out.append(f"render.after_qc:{newest.id}")
+    return out
+
+
+def _ready_for_review(db: Session, now: datetime) -> list[str]:
+    """A video at editing whose latest cut already has its preview, and no assembly running: on to
+    the rough-cut review (the case :func:`request_proxy` now handles, for videos stuck before)."""
+    out: list[str] = []
+    old = now - RECOVER_GRACE
+    for project in db.scalars(select(VideoProject).where(VideoProject.state == "ASSEMBLY")):
+        since = db.scalar(
+            select(WorkflowTransition.occurred_at)
+            .where(WorkflowTransition.entity_id == project.id, WorkflowTransition.to_state == "ASSEMBLY")
+            .order_by(WorkflowTransition.occurred_at.desc())
+            .limit(1)
+        )
+        if since is not None and since > old:
+            continue
+        if _live_job(db, "content.assemble", "project_id", str(project.id)):
+            continue
+        version = tlm.latest(db, project.id)
+        if version is None:
+            continue
+        proxy = db.scalars(
+            select(RenderJob)
+            .where(
+                RenderJob.project_id == project.id,
+                RenderJob.kind == "PROXY",
+                RenderJob.timeline_version_id == version.id,
+                RenderJob.state == "SUCCEEDED",
+                RenderJob.deleted_at.is_(None),
+            )
+            .order_by(RenderJob.created_at.desc(), RenderJob.id.desc())
+            .limit(1)
+        ).first()
+        if proxy is None:
+            continue
+        _proxy_ready(db, proxy, version, again=True)
+        out.append(str(project.id))
+    return out
+
+
+def recover(db: Session, *, now: datetime | None = None) -> Recovered:
+    """Run with the reconciler (every 2 minutes). Nothing moves while Emergency Stop is on."""
+    now = now or datetime.now(UTC)
+    if engine.emergency_stop_active(db):
+        return Recovered([], [], [])
+    result = Recovered(_restart_stalled(db, now), [], [])
+    db.flush()
+    result.requeued = _requeue_lost(db, now)
+    result.to_review = _ready_for_review(db, now)
+    db.flush()
+    return result

@@ -352,6 +352,12 @@ Agents can never create a `CONFIRMED` transition. Only the `OWNER` actor is allo
   - Stalled jobs (no worker heartbeat for 5 min) are handed back with Procrastinate's own retry function, so the same job runs again exactly once and keeps its lock.
   - Entities in a job-expecting state without a waiting or running job get one; the `queueing_lock` prevents duplicates.
   - **Missing packaging steps (owner rule 2026-12-14, "no stage skip, no step missing"):** a video at PACKAGING whose thumbnails, title & description or captions job never ran for its current final (since its last RENDERING → PACKAGING), or was lost mid-run, gets that job again after a 5-minute grace period (`queueing_lock` `packaging:{task}:{project}`). A job that stopped with a reason (FAILED, WAITING) stays for the owner, who sees it on the Pipeline page.
+  - **Renders and cuts that would wait for ever (owner report 2026-12-27, "the video stays in editing"; `rendering.recover`, run by the same job):**
+    - A render, quality check, after-check step or assembly whose worker stopped (for example the PC restarted mid-render) runs again. A render that was running goes back to the queue, and this does not count as a failed attempt; finished scenes are kept.
+    - A render or quality check in a waiting or working state with no job, or the newest final that passed or failed its check while the video still waits at rendering with no `render.after_qc` job, gets its job again. There is a 2-minute grace period.
+    - A video at editing (ASSEMBLY) whose latest cut already has its preview, with no assembly running, goes on to the rough-cut review. This happens 2 minutes after it entered editing.
+    - The root cause is fixed too: a cut that comes out the same as one already previewed (assembled again after *Request changes*, or the same sounds saved again) goes straight to the review (`request_proxy`). A deleted preview is rendered again instead of reused.
+    - Every move is in the audit log (`orch.recovered`).
   - Nothing is re-enqueued during Emergency Stop.
   - Long jobs check Emergency Stop and kill switches at each checkpoint (the upload runner: before every chunk).
 

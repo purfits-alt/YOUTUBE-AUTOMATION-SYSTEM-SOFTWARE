@@ -17,6 +17,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from tubeforge import progress
+from tubeforge.audit import SYSTEM, record
 from tubeforge.config import get_settings
 from tubeforge.db.session import get_engine
 from tubeforge.gateway.core import Gateway
@@ -153,7 +154,19 @@ def purge_job_progress(timestamp: int) -> int:
 
 def reconcile(timestamp: int) -> dict[str, Any]:
     """orch.reconcile: re-enqueue lost or stalled jobs exactly once (WORKFLOW_STATE_MACHINE rule 3)."""
-    return asdict(_run("orch.reconcile", lambda db, *_: reconciler.reconcile(db)))
+    from tubeforge_agents.rendering import recover
+
+    def both(db: Session) -> dict[str, Any]:
+        out = asdict(reconciler.reconcile(db))
+        found = recover(db)  # renders and cuts that would wait for ever (owner report 2026-12-27)
+        if found.restarted or found.requeued or found.to_review:
+            record(
+                db, actor=SYSTEM, action="orch.recovered", entity_type="system", entity_id="reconciler",
+                details=asdict(found),
+            )  # fmt: skip
+        return {**out, "renders": asdict(found)}
+
+    return _run("orch.reconcile", lambda db, *_: both(db))
 
 
 def expire_approvals(timestamp: int) -> int:
