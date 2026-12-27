@@ -16,6 +16,7 @@ from typing import Annotated, Literal
 from fastapi import APIRouter, Depends
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import distinct_on
 from sqlalchemy.orm import Session
 
 from tubeforge.api.deps import Db, Principal, require
@@ -341,15 +342,34 @@ def latest_job(db: Session, project_id: uuid.UUID) -> JobProgress | None:
     )
 
 
+def latest_jobs(db: Session, project_ids: list[uuid.UUID]) -> dict[uuid.UUID, JobProgress]:
+    """The newest job of each project, in one query (the pipeline lists up to MAX_PROJECTS)."""
+    if not project_ids:
+        return {}
+    rows = db.scalars(
+        select(JobProgress)
+        .where(JobProgress.project_id.in_(project_ids))
+        .order_by(JobProgress.project_id, JobProgress.queued_at.desc())
+        .ext(distinct_on(JobProgress.project_id))
+    )
+    return {r.project_id: r for r in rows if r.project_id is not None}
+
+
+_LOOKUP = object()
+
+
 def project_progress(
     db: Session,
     project: VideoProject,
     now: datetime | None = None,
     averages: dict[str, float | None] | None = None,
+    latest: JobProgress | None | object = _LOOKUP,
 ) -> JobProgressOut | None:
-    """The live job of the project's current station, if any (also a stopped one, with the reason)."""
+    """The live job of the project's current station, if any (also a stopped one, with the reason).
+    ``latest``: the project's newest job when the caller already fetched it (see :func:`latest_jobs`)."""
     now = now or datetime.now(UTC)
-    row = latest_job(db, project.id)
+    row = latest_job(db, project.id) if latest is _LOOKUP else latest
+    assert row is None or isinstance(row, JobProgress)
     if row is None:
         return None
     station = STATIONS[STATION_OF.get(_effective_state(project), 0)]
@@ -488,10 +508,12 @@ def pipeline(db: Db, p: View, channel_id: uuid.UUID | None = None) -> PipelineOu
     averages: dict[str, float | None] = {}
     counts = [0] * len(STATIONS)
     projects: list[PipelineProjectOut] = []
-    for project, channel_name in db.execute(stmt).all():
+    found = db.execute(stmt).all()
+    newest = latest_jobs(db, [project.id for project, _ in found])
+    for project, channel_name in found:
         index = STATION_OF.get(_effective_state(project), 0)
         counts[index] += 1
-        progress = project_progress(db, project, now, averages)
+        progress = project_progress(db, project, now, averages, newest.get(project.id))
         activity = _activity(project, index, progress)
         steps = [PipelineStepOut(key=s.key, status=_step_status(i, index)) for i, s in enumerate(STATIONS)]
         projects.append(
