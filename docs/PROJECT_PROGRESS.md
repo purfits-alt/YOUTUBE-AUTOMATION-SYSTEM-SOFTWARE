@@ -2460,3 +2460,67 @@ Free-tier check: introduces no paid dependency ✔
   - `db-local-only` now sets `'127.0.0.1'` itself.
 - **CI clean install:** stops PostgreSQL; `start` must bring it back, and the owner signs in again.
 - Free-tier check: introduces no paid dependency ✔
+
+**Phase 15 step E (2026-12-27, owner: "Start step E" / "move forward"): performance on H-LITE.**
+- **E1, measured on Windows:** the CI clean-install job (GitHub's Windows Server, 4 CPU threads) now records, in its job summary:
+  - memory at rest, 30 s after start: API + 2 workers **398 MB**, PostgreSQL **393 MB**, together **791 MB** (NFR-PERF-01 target ≤ 1.5 GB ✔);
+  - signed-in answers through the real API: 26–38 ms for the dashboard, channels, projects, pipeline, notifications and audit log;
+  - `tubeforge.ps1 benchmark`, its own step (not counted in the 60-minute install time): a 10-minute video takes about 5 min to preview, 23 min to finish at 1080p, 1 min to check, and 8 min to narrate.
+- **E2, page speed with a busy database:** `tests/integration/test_page_speed.py` fills 6 channels, 600 videos, 4,000 audit rows, 3,000 notifications and 4,000 AI runs, then times 32 dashboard lists. The slowest was `/pipeline` at 189 ms; the limit is 0.6 s, so a PC 3× slower still meets NFR-PERF-03 (< 2 s). No slow query was found, so no query was changed.
+- **E3, a usable PC while rendering:** `tubeforge.ps1 start` runs the heavy worker (renders, voices, quality check) at below-normal priority; FFmpeg and the voice programs inherit it. `status` shows "below-normal priority".
+- **E4, numbers updated:** VIDEO_PRODUCTION_SPEC §11 (Windows table), TECH_STACK_EVALUATION (measured idle footprint), RISK_REGISTER R07 (mitigated, owner-PC benchmark pending), BUILD_TRACKER.
+- Free-tier check: introduces no paid dependency ✔.
+
+## Phase 15 report — 2026-12-27 (TESTING_AND_QA §7)
+
+1. **Modules implemented:**
+   - A: backups, key file, restore test and restore, Settings › Backups, backup folders.
+   - B: threat-model review, with 0 critical and 0 high findings open.
+   - C1: one automated test from idea to scheduled private.
+   - D: the clean Windows install checked in CI; the one-click installer `install-tubeforge.ps1`; `move-out`; friendlier password prompts (G5); `repair-db`.
+   - E: performance.
+   - Owner-reported fixes along the way: the voice-clone pipeline; "backend is not responding".
+2. **Files created/modified (main):**
+   - API: `apps/api/tubeforge/{backup,backup_cli,admin}.py`.
+   - Windows: `infra/windows/{tubeforge,install-tubeforge,get-tubeforge}.ps1`.
+   - CI: `.github/workflows/ci.yml` (clean-install job).
+   - Tests: `tests/integration/{test_backups,test_full_pipeline,test_page_speed}.py`, `tests/unit/{test_windows_installer,test_windows_script,test_admin_password}.py`.
+   - Docs: DEPLOYMENT_GUIDE v1.1, NEW_PC_SETUP_GUIDE, TEST_CHANNEL_RUN, VIDEO_PRODUCTION_SPEC §11, TECH_STACK_EVALUATION, RISK_REGISTER, ADR-0054 (+ amendment), ADR-0055.
+3. **Database changes (with downgrades):** 0039 (backups), 0040 (backup copies and folders), 0041 (voice recordings, voice for a channel or video). Step E changes none.
+4. **APIs implemented:**
+   - `GET/POST /system/backups`, restore test, key export, backup folders.
+   - Voice-profile listen, remove and record-again.
+   - CLI: `tubeforge-admin check-password` and `move-out`.
+   - `tubeforge.ps1` commands: `move-out`, `repair-db`, `db-local-only`, `install-voice-clone`, `allow-restore-test`.
+5. **Agents:** none new. A30 now warns about a missing backup or restore test.
+6. **Tests executed:**
+   - Python full suite (unit + integration, real PostgreSQL 16): **1152 passed**, 477 subtests, 0 failed.
+   - On Windows: CI's clean install finishes in 3.5 minutes (target < 60). The same job checks restore from a backup and key file, moving to a new PC, a stopped database repaired by `start`, and the benchmark.
+   - Each pull request also runs: web unit, build and e2e; gitleaks; and the Windows path-with-spaces smoke test.
+7. **Free-tier services used:** none new. Everything runs locally (PostgreSQL tools, FFmpeg, local voices) or on GitHub's free CI.
+8. **Resource consumption (Windows, measured):**
+   - idle **791 MB** (target ≤ 1.5 GB);
+   - pages 26–38 ms (target < 2 s);
+   - final 1080p render 0.43× real time on 4 threads (a 10-minute video in about 23 min); narration 1.23× real time;
+   - one heavy job at a time, at below-normal priority.
+   - Each backup is about the size of the database; 14 daily and 8 weekly copies are kept.
+9. **Known limitations:**
+   - The numbers come from GitHub's machine, not your PC.
+   - The real upload is proved only by your test-channel run (C2).
+   - Team PCs (Editor / Author / Subscriber) arrive in Phase 15T.
+   - Restore needs the key file and its passphrase: without them the sealed secrets cannot be opened (by design).
+10. **Remaining tasks (yours):**
+    - C2: one video from idea to scheduled private on the test channel (`docs/TEST_CHANNEL_RUN.md`).
+    - The key file to a USB stick, and Test restore once.
+    - `tubeforge.ps1 benchmark` once; send the table.
+    - Optional: move-out plus the installer on a spare PC.
+    - Then reply "approved".
+    - Next: Phase 15S (sound library) or 15T (team PCs); your choice.
+11. **Demo script:**
+    1. `tubeforge.ps1 backup`.
+    2. Settings › Backups › download the key file to a USB stick › **Test restore** (green).
+    3. `tubeforge.ps1 benchmark`: send the table.
+    4. The C2 run (`docs/TEST_CHANNEL_RUN.md`).
+    5. Optional: `tubeforge.ps1 move-out -Out E:\TubeForge move`, then the installer on a second Windows user ("2 = ADMIN PC, moving from my OLD PC").
+
+Free-tier check: introduces no paid dependency ✔.

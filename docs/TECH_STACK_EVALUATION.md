@@ -31,7 +31,7 @@ Scoring: ★★★ strong · ★★ acceptable · ★ weak · ✖ disqualifying.
 | Testing / CI | **pytest, Vitest, Playwright** · **GitHub Actions** (free for public repos) | — | ADR-0017 |
 | Repo tooling | **Monorepo. `uv` (Python), `pnpm` (JS). ruff, mypy strict, eslint, prettier, tsc strict, pre-commit, gitleaks** | Poetry / npm | ADR-0018 |
 
-**Estimated idle footprint on H-LITE** (to be measured in Phase 1): PostgreSQL ~150–250 MB + API process ~120 MB + worker process ~150 MB ≈ **0.5 GB**. That is under the NFR-PERF-01 target of 1.5 GB. Heavy jobs run one at a time:
+**Measured idle footprint (Phase 15 step E, 2026-12-27, Windows, CI clean install, 30 s after start):** API + 2 workers **398 MB** + PostgreSQL **393 MB** = **791 MB**, under the NFR-PERF-01 target of 1.5 GB (the estimate was about 0.5 GB). Heavy jobs run one at a time:
 
 | Heavy job (one at a time) | Approx. RAM |
 |---|---|

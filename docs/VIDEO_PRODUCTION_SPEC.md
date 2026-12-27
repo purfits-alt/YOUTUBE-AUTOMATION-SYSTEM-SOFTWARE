@@ -206,7 +206,7 @@ Hand-off folder → owner edits in any enabled app → re-import with a declarat
 
 As built (Phase 9 step E): see ADR-0021 "As built". The hand-off folder holds the video (the final from packaging, or the 540p preview from the cut review), each scene's picture or clip, the narration, the music and a `README.txt` with the export settings of §5 (size, fps, H.264/AAC, −14 LUFS, Shorts ≤ 180 s and upright). The returned file is checked with §8 in external mode: a changed length is INFO `LENGTH_CHANGED`, no automatic re-render, and `WATERMARK_LIKELY` for a free plan known to watermark.
 
-## 11. Performance expectations on H-LITE (to be measured in Phase 9 and recorded here)
+## 11. Performance expectations on H-LITE (measured in Phase 9 and Phase 15 step E)
 | Job | Estimate (unverified) |
 |---|---|
 | 10-min long-form FINAL 1080p30 render | 30–90 min (CPU-dependent) — night window |
@@ -226,6 +226,17 @@ These numbers are placeholders until benchmarks run on the owner's PC. The UI sh
 | Final 1920×1080 (x264 `faster`, CRF 20, 2-pass loudness) | about 22 min | 0.46× real time |
 | Quality check (A23 measurements) | about 1 min | 9.9× real time |
 | TTS, voice clone, captions | not measured there (no voices installed) | – |
+
+**Second measurement (GitHub's Windows Server machine, AMD EPYC, 4 CPU threads, the pinned FFmpeg 7.1.1, `tubeforge.ps1 benchmark` in the CI clean-install job, 2026-12-27; Phase 15 step E)**, for a 10-minute long video:
+
+| Job | Measured | Speed |
+|---|---|---|
+| Preview 960×540 | about 5 min | 1.96× real time |
+| Final 1920×1080 | about 23 min | 0.43× real time |
+| Quality check | about 1 min | 9.1× real time |
+| Narration (Kokoro, Bella, US English) | about 8 min | 1.23× real time |
+
+The heavy worker runs at below-normal Windows priority (Phase 15 step E), so the PC stays usable while a render runs; renders use every CPU thread (`-threads 0`). An 8 GB home PC with a slower CPU can take 1.5–2× longer; the job summary of every CI clean install repeats this table, so a slowdown shows.
 
 The owner's PC (H-LITE) results replace this table when `benchmark` has run there.
 
