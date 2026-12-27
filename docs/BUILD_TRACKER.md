@@ -236,10 +236,10 @@ Each phase lists its steps and **your part** for that module.
 | Your part (step A): download the key file to a USB stick, press Test restore once | 🟡 2026-12-27: key file on USB ✅ · Test restore ⬜ |
 | Your part: none (a clean-machine check if you have one) | — |
 
-## Phase 15S — Sound library: music moods, nature and ambience sounds ⬜ (owner request 2026-12-26; after Phase 15)
+## Phase 15S — Sound library: music moods, nature and ambience sounds 🟡 (owner request 2026-12-26; after Phase 15)
 | Step | Status |
 |---|---|
-| S1 More music moods (TubeForge-made, several variations) | ⬜ |
+| S1 More music moods (TubeForge-made, several variations) | ✅ 17 moods × 3 variations (2026-12-27) |
 | S2 Nature and ambience sounds, each separate (forest, birds, waterfall, rain, thunder, …) | ⬜ |
 | S3 Layers per video and per scene, ducked under the narration | ⬜ |
 | S4 Automatic choice per channel style and per scene of the script | ⬜ |

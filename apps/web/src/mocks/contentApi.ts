@@ -602,6 +602,10 @@ const MOOD_LIST = [
   { id: "UPBEAT", label: "Upbeat" },
   { id: "SUSPENSE", label: "Suspense" },
   { id: "NEUTRAL", label: "Neutral background" },
+  { id: "FEAR_HORROR", label: "Fear / horror" },
+  { id: "HAPPY", label: "Happy" },
+  { id: "SAD", label: "Sad" },
+  { id: "EPIC", label: "Epic" },
 ];
 export function trackMock(id = "mu-1", title = "Calm documentary bed"): TrackOut {
   return {

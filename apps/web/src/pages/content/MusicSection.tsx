@@ -4,10 +4,11 @@ import { useToast } from "../../components/Toasts";
 import { Badge, Button, Card } from "../../components/ui";
 import { t } from "../../i18n";
 import { api, call } from "../../lib/api/client";
+import type { components } from "../../lib/api/schema";
 import { inputCls, problemText } from "../channels/common";
 
 type Source = "OWN" | "YOUTUBE_AUDIO_LIBRARY" | "CC0";
-type Mood = "CALM_DOCUMENTARY" | "INSPIRING" | "UPBEAT" | "SUSPENSE" | "NEUTRAL";
+type Mood = components["schemas"]["BedIn"]["mood"];
 
 /** Voiceover Studio › Background music (Phase 8 step D, owner request): every track has a licence;
  * TubeForge can make an original bed; Phase 9 mixes the chosen track under the narration. */
@@ -15,6 +16,7 @@ export function MusicSection({ projectId }: { projectId: string }) {
   const toast = useToast();
   const qc = useQueryClient();
   const [mood, setMood] = useState<Mood>("CALM_DOCUMENTARY");
+  const [variation, setVariation] = useState(1);
   const [source, setSource] = useState<Source>("YOUTUBE_AUDIO_LIBRARY");
   const [title, setTitle] = useState("");
   const [attribution, setAttribution] = useState("");
@@ -48,7 +50,7 @@ export function MusicSection({ projectId }: { projectId: string }) {
   };
   const makeBed = async () => {
     try {
-      await call(() => api.POST("/api/v1/music/beds", { body: { mood, seconds: 90 } }));
+      await call(() => api.POST("/api/v1/music/beds", { body: { mood, seconds: 90, variation } }));
       toast(t("music.bedQueued"));
     } catch (e) {
       toast(problemText(e), "danger");
@@ -100,6 +102,20 @@ export function MusicSection({ projectId }: { projectId: string }) {
               {(library.data?.moods ?? []).map((m) => (
                 <option key={m.id} value={m.id}>
                   {m.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="block">
+            <span className="font-medium">{t("music.variation")}</span>
+            <select
+              className={`${inputCls} mt-1`}
+              value={variation}
+              onChange={(e) => setVariation(Number(e.target.value))}
+            >
+              {[1, 2, 3].map((v) => (
+                <option key={v} value={v}>
+                  {t(`music.variations.${v}`)}
                 </option>
               ))}
             </select>

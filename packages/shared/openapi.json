@@ -2319,7 +2319,19 @@
               "INSPIRING",
               "UPBEAT",
               "SUSPENSE",
-              "NEUTRAL"
+              "NEUTRAL",
+              "FEAR_HORROR",
+              "HAPPY",
+              "SAD",
+              "EPIC",
+              "MYSTERY",
+              "ACTION",
+              "ROMANTIC",
+              "RELAXING",
+              "PLAYFUL",
+              "LUXURY",
+              "TECH",
+              "MOTIVATIONAL"
             ],
             "title": "Mood",
             "type": "string"
@@ -2329,6 +2341,14 @@
             "maximum": 300.0,
             "minimum": 10.0,
             "title": "Seconds",
+            "type": "integer"
+          },
+          "variation": {
+            "default": 1,
+            "description": "1 as written, 2 brighter, 3 darker.",
+            "maximum": 3.0,
+            "minimum": 1.0,
+            "title": "Variation",
             "type": "integer"
           }
         },
@@ -15084,6 +15104,18 @@
           "title": {
             "title": "Title",
             "type": "string"
+          },
+          "variation": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "1\u20133 for a TubeForge-made bed.",
+            "title": "Variation"
           }
         },
         "required": [
@@ -33075,7 +33107,19 @@
                     "INSPIRING",
                     "UPBEAT",
                     "SUSPENSE",
-                    "NEUTRAL"
+                    "NEUTRAL",
+                    "FEAR_HORROR",
+                    "HAPPY",
+                    "SAD",
+                    "EPIC",
+                    "MYSTERY",
+                    "ACTION",
+                    "ROMANTIC",
+                    "RELAXING",
+                    "PLAYFUL",
+                    "LUXURY",
+                    "TECH",
+                    "MOTIVATIONAL"
                   ],
                   "type": "string"
                 },
@@ -33257,7 +33301,19 @@
                     "INSPIRING",
                     "UPBEAT",
                     "SUSPENSE",
-                    "NEUTRAL"
+                    "NEUTRAL",
+                    "FEAR_HORROR",
+                    "HAPPY",
+                    "SAD",
+                    "EPIC",
+                    "MYSTERY",
+                    "ACTION",
+                    "ROMANTIC",
+                    "RELAXING",
+                    "PLAYFUL",
+                    "LUXURY",
+                    "TECH",
+                    "MOTIVATIONAL"
                   ],
                   "type": "string"
                 },

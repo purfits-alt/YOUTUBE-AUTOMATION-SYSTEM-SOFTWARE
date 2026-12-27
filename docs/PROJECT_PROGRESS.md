@@ -2556,3 +2556,13 @@ Free-tier check: introduces no paid dependency ✔.
 - **S5, sound studio per video:** listen to each layer, add or remove a layer for the whole video or per scene, set volumes, and hear a 20-second preview mix.
 - Tests for each step; docs (VIDEO_PRODUCTION_SPEC §7, FRONTEND_SPECIFICATION, BUILD_TRACKER).
 - Free-tier check: introduces no paid dependency ✔.
+
+**Step S1 done (2026-12-27):**
+- `tubeforge_media.music` has 17 moods, each in 3 variations; some moods add a plucked arpeggio or bells.
+- The variation is chosen with `POST /music/beds`; the job `media.music_bed` takes it and stores it in the lineage.
+- The Voiceover Studio's music card has a Variation picker.
+- Tests:
+  - unit: every mood × variation (−18 dBFS, fades, deterministic);
+  - integration: job arguments, and an invalid variation is refused;
+  - web: Fear / horror, variation 3.
+- Free-tier check: introduces no paid dependency ✔.

@@ -2058,6 +2058,12 @@
     "none": "This video has no background music now.",
     "chosen": "Music chosen for this video.",
     "mood": "Mood",
+    "variation": "Variation",
+    "variations": {
+      "1": "1 · as written",
+      "2": "2 · brighter, a little faster",
+      "3": "3 · darker, slower"
+    },
     "makeBed": "Make a TubeForge music bed",
     "bedQueued": "TubeForge is making a music bed; it appears in the list in a moment.",
     "tracks": "Music tracks",

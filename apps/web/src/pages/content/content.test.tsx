@@ -1146,8 +1146,15 @@ describe("Background music (Phase 8 step D)", () => {
     await waitFor(() =>
       expect(within(box).getByTestId("music-chosen")).toHaveTextContent("Calm documentary bed"),
     );
+    await within(box).findByRole("option", { name: "Fear / horror" }); // Phase 15S step S1
+    fireEvent.change(within(box).getByLabelText("Mood"), { target: { value: "FEAR_HORROR" } });
+    fireEvent.change(within(box).getByLabelText("Variation"), { target: { value: "3" } });
     fireEvent.click(within(box).getByRole("button", { name: "Make a TubeForge music bed" }));
     expect(await screen.findByText(/making a music bed/)).toBeInTheDocument();
+    expect(content.narrationRequests).toContainEqual({
+      kind: "bed",
+      body: { mood: "FEAR_HORROR", seconds: 90, variation: 3 },
+    });
 
     fireEvent.change(within(box).getByLabelText("Track title"), { target: { value: "Morning Mist" } });
     fireEvent.change(within(box).getByLabelText(/Attribution text/), {

@@ -944,27 +944,29 @@ def voice_clone_preview(profile_id: str, voice_id: str, text: str = "") -> str:
     return "preview ready"
 
 
-def music_bed(mood: str, seconds: int = 90) -> str:
+def music_bed(mood: str, seconds: int = 90, variation: int = 1) -> str:
     """media.music_bed: an original TubeForge music bed for a mood (SYSTEM_GENERATED rights)."""
     from tubeforge_media.music import MOODS, bed, wav_seconds
 
     from tubeforge.assets import Rights, add_asset
 
     data_dir = get_settings().resolved_data_dir
-    data = bed(mood, seconds, seed=int(datetime.now(UTC).timestamp()) % 1000)
+    data = bed(mood, seconds, seed=int(datetime.now(UTC).timestamp()) % 1000, variation=variation)
+    title = f"{MOODS[mood].label} bed" + (f" (variation {variation})" if variation > 1 else "")
     with _deps() as (db, *_):
         add_asset(
             db, data_dir, data, mime_type="audio/wav", kind="AUDIO_MUSIC", origin="PROCEDURAL",
             rights=Rights(
                 basis="SYSTEM_GENERATED", licence_name="Made by TubeForge (original music bed)",
                 commercial_use_allowed=True,
-                lineage={"title": f"{MOODS[mood].label} bed", "mood": mood, "music_source": "TUBEFORGE",
-                         "generator": "tubeforge_media.music v1"},
+                lineage={"title": title,
+                         "mood": mood, "variation": variation, "music_source": "TUBEFORGE",
+                         "generator": "tubeforge_media.music v2"},
             ),
             created_by=("SYSTEM", "tubeforge_media.music"), duration_s=wav_seconds(data),
         )  # fmt: skip
         db.commit()
-    return f"{mood} bed, {seconds} s"
+    return f"{mood} bed (variation {variation}), {seconds} s"
 
 
 def scene_media(scene_id: str, media_asset_id: str, template_id: str, caption: str = "") -> str:

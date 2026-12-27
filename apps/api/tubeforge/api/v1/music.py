@@ -37,7 +37,12 @@ WRITE: dict[int | str, dict[str, Any]] = {
     415: problem_doc("UNSUPPORTED_TYPE: send WAV, MP3 or OGG"),
     422: problem_doc("CONFIRM / MUSIC_INVALID / VALIDATION_ERROR"),
 }
-MoodId = Literal["CALM_DOCUMENTARY", "INSPIRING", "UPBEAT", "SUSPENSE", "NEUTRAL"]
+MoodId = Literal[
+    "CALM_DOCUMENTARY", "INSPIRING", "UPBEAT", "SUSPENSE", "NEUTRAL",
+    # Phase 15S step S1
+    "FEAR_HORROR", "HAPPY", "SAD", "EPIC", "MYSTERY", "ACTION", "ROMANTIC", "RELAXING", "PLAYFUL",
+    "LUXURY", "TECH", "MOTIVATIONAL",
+]  # fmt: skip
 Source = Literal["OWN", "YOUTUBE_AUDIO_LIBRARY", "CC0"]
 assert set(MoodId.__args__) == set(MOODS)  # type: ignore[attr-defined]
 
@@ -46,6 +51,7 @@ class TrackOut(BaseModel):
     id: uuid.UUID
     title: str
     mood: str | None
+    variation: int | None = Field(default=None, description="1–3 for a TubeForge-made bed.")
     source: str
     licence: str
     attribution: str | None
@@ -67,6 +73,7 @@ class LibraryOut(BaseModel):
 class BedIn(BaseModel):
     mood: MoodId
     seconds: Annotated[int, Field(ge=10, le=300)] = 90
+    variation: Annotated[int, Field(ge=1, le=3, description="1 as written, 2 brighter, 3 darker.")] = 1
 
 
 class ProjectMusicIn(BaseModel):
@@ -88,6 +95,7 @@ def track_out(a: MediaAsset, r: AssetRights) -> TrackOut:
     lineage = r.lineage or {}
     return TrackOut(
         id=a.id, title=str(lineage.get("title") or "Untitled"), mood=lineage.get("mood"),
+        variation=lineage.get("variation"),
         source=str(lineage.get("music_source") or r.rights_basis), licence=r.licence_name,
         attribution=r.attribution_text, commercial_use_allowed=r.commercial_use_allowed,
         duration_s=float(a.duration_s) if a.duration_s is not None else None,
@@ -121,9 +129,8 @@ def library(db: Db, p: View, mood: MoodId | None = None) -> LibraryOut:
 @router.post("/music/beds", response_model=QueuedOut, status_code=202, responses=WRITE)
 def make_bed(body: BedIn, request: Request, db: Db, p: Edit) -> QueuedOut:
     """Queue an original TubeForge music bed for a mood."""
-    job = defer_in_transaction(
-        db, "media.music_bed", queue="heavy", args={"mood": body.mood, "seconds": body.seconds}
-    )
+    args = {"mood": body.mood, "seconds": body.seconds, "variation": body.variation}
+    job = defer_in_transaction(db, "media.music_bed", queue="heavy", args=args)
     db.commit()
     return QueuedOut(job_id=job)
 

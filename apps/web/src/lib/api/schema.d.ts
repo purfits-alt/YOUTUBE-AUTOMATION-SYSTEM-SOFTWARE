@@ -5227,12 +5227,18 @@ export interface components {
              * Mood
              * @enum {string}
              */
-            mood: "CALM_DOCUMENTARY" | "INSPIRING" | "UPBEAT" | "SUSPENSE" | "NEUTRAL";
+            mood: "CALM_DOCUMENTARY" | "INSPIRING" | "UPBEAT" | "SUSPENSE" | "NEUTRAL" | "FEAR_HORROR" | "HAPPY" | "SAD" | "EPIC" | "MYSTERY" | "ACTION" | "ROMANTIC" | "RELAXING" | "PLAYFUL" | "LUXURY" | "TECH" | "MOTIVATIONAL";
             /**
              * Seconds
              * @default 90
              */
             seconds: number;
+            /**
+             * Variation
+             * @description 1 as written, 2 brighter, 3 darker.
+             * @default 1
+             */
+            variation: number;
         };
         /** BlueprintBrandOut */
         BlueprintBrandOut: {
@@ -10246,6 +10252,11 @@ export interface components {
             source: string;
             /** Title */
             title: string;
+            /**
+             * Variation
+             * @description 1–3 for a TubeForge-made bed.
+             */
+            variation?: number | null;
         };
         /** TrafficSourceOut */
         TrafficSourceOut: {
@@ -21156,7 +21167,7 @@ export interface operations {
     library_api_v1_music_get: {
         parameters: {
             query?: {
-                mood?: ("CALM_DOCUMENTARY" | "INSPIRING" | "UPBEAT" | "SUSPENSE" | "NEUTRAL") | null;
+                mood?: ("CALM_DOCUMENTARY" | "INSPIRING" | "UPBEAT" | "SUSPENSE" | "NEUTRAL" | "FEAR_HORROR" | "HAPPY" | "SAD" | "EPIC" | "MYSTERY" | "ACTION" | "ROMANTIC" | "RELAXING" | "PLAYFUL" | "LUXURY" | "TECH" | "MOTIVATIONAL") | null;
             };
             header?: never;
             path?: never;
@@ -21251,7 +21262,7 @@ export interface operations {
                 source: "OWN" | "YOUTUBE_AUDIO_LIBRARY" | "CC0";
                 /** @description You confirm the source and licence you chose are true. */
                 confirm?: boolean;
-                mood?: ("CALM_DOCUMENTARY" | "INSPIRING" | "UPBEAT" | "SUSPENSE" | "NEUTRAL") | null;
+                mood?: ("CALM_DOCUMENTARY" | "INSPIRING" | "UPBEAT" | "SUSPENSE" | "NEUTRAL" | "FEAR_HORROR" | "HAPPY" | "SAD" | "EPIC" | "MYSTERY" | "ACTION" | "ROMANTIC" | "RELAXING" | "PLAYFUL" | "LUXURY" | "TECH" | "MOTIVATIONAL") | null;
                 attribution_text?: string | null;
                 source_url?: string | null;
             };

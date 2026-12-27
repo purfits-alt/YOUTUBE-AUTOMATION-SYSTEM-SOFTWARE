@@ -159,6 +159,13 @@ Sources:
 
 **Built in Phase 8 step D:** the music library in the Voiceover Studio. It holds TubeForge-made beds (original synthesis per mood: Calm documentary, Inspiring, Upbeat, Suspense, Neutral; about −18 dBFS average with fades; `tubeforge_media.music`), your own music, YouTube Audio Library imports with their licence and credit text, and CC0 tracks with their source page. Each video picks one track (`video_projects.music`), and Phase 9 mixes it under the narration.
 
+**Phase 15S step S1 (2026-12-27): more moods.** There are now 17 moods: the 5 above plus Fear / horror, Happy, Sad, Epic, Mystery, Action, Romantic, Relaxing / meditation, Playful, Luxury, Tech and Motivational. Each comes in 3 variations (`POST /music/beds {mood, seconds, variation}`):
+1. as written;
+2. two semitones higher, 8% faster, with a plucked arpeggio;
+3. three semitones lower, 8% slower, no pulse, more drone.
+
+Some moods add a plucked arpeggio or soft bells. All are still made by synthesis only (no samples or models: SYSTEM_GENERATED, commercial use OK). The track's lineage records `variation`.
+
 **Not allowed by default:** CapCut library music, Canva Popular Music (ADR-0021), and any track without a rights record. Music ducks under narration by 10 dB.
 
 ## 8. Quality control (A23, after every FINAL render and on re-imported external edits)
