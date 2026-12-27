@@ -53,6 +53,16 @@
 - Workers' Gmail addresses are added as test users of the owner's Google OAuth client while it is in Testing mode.
 - Details: TEAM_ROLES_PLAN §5.
 
+**Amendment 2026-12-27 (Phase 15T step T2, as built):**
+- **Where the Admin key is kept:** the Admin key's private half is kept **sealed with the master key in the database** (`team_admin_key`), not as a second Credential Manager entry. The master key itself stays in Credential Manager, so the result is the same: the key never leaves the owner's PC unsealed. This also puts it in every backup and lets the key file open it on a new PC, as the decision asks, with no second secret to export.
+- **Rights on a worker PC:**
+  - the licence (not the database) decides the role, so there is never an OWNER there;
+  - "own PC" rights per TEAM_ROLES_PLAN §2: an Editor manages that PC's provider keys, settings and backups; every role may clear an Emergency Stop pressed there, because no Admin sits at that PC;
+  - everything owner-only (overrides, paid activation, kill switches, the security log, the voice clone and so on) is refused there whatever the database says;
+  - the channel filter of T1 is off on a worker PC: everything on it is the licence holder's.
+- **Admin key trust on a worker PC:** the first licence pins the Admin's public key. The owner checks it against *Your Admin key* in Settings › Users. Later licences from another key are refused.
+- **Open question for the owner (raised 2026-12-27):** the plan gives Authors and Subscribers no provider keys, so who enters the free AI keys on their PCs? Proposed: the owner does it at install time from the worker PC, through a one-time Admin step in T3. Until answered, only an Editor's PC can set its own keys.
+
 ## Free-tier status
 Tailscale Personal (free; paid plans never enabled), Gmail sending, YouTube Analytics read: free ✔. Introduces no paid dependency ✔.
 

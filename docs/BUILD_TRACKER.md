@@ -251,7 +251,7 @@ Each phase lists its steps and **your part** for that module.
 | Step | Status |
 |---|---|
 | T1 Roles and permission checks on one PC | ✅ Editor, Author, Subscriber; channels per person; Settings › Users and roles (2026-12-27) |
-| T2 Admin key, PC-bound licences, `setup -Edition team` | ⬜ |
+| T2 Admin key, PC-bound licences, `setup -Edition team` | ✅ PC code, signed licences, locked worker PC, Settings › Users › PC licences (2026-12-27) |
 | T3 E-mail invitations and activation codes | ⬜ |
 | T4 Tailscale hub link: activate, check-in, revoke, daily report | ⬜ |
 | T5 Client portals: workers' own Gmail channels, you added as Owner, approve each channel; earnings in the admin panel | ⬜ |

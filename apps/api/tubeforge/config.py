@@ -50,6 +50,8 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_prefix="TUBEFORGE_", extra="ignore")
 
     env: Literal["dev", "test", "prod"] = "dev"
+    # ADR-0055 (Phase 15T T2): "admin" = the owner's PC; "team" = a worker PC opened by a PC licence.
+    edition: Literal["admin", "team"] = "admin"
     host: str = "127.0.0.1"
     port: int = Field(default=8765, ge=1024, le=65535)
     home_dir: Path = Field(default_factory=default_home)

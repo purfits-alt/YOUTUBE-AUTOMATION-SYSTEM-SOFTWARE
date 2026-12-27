@@ -200,6 +200,159 @@ function EditUser({
   );
 }
 
+type Issued = components["schemas"]["IssuedOut"];
+const DAYS = [0, 30, 90, 365] as const;
+
+function day(iso: string | null | undefined): string {
+  return iso ? new Date(iso).toLocaleDateString() : t("licences.noEnd");
+}
+
+/** PC licences for one person (Phase 15T step T2): one person, one PC; the newest replaces the rest. */
+function Licences({ user, onClose }: { user: User; onClose: (changed: boolean) => void }) {
+  const toast = useToast();
+  const [code, setCode] = useState("");
+  const [days, setDays] = useState<(typeof DAYS)[number]>(0);
+  const [error, setError] = useState<string | null>(null);
+  const [issued, setIssued] = useState<Issued | null>(null);
+  const [changed, setChanged] = useState(false);
+  const [list, setList] = useState(user.licences ?? []);
+  const make = async () => {
+    setError(null);
+    if (!/^[A-Za-z2-7]{20}$/.test(code.replace(/[\s-]/g, ""))) {
+      setError(t("licences.codeInvalid"));
+      return;
+    }
+    try {
+      const out = await call(() =>
+        api.POST("/api/v1/users/{user_id}/licences", {
+          params: { path: { user_id: user.id } },
+          body: { pc_code: code, days: days || null },
+        }),
+      );
+      setIssued(out);
+      setList([out.licence, ...list.map((l) => (l.status === "ACTIVE" ? { ...l, status: "REVOKED" } : l))]);
+      setChanged(true);
+    } catch (e) {
+      setError(problem(e));
+    }
+  };
+  const revoke = async (id: string) => {
+    try {
+      const out = await call(() =>
+        api.POST("/api/v1/licences/{licence_id}/revoke", { params: { path: { licence_id: id } } }),
+      );
+      setList(list.map((l) => (l.id === id ? out : l)));
+      setChanged(true);
+      toast(t("licences.revoked"));
+    } catch (e) {
+      setError(problem(e));
+    }
+  };
+  const download = (out: Issued) => {
+    const url = URL.createObjectURL(new Blob([out.token + "\n"], { type: "text/plain" }));
+    const a = document.createElement("a");
+    a.href = url;
+    a.download = out.file_name;
+    a.click();
+    URL.revokeObjectURL(url);
+  };
+  return (
+    <Dialog
+      open
+      title={t("licences.title", { name: user.display_name })}
+      onClose={() => onClose(changed)}
+      testId="user-licences"
+    >
+      <div className="space-y-3">
+        <p className="text-sm text-muted">{t("licences.intro")}</p>
+        {list.length > 0 && (
+          <ul className="divide-y divide-line text-sm" aria-label={t("licences.list")}>
+            {list.map((l) => (
+              <li key={l.id} className="flex flex-wrap items-center gap-2 py-1.5" data-testid="licence-row">
+                <span className="font-mono">{l.pc_code}</span>
+                <Badge tone={l.status === "ACTIVE" ? "ok" : "neutral"}>
+                  {t(`licences.status.${l.status}`)}
+                </Badge>
+                <span className="text-xs text-muted">{t("licences.until", { date: day(l.expires_at) })}</span>
+                {l.status === "ACTIVE" && (
+                  <Button className="ms-auto" onClick={() => void revoke(l.id)}>
+                    {t("licences.revoke")}
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {issued ? (
+          <div className="space-y-2 rounded-lg border border-line p-3" data-testid="licence-issued">
+            <p className="font-medium">{t("licences.made", { code: issued.licence.pc_code })}</p>
+            <label className="block text-sm" htmlFor="licence-text">
+              {t("licences.text")}
+              <textarea
+                id="licence-text"
+                readOnly
+                rows={4}
+                value={issued.token}
+                className={`${inputCls} font-mono text-xs`}
+              />
+            </label>
+            <div className="flex flex-wrap gap-2">
+              <Button
+                onClick={() => {
+                  void navigator.clipboard?.writeText(issued.token).then(() => toast(t("licences.copied")));
+                }}
+              >
+                {t("licences.copy")}
+              </Button>
+              <Button onClick={() => download(issued)}>
+                {t("licences.download", { file: issued.file_name })}
+              </Button>
+            </div>
+            <p className="text-xs text-muted">{t("licences.howToSend")}</p>
+          </div>
+        ) : (
+          <div className="space-y-2">
+            <label className="block text-sm" htmlFor="licence-code">
+              {t("licences.code")}
+              <input
+                id="licence-code"
+                className={`${inputCls} font-mono`}
+                placeholder="ABCDE-FGHIJ-KLMNO-PQRST"
+                value={code}
+                onChange={(e) => setCode(e.target.value)}
+              />
+            </label>
+            <label className="block text-sm" htmlFor="licence-days">
+              {t("licences.ends")}
+              <select
+                id="licence-days"
+                className={inputCls}
+                value={days}
+                onChange={(e) => setDays(Number(e.target.value) as (typeof DAYS)[number])}
+              >
+                {DAYS.map((d) => (
+                  <option key={d} value={d}>
+                    {d ? t("licences.days", { n: d }) : t("licences.noEnd")}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <Button variant="primary" onClick={() => void make()}>
+              {t("licences.make")}
+            </Button>
+          </div>
+        )}
+        {error && (
+          <p role="alert" className="text-sm text-danger-text">
+            {error}
+          </p>
+        )}
+        <Button onClick={() => onClose(changed)}>{t("licences.close")}</Button>
+      </div>
+    </Dialog>
+  );
+}
+
 /** Settings › Users and roles (Phase 15T step T1, ADR-0055): the Admin's team on this PC. */
 export function UsersCard() {
   const qc = useQueryClient();
@@ -207,6 +360,7 @@ export function UsersCard() {
   const users = useQuery({ queryKey: ["users"], queryFn: () => call(() => api.GET("/api/v1/users")) });
   const [editing, setEditing] = useState<User | null>(null);
   const [removing, setRemoving] = useState<User | null>(null);
+  const [licensing, setLicensing] = useState<User | null>(null);
   const refresh = () => void qc.invalidateQueries({ queryKey: ["users"] });
   const remove = async (u: User) => {
     try {
@@ -223,6 +377,11 @@ export function UsersCard() {
     <Card title={t("users.title")}>
       <div className="space-y-4" data-testid="users-card">
         <p className="text-muted">{t("users.intro")}</p>
+        {data?.admin_key && (
+          <p className="text-sm text-muted" data-testid="admin-key">
+            {t("licences.adminKey", { key: data.admin_key })}
+          </p>
+        )}
         {users.isError && <p role="alert">{problem(users.error)}</p>}
         {data && (
           <ul className="divide-y divide-line" aria-label={t("users.title")}>
@@ -250,6 +409,7 @@ export function UsersCard() {
                 {!u.admin && (
                   <>
                     <Button onClick={() => setEditing(u)}>{t("users.change")}</Button>
+                    <Button onClick={() => setLicensing(u)}>{t("licences.open")}</Button>
                     <Button onClick={() => setRemoving(u)}>{t("users.remove")}</Button>
                   </>
                 )}
@@ -264,6 +424,15 @@ export function UsersCard() {
             channels={data.channels}
             onClose={(changed) => {
               setEditing(null);
+              if (changed) refresh();
+            }}
+          />
+        )}
+        {licensing && (
+          <Licences
+            user={licensing}
+            onClose={(changed) => {
+              setLicensing(null);
               if (changed) refresh();
             }}
           />

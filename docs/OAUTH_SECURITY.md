@@ -67,6 +67,26 @@ Roles: OWNER (all permissions) · EDITOR · REVIEWER · VIEWER. Only OWNER exist
 
 Enforced by a FastAPI dependency `require(permission, channel_id)` on every route. A CI test asserts that every route declares a permission.
 
+### 3.1 PC licences and the Team edition (as built, Phase 15T step T2, ADR-0055)
+- **Editions** (`config\tubeforge.toml`: `edition = "admin" | "team"`; `tubeforge.ps1 setup -Edition team`):
+  - **Admin** is the owner's PC: the Admin account, users, licences;
+  - **Team** is a worker PC: no Admin account (`create-owner` refuses), no users or licence pages.
+- **Admin key:** an Ed25519 key made by `tubeforge-admin init-admin-key` (setup runs it on the Admin PC). The private half is sealed with the master key (AES-GCM, AAD `team_admin_key:private_key_enc:1`) in `team_admin_key`. Every database backup carries it, and the key file opens it on a new PC.
+- **PC code** (`tubeforge/team/machine.py`): a hash of the Windows MachineGuid, the system disk serial and the CPU ID, shown as `ABCDE-FGHIJ-KLMNO-PQRST`. The raw serials never leave the PC. `tubeforge.ps1 pc-code` prints it, and so does the locked dashboard.
+- **Licence** (`tubeforge/team/licence.py`): `TFL1.<payload>.<Ed25519 signature>`. The payload holds the person (e-mail, name), role, channels, PC code, issue and end date, and the Admin public key.
+  - The first activation pins that key; later licences from another key are refused (`LICENCE_OTHER_ADMIN`).
+  - A new licence for a person revokes their earlier ones (one person, one PC).
+- **Worker PC lock** (`api/deps.py`, `team/pc.py`): until a valid licence for this PC is installed, login and every signed-in route answer **423**. The codes are `LICENCE_REQUIRED`, `LICENCE_OTHER_PC` (copied to another PC), `LICENCE_EXPIRED` and `LICENCE_INVALID` (changed). Only `GET /team/status` and `POST /team/activate` answer before that.
+- **Rights on a worker PC:**
+  - the licence decides the role, never the database alone, so there is no OWNER there;
+  - every PC gets `team_pc_permissions(role)`: the role's rights plus "own PC" rights (Editor: provider keys, settings, backups; everyone: clear an Emergency Stop pressed there) minus `ADMIN_PC_ONLY`;
+  - only the licence holder can sign in;
+  - every channel on a worker PC is theirs (no channel filter there).
+- **Activation** makes the holder's account with the password they choose. A renewal keeps their password; a password sent with a renewal is ignored, so a licence cannot take over the account.
+- **Not yet:** revocation reaches the worker PC at its daily check-in (T4); until then the licence's end date stops it. The local clock decides the end date until the check-in (T4) confirms it.
+- **Honest limit (ADR-0055):** the repository is public, so this stops ordinary users, not a programmer who rebuilds TubeForge from source.
+- Tests: `tests/unit/test_team_licence.py`, `tests/integration/test_team_licences.py`.
+
 ## 4. Google OAuth for YouTube
 
 ### 4.1 Client setup (owner, guided in onboarding)

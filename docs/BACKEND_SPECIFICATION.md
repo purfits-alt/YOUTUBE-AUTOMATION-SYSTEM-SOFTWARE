@@ -97,7 +97,12 @@ Legend: **Perm** = permission code (OAUTH_SECURITY §3) · 🔁 = `Idempotency-K
 | GET | `/users` | → `{items[] (id, email, display_name, role, admin, channels[] {id, name}, two_step, last_login_at, created_at), roles[] (name, description, permissions[], team), channels[]}` (Phase 15T T1) | `settings.manage` |
 | POST | `/users` 🔐 | `{email, display_name, role: EDITOR\|AUTHOR\|SUBSCRIBER, channel_ids[], password (≥ 12, strength-checked)}` → 201 user; 409 `USER_EXISTS`, 422 `PASSWORD_WEAK` / `CHANNEL_NOT_FOUND` | `settings.manage` |
 | PATCH | `/users/{id}` 🔐 | `{display_name?, role?, channel_ids?}` → user; the Admin account: 409 `ADMIN_USER` | `settings.manage` |
-| POST | `/users/{id}/remove` 🔐 | signs them out at once; they cannot sign in again; their work stays | `settings.manage` |
+| POST | `/users/{id}/remove` 🔐 | signs them out at once; they cannot sign in again; their work stays; their PC licences are revoked | `settings.manage` |
+| POST | `/users/{id}/licences` 🔐 | `{pc_code, days?}` → 201 `{licence (id, pc_code, role, channels, issued_at, expires_at, revoked_at, status ACTIVE\|EXPIRED\|REVOKED), token, file_name}`; earlier licences of that person are revoked; 422 `PC_CODE_INVALID`, 409 `NOT_A_TEAM_MEMBER` (Phase 15T T2, OAUTH_SECURITY §3.1) | `settings.manage` |
+| POST | `/licences/{id}/revoke` 🔐 | → licence; the worker PC locks at its next check-in (T4) | `settings.manage` |
+| GET | `/team/status` | → `{edition, licensed, pc_code, code, message, licence {email, display_name, role, channels, expires_at, admin_key}, has_account}` | public |
+| POST | `/team/activate` | `{licence, password?}` (Team edition) → status; 409 `LICENCE_OTHER_PC` / `LICENCE_EXPIRED` / `LICENCE_OTHER_ADMIN` / `NOT_TEAM_EDITION`, 422 `LICENCE_INVALID` / `PASSWORD_NEEDED` / `PASSWORD_WEAK` | public |
+| — | (all `/users*`, `/licences*` on a Team PC) | 409 `TEAM_EDITION` · every signed-in route and login on a locked worker PC: 423 `LICENCE_*` | — |
 | GET/PUT | `/settings` | SettingsIn (quiet hours, night window, disk budget, timezone, defaults) | `settings.manage` (PUT needs If-Match) |
 | GET | `/system/health` | → `{ram, disk_d_free_gb, queue_depth, workers[], db, keyring, windows_build, last_backup}` | `dashboard.view` |
 | POST | `/system/backups` ⚙ | → 202 `{queued, message}`; queues `mnt.backup_now` (one at a time). **As built (Phase 15 A, ADR-0054):** database only (media is copied by hand) | `settings.manage` |

@@ -33,6 +33,28 @@ type CommentsOut = Schemas["CommentsOut"];
 type GrowthSuggestionOut = Schemas["GrowthSuggestionOut"];
 type UsersOut = Schemas["TeamOut"];
 type UserOut = Schemas["TeamMemberOut"];
+type TeamStatusOut = Schemas["TeamStatusOut"];
+
+/** The owner's PC (Admin edition): open, nothing to paste. */
+export const ADMIN_PC: TeamStatusOut = {
+  edition: "admin",
+  licensed: true,
+  pc_code: null,
+  code: null,
+  message: null,
+  licence: null,
+  has_account: false,
+};
+/** A worker PC (Team edition) before its licence (Phase 15T T2). */
+export const LOCKED_PC: TeamStatusOut = {
+  edition: "team",
+  licensed: false,
+  pc_code: "BIWKM-M3YL3-4YAQJ-7IHK2",
+  code: "LICENCE_REQUIRED",
+  message: "This PC has no licence yet. Send this PC's code to your Admin and paste the licence they send.",
+  licence: null,
+  has_account: false,
+};
 
 /** A team member (Phase 15T T1): only the pages and parts of Settings their role allows. */
 export const AUTHOR_ME: Me = {
@@ -50,7 +72,7 @@ export const AUTHOR_ME: Me = {
   reauth_valid_until: null,
 };
 
-function usersMock(): UsersOut {
+export function usersMock(): UsersOut {
   const admin: UserOut = {
     id: "u-1",
     email: "owner@example.com",
@@ -68,6 +90,7 @@ function usersMock(): UsersOut {
       { id: "ch-1", name: "Calm Science" },
       { id: "ch-2", name: "Rainforest Wildlife" },
     ],
+    admin_key: "4F2A-91C0-7D3B-E6A8",
     roles: [
       {
         name: "OWNER",
@@ -121,6 +144,7 @@ interface State {
   me: Me;
   users: UsersOut;
   userRequests: unknown[];
+  team: TeamStatusOut;
   controls: Controls;
   reauthUntil: number;
   settings: SettingsOut;
@@ -294,6 +318,7 @@ function initial(): State {
     me: OWNER,
     users: usersMock(),
     userRequests: [],
+    team: ADMIN_PC,
     controls: {
       emergency_stop: { active: false, reason: null, since: null, by: null },
       publishing_kill_switch: false,
@@ -720,6 +745,53 @@ function setNotifyChannel(ch: NotifyChannelOut): NotifyChannelOut {
 
 export const testApiHandlers: HttpHandler[] = [
   http.get("/api/v1/auth/me", () => (state.signedIn ? HttpResponse.json(state.me) : unauth())),
+  http.get("/api/v1/team/status", () => HttpResponse.json(state.team)),
+  http.post("/api/v1/team/activate", async ({ request }) => {
+    const body = (await request.json()) as Schemas["ActivateIn"];
+    state.userRequests.push({ kind: "activate", body });
+    if (!body.licence.startsWith("TFL1.")) {
+      return problem(
+        422,
+        "LICENCE_INVALID",
+        "The licence did not open this PC",
+        "This is not a TubeForge licence.",
+      );
+    }
+    state.team = { ...state.team, licensed: true, code: null, message: null, has_account: true };
+    return HttpResponse.json(state.team);
+  }),
+  http.post("/api/v1/users/:id/licences", async ({ params, request }) => {
+    const body = (await request.json()) as Schemas["LicenceIn"];
+    state.userRequests.push({ kind: "licence", id: params.id, body });
+    const out: Schemas["IssuedOut"] = {
+      licence: {
+        id: `l-${String(state.userRequests.length)}`,
+        pc_code: body.pc_code.toUpperCase(),
+        role: "AUTHOR",
+        channels: [],
+        issued_at: "2026-12-27T09:00:00Z",
+        expires_at: null,
+        revoked_at: null,
+        status: "ACTIVE",
+      },
+      token: "TFL1.eyJzYW1wbGUiOnRydWV9.c2lnbmF0dXJl",
+      file_name: "aisha.tflicence",
+    };
+    return HttpResponse.json(out, { status: 201 });
+  }),
+  http.post("/api/v1/licences/:id/revoke", ({ params }) => {
+    state.userRequests.push({ kind: "revoke", id: params.id });
+    return HttpResponse.json({
+      id: params.id,
+      pc_code: "BIWKM-M3YL3-4YAQJ-7IHK2",
+      role: "AUTHOR",
+      channels: [],
+      issued_at: "2026-12-27T09:00:00Z",
+      expires_at: null,
+      revoked_at: "2026-12-27T09:05:00Z",
+      status: "REVOKED",
+    });
+  }),
   http.get("/api/v1/users", () => HttpResponse.json(state.users)),
   http.post("/api/v1/users", async ({ request }) => {
     const body = (await request.json()) as Schemas["TeamMemberIn"];

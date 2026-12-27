@@ -116,6 +116,36 @@ ROLE_PERMISSIONS: Final[dict[str, frozenset[str]]] = {
     "VIEWER": frozenset(_VIEW),
 }
 
+#: On a worker PC (Team edition, Phase 15T T2) the licence holder also looks after that PC
+#: (TEAM_ROLES_PLAN §2 "own PC"): an Editor its provider keys, settings and backups; everyone may clear
+#: an Emergency Stop they pressed there, since no Admin sits at that PC.
+OWN_PC: Final[dict[str, frozenset[str]]] = {
+    "EDITOR": frozenset({"emergency.clear", "providers.manage", "settings.manage"}),
+    "AUTHOR": frozenset({"emergency.clear"}),
+    "SUBSCRIBER": frozenset({"emergency.clear"}),
+}
+
+#: Never on a worker PC, whatever its database says (ADR-0055: "the server refuses admin actions").
+ADMIN_PC_ONLY: Final[frozenset[str]] = frozenset(
+    {
+        "audit.override",
+        "channel.mode",
+        "providers.paid",
+        "security.view",
+        "voice.profile",  # the voice clone stays the owner's (ADR-0019)
+        "stock.purchase",
+        "controls.manage",
+        "publishing.control",
+        "agents.manage",
+    }
+)
+
+
+def team_pc_permissions(role: str) -> frozenset[str]:
+    """What the licence holder of a worker PC may do there."""
+    return (ROLE_PERMISSIONS[role] | OWN_PC[role]) - ADMIN_PC_ONLY
+
+
 #: The roles the Admin can give when adding a user (TEAM_ROLES_PLAN §2).
 TEAM_ROLES: Final[tuple[str, ...]] = ("EDITOR", "AUTHOR", "SUBSCRIBER")
 

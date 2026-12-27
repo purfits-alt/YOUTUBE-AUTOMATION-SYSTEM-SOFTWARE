@@ -88,6 +88,7 @@ P1 Foundation ─┬─ P2 Frontend shell
 | D-13 | Owner voice cloning — **decided: OpenVoice V2 converter (default) + Chatterbox zero-shot (optional), owner-only with consent (ADR-0019)** | ✅ C2 |
 | D-15 | Install location — **decided: `D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE`** (all program/data/DB/models on D:) | ✅ C3 |
 | D-14 | Stock media — **decided: manual import always; Pexels/Pixabay optional; paid APIs disabled, budget 0 (ADR-0020)** | ✅ C2 |
+| D-17 | Team edition: who enters the free AI provider keys on an Author's or Subscriber's PC (they have no provider rights, TEAM_ROLES_PLAN §2)? **Open** (raised 2026-12-27, ADR-0055 amendment) | before T3 |
 | D-16 | Optional external editors (Canva, CapCut, InShot, Filmora, any other) — **decided: built-in default + optional hand-off/re-import picker (ADR-0021)** | ✅ owner request, Step 0.5 |
 
 ---
@@ -2669,3 +2670,26 @@ Free-tier check: introduces no paid dependency ✔.
   - "own PC" rights for Editors (provider keys, backups) come with the worker PCs (T2).
 - **Tests:** `tests/integration/test_team_roles.py`: the Users API; channel isolation; and Editor, Author and Subscriber against every route (403 without the permission, never 403 on a page they may read). `tests/unit/test_schema_and_seeds.py`: the role hierarchy. Web: `src/pages/users.test.tsx`.
 - Free-tier check: introduces no paid dependency ✔.
+
+## Phase 15T step T2 — Admin key, PC licences, `setup -Edition team` (2026-12-27)
+- **Plan:** the Admin key; this PC's code; signed licences; a locked worker PC that opens only with its own licence; licences in Settings › Users; `setup -Edition team`; tests.
+- **Built** (OAUTH_SECURITY §3.1, ADR-0055 amendment 2026-12-27):
+  - **Admin key** (`tubeforge-admin init-admin-key`, run by setup on your PC): sealed with the master key, so it is in every backup;
+  - **PC code** (`tubeforge.ps1 pc-code`): from the PC's Windows ID, system disk serial and CPU ID;
+  - **licences:** Settings › Users and roles › *person* › **PC licences**: type their PC's code, pick an end date, **Make the licence**, then copy it or download `<name>.tflicence`. One person, one PC: a new licence replaces the earlier ones. **Revoke** is recorded now and reaches the PC in T4;
+  - **Team edition** (`tubeforge.ps1 setup -Edition team`, kept in `config\tubeforge.toml`):
+    - no Admin account, users or licence pages;
+    - the dashboard is locked until the licence for this PC is pasted in;
+    - a licence copied to another PC, changed, ended or signed by another Admin does not open it;
+    - only the licence holder signs in, with the rights of their licence's role;
+  - migration 0045 (`team_admin_key`, `licences`, `installed_licence`).
+- **Not yet (later steps):**
+  - e-mailed invitations and one-time codes (T3);
+  - revocation and the daily check-in, and the 7-day offline lock (T4);
+  - channels given to a Subscriber arriving on their PC (T5).
+- **Open question D-17:** who enters the free AI keys on an Author's or Subscriber's PC.
+- **Tests:**
+  - `tests/unit/test_team_licence.py` (PC code; signing and checking; changed, foreign, other PC and ended licences);
+  - `tests/integration/test_team_licences.py` (the Admin side; the locked worker PC; activation; a copied, ended or foreign licence; rights on a worker PC);
+  - web: `src/pages/users.test.tsx`.
+- Free-tier check: introduces no paid dependency ✔ (`cryptography` Ed25519 is already in use).

@@ -151,7 +151,7 @@ def test_install_voice_clone_is_one_command() -> None:
     # Owner report 2026-12-26: the clone tools were only offered during setup; now one command adds them.
     text = SCRIPT.read_text(encoding="utf-8")
     assert "'install-voice-clone' { exit (Invoke-InstallVoiceClone) }" in text
-    assert "'install-voice-clone', 'move-out', 'repair-db')]" in text
+    assert "'install-voice-clone'" in text.split("[string]$Command")[0]  # allowed in ValidateSet
     body = _function("Invoke-InstallVoiceClone")
     assert "fetch-voices --clone | Out-Host" in body and "Record the consent again" in body
 
@@ -185,7 +185,10 @@ def test_repair_db_brings_the_database_back_and_start_and_setup_use_it() -> None
     # Owner report 2026-12-26: "The TubeForge backend is not responding" - the page loads, the database
     # does not answer on 127.0.0.1 (service stopped after a restart, or listening on ::1 only).
     text = SCRIPT.read_text(encoding="utf-8")
-    assert "'repair-db' { exit (Invoke-RepairDb) }" in text and "'repair-db')]" in text
+    assert (
+        "'repair-db' { exit (Invoke-RepairDb) }" in text
+        and "'repair-db'" in text.split("[string]$Command")[0]
+    )
     body = _function("Invoke-RepairDb")
     assert "Start-Service" in body and "Test-DatabasePort '::1'" in body
     assert "ALTER SYSTEM SET listen_addresses = '127.0.0.1'" in body and "Restart-Service" in body
@@ -201,3 +204,15 @@ def test_the_heavy_worker_runs_below_normal_priority() -> None:
     # Phase 15 step E: renders must not make the owner's 8 GB PC sluggish.
     body = _function("Invoke-Start")
     assert "if ($p.Name -eq 'worker-heavy')" in body and "ProcessPriorityClass]::BelowNormal" in body
+
+
+def test_setup_can_make_a_worker_pc_and_prints_its_code() -> None:
+    """Phase 15T T2 (ADR-0055): -Edition team is kept in the config; a worker PC gets no Admin account."""
+    text = SCRIPT.read_text(encoding="utf-8")
+    assert "[ValidateSet('', 'admin', 'team')]" in text and "'pc-code'" in text.split("[string]$Command")[0]
+    assert "'pc-code' { exit (Invoke-PcCode) }" in text
+    assert 'edition = "{0}"' in text and "function Get-Edition" in text and "function Set-Edition" in text
+    setup = text.split("function Invoke-Setup")[1].split("\nfunction ")[0]
+    team, admin = setup.split("if ((Get-Edition) -eq 'team') {")[1].split("} else {", 1)
+    assert "pc-code" in team and "Initialize-Owner" not in team
+    assert "init-admin-key" in admin.split("Initialize-Owner")[0]

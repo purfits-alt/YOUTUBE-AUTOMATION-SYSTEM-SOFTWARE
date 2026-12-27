@@ -101,6 +101,45 @@ class UserChannel(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
 
 
+class TeamAdminKey(Base):
+    """Phase 15T T2: the Admin PC's Ed25519 signing key; the private half sealed with the master key."""
+
+    __tablename__ = "team_admin_key"
+    id: Mapped[int] = mapped_column(SmallInteger, primary_key=True, default=1)
+    public_key: Mapped[bytes]
+    private_key_enc: Mapped[bytes]
+    key_id: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
+
+
+class Licence(Base):
+    """Phase 15T T2: a licence the Admin signed for one person on one PC."""
+
+    __tablename__ = "licences"
+    id: Mapped[uuid.UUID] = _id()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    machine_id: Mapped[str] = mapped_column(Text)
+    role: Mapped[str] = mapped_column(Text)
+    channels: Mapped[list[dict[str, Any]]] = mapped_column(JSONB, default=list)
+    issued_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    issued_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
+    expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    revoked_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+
+
+class InstalledLicence(Base):
+    """Phase 15T T2: on a worker PC (Team edition), the licence that opens it."""
+
+    __tablename__ = "installed_licence"
+    id: Mapped[int] = mapped_column(SmallInteger, primary_key=True, default=1)
+    token: Mapped[str] = mapped_column(Text)
+    licence_id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True))
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    admin_public_key: Mapped[bytes]
+    installed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
+
+
 class Session(Base):
     __tablename__ = "sessions"
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)

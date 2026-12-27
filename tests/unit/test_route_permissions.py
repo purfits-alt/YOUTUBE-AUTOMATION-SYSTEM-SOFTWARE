@@ -60,4 +60,10 @@ def test_only_login_is_public(settings: Settings) -> None:
     public_routes = [
         p for p, r, inh in api_routes(create_app(settings)) if "public" in _access_rules(r.dependant) + inh
     ]
-    assert public_routes == ["/api/v1/auth/login", "/oauth/callback"]
+    # Phase 15T T2: a worker PC shows its code and takes its licence before anyone can sign in.
+    assert public_routes == [
+        "/api/v1/auth/login",
+        "/api/v1/team/status",
+        "/api/v1/team/activate",
+        "/oauth/callback",
+    ]

@@ -1,5 +1,5 @@
 import { zodResolver } from "@hookform/resolvers/zod";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
@@ -8,6 +8,7 @@ import { Lottie } from "../components/Lottie";
 import { Button } from "../components/ui";
 import { t } from "../i18n";
 import { api, call, ProblemError } from "../lib/api/client";
+import type { components } from "../lib/api/schema";
 import { useMe } from "../lib/useBackend";
 
 const loginSchema = z.object({
@@ -166,12 +167,150 @@ function MfaForm({ onDone }: { onDone: () => void }) {
 }
 
 /** Shows the sign-in screens until /auth/me confirms a full session (FRONTEND_SPECIFICATION §0.5). */
+type TeamStatus = components["schemas"]["TeamStatusOut"];
+
+const activateSchema = z
+  .object({
+    licence: z.string().trim().min(10, t("activate.licenceRequired")).max(20000),
+    password: z.string().max(200),
+    repeat: z.string().max(200),
+  })
+  .refine((v) => v.password === v.repeat, { message: t("activate.notSame"), path: ["repeat"] });
+
+/** A worker PC (Team edition, ADR-0055 T2) without a licence for this PC: show its code, take the licence. */
+function Activation({ status, onDone }: { status: TeamStatus; onDone: () => void }) {
+  const [serverError, setServerError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const needsPassword = !status.has_account;
+  const { register, handleSubmit, formState, setValue, setError } = useForm<z.infer<typeof activateSchema>>({
+    resolver: zodResolver(activateSchema),
+    defaultValues: { licence: "", password: "", repeat: "" },
+  });
+  const submit = handleSubmit(async (v) => {
+    setServerError(null);
+    if (needsPassword && v.password.length < 12) {
+      setError("password", { message: t("activate.passwordShort") });
+      return;
+    }
+    try {
+      await call(() =>
+        api.POST("/api/v1/team/activate", {
+          body: { licence: v.licence, password: needsPassword ? v.password : null },
+        }),
+      );
+      onDone();
+    } catch (e) {
+      setServerError(message(e));
+    }
+  });
+  const readFile = async (file: File | undefined) => {
+    if (file) setValue("licence", (await file.text()).trim(), { shouldValidate: true });
+  };
+  return (
+    <form onSubmit={(e) => void submit(e)} noValidate data-testid="activate-form">
+      <h1 className="text-2xl font-bold">{t("activate.title")}</h1>
+      <p className="mt-1 text-sm text-muted">{status.message ?? t("activate.intro")}</p>
+      {status.pc_code && (
+        <div className="mt-4 rounded-lg border border-line p-3">
+          <p className="text-sm font-medium">{t("activate.pcCode")}</p>
+          <p className="mt-1 font-mono text-lg tracking-wide" data-testid="pc-code">
+            {status.pc_code}
+          </p>
+          <Button
+            className="mt-2"
+            onClick={() => {
+              void navigator.clipboard?.writeText(status.pc_code ?? "").then(() => setCopied(true));
+            }}
+          >
+            {copied ? t("activate.copied") : t("activate.copy")}
+          </Button>
+          <p className="mt-2 text-xs text-muted">{t("activate.sendCode")}</p>
+        </div>
+      )}
+      <Field id="activate-licence" label={t("activate.licence")} error={formState.errors.licence?.message}>
+        <textarea
+          id="activate-licence"
+          rows={4}
+          spellCheck={false}
+          className={`${inputCls} font-mono text-xs`}
+          {...register("licence")}
+        />
+      </Field>
+      <label className="mt-2 block text-sm" htmlFor="activate-file">
+        {t("activate.orFile")}
+        <input
+          id="activate-file"
+          type="file"
+          accept=".tflicence,.txt"
+          className="mt-1 block text-sm"
+          onChange={(e) => void readFile(e.target.files?.[0])}
+        />
+      </label>
+      {needsPassword && (
+        <>
+          <Field
+            id="activate-password"
+            label={t("activate.password")}
+            error={formState.errors.password?.message}
+          >
+            <input
+              id="activate-password"
+              type="password"
+              autoComplete="new-password"
+              className={inputCls}
+              {...register("password")}
+            />
+          </Field>
+          <Field id="activate-repeat" label={t("activate.repeat")} error={formState.errors.repeat?.message}>
+            <input
+              id="activate-repeat"
+              type="password"
+              autoComplete="new-password"
+              className={inputCls}
+              {...register("repeat")}
+            />
+          </Field>
+        </>
+      )}
+      {serverError && (
+        <p role="alert" className="mt-4 rounded-lg bg-danger-soft px-3 py-2 text-sm text-danger-text">
+          {serverError}
+        </p>
+      )}
+      <Button type="submit" variant="primary" className="mt-6 w-full" disabled={formState.isSubmitting}>
+        {t("activate.submit")}
+      </Button>
+    </form>
+  );
+}
+
 export function AuthGate({ children }: { children: ReactNode }) {
-  const me = useMe();
+  const team = useQuery({
+    queryKey: ["team-status"],
+    queryFn: () => call(() => api.GET("/api/v1/team/status")),
+    staleTime: 60_000,
+  });
+  const locked = team.data?.edition === "team" && !team.data.licensed;
+  const me = useMe({ enabled: !locked && !team.isPending });
   const qc = useQueryClient();
   const refresh = () => {
     void qc.invalidateQueries();
   };
+  if (team.data && locked) {
+    return (
+      <Frame>
+        <Activation status={team.data} onDone={refresh} />
+      </Frame>
+    );
+  }
+  if (team.isPending) {
+    return (
+      <main className="grid min-h-screen place-items-center bg-bg" aria-busy="true">
+        <Lottie name="studio-orb" className="size-24" />
+        <span className="sr-only">{t("states.loading")}</span>
+      </main>
+    );
+  }
   if (me.isPending) {
     return (
       <main className="grid min-h-screen place-items-center bg-bg" aria-busy="true">
