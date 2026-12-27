@@ -236,7 +236,7 @@ Each phase lists its steps and **your part** for that module.
 | Your part (step A): download the key file to a USB stick, press Test restore once | 🟡 2026-12-27: key file on USB ✅ · Test restore ⬜ |
 | Your part: none (a clean-machine check if you have one) | — |
 
-## Phase 15S — Sound library: music moods, nature and ambience sounds 🟡 (owner request 2026-12-26; after Phase 15)
+## Phase 15S — Sound library: music moods, nature and ambience sounds 🟡 (owner request 2026-12-26; built 2026-12-27, your part open)
 | Step | Status |
 |---|---|
 | S1 More music moods (TubeForge-made, several variations) | ✅ 17 moods × 3 variations (2026-12-27) |

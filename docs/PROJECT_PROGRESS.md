@@ -2600,3 +2600,45 @@ Free-tier check: introduces no paid dependency ✔.
   - the e2e fixtures cover the new calls.
 - **The plan's "20-second preview mix":** the video's own new preview (made after Save) is used instead, so the owner hears the real mix.
 - Free-tier check: introduces no paid dependency ✔.
+
+## Phase 15S report — 2026-12-27
+1. **Modules implemented:**
+   - S1: music moods (17 moods × 3 variations);
+   - S2: nature and ambience sounds (15, each a separate `AUDIO_SFX`, import with licence);
+   - S3: layers per video or per scene, ducked under the narration;
+   - S4: automatic choice from the channel's sound style (local rules);
+   - S5: the sound studio and the channel sound-style card (Voiceover Studio).
+2. **Files:**
+   - created: `workers/tubeforge_media/ambience.py`, `workers/tubeforge_agents/sound_style.py`, `apps/api/tubeforge/api/v1/ambience.py`, `apps/web/src/pages/content/AmbienceSection.tsx`, `apps/web/src/pages/content/SoundStudio.tsx`, migration `0043_sound_layers.py`, and the tests `test_ambience.py`, `test_sound_style.py`, `test_ambience_api.py`, `test_sound_layers.py`;
+   - modified: `music.py` (media and API), `timeline.py` (`layer`, relayout, checks), `assembly.py` (sound clips, `apply_sounds`, auto sounds), worker jobs, `VoicePage`, i18n, mocks, e2e fixtures, the specs and the tracker.
+3. **Database:** migration 0043 adds `video_projects.ambience` jsonb and `channels.sound_style` jsonb, with a downgrade. `schema_v1.sql` was regenerated.
+4. **APIs:**
+   - `POST /music/beds` now takes `variation`;
+   - `GET/POST /ambience`, `POST /ambience/make`;
+   - `GET/PUT /projects/{id}/ambience`;
+   - `GET/PUT /channels/{id}/sound-style`;
+   - `PUT /projects/{id}/music` now also updates an existing cut (`cut_version`).
+   - New jobs: `media.ambience`.
+5. **Agents:** no new agent. A16 assembly applies the sound style. A17 cannot change sounds, because sounds are not among its edit operations.
+6. **Tests:**
+   - Python full suite: 1226 passed, 485 subtests, 0 failures (23 min 43 s), including a real FFmpeg preview render with layers;
+   - web: 179 passed;
+   - ruff, mypy (234 files), eslint, tsc, `api:check`, traceability and gitleaks are all clean.
+7. **Free-tier services:** none new. All sounds are TubeForge-made by synthesis, or the owner's licensed imports. Introduces no paid dependency ✔.
+8. **Resources:**
+   - making a sound takes under 0.5 s per 60 s, and a music bed about 0.4 s per 90 s;
+   - a 60 s sound is about 2.6 MB (22.05 kHz mono WAV);
+   - each layer adds one FFmpeg audio input to a render (small next to the video).
+9. **Known limitations:**
+   - synthesised sounds are stylised, not field recordings; real animal calls need the owner's imports;
+   - the mix is heard through the video's new preview (made after Save), not a separate 20-second mix;
+   - sound-style rules are English keywords.
+10. **Remaining:**
+    - Owner: pick a sound style per channel and import any real recordings.
+    - Then Phase 15T (team edition).
+11. **Demo script:**
+    1. Update, then open a video's Voiceover Studio.
+    2. In **How this channel sounds**, press Use the suggestion, then Save.
+    3. In **Nature and ambience sounds**, press Make this sound (e.g. Rain).
+    4. In **Sound studio for this video**, add Rain for the whole video, or press a scene's suggestion, set the volume, and press **Save the sounds**.
+    5. On an edited video a new preview is made: listen in the Video Studio.
