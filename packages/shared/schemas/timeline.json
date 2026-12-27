@@ -97,6 +97,15 @@
           "minimum": 0,
           "title": "Fade Out S",
           "type": "number"
+        },
+        "layer": {
+          "default": "music",
+          "enum": [
+            "music",
+            "ambience"
+          ],
+          "title": "Layer",
+          "type": "string"
         }
       },
       "required": [

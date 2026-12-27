@@ -1,8 +1,9 @@
 """Timeline JSON v1 (VIDEO_PRODUCTION_SPEC §3, Phase 9 step A).
 
 One timeline describes a whole cut: a video lane with one clip per scene, the narration lane, an
-optional overlay lane (text drawn by TubeForge), the music bed (ducked under the narration) and the
-captions lane (A20, Phase 10; ``burn_in`` draws them on the picture). The renderer (step B) turns it
+optional overlay lane (text drawn by TubeForge), the music lane (the music bed and, since Phase 15S
+step S3, nature/ambience layers for the whole video or one scene, all ducked under the narration) and
+the captions lane (A20, Phase 10; ``burn_in`` draws them on the picture). The renderer (step B) turns it
 into FFmpeg work.
 
 - **Shots (gap G7, owner request 2026-12-13).** A scene clip may hold more pictures or clips
@@ -49,6 +50,8 @@ MAX_LONG_S = 12 * 3600.0
 EPS = 0.05
 OVERLAY_S = 4.0
 MUSIC_DUCK_DB = -10.0
+AMBIENCE_FADE_S = 1.0  # a scene's own ambience fades in and out over this (Phase 15S step S3)
+MAX_AMBIENCE_LAYERS = 8  # whole-video and per-scene layers of one video together
 
 Transition = Literal["cut", "fade", "dissolve", "wipeleft", "slideleft"]
 Motion = Literal["none", "zoom_in", "zoom_out", "pan_left", "pan_right"]
@@ -144,6 +147,9 @@ class AudioClip(_Strict):
     duck_db: Annotated[float, Field(ge=-30, le=0)] = MUSIC_DUCK_DB
     fade_in_s: Annotated[float, Field(ge=0, le=10)] = 0.0
     fade_out_s: Annotated[float, Field(ge=0, le=10)] = 0.0
+    # Music lane only (Phase 15S step S3): the music bed, or an ambience layer (an AUDIO_SFX sound)
+    # for the whole video (scene_id None) or for one scene (scene_id set).
+    layer: Literal["music", "ambience"] = "music"
 
 
 class VideoTrack(_Strict):
@@ -338,10 +344,22 @@ def relayout(tl: Timeline) -> Timeline:
         return g.model_copy(update={"duration_s": _r(max(0.5, min(g.duration_s, room)))})
 
     overlay = [_fit(g) for g in overlay]
-    music = [
-        m.model_copy(update={"start_s": 0.0, "duration_s": total, "fade_out_s": min(m.fade_out_s, total / 4)})
-        for m in tl.music.clips
-    ] if total > 0 else []  # fmt: skip
+    spans = {v.scene_id: (v.start_s, v.duration_s) for v in video if v.scene_id}
+    music: list[AudioClip] = []
+    for m in tl.music.clips if total > 0 else []:
+        if m.layer == "ambience" and m.scene_id is not None:  # one scene's sound: on that scene
+            if m.scene_id not in spans:
+                continue  # the scene was removed
+            start, dur = spans[m.scene_id]
+            fade = _r(min(AMBIENCE_FADE_S, dur / 4))
+            music.append(
+                m.model_copy(
+                    update={"start_s": start, "duration_s": dur, "fade_in_s": fade, "fade_out_s": fade}
+                )
+            )
+            continue
+        whole = {"start_s": 0.0, "duration_s": total, "fade_out_s": min(m.fade_out_s, total / 4)}
+        music.append(m.model_copy(update=whole))
     tracks = (
         tl.video.model_copy(update={"clips": video}),
         tl.overlay.model_copy(update={"clips": overlay}),
@@ -422,7 +440,12 @@ def check_structure(tl: Timeline) -> list[Problem]:
     return problems
 
 
-KIND_FOR = {"video": {"IMAGE", "VIDEO_CLIP"}, "narration": {"AUDIO_NARRATION"}, "music": {"AUDIO_MUSIC"}}
+KIND_FOR = {
+    "video": {"IMAGE", "VIDEO_CLIP"},
+    "narration": {"AUDIO_NARRATION"},
+    "music": {"AUDIO_MUSIC"},
+    "ambience": {"AUDIO_SFX"},  # Phase 15S step S3: a nature/ambience layer on the music lane
+}
 
 
 def check_assets(db: Session, tl: Timeline, channel: Channel) -> list[Problem]:
@@ -432,7 +455,7 @@ def check_assets(db: Session, tl: Timeline, channel: Channel) -> list[Problem]:
         *(("video", c) for c in tl.video.clips),
         *(("video", s) for c in tl.video.clips for s in c.shots),
         *(("narration", c) for c in tl.narration.clips),
-        *(("music", c) for c in tl.music.clips),
+        *((c.layer, c) for c in tl.music.clips),
     ]
     ids = {c.asset_id for _lane, c in clips}
     assets = {a.id: a for a in db.scalars(select(MediaAsset).where(MediaAsset.id.in_(ids)))} if ids else {}
@@ -599,14 +622,15 @@ def _apply(tl: Timeline, op: Op) -> Timeline:
         tracks[4] = tl.captions.model_copy(update={"burn_in": op.burn_in})
         return tl.model_copy(update={"tracks": tuple(tracks)})
     if isinstance(op, SetMusic):
-        if not tl.music.clips:
+        beds = [m for m in tl.music.clips if m.layer == "music"]
+        if not beds:
             raise EditError("This video has no music to change.")
         upd: dict[str, Any] = {}
         if op.gain_db is not None:
             upd["gain_db"] = op.gain_db
         if op.duck_db is not None:
             upd["duck_db"] = op.duck_db
-        return _swap(tl, 3, [m.model_copy(update=upd) for m in tl.music.clips])
+        return _swap(tl, 3, [m.model_copy(update=upd) if m.layer == "music" else m for m in tl.music.clips])
     if isinstance(op, SetGain):
         for lane in (2, 3):
             clips = list(tl.tracks[lane].clips)  # type: ignore[union-attr]

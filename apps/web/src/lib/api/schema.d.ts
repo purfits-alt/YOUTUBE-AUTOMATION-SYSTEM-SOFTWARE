@@ -111,6 +111,47 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/ambience": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Library */
+        get: operations["library_api_v1_ambience_get"];
+        put?: never;
+        /**
+         * Import Sound
+         * @description Add a real recording (your own, a YouTube Audio Library sound effect or CC0) with its licence.
+         */
+        post: operations["import_sound_api_v1_ambience_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/ambience/make": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Make Sound
+         * @description Queue an original TubeForge nature or ambience sound (it loops without a seam).
+         */
+        post: operations["make_sound_api_v1_ambience_make_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/approvals": {
         parameters: {
             query?: never;
@@ -1214,6 +1255,31 @@ export interface paths {
          */
         get: operations["replicate_overview_api_v1_channels__channel_id__replicate_get"];
         put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/channels/{channel_id}/sound-style": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Get Sound Style
+         * @description The channel's sound style, and TubeForge's suggestion from its blueprint (local rules).
+         */
+        get: operations["get_sound_style_api_v1_channels__channel_id__sound_style_get"];
+        /**
+         * Set Sound Style
+         * @description Set the channel's sound style (or none). New cuts of its videos then get their music and
+         *     ambience chosen automatically; a video's own choice is never replaced.
+         */
+        put: operations["set_sound_style_api_v1_channels__channel_id__sound_style_put"];
         post?: never;
         delete?: never;
         options?: never;
@@ -2384,6 +2450,28 @@ export interface paths {
         head?: never;
         /** Edit Project */
         patch: operations["edit_project_api_v1_projects__project_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/projects/{project_id}/ambience": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get Project Ambience */
+        get: operations["get_project_ambience_api_v1_projects__project_id__ambience_get"];
+        /**
+         * Set Project Ambience
+         * @description This video's nature/ambience layers (an empty list = none), each for the whole video or for
+         *     some scenes, all ducked under the narration. Put on the current cut as a new version.
+         */
+        put: operations["set_project_ambience_api_v1_projects__project_id__ambience_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/projects/{project_id}/audits": {
@@ -4486,6 +4574,40 @@ export interface components {
             /** Tokens */
             tokens: number;
         };
+        /** AmbienceLibraryOut */
+        AmbienceLibraryOut: {
+            /** Items */
+            items: components["schemas"]["AmbienceOut"][];
+            /** Sounds */
+            sounds: components["schemas"]["SoundKindOut"][];
+        };
+        /** AmbienceOut */
+        AmbienceOut: {
+            /** Attribution */
+            attribution: string | null;
+            /** Audio Url */
+            audio_url: string;
+            /** Commercial Use Allowed */
+            commercial_use_allowed: boolean;
+            /** Duration S */
+            duration_s: number | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Licence */
+            licence: string;
+            /**
+             * Sound
+             * @description Which kind of sound (FOREST, RAIN …), if known.
+             */
+            sound: string | null;
+            /** Source */
+            source: string;
+            /** Title */
+            title: string;
+        };
         /** AnalyticsDayOut */
         AnalyticsDayOut: {
             /**
@@ -5227,12 +5349,18 @@ export interface components {
              * Mood
              * @enum {string}
              */
-            mood: "CALM_DOCUMENTARY" | "INSPIRING" | "UPBEAT" | "SUSPENSE" | "NEUTRAL";
+            mood: "CALM_DOCUMENTARY" | "INSPIRING" | "UPBEAT" | "SUSPENSE" | "NEUTRAL" | "FEAR_HORROR" | "HAPPY" | "SAD" | "EPIC" | "MYSTERY" | "ACTION" | "ROMANTIC" | "RELAXING" | "PLAYFUL" | "LUXURY" | "TECH" | "MOTIVATIONAL";
             /**
              * Seconds
              * @default 90
              */
             seconds: number;
+            /**
+             * Variation
+             * @description 1 as written, 2 brighter, 3 darker.
+             * @default 1
+             */
+            variation: number;
         };
         /** BlueprintBrandOut */
         BlueprintBrandOut: {
@@ -6990,6 +7118,39 @@ export interface components {
             /** Target Id */
             target_id: string;
         };
+        /** LayerIn */
+        LayerIn: {
+            /**
+             * Asset Id
+             * Format: uuid
+             */
+            asset_id: string;
+            /**
+             * Scene Ids
+             * @description None = the whole video; else only these scenes.
+             */
+            scene_ids?: string[] | null;
+            /**
+             * Volume Db
+             * @description Gain on the sound file.
+             * @default -6
+             */
+            volume_db: number;
+        };
+        /** LayerOut */
+        LayerOut: {
+            /**
+             * Auto
+             * @description Chosen by TubeForge from the channel's sound style.
+             * @default false
+             */
+            auto: boolean;
+            /** Scene Ids */
+            scene_ids: string[] | null;
+            sound: components["schemas"]["AmbienceOut"];
+            /** Volume Db */
+            volume_db: number;
+        };
         /**
          * LibraryItem
          * @description Something from the editing app's own library that is now in the video.
@@ -7180,6 +7341,19 @@ export interface components {
              * @description Explicit: true or false. There is no default.
              */
             made_for_kids: boolean;
+        };
+        /** MakeIn */
+        MakeIn: {
+            /**
+             * Seconds
+             * @default 60
+             */
+            seconds: number;
+            /**
+             * Sound
+             * @enum {string}
+             */
+            sound: "FOREST" | "JUNGLE" | "SONGBIRDS" | "SPARROWS" | "OWL" | "CRICKETS" | "INSECTS" | "WIND_TREES" | "WATERFALL" | "RIVER" | "RAIN" | "THUNDER" | "OCEAN" | "CAMPFIRE" | "NIGHT";
         };
         /** MeOut */
         MeOut: {
@@ -8302,6 +8476,31 @@ export interface components {
                 [key: string]: number;
             } | null;
         };
+        /** ProjectAmbienceIn */
+        ProjectAmbienceIn: {
+            /** Layers */
+            layers: components["schemas"]["LayerIn"][];
+        };
+        /** ProjectAmbienceOut */
+        ProjectAmbienceOut: {
+            /**
+             * Chosen
+             * @description False = not chosen for this video yet.
+             */
+            chosen: boolean;
+            /**
+             * Cut Version
+             * @description The new cut version when the change was put on the current cut.
+             */
+            cut_version?: number | null;
+            /** Layers */
+            layers: components["schemas"]["LayerOut"][];
+            /**
+             * Scenes
+             * @description This video's scenes, in order.
+             */
+            scenes?: components["schemas"]["SceneSoundOut"][];
+        };
         /** ProjectAuditsOut */
         ProjectAuditsOut: {
             /** History */
@@ -8354,6 +8553,17 @@ export interface components {
         };
         /** ProjectMusicOut */
         ProjectMusicOut: {
+            /**
+             * Auto
+             * @description Chosen by TubeForge from the channel's sound style.
+             * @default false
+             */
+            auto: boolean;
+            /**
+             * Cut Version
+             * @description The new cut version when the change was put on the current cut.
+             */
+            cut_version?: number | null;
             track: components["schemas"]["TrackOut"] | null;
             /** Volume Db */
             volume_db: number;
@@ -9159,6 +9369,23 @@ export interface components {
              */
             visual_url: string | null;
         };
+        /** SceneSoundOut */
+        SceneSoundOut: {
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Position */
+            position: number;
+            /**
+             * Suggested
+             * @description Sounds this scene's words suggest, best first (local rules).
+             */
+            suggested: string[];
+            /** Text */
+            text: string;
+        };
         /** SceneVisualIn */
         SceneVisualIn: {
             /** Params */
@@ -9404,6 +9631,46 @@ export interface components {
             updated_at: string;
             /** Version */
             version: number;
+        };
+        /** SoundKindOut */
+        SoundKindOut: {
+            /** Group */
+            group: string;
+            /** Id */
+            id: string;
+            /** Label */
+            label: string;
+        };
+        /** SoundStyle */
+        SoundStyle: {
+            /**
+             * Ambience
+             * @description Under every video.
+             */
+            ambience?: ("FOREST" | "JUNGLE" | "SONGBIRDS" | "SPARROWS" | "OWL" | "CRICKETS" | "INSECTS" | "WIND_TREES" | "WATERFALL" | "RIVER" | "RAIN" | "THUNDER" | "OCEAN" | "CAMPFIRE" | "NIGHT")[];
+            /**
+             * Mood
+             * @description The music mood for this channel's videos.
+             * @enum {string}
+             */
+            mood: "CALM_DOCUMENTARY" | "INSPIRING" | "UPBEAT" | "SUSPENSE" | "NEUTRAL" | "FEAR_HORROR" | "HAPPY" | "SAD" | "EPIC" | "MYSTERY" | "ACTION" | "ROMANTIC" | "RELAXING" | "PLAYFUL" | "LUXURY" | "TECH" | "MOTIVATIONAL";
+            /**
+             * Scene Sounds
+             * @description Add a sound per scene from its words.
+             * @default true
+             */
+            scene_sounds: boolean;
+        };
+        /** SoundStyleIn */
+        SoundStyleIn: {
+            /** @description None = no automatic sounds for this channel. */
+            style: components["schemas"]["SoundStyle"] | null;
+        };
+        /** SoundStyleOut */
+        SoundStyleOut: {
+            style: components["schemas"]["SoundStyle"] | null;
+            /** @description TubeForge's suggestion from the channel's blueprint. */
+            suggested: components["schemas"]["SoundStyle"];
         };
         /** SourceIn */
         SourceIn: {
@@ -10246,6 +10513,11 @@ export interface components {
             source: string;
             /** Title */
             title: string;
+            /**
+             * Variation
+             * @description 1–3 for a TubeForge-made bed.
+             */
+            variation?: number | null;
         };
         /** TrafficSourceOut */
         TrafficSourceOut: {
@@ -11792,6 +12064,336 @@ export interface operations {
             };
             /** @description IF_MATCH_REQUIRED */
             428: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_READY (master key or database missing) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    library_api_v1_ambience_get: {
+        parameters: {
+            query?: {
+                sound?: ("FOREST" | "JUNGLE" | "SONGBIRDS" | "SPARROWS" | "OWL" | "CRICKETS" | "INSECTS" | "WIND_TREES" | "WATERFALL" | "RIVER" | "RAIN" | "THUNDER" | "OCEAN" | "CAMPFIRE" | "NIGHT") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AmbienceLibraryOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR (field errors in errors[]) or a bad header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description State conflict (e.g. IDEMPOTENCY_IN_PROGRESS) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description NOT_READY (master key or database missing) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    import_sound_api_v1_ambience_post: {
+        parameters: {
+            query: {
+                title: string;
+                source: "OWN" | "YOUTUBE_AUDIO_LIBRARY" | "CC0";
+                /** @description You confirm the source and licence you chose are true. */
+                confirm?: boolean;
+                sound?: ("FOREST" | "JUNGLE" | "SONGBIRDS" | "SPARROWS" | "OWL" | "CRICKETS" | "INSECTS" | "WIND_TREES" | "WATERFALL" | "RIVER" | "RAIN" | "THUNDER" | "OCEAN" | "CAMPFIRE" | "NIGHT") | null;
+                attribution_text?: string | null;
+                source_url?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** @description The sound file as the raw body (WAV, MP3 or OGG, ≤ 40 MB). */
+        requestBody: {
+            content: {
+                "audio/mpeg": string;
+                "audio/ogg": string;
+                "audio/wav": string;
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AmbienceOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR (field errors in errors[]) or a bad header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description MUSIC_BLOCKED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description TOO_LARGE: over 40 MB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description UNSUPPORTED_TYPE: send WAV, MP3 or OGG */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description CONFIRM / MUSIC_INVALID / VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_READY (master key or database missing) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    make_sound_api_v1_ambience_make_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MakeIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            202: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["tubeforge__api__v1__projects__QueuedOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR (field errors in errors[]) or a bad header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description MUSIC_BLOCKED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description TOO_LARGE: over 40 MB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description UNSUPPORTED_TYPE: send WAV, MP3 or OGG */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description CONFIRM / MUSIC_INVALID / VALIDATION_ERROR */
+            422: {
                 headers: {
                     [name: string]: unknown;
                 };
@@ -18488,6 +19090,213 @@ export interface operations {
             };
         };
     };
+    get_sound_style_api_v1_channels__channel_id__sound_style_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channel_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SoundStyleOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR (field errors in errors[]) or a bad header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description State conflict (e.g. IDEMPOTENCY_IN_PROGRESS) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description NOT_READY (master key or database missing) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    set_sound_style_api_v1_channels__channel_id__sound_style_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channel_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SoundStyleIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SoundStyleOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR (field errors in errors[]) or a bad header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description MUSIC_BLOCKED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description TOO_LARGE: over 40 MB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description UNSUPPORTED_TYPE: send WAV, MP3 or OGG */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description CONFIRM / MUSIC_INVALID / VALIDATION_ERROR */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_READY (master key or database missing) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     test_upload_api_v1_channels__channel_id__test_upload_post: {
         parameters: {
             query?: never;
@@ -21156,7 +21965,7 @@ export interface operations {
     library_api_v1_music_get: {
         parameters: {
             query?: {
-                mood?: ("CALM_DOCUMENTARY" | "INSPIRING" | "UPBEAT" | "SUSPENSE" | "NEUTRAL") | null;
+                mood?: ("CALM_DOCUMENTARY" | "INSPIRING" | "UPBEAT" | "SUSPENSE" | "NEUTRAL" | "FEAR_HORROR" | "HAPPY" | "SAD" | "EPIC" | "MYSTERY" | "ACTION" | "ROMANTIC" | "RELAXING" | "PLAYFUL" | "LUXURY" | "TECH" | "MOTIVATIONAL") | null;
             };
             header?: never;
             path?: never;
@@ -21251,7 +22060,7 @@ export interface operations {
                 source: "OWN" | "YOUTUBE_AUDIO_LIBRARY" | "CC0";
                 /** @description You confirm the source and licence you chose are true. */
                 confirm?: boolean;
-                mood?: ("CALM_DOCUMENTARY" | "INSPIRING" | "UPBEAT" | "SUSPENSE" | "NEUTRAL") | null;
+                mood?: ("CALM_DOCUMENTARY" | "INSPIRING" | "UPBEAT" | "SUSPENSE" | "NEUTRAL" | "FEAR_HORROR" | "HAPPY" | "SAD" | "EPIC" | "MYSTERY" | "ACTION" | "ROMANTIC" | "RELAXING" | "PLAYFUL" | "LUXURY" | "TECH" | "MOTIVATIONAL") | null;
                 attribution_text?: string | null;
                 source_url?: string | null;
             };
@@ -25318,6 +26127,213 @@ export interface operations {
                 };
             };
             /** @description SCRIPT_INVALID / VALIDATION_ERROR / IDEMPOTENCY_MISMATCH */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_READY (master key or database missing) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    get_project_ambience_api_v1_projects__project_id__ambience_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectAmbienceOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR (field errors in errors[]) or a bad header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description State conflict (e.g. IDEMPOTENCY_IN_PROGRESS) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description NOT_READY (master key or database missing) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    set_project_ambience_api_v1_projects__project_id__ambience_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                project_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ProjectAmbienceIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ProjectAmbienceOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR (field errors in errors[]) or a bad header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description MUSIC_BLOCKED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description TOO_LARGE: over 40 MB */
+            413: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description UNSUPPORTED_TYPE: send WAV, MP3 or OGG */
+            415: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description CONFIRM / MUSIC_INVALID / VALIDATION_ERROR */
             422: {
                 headers: {
                     [name: string]: unknown;

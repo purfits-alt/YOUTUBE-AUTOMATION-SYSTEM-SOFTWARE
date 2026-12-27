@@ -62,19 +62,30 @@ def test_music_library_imports_with_licence_and_project_choice(
     assert track["duration_s"] == 10.0 and track["commercial_use_allowed"]
     assert client.get(track["audio_url"], headers=h).content[:4] == b"RIFF"
     lib = client.get(f"{url}?mood=CALM_DOCUMENTARY", headers=h).json()
-    assert [t["title"] for t in lib["tracks"]] == ["Morning Mist"] and len(lib["moods"]) == 5
+    assert [t["title"] for t in lib["tracks"]] == ["Morning Mist"] and len(lib["moods"]) == 17
 
     # A TubeForge bed is a heavy job.
     assert client.post(f"{url}/beds", json={"mood": "SUSPENSE", "seconds": 60}, headers=h).status_code == 202
-    (args,) = [
-        r[0] for r in env.sql("SELECT args FROM procrastinate_jobs WHERE task_name LIKE '%media.music_bed'")
+    horror = {"mood": "FEAR_HORROR", "seconds": 30, "variation": 3}  # Phase 15S step S1
+    assert client.post(f"{url}/beds", json=horror, headers=h).status_code == 202
+    assert client.post(f"{url}/beds", json={**horror, "variation": 4}, headers=h).status_code == 400
+    args = [
+        r[0]
+        for r in env.sql(
+            "SELECT args FROM procrastinate_jobs WHERE task_name LIKE '%media.music_bed' ORDER BY id"
+        )
     ]
-    assert args == {"mood": "SUSPENSE", "seconds": 60}
+    assert args == [{"mood": "SUSPENSE", "seconds": 60, "variation": 1}, horror]
 
     # Choose music for a video; a non-commercial track is refused on a monetised channel.
     project = voiceover_project(db)
     pm = f"/api/v1/projects/{project.id}/music"
-    assert client.get(pm, headers=h).json() == {"track": None, "volume_db": -18.0}
+    assert client.get(pm, headers=h).json() == {
+        "track": None,
+        "volume_db": -18.0,
+        "auto": False,
+        "cut_version": None,
+    }
     chosen = client.put(pm, json={"asset_id": track["id"], "volume_db": -20}, headers=h)
     assert chosen.status_code == 200 and chosen.json()["track"]["title"] == "Morning Mist"
     nc = add_asset(db, client.app.state.settings.resolved_data_dir, wav, mime_type="audio/wav", kind="AUDIO_MUSIC",  # type: ignore[attr-defined]

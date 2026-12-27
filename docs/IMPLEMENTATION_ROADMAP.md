@@ -556,7 +556,7 @@ Phases 2 and 3 can run in parallel after Phase 1. Phase 14 can start any time af
 
 **Goal:** many more music moods and separate nature/ambience sounds, layered under the narration, chosen automatically per channel and scene and changeable by hand.
 
-**When:** after Phase 15 (owner, 2026-12-26: "After Phase 15"). Order against Phase 15T: open question, ask the owner when Phase 15 ends.
+**When:** after Phase 15 (owner, 2026-12-26: "After Phase 15"). Order against Phase 15T: 15S first (owner, 2026-12-27: "approved, 15S").
 
 **Tasks**
 1. More TubeForge-made music moods (Fear/Horror, Happy, Sad, Epic, Mystery, Action, Romantic, Relaxing/Meditation, Playful, Luxury, Tech, Motivational, …), several variations each.

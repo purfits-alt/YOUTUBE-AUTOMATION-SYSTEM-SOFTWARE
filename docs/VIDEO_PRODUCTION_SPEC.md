@@ -118,7 +118,7 @@ Validation: every `asset_id` exists **and has a rights record allowed for the ch
 - **One FFmpeg command per scene.** Segment *k* runs from scene *k*'s start to scene *k+1*'s start on the frame grid (`round(t × fps)`), so picture and sound never drift. It holds scene *k*'s transition in (`xfade` from the end of scene *k−1*: `fade` → fade through black, `dissolve` → crossfade, `wipeleft`, `slideleft`), the scene itself and its on-screen text. A finished segment is kept with a marker of exactly what it contains: after a crash, a retry or Emergency Stop the next run resumes at the first missing scene, and an edit re-renders only the scenes it changed.
 - **Pictures** are cropped to the canvas shape once with Pillow (twice the size when they move, so a slow zoom stays sharp). Ken Burns is `zoompan` with the timeline's start and end framing. **Video clips** are scaled to cover the canvas and looped (`-stream_loop`) when shorter than their scene.
 - **On-screen text** is a transparent full-frame PNG in the channel's colours (a lower-third band), faded in and out (0.25 s). Layout rule added: the text ends 0.2 s before the next scene starts to come in.
-- **Sound** is mixed in one pass: each narration clip at its place (`adelay`), the music looped, faded in (1 s) and out (2 s), and ducked by `duck_db` exactly while someone speaks (0.3 s ramps; a `volume` expression, not a compressor). A **final** is normalised in two passes (`loudnorm`, measured then applied linearly) to the profile's target (−14 LUFS, −1 dBTP, LRA 11) and encoded AAC 48 kHz; a proxy is not normalised.
+- **Sound** is mixed in one pass: each narration clip at its place (`adelay`), the music and every ambience layer (Phase 15S) looped, faded in (1 s) and out (2 s), and ducked by `duck_db` exactly while someone speaks (0.3 s ramps; a `volume` expression, not a compressor). A **final** is normalised in two passes (`loudnorm`, measured then applied linearly) to the profile's target (−14 LUFS, −1 dBTP, LRA 11) and encoded AAC 48 kHz; a proxy is not normalised.
 - **Mux:** segments joined with the concat demuxer (`-c copy`) plus the sound, `+faststart`. FFmpeg always runs from an argument list (never a shell) and reads filter graphs from files, so the install path with spaces and long videos are safe.
 - **Proxy:** half the size (LONG_1080 → 960×540), CRF 28 `ultrafast`. It is queued after every assembly and edit; when it is ready the project goes to the rough-cut review. A final is rendered after the owner approves exactly that cut.
 - **Rights:** each input is checked again right before rendering (rights record, not deleted or quarantined, commercial-OK on a monetised channel). The video gets a `SYSTEM_GENERATED` rights record that is commercial-OK only if every input is, with the timeline SHA-256, the input ids and any credits in its lineage.
@@ -158,6 +158,52 @@ Sources:
 - stock imports with a licence.
 
 **Built in Phase 8 step D:** the music library in the Voiceover Studio. It holds TubeForge-made beds (original synthesis per mood: Calm documentary, Inspiring, Upbeat, Suspense, Neutral; about −18 dBFS average with fades; `tubeforge_media.music`), your own music, YouTube Audio Library imports with their licence and credit text, and CC0 tracks with their source page. Each video picks one track (`video_projects.music`), and Phase 9 mixes it under the narration.
+
+**Phase 15S step S1 (2026-12-27): more moods.** There are now 17 moods: the 5 above plus Fear / horror, Happy, Sad, Epic, Mystery, Action, Romantic, Relaxing / meditation, Playful, Luxury, Tech and Motivational. Each comes in 3 variations (`POST /music/beds {mood, seconds, variation}`):
+1. as written;
+2. two semitones higher, 8% faster, with a plucked arpeggio;
+3. three semitones lower, 8% slower, no pulse, more drone.
+
+Some moods add a plucked arpeggio or soft bells. All are still made by synthesis only (no samples or models: SYSTEM_GENERATED, commercial use OK). The track's lineage records `variation`.
+
+**Phase 15S step S2 (2026-12-27): nature and ambience sounds** (`tubeforge_media.ambience`). Each sound is a separate `AUDIO_SFX` item, and there are 15 of them:
+- forest; jungle;
+- birds: morning songbirds, chirping sparrows, owl at night;
+- crickets; insects (cicadas);
+- wind in the trees; waterfall; river or stream; rain; thunderstorm; ocean waves; campfire;
+- night (crickets, an owl, soft wind).
+
+How they are made and stored:
+- **Synthesis only:** shaped noise, chirps and pulses, with no samples or recordings, so the rights are SYSTEM_GENERATED and commercial use is OK.
+- **Level:** about −24 dBFS, quieter than music.
+- **Loops without a seam:** the noise is shaped over the whole length in the frequency domain, events wrap round the end, and steady pulses are rounded to whole cycles.
+- **Real recordings** (animal calls and the like) come only from the owner's imports, with their licence: their own recording, a YouTube Audio Library sound effect with its credit, or CC0 with its page.
+- **Separate from music:** sounds and music are listed separately.
+
+**Phase 15S step S3 (2026-12-27): layers.** A video has one music bed plus up to 8 ambience layers (`video_projects.ambience`, `PUT /projects/{id}/ambience`). Each layer is `{asset_id, volume_db −30…0 (default −6), scene_ids}`: with `scene_ids` null it plays under the whole video, otherwise only under those scenes.
+- **On the timeline:** the layers sit on the music lane as clips with `layer: "ambience"`. A whole-video layer loops to the end, like the bed. A scene's layer is placed on that scene by `relayout`, with a fade in and out of up to 1 s, and it follows the scene when scenes are trimmed, moved or removed.
+- **In the mix:** every layer is ducked under the narration exactly like the music, and the renderer mixes every music-lane clip (`audio_argv`).
+- **Rights:** an ambience clip must be an `AUDIO_SFX` file with a rights record (commercial-OK on a monetised channel), and it is an input of the render's lineage.
+- **Changing sounds on an existing cut:** a change to the music or the layers after the cut exists makes a new cut version and a new preview (`assembly.apply_sounds`), and a cut under review goes back to assembly. This does not go through the edit operations, so A17 can never choose sounds.
+
+**Phase 15S step S4 (2026-12-27): automatic choice** (`tubeforge_agents.sound_style`, local rules, no AI).
+- **The channel's sound style** (`channels.sound_style`, `GET/PUT /channels/{id}/sound-style`) is `{mood, ambience: up to 3 sounds under every video, scene_sounds}`.
+  - TubeForge suggests one from the blueprint. Keyword rules look at the niche first, then the tone, then the pillars, the description and the channel's name. For example, a horror channel gets Fear / horror, a meditation channel gets Relaxing plus rain, and an ocean-wildlife channel gets Calm documentary plus ocean waves.
+  - Nothing is automatic until the owner saves a style.
+- **At assembly,** for a channel with a style:
+  - a video with no music gets a TubeForge bed of the mood (reused from the library, or made);
+  - a video with no layers gets the style's sounds under the whole video, plus (with `scene_sounds`) one sound per scene from its words (narration, picture description, on-screen text), with scenes that share a sound joined into one layer;
+  - everything is marked `auto` and shown as "chosen automatically";
+  - the owner's own choice is never replaced.
+- Any later AI step for this goes only through the AI Provider Gateway.
+
+**Phase 15S step S5 (2026-12-27): the sound studio** (Voiceover Studio › **Sound studio for this video**):
+- every layer with a player (on loop), where it plays (Whole video or Scenes n, m) and a volume slider (−30…0 dB), plus Remove;
+- **Add a sound** from the ambience library, for the whole video or for ticked scenes;
+- **Suggested from the words of each scene**: one click adds that sound for that scene, and if it is not in the library yet TubeForge makes it;
+- **Save the sounds**: on an edited video this makes a new cut version, and the new preview is the way to hear the mix.
+
+Beside it, **How this channel sounds**: the suggested style, the music mood, up to 3 nature sounds, sounds per scene on or off, Use the suggestion, Save, and Turn off automatic sounds.
 
 **Not allowed by default:** CapCut library music, Canva Popular Music (ADR-0021), and any track without a rights record. Music ducks under narration by 10 dB.
 

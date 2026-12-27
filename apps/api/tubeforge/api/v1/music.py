@@ -37,7 +37,12 @@ WRITE: dict[int | str, dict[str, Any]] = {
     415: problem_doc("UNSUPPORTED_TYPE: send WAV, MP3 or OGG"),
     422: problem_doc("CONFIRM / MUSIC_INVALID / VALIDATION_ERROR"),
 }
-MoodId = Literal["CALM_DOCUMENTARY", "INSPIRING", "UPBEAT", "SUSPENSE", "NEUTRAL"]
+MoodId = Literal[
+    "CALM_DOCUMENTARY", "INSPIRING", "UPBEAT", "SUSPENSE", "NEUTRAL",
+    # Phase 15S step S1
+    "FEAR_HORROR", "HAPPY", "SAD", "EPIC", "MYSTERY", "ACTION", "ROMANTIC", "RELAXING", "PLAYFUL",
+    "LUXURY", "TECH", "MOTIVATIONAL",
+]  # fmt: skip
 Source = Literal["OWN", "YOUTUBE_AUDIO_LIBRARY", "CC0"]
 assert set(MoodId.__args__) == set(MOODS)  # type: ignore[attr-defined]
 
@@ -46,6 +51,7 @@ class TrackOut(BaseModel):
     id: uuid.UUID
     title: str
     mood: str | None
+    variation: int | None = Field(default=None, description="1–3 for a TubeForge-made bed.")
     source: str
     licence: str
     attribution: str | None
@@ -67,6 +73,7 @@ class LibraryOut(BaseModel):
 class BedIn(BaseModel):
     mood: MoodId
     seconds: Annotated[int, Field(ge=10, le=300)] = 90
+    variation: Annotated[int, Field(ge=1, le=3, description="1 as written, 2 brighter, 3 darker.")] = 1
 
 
 class ProjectMusicIn(BaseModel):
@@ -77,6 +84,10 @@ class ProjectMusicIn(BaseModel):
 class ProjectMusicOut(BaseModel):
     track: TrackOut | None
     volume_db: float
+    auto: bool = Field(default=False, description="Chosen by TubeForge from the channel's sound style.")
+    cut_version: int | None = Field(
+        default=None, description="The new cut version when the change was put on the current cut."
+    )
 
 
 def _data_dir(request: Request) -> Path:
@@ -88,6 +99,7 @@ def track_out(a: MediaAsset, r: AssetRights) -> TrackOut:
     lineage = r.lineage or {}
     return TrackOut(
         id=a.id, title=str(lineage.get("title") or "Untitled"), mood=lineage.get("mood"),
+        variation=lineage.get("variation"),
         source=str(lineage.get("music_source") or r.rights_basis), licence=r.licence_name,
         attribution=r.attribution_text, commercial_use_allowed=r.commercial_use_allowed,
         duration_s=float(a.duration_s) if a.duration_s is not None else None,
@@ -121,11 +133,32 @@ def library(db: Db, p: View, mood: MoodId | None = None) -> LibraryOut:
 @router.post("/music/beds", response_model=QueuedOut, status_code=202, responses=WRITE)
 def make_bed(body: BedIn, request: Request, db: Db, p: Edit) -> QueuedOut:
     """Queue an original TubeForge music bed for a mood."""
-    job = defer_in_transaction(
-        db, "media.music_bed", queue="heavy", args={"mood": body.mood, "seconds": body.seconds}
-    )
+    args = {"mood": body.mood, "seconds": body.seconds, "variation": body.variation}
+    job = defer_in_transaction(db, "media.music_bed", queue="heavy", args=args)
     db.commit()
     return QueuedOut(job_id=job)
+
+
+LICENCES: dict[str, tuple[str, str, str]] = {
+    "OWN": ("Your own recording", "OWNER_CREATED", "OWNER_UPLOAD"),
+    "YOUTUBE_AUDIO_LIBRARY": (
+        "YouTube Audio Library (free for YouTube videos)", "YOUTUBE_AUDIO_LIBRARY", "STOCK_MANUAL_IMPORT",
+    ),
+    "CC0": ("CC0 1.0 (public domain dedication)", "CC0", "CC0_IMPORT"),
+}  # fmt: skip
+
+
+async def read_audio(request: Request, what: str) -> tuple[bytes, str]:
+    """The raw request body as an audio file (≤ 40 MB, WAV, MP3 or OGG) and its type."""
+    data = bytearray()
+    async for chunk in request.stream():
+        data += chunk
+        if len(data) > MAX_IMPORT_BYTES:
+            raise ProblemError(413, "TOO_LARGE", "Too large", f"{what} must be 40 MB or smaller.")
+    mime = sniff(bytes(data))
+    if mime is None:
+        raise ProblemError(415, "UNSUPPORTED_TYPE", "Not audio", "Send a WAV, MP3 or OGG file.")
+    return bytes(data), mime
 
 
 @router.post(
@@ -166,23 +199,11 @@ async def import_track(
         raise ProblemError(
             422, "MUSIC_INVALID", "Where is it from?", "Give the https page you got the CC0 track from."
         )
-    data = bytearray()
-    async for chunk in request.stream():
-        data += chunk
-        if len(data) > MAX_IMPORT_BYTES:
-            raise ProblemError(413, "TOO_LARGE", "Too large", "A music file must be 40 MB or smaller.")
-    mime = sniff(bytes(data))
-    if mime is None:
-        raise ProblemError(415, "UNSUPPORTED_TYPE", "Not audio", "Send a WAV, MP3 or OGG file.")
-    licence, basis, origin = {
-        "OWN": ("Your own music", "OWNER_CREATED", "OWNER_UPLOAD"),
-        "YOUTUBE_AUDIO_LIBRARY": (
-            "YouTube Audio Library (free for YouTube videos)", "YOUTUBE_AUDIO_LIBRARY", "STOCK_MANUAL_IMPORT",
-        ),
-        "CC0": ("CC0 1.0 (public domain dedication)", "CC0", "CC0_IMPORT"),
-    }[source]  # fmt: skip
+    data, mime = await read_audio(request, "A music file")
+    licence, basis, origin = LICENCES[source]
+    licence = "Your own music" if source == "OWN" else licence
     asset = add_asset(
-        db, _data_dir(request), bytes(data), mime_type=mime, kind="AUDIO_MUSIC", origin=origin,
+        db, _data_dir(request), data, mime_type=mime, kind="AUDIO_MUSIC", origin=origin,
         rights=Rights(
             basis=basis, licence_name=licence, commercial_use_allowed=True,
             attribution_required=bool(attribution_text), attribution_text=attribution_text or None,
@@ -190,7 +211,7 @@ async def import_track(
             lineage={"title": title, "mood": mood, "music_source": source, "confirmed_by": str(p.user.id)},
         ),
         created_by=("USER", str(p.user.id)),
-        duration_s=wav_seconds(bytes(data)) if mime == "audio/wav" else None,
+        duration_s=wav_seconds(data) if mime == "audio/wav" else None,
     )  # fmt: skip
     rights = db.get_one(AssetRights, asset.id)
     out = track_out(asset, rights)
@@ -205,7 +226,11 @@ def project_music_out(db: Session, music: dict[str, Any] | None) -> ProjectMusic
         rights = usable(db, asset) if asset else None
         if asset is not None and rights is not None:
             track = track_out(asset, rights)
-    return ProjectMusicOut(track=track, volume_db=float((music or {}).get("volume_db", -18)))
+    return ProjectMusicOut(
+        track=track,
+        volume_db=float((music or {}).get("volume_db", -18)),
+        auto=bool((music or {}).get("auto")),
+    )
 
 
 @router.get("/projects/{project_id}/music", response_model=ProjectMusicOut)
@@ -243,6 +268,9 @@ def set_project_music(
         project,
         asset_id=str(body.asset_id) if body.asset_id else None,
     )
-    out = project_music_out(db, project.music)
+    from tubeforge.api.v1.timeline import sounds_changed
+
+    version = sounds_changed(db, project, request, p)
+    out = project_music_out(db, project.music).model_copy(update={"cut_version": version})
     db.commit()
     return out

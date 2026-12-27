@@ -138,6 +138,7 @@ CREATE TABLE channels (                               -- (SD)
   public_release_test_passed boolean NOT NULL DEFAULT false,
   privacy_policy_url text NULL,
   resume_to_state text NULL,
+  sound_style jsonb NULL,                             -- Phase 15S (0043): {mood, ambience: [sound ids], scene_sounds: bool}; NULL = chosen from the blueprint
   version int NOT NULL DEFAULT 1, created_at, updated_at, deleted_at
 );
 
@@ -309,6 +310,7 @@ CREATE TABLE video_projects (                         -- (SD)
   locked_script_version_id uuid NULL, approved_timeline_version_id uuid NULL, final_render_job_id uuid NULL,
   selected_thumbnail_id uuid NULL, seo_package_id uuid NULL,
   music jsonb NULL,                                   -- background music for this video (Phase 8 D): {asset_id, volume_db}
+  ambience jsonb NULL,                                -- nature/ambience layers (Phase 15S, 0043): [{asset_id, volume_db, scene_ids|null}]; NULL = not chosen yet (the channel's sound style applies)
   voice jsonb NULL,                                   -- this video's own narration voice (0041): {source: OWNER_CLONE, voice_profile_id}; NULL = channel's
   originality_score numeric(5,2) NULL, inauthentic_risk text NULL,
   youtube_video_id text NULL UNIQUE,

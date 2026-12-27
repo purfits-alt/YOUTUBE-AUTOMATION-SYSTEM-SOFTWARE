@@ -1146,8 +1146,15 @@ describe("Background music (Phase 8 step D)", () => {
     await waitFor(() =>
       expect(within(box).getByTestId("music-chosen")).toHaveTextContent("Calm documentary bed"),
     );
+    await within(box).findByRole("option", { name: "Fear / horror" }); // Phase 15S step S1
+    fireEvent.change(within(box).getByLabelText("Mood"), { target: { value: "FEAR_HORROR" } });
+    fireEvent.change(within(box).getByLabelText("Variation"), { target: { value: "3" } });
     fireEvent.click(within(box).getByRole("button", { name: "Make a TubeForge music bed" }));
     expect(await screen.findByText(/making a music bed/)).toBeInTheDocument();
+    expect(content.narrationRequests).toContainEqual({
+      kind: "bed",
+      body: { mood: "FEAR_HORROR", seconds: 90, variation: 3 },
+    });
 
     fireEvent.change(within(box).getByLabelText("Track title"), { target: { value: "Morning Mist" } });
     fireEvent.change(within(box).getByLabelText(/Attribution text/), {
@@ -1168,6 +1175,91 @@ describe("Background music (Phase 8 step D)", () => {
         attribution_text: "Morning Mist by A Composer",
       }) as unknown,
     });
+  });
+});
+
+describe("Nature and ambience sounds (Phase 15S step S2)", () => {
+  it("makes a TubeForge sound and adds a real recording only with its licence", async () => {
+    renderAt("/projects/p-101/voice");
+    const box = await screen.findByTestId("ambience");
+    expect(await within(box).findByTestId("sound-sfx-1")).toHaveTextContent("Made by TubeForge");
+    await within(box).findByRole("option", { name: "Waterfall" });
+    fireEvent.change(within(box).getByLabelText("Sound"), { target: { value: "WATERFALL" } });
+    fireEvent.click(within(box).getByRole("button", { name: "Make this sound" }));
+    expect(await screen.findByText(/making the sound/)).toBeInTheDocument();
+    expect(content.narrationRequests).toContainEqual({
+      kind: "ambience",
+      body: { sound: "WATERFALL", seconds: 60 },
+    });
+
+    fireEvent.change(within(box).getByLabelText("Sound title"), { target: { value: "Waterfall walk" } });
+    const file = within(box).getByLabelText(/Choose the file/);
+    expect(file).toBeDisabled(); // confirm the licence first
+    fireEvent.click(within(box).getByLabelText(/I downloaded this from the YouTube Audio Library/));
+    fireEvent.change(file, {
+      target: { files: [new File(["ID3data"], "falls.mp3", { type: "audio/mpeg" })] },
+    });
+    expect(await screen.findByText("Sound added with its licence.")).toBeInTheDocument();
+    expect(await within(box).findByText("Waterfall walk")).toBeInTheDocument();
+    expect(content.narrationRequests).toContainEqual({
+      kind: "ambience-import",
+      body: expect.objectContaining({
+        title: "Waterfall walk",
+        source: "YOUTUBE_AUDIO_LIBRARY",
+        sound: "WATERFALL",
+        confirm: "true",
+      }) as unknown,
+    });
+  });
+});
+
+describe("Sound studio and the channel's sound style (Phase 15S steps S4–S5)", () => {
+  it("adds a sound for the whole video and one for a scene, sets volumes and saves to the cut", async () => {
+    renderAt("/projects/p-101/voice");
+    const box = await screen.findByTestId("sound-studio");
+    expect(await within(box).findByText("No ambience sounds for this video yet.")).toBeInTheDocument();
+    await within(box).findByRole("option", { name: "Rain" });
+    fireEvent.change(within(box).getByLabelText(/Sound \(from the ambience library/), {
+      target: { value: "sfx-1" },
+    });
+    fireEvent.click(within(box).getByRole("button", { name: "Add this sound" }));
+    expect(within(box).getByTestId("layer-0")).toHaveTextContent("Whole video");
+
+    // The scene's words suggest rain: one click adds it for that scene only.
+    fireEvent.click(within(within(box).getByTestId("suggest-2")).getByRole("button", { name: "Rain" }));
+    expect(within(box).getByTestId("layer-1")).toHaveTextContent("Scenes 2");
+    fireEvent.change(within(within(box).getByTestId("layer-1")).getByLabelText("Volume of Rain"), {
+      target: { value: "-12" },
+    });
+    fireEvent.click(within(box).getByRole("button", { name: "Save the sounds" }));
+    expect(await screen.findByText(/put on the cut \(version 4\)/)).toBeInTheDocument();
+    expect(content.narrationRequests).toContainEqual({
+      kind: "layers",
+      body: {
+        layers: [
+          { asset_id: "sfx-1", volume_db: -9, scene_ids: null },
+          { asset_id: "sfx-1", volume_db: -12, scene_ids: ["sc-2"] },
+        ],
+      },
+    });
+  });
+
+  it("uses TubeForge's suggested sound style for the channel, then turns it off", async () => {
+    renderAt("/projects/p-101/voice");
+    const box = await screen.findByTestId("sound-style");
+    expect(await within(box).findByText("Not set: no automatic sounds")).toBeInTheDocument();
+    expect(within(box).getByText(/TubeForge suggests: Calm documentary/)).toBeInTheDocument();
+    await within(box).findByRole("option", { name: "Fear / horror" });
+    fireEvent.change(within(box).getByLabelText("Music mood"), { target: { value: "FEAR_HORROR" } });
+    fireEvent.click(within(box).getByLabelText("Rain"));
+    fireEvent.click(within(box).getByRole("button", { name: "Save the sound style" }));
+    expect(await screen.findByText(/Sound style saved/)).toBeInTheDocument();
+    expect(content.narrationRequests).toContainEqual({
+      kind: "style",
+      body: { style: { mood: "FEAR_HORROR", ambience: ["FOREST", "RAIN"], scene_sounds: true } },
+    });
+    fireEvent.click(await within(box).findByRole("button", { name: "Turn off automatic sounds" }));
+    expect(await screen.findByText(/Automatic sounds are off/)).toBeInTheDocument();
   });
 });
 

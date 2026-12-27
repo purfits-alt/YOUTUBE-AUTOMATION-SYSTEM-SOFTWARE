@@ -2541,3 +2541,104 @@ Free-tier check: introduces no paid dependency ✔.
 - Kept, with the reason shown: the project's final video; the preview waiting for your review; a render still running or waiting (cancel it first).
 - `DELETE /renders/{id}`; `RenderOut.can_delete` / `delete_blocked`; migration 0042 (`render_jobs.deleted_at`, with downgrade).
 - Tests: 2 integration tests (delete frees the file and hides the render; the final, a running render and the review preview are kept) and a web test (asks, deletes, never offered for the final). Free-tier check: introduces no paid dependency ✔.
+
+## Phase 15S — Sound library: music moods, nature and ambience sounds (started 2026-12-27, owner: "approved, 15S")
+
+**Plan** (roadmap Phase 15S; everything TubeForge-made by synthesis, offline, no samples or models, so it is TubeForge's own work: SYSTEM_GENERATED, commercial use OK; real recordings only as the owner's own licensed imports):
+- **S1, music moods:** grow the 5 moods to about 16 (Fear/Horror, Happy, Sad, Epic, Mystery, Action, Romantic, Relaxing/Meditation, Playful, Luxury, Tech, Motivational, and the 5 existing). Each has 3 variations, which change the tempo, voicing, octave and an arpeggio or bell layer. Library page: make any mood and variation; listen.
+- **S2, nature and ambience sounds,** each a separate `AUDIO_SFX` item, loop-friendly: forest, jungle, birds (morning songbirds, sparrows' chirps, owl at night), insects/crickets, wind in trees, waterfall, river, rain, thunder, ocean waves, campfire and night.
+  - Imported recordings (CC0, YouTube Audio Library, your own) keep a rights record, like music.
+- **S3, layers:** a video has one music bed plus up to 3 ambience layers, for the whole video or for given scenes. Each layer has its own volume, and every layer ducks under the narration. The timeline gets a `layer` (music or ambience) on its music-track clips; the mixer already mixes several clips with their own start, volume, loop and fades.
+- **S4, automatic choice:**
+  - Each channel gets a sound style: a mood and default ambience, chosen from the blueprint's niche and tone by local rules.
+  - Each scene gets ambience from its script words (rain, forest, sea, night, fire …), using local keyword rules. No AI is needed; any later AI step goes through the gateway.
+  - The owner can change all of this.
+- **S5, sound studio per video:** listen to each layer, add or remove a layer for the whole video or per scene, set volumes, and hear a 20-second preview mix.
+- Tests for each step; docs (VIDEO_PRODUCTION_SPEC §7, FRONTEND_SPECIFICATION, BUILD_TRACKER).
+- Free-tier check: introduces no paid dependency ✔.
+
+**Step S1 done (2026-12-27):**
+- `tubeforge_media.music` has 17 moods, each in 3 variations; some moods add a plucked arpeggio or bells.
+- The variation is chosen with `POST /music/beds`; the job `media.music_bed` takes it and stores it in the lineage.
+- The Voiceover Studio's music card has a Variation picker.
+- Tests:
+  - unit: every mood × variation (−18 dBFS, fades, deterministic);
+  - integration: job arguments, and an invalid variation is refused;
+  - web: Fear / horror, variation 3.
+- Free-tier check: introduces no paid dependency ✔.
+
+**Step S2 done (2026-12-27):**
+- **Generator:** `tubeforge_media.ambience` makes 15 nature and ambience sounds by synthesis, each looping without a seam at about −24 dBFS. It also has `suggest(text)` for step S4.
+- **Job:** `media.ambience` stores a sound as `AUDIO_SFX` with SYSTEM_GENERATED rights.
+- **API:** `GET /ambience`, `POST /ambience/make`, and `POST /ambience` (import with its licence). Music and ambience share the licence table and the file reader.
+- **Web:** the Voiceover Studio has a card "Nature and ambience sounds".
+- **Tests:**
+  - unit: each sound's level, seam and determinism, sounds that differ, and scene-word suggestions;
+  - integration: the job, rights, the import checks, and music kept separate;
+  - web: make, then import with a licence.
+- Free-tier check: introduces no paid dependency ✔.
+
+**Step S3 done (2026-12-27):**
+- **Migration 0043:** `video_projects.ambience`, plus `channels.sound_style` for step S4.
+- **Timeline:** `AudioClip.layer` (`music` or `ambience`); `relayout` places a scene's layer on its scene with fades; the asset checks are per layer.
+- **Assembly:** `music_clips`, `ambience_clips` and `sound_clips`, plus `apply_sounds`, which puts a changed sound on the current cut as a new version and preview, outside A17's edit operations.
+- **API:** `GET/PUT /projects/{id}/ambience`. `PUT /projects/{id}/music` now also updates an existing cut.
+- **Tests (integration):** a real preview render with a whole-video layer and a one-scene layer; the review goes back to assembly; a music change reaches the cut; the licence and scene checks.
+- Free-tier check: introduces no paid dependency ✔.
+
+**Steps S4 and S5 done (2026-12-27):**
+- **S4:** `tubeforge_agents.sound_style`:
+  - `suggest_style` picks a mood with niche-first keyword rules and ambience from the channel's words;
+  - `auto_sounds` runs in `run_assembly` and reuses or makes TubeForge sounds;
+  - per-scene picks come from the scene's words; the owner's own choice is never replaced.
+- **S4 API:** `GET/PUT /channels/{id}/sound-style` (`channel.manage`). Project music and layers now carry `auto`, and `GET /projects/{id}/ambience` lists the scenes with their suggestions.
+- **S5:** the Voiceover Studio has a "Sound studio for this video" card (layers, players, volumes, per-scene add, suggestions, save to the cut) and a "How this channel sounds" card.
+- **Tests:**
+  - unit: style rules (the niche decides first) and per-scene picks;
+  - integration: a style suggested from the blueprint, the automatic choice at assembly, library sounds reused, the owner's choice kept;
+  - web: the sound studio and the sound style;
+  - the e2e fixtures cover the new calls.
+- **The plan's "20-second preview mix":** the video's own new preview (made after Save) is used instead, so the owner hears the real mix.
+- Free-tier check: introduces no paid dependency ✔.
+
+## Phase 15S report — 2026-12-27
+1. **Modules implemented:**
+   - S1: music moods (17 moods × 3 variations);
+   - S2: nature and ambience sounds (15, each a separate `AUDIO_SFX`, import with licence);
+   - S3: layers per video or per scene, ducked under the narration;
+   - S4: automatic choice from the channel's sound style (local rules);
+   - S5: the sound studio and the channel sound-style card (Voiceover Studio).
+2. **Files:**
+   - created: `workers/tubeforge_media/ambience.py`, `workers/tubeforge_agents/sound_style.py`, `apps/api/tubeforge/api/v1/ambience.py`, `apps/web/src/pages/content/AmbienceSection.tsx`, `apps/web/src/pages/content/SoundStudio.tsx`, migration `0043_sound_layers.py`, and the tests `test_ambience.py`, `test_sound_style.py`, `test_ambience_api.py`, `test_sound_layers.py`;
+   - modified: `music.py` (media and API), `timeline.py` (`layer`, relayout, checks), `assembly.py` (sound clips, `apply_sounds`, auto sounds), worker jobs, `VoicePage`, i18n, mocks, e2e fixtures, the specs and the tracker.
+3. **Database:** migration 0043 adds `video_projects.ambience` jsonb and `channels.sound_style` jsonb, with a downgrade. `schema_v1.sql` was regenerated.
+4. **APIs:**
+   - `POST /music/beds` now takes `variation`;
+   - `GET/POST /ambience`, `POST /ambience/make`;
+   - `GET/PUT /projects/{id}/ambience`;
+   - `GET/PUT /channels/{id}/sound-style`;
+   - `PUT /projects/{id}/music` now also updates an existing cut (`cut_version`).
+   - New jobs: `media.ambience`.
+5. **Agents:** no new agent. A16 assembly applies the sound style. A17 cannot change sounds, because sounds are not among its edit operations.
+6. **Tests:**
+   - Python full suite: 1226 passed, 485 subtests, 0 failures (23 min 43 s), including a real FFmpeg preview render with layers;
+   - web: 179 passed;
+   - ruff, mypy (234 files), eslint, tsc, `api:check`, traceability and gitleaks are all clean.
+7. **Free-tier services:** none new. All sounds are TubeForge-made by synthesis, or the owner's licensed imports. Introduces no paid dependency ✔.
+8. **Resources:**
+   - making a sound takes under 0.5 s per 60 s, and a music bed about 0.4 s per 90 s;
+   - a 60 s sound is about 2.6 MB (22.05 kHz mono WAV);
+   - each layer adds one FFmpeg audio input to a render (small next to the video).
+9. **Known limitations:**
+   - synthesised sounds are stylised, not field recordings; real animal calls need the owner's imports;
+   - the mix is heard through the video's new preview (made after Save), not a separate 20-second mix;
+   - sound-style rules are English keywords.
+10. **Remaining:**
+    - Owner: pick a sound style per channel and import any real recordings.
+    - Then Phase 15T (team edition).
+11. **Demo script:**
+    1. Update, then open a video's Voiceover Studio.
+    2. In **How this channel sounds**, press Use the suggestion, then Save.
+    3. In **Nature and ambience sounds**, press Make this sound (e.g. Rain).
+    4. In **Sound studio for this video**, add Rain for the whole video, or press a scene's suggestion, set the volume, and press **Save the sounds**.
+    5. On an edited video a new preview is made: listen in the Video Studio.

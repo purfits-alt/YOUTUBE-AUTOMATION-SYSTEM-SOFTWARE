@@ -228,25 +228,7 @@ def build(db: Session, project: VideoProject) -> tlm.Timeline:
     if missing:
         listed = ", ".join(str(p) for p in missing[:10])
         raise PipelineError("FAILED", f"Scenes {listed} still need a picture or narration.")
-    music: list[tlm.AudioClip] = []
-    chosen = project.music or {}
-    if chosen.get("asset_id"):
-        bed = db.get(MediaAsset, uuid.UUID(str(chosen["asset_id"])))
-        if bed is not None and bed.deleted_at is None:
-            src = float(bed.duration_s or 1)
-            music.append(
-                tlm.AudioClip(
-                    id="m1",
-                    asset_id=bed.id,
-                    out_s=round(src, 3),
-                    duration_s=round(src, 3),
-                    gain_db=float(chosen.get("volume_db", -18)),
-                    fill="loop",
-                    duck_under="narration",
-                    fade_in_s=MUSIC_FADE_IN_S,
-                    fade_out_s=MUSIC_FADE_OUT_S,
-                )
-            )
+    music = sound_clips(db, project, {str(c.scene_id) for c in video if c.scene_id})
     tracks = (
         tl.video.model_copy(update={"clips": video}),
         tl.overlay.model_copy(update={"clips": overlay}),
@@ -254,17 +236,92 @@ def build(db: Session, project: VideoProject) -> tlm.Timeline:
         tl.music.model_copy(update={"clips": music}),
         tl.captions.model_copy(update={"burn_in": _language(channel) not in RTL}),
     )
+    # relayout loops the bed and the whole-video layers to the end, and puts a scene's own sound on
+    # that scene (with a short fade in and out).
     built = tlm.relayout(tl.model_copy(update={"tracks": tracks}))
-    if built.music.clips:  # loop the bed to the end, and never past its own length per loop
-        m = built.music.clips[0]
-        built = built.model_copy(
-            update={
-                "tracks": (*built.tracks[:3], built.music.model_copy(update={"clips": [m]}), built.captions)
-            }
-        )
     return built.model_copy(
         update={"meta": tlm.Meta(made_by="A16", note="Auto-assembled from the storyboard")}
     )
+
+
+def music_clips(db: Session, chosen: dict[str, Any] | None) -> list[tlm.AudioClip]:
+    """The video's music bed as a music-lane clip (looped, ducked under the narration), or none."""
+    if not (chosen or {}).get("asset_id"):
+        return []
+    bed = db.get(MediaAsset, uuid.UUID(str((chosen or {})["asset_id"])))
+    if bed is None or bed.deleted_at is not None:
+        return []
+    src = round(float(bed.duration_s or 1), 3)
+    return [
+        tlm.AudioClip(
+            id="m1", asset_id=bed.id, out_s=src, duration_s=src,
+            gain_db=float((chosen or {}).get("volume_db", -18)), fill="loop", duck_under="narration",
+            fade_in_s=MUSIC_FADE_IN_S, fade_out_s=MUSIC_FADE_OUT_S,
+        )
+    ]  # fmt: skip
+
+
+def sound_clips(db: Session, project: VideoProject, scene_ids: set[str]) -> list[tlm.AudioClip]:
+    """The whole music lane: the music bed, then the nature/ambience layers (Phase 15S step S3)."""
+    return [*music_clips(db, project.music), *ambience_clips(db, project.ambience, scene_ids)]
+
+
+def apply_sounds(db: Session, project: VideoProject, *, by: tuple[str, str]) -> TimelineVersion | None:
+    """After the owner changes the music or the sound layers, put them on the current cut.
+
+    Saved as a new cut version (and a new preview), like an edit, so the owner approves exactly what
+    is rendered. Not through the edit operations, so A17 can never choose sounds. None when there is
+    no cut yet, or it cannot be edited now (the next assembly uses the choice anyway).
+    """
+    last = tlm.latest(db, project.id)
+    if last is None or project.state not in EDIT_STATES:
+        return None
+    tl = tlm.parse(last.timeline)
+    lane = sound_clips(db, project, {str(c.scene_id) for c in tl.video.clips if c.scene_id})
+    tracks = (*tl.tracks[:3], tl.music.model_copy(update={"clips": lane}), tl.captions)
+    tl = tlm.relayout(tl.model_copy(update={"tracks": tracks}))
+    problems = tlm.check(db, tl, db.get_one(Channel, project.channel_id))
+    if problems:
+        raise tlm.EditError(problems[0].message)
+    note = f"Sounds changed: {sum(c.layer == 'ambience' for c in lane)} ambience clip(s)"
+    tl = tl.model_copy(update={"meta": tlm.Meta(made_by=by[1], note=note, ops=[{"op": "set_sounds"}])})
+    saved, _created = tlm.save(db, project, tl, by=by)
+    from tubeforge_agents.rendering import request_proxy  # a preview with the new sound
+
+    request_proxy(db, project)
+    return saved
+
+
+def ambience_clips(
+    db: Session, layers: list[dict[str, Any]] | None, scene_ids: set[str]
+) -> list[tlm.AudioClip]:
+    """The video's nature/ambience layers (Phase 15S step S3) as music-lane clips.
+
+    A layer is ``{asset_id, volume_db, scene_ids}``: ``scene_ids`` None plays it under the whole
+    video, a list plays it under those scenes only. Every layer loops and is ducked under the
+    narration with the music. A deleted sound, or a scene no longer in the cut, is left out.
+    """
+    out: list[tlm.AudioClip] = []
+    for n, layer in enumerate((layers or [])[: tlm.MAX_AMBIENCE_LAYERS], start=1):
+        sound = db.get(MediaAsset, uuid.UUID(str(layer["asset_id"])))
+        if sound is None or sound.deleted_at is not None or sound.kind != "AUDIO_SFX":
+            continue
+        src = round(float(sound.duration_s or 1), 3)
+        gain = float(layer.get("volume_db", -6))
+        base = {
+            "asset_id": sound.id, "out_s": src, "duration_s": src, "gain_db": gain,
+            "fill": "loop", "duck_under": "narration", "layer": "ambience",
+        }  # fmt: skip
+        wanted = layer.get("scene_ids")
+        if wanted is None:
+            out.append(
+                tlm.AudioClip(id=f"a{n}", fade_in_s=MUSIC_FADE_IN_S, fade_out_s=MUSIC_FADE_OUT_S, **base)
+            )
+            continue
+        for k, scene_id in enumerate(str(x) for x in wanted):
+            if scene_id in scene_ids:
+                out.append(tlm.AudioClip(id=f"a{n}s{k + 1}", scene_id=scene_id, **base))
+    return out
 
 
 def scene_shots(
@@ -330,6 +387,10 @@ def run_assembly(db: Session, project_id: uuid.UUID) -> AssemblyResult:
     project = db.get_one(VideoProject, project_id)
     if project.state not in ASSEMBLY_STATES:
         raise PipelineError("FAILED", f"The project is {project.state}, not ASSEMBLY.")
+    from tubeforge.config import get_settings
+    from tubeforge_agents.sound_style import auto_sounds  # Phase 15S step S4
+
+    auto_sounds(db, get_settings().resolved_data_dir, project, _current_scenes(db, project))
     progress.report(20, "Putting the scenes, narration and music on the timeline")
     tl = build(db, project)
     progress.report(70, "Checking every file and its rights")
