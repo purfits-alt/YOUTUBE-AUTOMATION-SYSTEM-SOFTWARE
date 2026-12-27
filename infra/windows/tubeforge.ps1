@@ -19,6 +19,7 @@
     db-local-only      - once: the database answers only this PC (asks the "postgres" password; restart the PC after)
     install-voice-clone - install your own-voice clone tools (about 1.5 GB; needed to check your consent)
     restore -File <dump> [-KeyFile <key file>] - replace the database with a backup (saves the current one first)
+    repair-db - the dashboard says "backend is not responding": start the database / make it answer 127.0.0.1 again
     move-out -Out <folder> - moving to a new PC: a tested backup, the key file and your media into one folder (USB stick)
 
   Install root (owner decision C3): D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE
@@ -33,7 +34,7 @@ param(
     [Parameter(Position = 0)]
     [ValidateSet('doctor', 'setup', 'start', 'stop', 'status', 'update', 'reset-password', 'benchmark',
         'backup', 'export-key', 'restore-test', 'restore', 'allow-restore-test', 'db-local-only',
-        'install-voice-clone', 'move-out')]
+        'install-voice-clone', 'move-out', 'repair-db')]
     [string]$Command = 'status',
 
     # backup / restore (Phase 15 step A, ADR-0054): the .dump file, the key file, where to save a key file.
@@ -177,6 +178,8 @@ function Invoke-Doctor {
     $svc = Get-Service -Name 'postgresql*' -ErrorAction SilentlyContinue | Select-Object -First 1
     if ($svc) { Write-Check 'PostgreSQL service' $(if ($svc.Status -eq 'Running') { 'OK' } else { 'WARN' }) "$($svc.Name): $($svc.Status)" }
     else { Write-Check 'PostgreSQL service' 'WARN' 'no Windows service found' }
+    if (Test-DatabasePort) { Write-Check 'Database port' 'OK' '127.0.0.1:5432 answers' }
+    elseif ($svc) { Write-Check 'Database port' 'WARN' '127.0.0.1:5432 does not answer - run: tubeforge.ps1 repair-db' }
     if ($psql) { Test-DatabaseLocalOnly $psql | Out-Null }
 
     $ffmpeg = Find-Ffmpeg
@@ -311,7 +314,7 @@ function Test-DatabaseLocalOnly([string]$psql) {
 }
 
 function Invoke-DbLocalOnly {
-    # Asks for the "postgres" password once, sets listen_addresses = 'localhost' (kept in
+    # Asks for the "postgres" password once, sets listen_addresses = '127.0.0.1' (kept in
     # postgresql.auto.conf) and says to restart the PC, which restarts PostgreSQL with it.
     $psql = Find-Psql
     if (-not $psql) { Write-Check 'Database reach' 'FAIL' 'PostgreSQL client not found'; return 1 }
@@ -319,7 +322,9 @@ function Invoke-DbLocalOnly {
     $done = $false
     try {
         if (Connect-PostgresSuperuser $psql) {
-            & $psql @PsqlSuper -q -c "ALTER SYSTEM SET listen_addresses = 'localhost'" | Out-Null
+            # '127.0.0.1', not 'localhost': on some Windows PCs 'localhost' is only ::1, and then
+            # TubeForge (which uses 127.0.0.1) cannot reach its database (owner report 2026-12-26).
+            & $psql @PsqlSuper -q -c "ALTER SYSTEM SET listen_addresses = '127.0.0.1'" | Out-Null
             $done = ($LASTEXITCODE -eq 0)
         }
     } finally {
@@ -330,6 +335,64 @@ function Invoke-DbLocalOnly {
         return 0
     }
     Write-Check 'Database reach' 'WARN' 'not changed - try again and type the "postgres" password'
+    return 1
+}
+
+function Test-DatabasePort([string]$Address = '127.0.0.1') {
+    # A quick knock on PostgreSQL's port (2 seconds), without a password.
+    $client = New-Object System.Net.Sockets.TcpClient
+    try {
+        $wait = $client.BeginConnect($Address, 5432, $null, $null)
+        if (-not $wait.AsyncWaitHandle.WaitOne(2000)) { return $false }
+        $client.EndConnect($wait)
+        return $true
+    } catch { return $false } finally { $client.Close() }
+}
+
+function Invoke-Elevated([string]$Command) {
+    # Starting or restarting a Windows service needs administrator rights: Windows asks you to allow it.
+    $proc = Start-Process -FilePath 'powershell.exe' -Verb RunAs -Wait -PassThru -WindowStyle Hidden `
+        -ArgumentList @('-NoProfile', '-Command', $Command)
+    return ($proc.ExitCode -eq 0)
+}
+
+function Invoke-RepairDb {
+    # Owner report 2026-12-26: the dashboard said "The TubeForge backend is not responding". The page
+    # loaded (the API runs) but every request needs the database, which did not answer on 127.0.0.1.
+    # Causes this repairs: the PostgreSQL service is stopped (after a restart), or it listens on ::1
+    # only (listen_addresses 'localhost' on some Windows PCs, set by an earlier db-local-only).
+    if (Test-DatabasePort) { Write-Check 'Database' 'OK' 'answers on 127.0.0.1:5432'; return 0 }
+    $svc = Get-Service -Name 'postgresql*' -ErrorAction SilentlyContinue | Select-Object -First 1
+    if (-not $svc) { Write-Check 'Database' 'FAIL' 'no PostgreSQL service on this PC - install PostgreSQL 16'; return 1 }
+    if ($svc.Status -ne 'Running') {
+        Write-Check 'Database' 'INFO' "$($svc.Name) is $($svc.Status) - starting it (Windows asks you to allow this: click Yes)"
+        if (-not $NonInteractive) { Invoke-Elevated "Set-Service -Name '$($svc.Name)' -StartupType Automatic; Start-Service -Name '$($svc.Name)'" | Out-Null }
+        else { Start-Service -InputObject $svc }
+        for ($i = 0; $i -lt 15 -and -not (Test-DatabasePort); $i++) { Start-Sleep -Seconds 1 }
+        if (Test-DatabasePort) { Write-Check 'Database' 'OK' 'started; it now starts with Windows too'; return 0 }
+    }
+    $psql = Find-Psql
+    if ($psql -and (Test-DatabasePort '::1')) {
+        Write-Check 'Database' 'INFO' 'answers only on ::1 (not 127.0.0.1) - setting it to 127.0.0.1'
+        $done = $false
+        $script:PsqlSuper = @('-w', '-h', '::1', '-p', '5432', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1')
+        try {
+            if (Connect-PostgresSuperuser $psql) {
+                & $psql @PsqlSuper -q -c "ALTER SYSTEM SET listen_addresses = '127.0.0.1'" | Out-Null
+                $done = ($LASTEXITCODE -eq 0)
+            }
+        } finally {
+            Remove-Item Env:\PGPASSWORD -ErrorAction SilentlyContinue
+            $script:PsqlSuper = @('-w', '-h', '127.0.0.1', '-p', '5432', '-U', 'postgres', '-v', 'ON_ERROR_STOP=1')
+        }
+        if ($done) {
+            Write-Check 'Database' 'INFO' 'restarting PostgreSQL (Windows asks you to allow this: click Yes)'
+            Invoke-Elevated "Restart-Service -Name '$($svc.Name)' -Force" | Out-Null
+            for ($i = 0; $i -lt 15 -and -not (Test-DatabasePort); $i++) { Start-Sleep -Seconds 1 }
+        }
+        if (Test-DatabasePort) { Write-Check 'Database' 'OK' 'answers on 127.0.0.1 again'; return 0 }
+    }
+    Write-Check 'Database' 'FAIL' 'still not answering - restart the PC, then run: tubeforge.ps1 repair-db (send the lines above if it stays red)'
     return 1
 }
 
@@ -435,6 +498,8 @@ function Invoke-Setup {
         if ($LASTEXITCODE -ne 0) { throw 'uv sync failed' }
         Write-Check 'Python environment' 'OK' (Join-Path $AppDir '.venv')
 
+        # update runs this too: a stopped database (after a restart) is started first (owner report 2026-12-26).
+        if (-not (Test-DatabasePort) -and (Invoke-RepairDb) -ne 0) { throw 'the database does not answer (see the lines above)' }
         Initialize-Database
         Backup-DatabaseBeforeMigration
         & (Join-Path $VenvScripts 'tubeforge-db.exe') upgrade
@@ -722,6 +787,8 @@ function Get-ProcessTreeMemoryMB([int]$RootId) {
 function Invoke-Start {
     New-Item -ItemType Directory -Force -Path $Paths.Run, $Paths.Logs | Out-Null
     Set-TubeForgeEnvironment
+    # Without its database TubeForge only shows "backend is not responding": repair that first.
+    if (-not (Test-DatabasePort)) { Invoke-RepairDb | Out-Null }
     foreach ($p in $Processes) {
         if (Get-RunningProcess $p.Name) { Write-Check $p.Name 'OK' 'already running'; continue }
         $exe = Join-Path $VenvScripts $p.Exe
@@ -855,6 +922,8 @@ function Invoke-Status {
             Write-Check $p.Name 'OK' "running (pid $($proc.Id), $mb MB incl. child processes)"
         } else { Write-Check $p.Name 'WARN' 'not running'; $allUp = $false }
     }
+    if (Test-DatabasePort) { Write-Check 'Database' 'OK' 'answers on 127.0.0.1:5432' }
+    else { Write-Check 'Database' 'WARN' 'not answering - the dashboard says "backend is not responding"; run: tubeforge.ps1 repair-db'; $allUp = $false }
     if ($totalMb -gt 0) { Write-Check 'TubeForge memory' 'INFO' "$totalMb MB total (PostgreSQL not included; target <= 1.5 GB with it)" }
     try {
         $ready = Invoke-RestMethod -Uri "http://127.0.0.1:$Port/readyz" -TimeoutSec 3
@@ -974,4 +1043,5 @@ switch ($Command) {
     'db-local-only' { exit (Invoke-DbLocalOnly) }
     'install-voice-clone' { exit (Invoke-InstallVoiceClone) }
     'move-out' { exit (Invoke-MoveOut) }
+    'repair-db' { exit (Invoke-RepairDb) }
 }
