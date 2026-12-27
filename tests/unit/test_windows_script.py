@@ -122,16 +122,32 @@ def test_setup_puts_the_new_pc_guide_on_the_install_drive() -> None:
     setup = _function("Invoke-Setup")
     assert setup.index("Copy-Guides") < setup.index("& uv sync --frozen")
     guide = _function("Copy-Guides")
-    assert "NEW_PC_SETUP_GUIDE.md" in guide and "New PC setup guide.txt" in guide and "throw" not in guide
-    doc = (SCRIPT.parents[2] / "docs" / "NEW_PC_SETUP_GUIDE.md").read_text(encoding="utf-8")
+    assert "throw" not in guide
+    # Owner request 2026-12-27: two separate guides; the Admin PC guide only on the Admin PC.
+    assert "'TEAM_MEMBER_PC_GUIDE.md' = 'TubeForge - Team member PC guide (C2).txt'" in guide
+    assert "if ((Get-Edition) -ne 'team') { $guides['ADMIN_PC_GUIDE.md']" in guide
+    docs = SCRIPT.parents[2] / "docs"
+    admin = (docs / "ADMIN_PC_GUIDE.md").read_text(encoding="utf-8")
     for step in (
         "winget install --id astral-sh.uv -e",
         "get-tubeforge.ps1",
-        "tubeforge.ps1 setup",
+        "move-out -Out",
+        "TUBEFORGE_RESTORE_PENDING",
         "allow-restore-test",
         "tubeforge.ps1 restore -File",
+        "19F3-BF81-300C-2FE0",
+        "PC licences",
     ):
-        assert step in doc, step
+        assert step in admin, step
+    team = (docs / "TEAM_MEMBER_PC_GUIDE.md").read_text(encoding="utf-8")
+    for step in (
+        "winget install --id astral-sh.uv -e",
+        "setup -Edition team",
+        "THIS PC'S CODE",
+        "OWN free AI keys",
+    ):
+        assert step in team, step
+    assert "move-out" not in team and "restore -File" not in team  # nothing of the Admin PC
 
 
 def test_db_local_only_checks_first_and_says_to_restart() -> None:

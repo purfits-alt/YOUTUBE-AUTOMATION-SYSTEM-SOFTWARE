@@ -15,12 +15,12 @@
 | 6 | A USB stick or second drive | Backup of the key file | — |
 
 ## 2. Install (verified 2026-12-26)
-> **Owner's step-by-step version:** `docs/NEW_PC_SETUP_GUIDE.md` (plain language, with moving to a new PC from a backup). `setup` and `update` copy it to `D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE\Guides\TubeForge - New PC setup guide.txt` (owner request 2026-12-26).
+> **Step-by-step versions (two separate files, owner request 2026-12-27):** `docs/ADMIN_PC_GUIDE.md` (C1, the owner only: back up the old PC, set up a new empty PC from that backup) and `docs/TEAM_MEMBER_PC_GUIDE.md` (C2, every new user). `setup` and `update` copy them to `D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE\Guides\` (the Admin PC guide on the Admin PC only). `docs/NEW_PC_SETUP_GUIDE.md` is now an index of the two.
 
-**One-click installer (recommended, owner request 2026-12-26):** `infra/windows/install-tubeforge.ps1` runs everything below in order, in one PowerShell window:
+**One-click installers (recommended; owner requests 2026-12-26 and 2026-12-27):** two separate front doors, `infra/windows/install-admin-pc.ps1` (C1, the owner moving the Admin PC: `-Role admin -Mode move`) and `infra/windows/install-team-pc.ps1` (C2, a team member PC: `-Role team`). Each one downloads the newest `install-tubeforge.ps1` and runs it for its one kind of PC. `install-tubeforge.ps1` runs everything below in order, in one PowerShell window:
 1. It checks the PC.
-2. It asks **Admin** (the owner's own main PC) or **team member PC**. Team member PCs are for Editor, Author and Subscriber, and come with the team edition (Phase 15T, ADR-0055). Until then the installer installs nothing on them.
-3. It asks **new** (C2) or **move from my old PC** (C1, the folder that `tubeforge.ps1 move-out` filled on the old PC).
+2. It asks **team member PC** (a new user: Editor, Author or Subscriber/Worker; installs the Team edition with `setup -Edition team`, NEW_PC_SETUP_GUIDE PART D) or **Admin PC, moving from my old PC** (C1, the folder that `tubeforge.ps1 move-out` filled on the old PC).
+3. **Only the owner's PC is an Admin PC** (owner decision 2026-12-27, ADR-0055 amendment, OAUTH_SECURITY §3.1): the Admin edition opens only with the owner's Admin key (fingerprint pinned in `tubeforge/team/admin_pin.py`). A brand-new Admin install (`-Role admin -Mode new`) is not offered; it stops at setup ("this PC cannot become an Admin PC"). CI makes throwaway Admin keys and sets `TUBEFORGE_CI_UNPINNED=1`.
 4. It asks before each missing program: Git, uv, Node.js LTS, then PostgreSQL 16.
    - PostgreSQL 16 opens in its own installer window, so the "postgres" password is never on a command line or in a log.
    - Windows shows its own "allow" prompt for each install.

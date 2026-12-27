@@ -3,7 +3,14 @@ import { createMemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { App, makeQueryClient } from "../app/App";
 import { routes } from "../app/routes";
-import { AUTHOR_ME, LOCKED_PC, resetTestApi, userRequests, usersMock } from "../mocks/testApi";
+import {
+  AUTHOR_ME,
+  FOREIGN_ADMIN_PC,
+  LOCKED_PC,
+  resetTestApi,
+  userRequests,
+  usersMock,
+} from "../mocks/testApi";
 
 function renderAt(path: string) {
   render(
@@ -112,6 +119,16 @@ describe("PC licences (Phase 15T step T2)", () => {
       within(within(dialog).getByTestId("licence-row")).getByRole("button", { name: "Revoke" }),
     );
     await waitFor(() => expect(within(dialog).getByTestId("licence-row")).toHaveTextContent("Revoked"));
+    // Every key is saved on the Admin PC and can be shown again (owner, 2026-12-27).
+    fireEvent.click(
+      within(within(dialog).getByTestId("licence-row")).getByRole("button", { name: "Show key" }),
+    );
+    const saved = await within(dialog).findByTestId("licence-issued");
+    expect(saved).toHaveTextContent("Saved key for PC BIWKM-M3YL3-4YAQJ-7IHK2");
+    expect(within(saved).getByLabelText(/The licence/)).toHaveValue("TFL1.saved.sample");
+    expect(userRequests().at(-1)).toMatchObject({ kind: "key" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Make a licence for another PC" }));
+    expect(within(dialog).getByLabelText("Their PC's code")).toBeInTheDocument();
   });
 
   it("a worker PC without its licence shows its code and opens with the pasted licence", async () => {
@@ -140,5 +157,15 @@ describe("PC licences (Phase 15T step T2)", () => {
       kind: "activate",
       body: { licence: "TFL1.eyJzYW1wbGUiOnRydWV9.c2lnbmF0dXJl", password: "a long worker pass phrase" },
     });
+  });
+
+  it("a copy that is not the owner's Admin PC stays locked and says how to install", async () => {
+    resetTestApi({ team: FOREIGN_ADMIN_PC, signedIn: false });
+    renderAt("/");
+    const page = await screen.findByTestId("not-admin-pc");
+    expect(page).toHaveTextContent("This is not the Admin PC");
+    expect(page).toHaveTextContent("its Admin key is 0000-1111-2222-3333");
+    expect(page).toHaveTextContent("TEAM MEMBER PC");
+    expect(screen.queryByTestId("login-form")).not.toBeInTheDocument();
   });
 });

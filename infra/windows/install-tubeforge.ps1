@@ -3,21 +3,22 @@
   One-click TubeForge installer for a new PC or laptop (owner request 2026-12-26).
 
 .DESCRIPTION
-  Does the whole NEW_PC_SETUP_GUIDE in one run, in order, and asks before every install:
+  Does the whole install guide in one run (ADMIN_PC_GUIDE for the owner's Admin PC, C1;
+  TEAM_MEMBER_PC_GUIDE for a team member PC, C2), in order, and asks before every install:
     Step A  check this PC, then install the free programs TubeForge needs, one at a time:
             Git, uv (runs Python), Node.js LTS (builds the pages), PostgreSQL 16 (the database).
             You answer Y for each one, and Windows asks you to allow it (click Yes).
     Step B  download TubeForge, check the PC (doctor), run setup (voices, FFmpeg, the AI model,
             the pages), make the database answer this PC only, start TubeForge.
-    Step C  C1 = move from your old PC: restore the backup, key file and media from the folder
-                 that "tubeforge.ps1 move-out" filled on the old PC (a USB stick).
-            C2 = a brand-new TubeForge: you create your owner account during setup.
+    Step C  TEAM MEMBER PC (new users, guide PART D): the Team edition, with no Admin panel. The
+                 dashboard shows this PC's code; the Admin sends the licence for your Gmail and role.
+            ADMIN PC (the owner only, guide PART C1): move from your old PC: restore the backup,
+                 key file and media from the folder "tubeforge.ps1 move-out" filled (a USB stick).
   Programs that are already installed are not installed again. Nothing is paid; no credit card.
   Run it again at any time: it skips what is done and continues where it stopped.
 
-  Who uses this PC: "Admin" is your own main PC (you, the owner). A team member's PC
-  (Editor, Author, Subscriber) comes with the team edition (roadmap Phase 15T, ADR-0055);
-  until then the installer says so and installs nothing.
+  Only the owner's PC is an Admin PC (owner decision 2026-12-27, ADR-0055): an Admin PC opens
+  only with the owner's Admin key, which comes back with the owner's backup and USB key file.
 
 .EXAMPLE
   cd $env:USERPROFILE\Downloads
@@ -259,34 +260,21 @@ try {
     if ($Role -notin @('', 'admin', 'team')) { Stop-Installer "-Role is admin or team (not '$Role')" }
     if ($Mode -notin @('', 'new', 'move')) { Stop-Installer "-Mode is new or move (not '$Mode')" }
     if (-not $Role) {
-        $pick = Read-Choice 'Which PC is this? (ADR-0055: one Admin = the owner; team members get a role)' @(
-            'ADMIN PC, brand-new - the owner''s own TubeForge, nothing from before (guide PART C2)',
-            'ADMIN PC, moving from my OLD (backup) PC - restore from the move-out folder (guide PART C1)',
-            'TEAM MEMBER PC - Editor, Author or Subscriber/Worker (a manager gets one of these roles)')
-        $Role = @('admin', 'admin', 'team')[$pick - 1]
-        if ($pick -le 2) { $Mode = @('new', 'move')[$pick - 1] }
+        # Owner decision 2026-12-27: new people get a team member PC; the only Admin choice is the
+        # owner moving their own Admin PC (it needs the owner's backup and USB key file).
+        $pick = Read-Choice 'Which PC is this?' @(
+            'TEAM MEMBER PC - Editor, Author or Subscriber/Worker: opens with a licence from your Admin (guide PART D)',
+            'ADMIN PC (the owner only), moving from my OLD PC - needs my backup folder and USB key file (guide PART C1)')
+        $Role = @('team', 'admin')[$pick - 1]
+        $Mode = @('new', 'move')[$pick - 1]
     }
-    if ($Role -eq 'team') {
-        $script:Installing = 'TEAM MEMBER PC (Editor / Author / Subscriber-Worker)'
-        Write-Step 'A1' 'Team member PC'
-        Write-Check 'Team member PC' 'INFO' 'comes with the team edition (roadmap Phase 15T, after Phase 15)'
-        Write-Host 'Nothing was installed. Roles on a team member PC (TEAM_ROLES_PLAN section 2):'
-        Write-Host '  Editor             approves and publishes on the channels given to them'
-        Write-Host '  Author             makes videos and sends them for approval'
-        Write-Host '  Subscriber/Worker  produces only on the channels given to them'
-        Write-Host 'The role, channels and licence come from the owner''s ADMIN PC (Users > Invite).'
-        Write-Host 'When the team edition is ready, this installer sets these PCs up. Today TubeForge runs on the Admin PC only.'
-        exit 0
-    }
-    if (-not $Mode) {
-        $Mode = @('new', 'move')[(Read-Choice 'New TubeForge, or moving from an old PC?' @(
-                    'Brand-new TubeForge (nothing from before)  - guide PART C2',
-                    'Move from my old PC (backup folder on a USB stick)  - guide PART C1')) - 1]
-    }
+    if ($Role -eq 'team') { $Mode = 'new' }
+    if ($Role -eq 'admin' -and -not $Mode) { $Mode = 'move' }
     $script:Installing = @{
-        new  = 'ADMIN PC (owner), brand-new TubeForge - guide PART C2'
+        team = 'TEAM MEMBER PC (Editor / Author / Subscriber-Worker) - guide PART D'
+        new  = 'ADMIN PC, brand-new (works only with the owner''s Admin key) - guide PART C2'
         move = 'ADMIN PC (owner), moving from the OLD backup PC - guide PART C1'
-    }[$Mode]
+    }[$(if ($Role -eq 'team') { 'team' } else { $Mode })]
     Write-Host ''
     Write-Host "Installing: $script:Installing" -ForegroundColor Green
     $move = $null
@@ -322,7 +310,9 @@ try {
 
     Write-Step 'B3' 'Setup: Python, database, master key, voices, FFmpeg, AI model, pages (10-30 minutes)'
     if ($move) { $env:TUBEFORGE_RESTORE_PENDING = '1' }  # your account comes back with the restore
-    if ((Invoke-Manager 'setup') -ne 0) { Stop-Installer 'setup did not finish (the reason is above).' }
+    $setupArgs = @{}
+    if ($Role -eq 'team') { $setupArgs['Edition'] = 'team' }  # no Admin panel on this PC (ADR-0055)
+    if ((Invoke-Manager 'setup' $setupArgs) -ne 0) { Stop-Installer 'setup did not finish (the reason is above).' }
     Remove-Item Env:\TUBEFORGE_RESTORE_PENDING -ErrorAction SilentlyContinue
 
     if ($move) {
@@ -361,12 +351,19 @@ Write-Host "Installed: $script:Installing" -ForegroundColor Green
 Write-Host 'TubeForge is installed and running: http://127.0.0.1:8765' -ForegroundColor Green
 Write-Host 'From now on, start it with the TubeForge icon on the desktop. Restart the PC once today'
 Write-Host '(so the database answers this PC only).'
-if ($Mode -eq 'move') {
+if ($Role -eq 'team') {
+    Write-Host 'This is a TEAM MEMBER PC. Open http://127.0.0.1:8765: it shows THIS PC''S CODE.'
+    Write-Host '1. Send that code to your Admin (also printed above, or: tubeforge.ps1 pc-code).'
+    Write-Host '2. Your Admin makes the licence for your Gmail and role and sends it to you.'
+    Write-Host '3. Paste it in the dashboard (or choose the .tflicence file) and choose your password.'
+    Write-Host '4. AI Agent Control Center > Providers: add your OWN free AI keys, made with your own Gmail.'
+} elseif ($Mode -eq 'move') {
     Write-Host 'Sign in with your OLD e-mail and password. If a YouTube channel or Gmail says'
     Write-Host '"Reconnect required", press Reconnect once. Then Settings > Backups > Back up now.'
 } else {
     Write-Host 'Sign in with the owner account you just made, then follow PART C2 of the guide:'
     Write-Host 'two-step sign-in, Channels > Add channel, a free Gemini key, Gmail alerts, Settings > Backups.'
 }
-Write-Host "The guide: $InstallRoot\Guides\TubeForge - New PC setup guide.txt"
+if ($Role -eq 'team') { Write-Host "The guide: $InstallRoot\Guides\TubeForge - Team member PC guide (C2).txt" }
+else { Write-Host "The guide: $InstallRoot\Guides\TubeForge - Admin PC guide (C1).txt" }
 exit 0

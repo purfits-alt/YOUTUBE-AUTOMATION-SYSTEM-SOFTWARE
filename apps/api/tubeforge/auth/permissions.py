@@ -121,8 +121,10 @@ ROLE_PERMISSIONS: Final[dict[str, frozenset[str]]] = {
 #: an Emergency Stop they pressed there, since no Admin sits at that PC.
 OWN_PC: Final[dict[str, frozenset[str]]] = {
     "EDITOR": frozenset({"emergency.clear", "providers.manage", "settings.manage"}),
-    "AUTHOR": frozenset({"emergency.clear"}),
-    "SUBSCRIBER": frozenset({"emergency.clear"}),
+    # D-17 (owner, 2026-12-27): everyone enters their own free AI keys, from their own Gmail, on their
+    # own PC. Paid providers and budgets stay Admin-PC-only (providers.paid below).
+    "AUTHOR": frozenset({"emergency.clear", "providers.manage"}),
+    "SUBSCRIBER": frozenset({"emergency.clear", "providers.manage"}),
 }
 
 #: Never on a worker PC, whatever its database says (ADR-0055: "the server refuses admin actions").

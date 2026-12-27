@@ -290,7 +290,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
     queryFn: () => call(() => api.GET("/api/v1/team/status")),
     staleTime: 60_000,
   });
-  const locked = team.data?.edition === "team" && !team.data.licensed;
+  const locked = team.data !== undefined && !team.data.licensed;
   const me = useMe({ enabled: !locked && !team.isPending });
   const qc = useQueryClient();
   const refresh = () => {
@@ -299,7 +299,17 @@ export function AuthGate({ children }: { children: ReactNode }) {
   if (team.data && locked) {
     return (
       <Frame>
-        <Activation status={team.data} onDone={refresh} />
+        {team.data.edition === "team" ? (
+          <Activation status={team.data} onDone={refresh} />
+        ) : (
+          <div data-testid="not-admin-pc">
+            <h1 className="text-2xl font-bold">{t("activate.notAdminTitle")}</h1>
+            <p role="alert" className="mt-3 text-sm">
+              {team.data.message}
+            </p>
+            <p className="mt-3 text-sm text-muted">{t("activate.notAdminHelp")}</p>
+          </div>
+        )}
       </Frame>
     );
   }

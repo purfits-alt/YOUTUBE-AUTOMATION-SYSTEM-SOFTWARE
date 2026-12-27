@@ -77,7 +77,8 @@ CREATE TABLE licences (                               -- Phase 15T T2: a licence
   id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES users,
   machine_id text NOT NULL, role text NOT NULL CHECK (role IN ('EDITOR','AUTHOR','SUBSCRIBER')),
   channels jsonb NOT NULL DEFAULT '[]', issued_by uuid NULL REFERENCES users, issued_at timestamptz NOT NULL DEFAULT now(),
-  expires_at timestamptz NULL, revoked_at timestamptz NULL, revoked_by uuid NULL REFERENCES users
+  expires_at timestamptz NULL, revoked_at timestamptz NULL, revoked_by uuid NULL REFERENCES users,
+  token_enc bytea NULL, key_id text NULL               -- the full licence text, sealed with the master key (owner can show it again; migration 0046)
 );
 CREATE INDEX ON licences (user_id) WHERE revoked_at IS NULL;
 

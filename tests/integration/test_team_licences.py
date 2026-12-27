@@ -111,10 +111,22 @@ def test_the_admin_signs_a_licence_for_one_person_on_one_pc(env: Env, add_user, 
         assert team["admin_key"] == data.admin_fingerprint
         member = next(u for u in team["items"] if u["email"] == "author@example.com")
         assert [x["status"] for x in member["licences"]] == ["ACTIVE", "REVOKED"]  # one person, one PC
+        assert all(x["saved"] for x in member["licences"])
+        # The owner can show any saved key again (owner, 2026-12-27), even a replaced one.
+        again = client.post(f"/api/v1/licences/{body['licence']['id']}/key", headers=h)
+        assert again.status_code == 200 and again.json()["token"] == body["token"]
+        assert again.json()["file_name"] == "author.tflicence"
         revoked = client.post(f"/api/v1/licences/{second.json()['licence']['id']}/revoke", headers=h)
         assert revoked.status_code == 200 and revoked.json()["status"] == "REVOKED"
+    stored = env.sql("SELECT token_enc, key_id FROM licences WHERE id = :i", i=body["licence"]["id"])
+    assert stored[0][1] == "master-key-v1"
+    assert b"TFL1." not in bytes(stored[0][0])  # type: ignore[arg-type]  # sealed, never in the clear
     actions = {r[0] for r in env.sql("SELECT action FROM audit_log WHERE entity_type = 'licence'")}
-    assert {"licence.issued", "licence.revoked"} <= actions
+    assert {"licence.issued", "licence.revoked", "licence.key_shown"} <= actions
+    with env.client() as client:  # showing a key needs the password again
+        h = login(client)
+        r = client.post(f"/api/v1/licences/{body['licence']['id']}/key", headers=h)
+        assert r.status_code == 403 and r.json()["code"] == "REAUTH_REQUIRED"
 
 
 def test_a_worker_pc_stays_locked_until_its_own_licence_is_pasted(env: Env, db: Session, pc: str) -> None:
@@ -228,3 +240,28 @@ def test_the_admin_key_rides_in_the_database_sealed(env: Env, db: Session) -> No
     assert stored[0][2] == "master-key-v1"
     # nonce (12) + the 32-byte private key encrypted + tag (16): never the key in the clear
     assert len(bytes(stored[0][1])) == 60  # type: ignore[arg-type]
+
+
+def test_only_the_owners_admin_key_opens_an_admin_pc(
+    env: Env, db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Owner, 2026-12-27: a fresh or foreign Admin install stays locked; the owner's key opens it."""
+    from tubeforge.team import admin_pin
+
+    monkeypatch.delenv(admin_pin.TEST_SWITCH)
+    with env.client() as client:
+        status = client.get("/api/v1/team/status").json()
+        assert (status["edition"], status["licensed"], status["code"]) == ("admin", False, "NO_ADMIN_KEY")
+        r = client.post("/api/v1/auth/login", json={"email": env.owner.email, "password": OWNER_PASSWORD})
+        assert r.status_code == 423 and r.json()["code"] == "NO_ADMIN_KEY"
+
+        row = lic.ensure_admin_key(db, _box(env))  # a key of its own: not the owner's
+        db.commit()
+        r = client.post("/api/v1/auth/login", json={"email": env.owner.email, "password": OWNER_PASSWORD})
+        assert r.status_code == 423 and r.json()["code"] == "NOT_THE_ADMIN_PC"
+        assert lic.fingerprint(row.public_key) in r.json()["detail"]
+
+        monkeypatch.setattr(admin_pin, "OWNER_ADMIN_KEYS", frozenset({lic.fingerprint(row.public_key)}))
+        assert client.get("/api/v1/team/status").json()["licensed"] is True
+        h = login(client)
+        assert client.get("/api/v1/users", headers=h).status_code == 200

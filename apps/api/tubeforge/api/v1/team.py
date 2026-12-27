@@ -29,6 +29,7 @@ from tubeforge.audit import SYSTEM, record
 from tubeforge.auth.permissions import TEAM_ROLES
 from tubeforge.db.ids import uuid7
 from tubeforge.db.models import Channel, InstalledLicence, Licence, Role, User, UserChannel, UserRole
+from tubeforge.secrets import SecretBox, aad
 from tubeforge.team import licence as lic
 from tubeforge.team import machine
 from tubeforge.team import pc as worker_pc
@@ -70,6 +71,7 @@ class LicenceOut(BaseModel):
     expires_at: datetime | None
     revoked_at: datetime | None
     status: str = Field(description="ACTIVE, EXPIRED or REVOKED")
+    saved: bool = Field(default=False, description="The full key is saved here and can be shown again.")
 
 
 class IssuedOut(BaseModel):
@@ -143,7 +145,15 @@ def licence_out(row: Licence, now: datetime | None = None) -> LicenceOut:
     return LicenceOut(
         id=row.id, pc_code=machine.pretty(row.machine_id), role=row.role, channels=row.channels,
         issued_at=row.issued_at, expires_at=row.expires_at, revoked_at=row.revoked_at, status=status,
+        saved=row.token_enc is not None,
     )  # fmt: skip
+
+
+LICENCE_SEAL_PURPOSE = "team.licence_token"
+
+
+def _file_name(email: str) -> str:
+    return f"{email.split('@')[0]}.tflicence"
 
 
 def _member_role(db: Db, user_id: uuid.UUID) -> str | None:
@@ -200,13 +210,47 @@ def issue_licence(user_id: uuid.UUID, body: LicenceIn, request: Request, db: Db,
         db, request.app.state.secret_box, licence_id=row.id, email=user.email, display_name=user.display_name,
         role=role, channels=channels, machine_id=row.machine_id, issued_at=now, expires_at=row.expires_at,
     )  # fmt: skip
+    secrets: SecretBox = request.app.state.secret_box
+    sealed = secrets.seal(
+        token.encode(), purpose=LICENCE_SEAL_PURPOSE, associated=aad("licences", "token_enc", str(row.id))
+    )
+    row.token_enc, row.key_id = sealed.ciphertext, sealed.key_id
     record(
         db, actor=p.actor, action="licence.issued", entity_type="licence", entity_id=str(row.id),
         details={"email": user.email, "role": role, "pc": machine.pretty(row.machine_id), "days": body.days},
         ip=client_ip(request), request_id=request_id(request),
     )  # fmt: skip
+    out = IssuedOut(licence=licence_out(row, now), token=token, file_name=_file_name(user.email))
+    db.commit()
+    return out
+
+
+@router.post("/licences/{licence_id}/key", response_model=IssuedOut)
+def show_licence_key(licence_id: uuid.UUID, request: Request, db: Db, p: Manage) -> IssuedOut:
+    """Show a saved licence key again (password re-entry first; recorded in the audit log)."""
+    admin_pc_only(request)
+    require_recent_reauth(p)
+    row = db.get(Licence, licence_id)
+    if row is None:
+        raise ProblemError(404, "NOT_FOUND", "Not found", "There is no such licence.")
+    if row.token_enc is None or row.key_id is None:
+        raise ProblemError(
+            409, "KEY_NOT_SAVED", "Key not saved",
+            "This licence was made before keys were saved. Make a new licence for this PC.",
+        )  # fmt: skip
+    box: SecretBox = request.app.state.secret_box
+    token = box.open(
+        row.token_enc, key_id=row.key_id, purpose=LICENCE_SEAL_PURPOSE,
+        associated=aad("licences", "token_enc", str(row.id)),
+    ).decode()  # fmt: skip
+    user = db.get(User, row.user_id)
+    record(
+        db, actor=p.actor, action="licence.key_shown", entity_type="licence", entity_id=str(row.id),
+        details={"pc": machine.pretty(row.machine_id)},
+        ip=client_ip(request), request_id=request_id(request),
+    )  # fmt: skip
     out = IssuedOut(
-        licence=licence_out(row, now), token=token, file_name=f"{user.email.split('@')[0]}.tflicence"
+        licence=licence_out(row), token=token, file_name=_file_name(user.email if user else "licence")
     )
     db.commit()
     return out

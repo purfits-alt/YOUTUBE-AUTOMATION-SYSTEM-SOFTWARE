@@ -3361,7 +3361,7 @@
   "licences": {
     "open": "PC licences",
     "title": "PC licences for {name}",
-    "intro": "A licence opens TubeForge on one PC for this person. On their PC (Team edition) they see the PC's code: type it here. One person, one PC: a new licence replaces the earlier ones.",
+    "intro": "A licence opens TubeForge on one PC for this person. On their PC (Team edition) they see the PC's code: type it here. One person, one PC: a new licence replaces the earlier ones. Every key is saved here, locked with your master key: use Show key to see, copy or download it again.",
     "list": "Licences",
     "code": "Their PC's code",
     "codeInvalid": "A PC code has 20 letters and digits, like ABCDE-FGHIJ-KLMNO-PQRST.",
@@ -3384,7 +3384,10 @@
       "ACTIVE": "Active",
       "EXPIRED": "Ended",
       "REVOKED": "Revoked"
-    }
+    },
+    "show": "Show key",
+    "savedKey": "Saved key for PC {code}. TubeForge asked for your password first and noted it in the log.",
+    "another": "Make a licence for another PC"
   },
   "activate": {
     "title": "Open this PC with your licence",
@@ -3400,6 +3403,8 @@
     "licenceRequired": "Paste the whole licence your Admin sent.",
     "notSame": "The two passwords are not the same.",
     "passwordShort": "Use at least 12 characters.",
-    "submit": "Open this PC"
+    "submit": "Open this PC",
+    "notAdminTitle": "This is not the Admin PC",
+    "notAdminHelp": "Owner: move your TubeForge here with the one-click installer (\"ADMIN PC, moving from my OLD PC\"), your backup folder and your USB key file. Team member: install TubeForge as a TEAM MEMBER PC and open it with the licence from your Admin."
   }
 }

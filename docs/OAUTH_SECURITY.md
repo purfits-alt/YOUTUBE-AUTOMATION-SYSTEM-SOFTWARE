@@ -76,14 +76,20 @@ Enforced by a FastAPI dependency `require(permission, channel_id)` on every rout
 - **Licence** (`tubeforge/team/licence.py`): `TFL1.<payload>.<Ed25519 signature>`. The payload holds the person (e-mail, name), role, channels, PC code, issue and end date, and the Admin public key.
   - The first activation pins that key; later licences from another key are refused (`LICENCE_OTHER_ADMIN`).
   - A new licence for a person revokes their earlier ones (one person, one PC).
+  - **Saved in full on the Admin PC** (owner, 2026-12-27; migration 0046): `licences.token_enc` holds the whole licence text, sealed with the master key (AAD `licences:token_enc:<id>`). `POST /licences/{id}/key` shows it again after password re-entry and records `licence.key_shown` in the audit log. A worker PC never holds anyone's key but its own.
 - **Worker PC lock** (`api/deps.py`, `team/pc.py`): until a valid licence for this PC is installed, login and every signed-in route answer **423**. The codes are `LICENCE_REQUIRED`, `LICENCE_OTHER_PC` (copied to another PC), `LICENCE_EXPIRED` and `LICENCE_INVALID` (changed). Only `GET /team/status` and `POST /team/activate` answer before that.
 - **Rights on a worker PC:**
   - the licence decides the role, never the database alone, so there is no OWNER there;
-  - every PC gets `team_pc_permissions(role)`: the role's rights plus "own PC" rights (Editor: provider keys, settings, backups; everyone: clear an Emergency Stop pressed there) minus `ADMIN_PC_ONLY`;
+  - every PC gets `team_pc_permissions(role)`: the role's rights plus "own PC" rights (everyone: their own free AI keys, D-17; Editor also: settings, backups; everyone: clear an Emergency Stop pressed there) minus `ADMIN_PC_ONLY`;
   - only the licence holder can sign in;
   - every channel on a worker PC is theirs (no channel filter there).
 - **Activation** makes the holder's account with the password they choose. A renewal keeps their password; a password sent with a renewal is ignored, so a licence cannot take over the account.
 - **Not yet:** revocation reaches the worker PC at its daily check-in (T4); until then the licence's end date stops it. The local clock decides the end date until the check-in (T4) confirms it.
+- **Only the owner's PC is an Admin PC** (owner, 2026-12-27; `tubeforge/team/admin_pin.py`):
+  - the Admin edition opens only with the owner's pinned Admin key (otherwise 423 `NO_ADMIN_KEY` / `NOT_THE_ADMIN_PC` for login and every signed-in route);
+  - `init-admin-key` makes no new key on a new PC, so an Admin PC comes only from the owner's backup, key file and passphrase;
+  - `restore` is refused on a team member PC;
+  - test suites and CI set `TUBEFORGE_CI_UNPINNED=1` for their throwaway keys.
 - **Honest limit (ADR-0055):** the repository is public, so this stops ordinary users, not a programmer who rebuilds TubeForge from source.
 - Tests: `tests/unit/test_team_licence.py`, `tests/integration/test_team_licences.py`.
 

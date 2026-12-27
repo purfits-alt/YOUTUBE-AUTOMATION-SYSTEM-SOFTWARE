@@ -126,6 +126,8 @@ class Licence(Base):
     expires_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     revoked_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    token_enc: Mapped[bytes | None]
+    key_id: Mapped[str | None] = mapped_column(Text)
 
 
 class InstalledLicence(Base):

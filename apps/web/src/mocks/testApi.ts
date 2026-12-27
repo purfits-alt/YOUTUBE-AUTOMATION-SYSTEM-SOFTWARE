@@ -45,6 +45,13 @@ export const ADMIN_PC: TeamStatusOut = {
   licence: null,
   has_account: false,
 };
+/** An Admin-edition copy without the owner's Admin key (owner, 2026-12-27). */
+export const FOREIGN_ADMIN_PC: TeamStatusOut = {
+  ...ADMIN_PC,
+  licensed: false,
+  code: "NOT_THE_ADMIN_PC",
+  message: "This copy of TubeForge is not the owner's Admin PC (its Admin key is 0000-1111-2222-3333).",
+};
 /** A worker PC (Team edition) before its licence (Phase 15T T2). */
 export const LOCKED_PC: TeamStatusOut = {
   edition: "team",
@@ -773,11 +780,31 @@ export const testApiHandlers: HttpHandler[] = [
         expires_at: null,
         revoked_at: null,
         status: "ACTIVE",
+        saved: true,
       },
       token: "TFL1.eyJzYW1wbGUiOnRydWV9.c2lnbmF0dXJl",
       file_name: "aisha.tflicence",
     };
     return HttpResponse.json(out, { status: 201 });
+  }),
+  http.post("/api/v1/licences/:id/key", ({ params }) => {
+    state.userRequests.push({ kind: "key", id: params.id });
+    const id = String(params.id);
+    return HttpResponse.json({
+      licence: {
+        id,
+        pc_code: "BIWKM-M3YL3-4YAQJ-7IHK2",
+        role: "AUTHOR",
+        channels: [],
+        issued_at: "2026-12-27T09:00:00Z",
+        expires_at: null,
+        revoked_at: null,
+        status: "ACTIVE",
+        saved: true,
+      },
+      token: ["TFL1", "saved", "sample"].join("."),
+      file_name: "aisha.tflicence",
+    });
   }),
   http.post("/api/v1/licences/:id/revoke", ({ params }) => {
     state.userRequests.push({ kind: "revoke", id: params.id });
@@ -790,6 +817,7 @@ export const testApiHandlers: HttpHandler[] = [
       expires_at: null,
       revoked_at: "2026-12-27T09:05:00Z",
       status: "REVOKED",
+      saved: true,
     });
   }),
   http.get("/api/v1/users", () => HttpResponse.json(state.users)),
