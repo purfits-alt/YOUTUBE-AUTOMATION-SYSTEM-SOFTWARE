@@ -122,18 +122,15 @@ def activate_admin(
 ) -> tuple[PcState, bool]:
     """Open a new Admin PC (C3) with the owner's Admin licence. Returns the state and whether the
     Admin account was made now (the first time; a renewal or a move keeps it and its password)."""
-    from tubeforge.team.licence import admin_public_key, ensure_admin_key
+    from tubeforge.team.licence import ensure_admin_key
 
     if settings.edition == "team":
         raise LicenceError(
             "TEAM_EDITION", "This is a team member PC: paste the licence from your Admin instead."
         )
-    if (
-        db.get(InstalledAdminLicence, 1) is None
-        and admin_pin.pinned()
-        and admin_pin.is_owner_key(admin_public_key(db))
-    ):
-        raise LicenceError("OWNERS_PC", "This is the owner's Admin PC: it needs no Admin licence.")
+    if db.get(InstalledAdminLicence, 1) is None and _admin_state(db, settings, now).licensed:
+        # The owner's Admin PC (C1) is open with the pinned key: nothing to paste here.
+        raise LicenceError("OWNERS_PC", "This Admin PC is already open: it needs no Admin licence.")
     code, problem = pc_code(settings)
     if code is None:
         raise LicenceError("PC_CODE_UNKNOWN", f"TubeForge could not read this PC's code ({problem}).")
