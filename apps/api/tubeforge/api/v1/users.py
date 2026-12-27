@@ -22,12 +22,14 @@ from sqlalchemy import select, update
 
 from tubeforge.api.deps import Db, Principal, client_ip, request_id, require, require_recent_reauth
 from tubeforge.api.errors import ProblemError
+from tubeforge.api.v1.team import LicenceOut, admin_pc_only, licence_out
 from tubeforge.audit import record
 from tubeforge.auth import passwords, scope
 from tubeforge.auth.permissions import PERMISSIONS, ROLE_DESCRIPTIONS, ROLE_PERMISSIONS, TEAM_ROLES
 from tubeforge.db.ids import uuid7
-from tubeforge.db.models import Channel, Role, User, UserChannel, UserRole
+from tubeforge.db.models import Channel, Licence, Role, User, UserChannel, UserRole
 from tubeforge.db.models import Session as SessionRow
+from tubeforge.team import licence as lic
 
 router = APIRouter(tags=["users"])
 Manage = Annotated[Principal, Depends(require("settings.manage"))]
@@ -58,12 +60,14 @@ class TeamMemberOut(BaseModel):
     two_step: bool
     last_login_at: datetime | None
     created_at: datetime
+    licences: list[LicenceOut] = Field(default_factory=list, description="PC licences, newest first (T2).")
 
 
 class TeamOut(BaseModel):
     items: list[TeamMemberOut]
     roles: list[TeamRoleOut]
     channels: list[TeamChannelOut] = Field(description="Every channel on this PC, to give to a user.")
+    admin_key: str | None = Field(description="This PC's Admin key fingerprint (it signs PC licences).")
 
 
 class TeamMemberIn(BaseModel):
@@ -110,10 +114,16 @@ def _user_out(db: Db, user: User) -> TeamMemberOut:
             )
         ]
     )
+    licences = [
+        licence_out(row)
+        for row in db.scalars(
+            select(Licence).where(Licence.user_id == user.id).order_by(Licence.issued_at.desc()).limit(10)
+        )
+    ]
     return TeamMemberOut(
         id=user.id, email=user.email, display_name=user.display_name, role=role, admin=role == "OWNER",
         channels=channels, two_step=user.totp_enabled, last_login_at=user.last_login_at,
-        created_at=user.created_at,
+        created_at=user.created_at, licences=licences,
     )  # fmt: skip
 
 
@@ -160,7 +170,8 @@ def _audit(request: Request, db: Db, p: Principal, action: str, user: User, **de
 
 
 @router.get("/users", response_model=TeamOut)
-def list_users(db: Db, _: Manage) -> TeamOut:
+def list_users(request: Request, db: Db, _: Manage) -> TeamOut:
+    admin_pc_only(request)
     users = db.scalars(select(User).where(User.deleted_at.is_(None)).order_by(User.created_at))
     roles = [
         TeamRoleOut(
@@ -175,12 +186,17 @@ def list_users(db: Db, _: Manage) -> TeamOut:
         TeamChannelOut(id=c.id, name=c.name)
         for c in db.scalars(select(Channel).where(Channel.deleted_at.is_(None)).order_by(Channel.name))
     ]
-    return TeamOut(items=[_user_out(db, u) for u in users], roles=roles, channels=channels)
+    key = lic.admin_public_key(db)
+    return TeamOut(
+        items=[_user_out(db, u) for u in users], roles=roles, channels=channels,
+        admin_key=lic.fingerprint(key) if key else None,
+    )  # fmt: skip
 
 
 @router.post("/users", response_model=TeamMemberOut, status_code=201)
 def add_user(body: TeamMemberIn, request: Request, db: Db, p: Manage) -> TeamMemberOut:
     """Add a team member (password re-entry first)."""
+    admin_pc_only(request)
     require_recent_reauth(p)
     email = body.email.strip()
     if not EMAIL_RE.match(email):
@@ -212,6 +228,7 @@ def change_user(
     user_id: uuid.UUID, body: TeamMemberPatch, request: Request, db: Db, p: Manage
 ) -> TeamMemberOut:
     """Change a team member's name, role or channels (password re-entry first)."""
+    admin_pc_only(request)
     require_recent_reauth(p)
     user = _member(db, user_id)
     changes: dict[str, Any] = {}
@@ -235,7 +252,8 @@ def change_user(
 @router.post("/users/{user_id}/remove", response_model=TeamMemberOut)
 def remove_user(user_id: uuid.UUID, request: Request, db: Db, p: Manage) -> TeamMemberOut:
     """Remove a team member: they are signed out everywhere and cannot sign in again. Their work
-    (videos, channels) stays on this PC."""
+    (videos, channels) stays on this PC. Their PC licences are revoked too."""
+    admin_pc_only(request)
     require_recent_reauth(p)
     user = _member(db, user_id)
     now = datetime.now(UTC)
@@ -245,6 +263,11 @@ def remove_user(user_id: uuid.UUID, request: Request, db: Db, p: Manage) -> Team
         update(SessionRow)
         .where(SessionRow.user_id == user.id, SessionRow.revoked_at.is_(None))
         .values(revoked_at=now)
+    )
+    db.execute(
+        update(Licence)
+        .where(Licence.user_id == user.id, Licence.revoked_at.is_(None))
+        .values(revoked_at=now, revoked_by=p.user.id)
     )
     _audit(request, db, p, "user.removed", user)
     db.commit()

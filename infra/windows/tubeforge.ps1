@@ -21,6 +21,11 @@
     restore -File <dump> [-KeyFile <key file>] - replace the database with a backup (saves the current one first)
     repair-db - the dashboard says "backend is not responding": start the database / make it answer 127.0.0.1 again
     move-out -Out <folder> - moving to a new PC: a tested backup, the key file and your media into one folder (USB stick)
+    pc-code - this PC's code: a worker sends it to the Admin for a licence (Team edition, ADR-0055)
+
+  Editions (ADR-0055): setup -Edition admin (the default; the owner's PC) or setup -Edition team (a worker PC:
+  no Admin account; it opens only with a licence for this PC, pasted in the dashboard). The choice is kept in
+  config\tubeforge.toml, so update keeps it.
 
   Install root (owner decision C3): D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE
   The program lives in <root>\app (this repository). Data, models, database and backups
@@ -34,7 +39,7 @@ param(
     [Parameter(Position = 0)]
     [ValidateSet('doctor', 'setup', 'start', 'stop', 'status', 'update', 'reset-password', 'benchmark',
         'backup', 'export-key', 'restore-test', 'restore', 'allow-restore-test', 'db-local-only',
-        'install-voice-clone', 'move-out', 'repair-db')]
+        'install-voice-clone', 'move-out', 'repair-db', 'pc-code')]
     [string]$Command = 'status',
 
     # backup / restore (Phase 15 step A, ADR-0054): the .dump file, the key file, where to save a key file.
@@ -43,6 +48,10 @@ param(
     [string]$Out = '',
 
     [string]$InstallRoot = '',
+
+    # setup: admin = the owner's PC (default), team = a worker PC opened by a licence (ADR-0055).
+    [ValidateSet('', 'admin', 'team')]
+    [string]$Edition = '',
 
     [int]$Port = 8765,
 
@@ -207,8 +216,32 @@ function New-RandomSecret([int]$Bytes = 24) {
     return ([Convert]::ToBase64String($buffer)).Replace('+', 'A').Replace('/', 'B').Replace('=', '')
 }
 
+function Get-Edition {
+    # 'admin' unless config\tubeforge.toml says edition = "team" (ADR-0055).
+    if (Test-Path -LiteralPath $ConfigFile) {
+        foreach ($line in [System.IO.File]::ReadAllLines($ConfigFile)) {
+            if ($line -match '^\s*edition\s*=\s*"(admin|team)"') { return $Matches[1] }
+        }
+    }
+    return 'admin'
+}
+
+function Set-Edition([string]$Value) {
+    # Keep every other line of the config; replace or add the edition line.
+    $lines = @([System.IO.File]::ReadAllLines($ConfigFile) | Where-Object { $_ -notmatch '^\s*edition\s*=' })
+    $lines += ('edition = "{0}"' -f $Value)
+    [System.IO.File]::WriteAllText($ConfigFile, ($lines -join "`r`n") + "`r`n", (New-Object System.Text.UTF8Encoding($false)))
+}
+
 function Write-Config {
-    if (Test-Path -LiteralPath $ConfigFile) { Write-Check 'Config' 'OK' "kept existing $ConfigFile"; return }
+    if (Test-Path -LiteralPath $ConfigFile) {
+        Write-Check 'Config' 'OK' "kept existing $ConfigFile"
+        if ($Edition -and $Edition -ne (Get-Edition)) {
+            Set-Edition $Edition
+            Write-Check 'Edition' 'OK' "changed to $Edition"
+        }
+        return
+    }
     $webDist = Join-Path $AppDir 'apps\web\dist'
     # TOML literal strings ('...') keep backslashes as-is. No secrets in this file.
     $content = @(
@@ -217,7 +250,8 @@ function Write-Config {
         ("home_dir = '{0}'" -f $Paths.Root),
         ("web_dist_dir = '{0}'" -f $webDist),
         'database_url = "postgresql+psycopg://tubeforge@127.0.0.1:5432/tubeforge"',
-        'log_level = "INFO"'
+        'log_level = "INFO"',
+        ('edition = "{0}"' -f $(if ($Edition) { $Edition } else { 'admin' }))
     ) -join "`r`n"
     [System.IO.File]::WriteAllText($ConfigFile, $content + "`r`n", (New-Object System.Text.UTF8Encoding($false)))
     Write-Check 'Config' 'OK' "created $ConfigFile"
@@ -512,7 +546,19 @@ function Invoke-Setup {
         & (Join-Path $VenvScripts 'tubeforge-admin.exe') init-keys
         if ($LASTEXITCODE -ne 0) { throw 'creating the master key failed' }
         Write-Check 'Master key' 'OK' 'Windows Credential Manager: TubeForge / master-key-v1'
-        Initialize-Owner
+        if ((Get-Edition) -eq 'team') {
+            # A worker PC (ADR-0055): no Admin account here; the dashboard asks for this PC's licence.
+            Write-Check 'Edition' 'OK' 'Team (a worker PC): it opens with a licence from your Admin'
+            & (Join-Path $VenvScripts 'tubeforge-admin.exe') pc-code
+            if ($LASTEXITCODE -eq 0) { Write-Check 'PC code' 'OK' 'send the code above to your Admin (also shown in the dashboard)' }
+            else { Write-Check 'PC code' 'WARN' 'not readable now; the dashboard shows it after a restart' }
+        } else {
+            # The Admin key signs licences for worker PCs; sealed with the master key, so backups carry it.
+            & (Join-Path $VenvScripts 'tubeforge-admin.exe') init-admin-key
+            if ($LASTEXITCODE -ne 0) { throw 'creating the Admin key failed' }
+            Write-Check 'Admin key' 'OK' 'signs PC licences for your team (in every backup)'
+            Initialize-Owner
+        }
 
         # Local similarity model for ideas and scripts (ADR-0029): one-time ~512 MB download, checked.
         # Optional: without it TubeForge uses a simpler similarity check, so a failure only warns.
@@ -968,6 +1014,12 @@ function Invoke-Benchmark {
 }
 
 # ---------------------------------------------------------------- backup / restore (Phase 15 step A)
+function Invoke-PcCode {
+    Set-TubeForgeEnvironment
+    & (Join-Path $VenvScripts 'tubeforge-admin.exe') pc-code
+    return $LASTEXITCODE
+}
+
 function Invoke-Admin([string[]]$AdminArgs) {
     # Out-Host: a program's output inside a function would otherwise become its return value and never
     # show. The passphrase is typed into the console directly (hidden); questions end with a new line.
@@ -1052,4 +1104,5 @@ switch ($Command) {
     'install-voice-clone' { exit (Invoke-InstallVoiceClone) }
     'move-out' { exit (Invoke-MoveOut) }
     'repair-db' { exit (Invoke-RepairDb) }
+    'pc-code' { exit (Invoke-PcCode) }
 }

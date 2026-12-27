@@ -75,6 +75,36 @@ CREATE TABLE user_channels (
   PRIMARY KEY (user_id, channel_id)
 );
 
+CREATE TABLE team_admin_key (
+  id smallint PRIMARY KEY CHECK (id = 1),
+  public_key bytea NOT NULL,
+  private_key_enc bytea NOT NULL,
+  key_id text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE licences (
+  id uuid PRIMARY KEY,
+  user_id uuid NOT NULL,
+  machine_id text NOT NULL,
+  role text NOT NULL CHECK (role IN ('EDITOR','AUTHOR','SUBSCRIBER')),
+  channels jsonb NOT NULL DEFAULT '[]',
+  issued_by uuid NULL,
+  issued_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NULL,
+  revoked_at timestamptz NULL,
+  revoked_by uuid NULL
+);
+
+CREATE TABLE installed_licence (
+  id smallint PRIMARY KEY CHECK (id = 1),
+  token text NOT NULL,
+  licence_id uuid NOT NULL,
+  user_id uuid NOT NULL,
+  admin_public_key bytea NOT NULL,
+  installed_at timestamptz NOT NULL DEFAULT now()
+);
+
 CREATE TABLE user_recovery_codes (
   id uuid PRIMARY KEY,
   user_id uuid NOT NULL,
@@ -1289,6 +1319,7 @@ CREATE TABLE idempotency_keys (
 CREATE UNIQUE INDEX user_roles_unique ON user_roles (user_id, role_id, COALESCE(channel_id,'00000000-0000-0000-0000-000000000000'::uuid));
 CREATE INDEX ON sessions (user_id) WHERE revoked_at IS NULL;
 CREATE INDEX ON user_channels (channel_id);
+CREATE INDEX ON licences (user_id) WHERE revoked_at IS NULL;
 CREATE INDEX ON user_recovery_codes (user_id) WHERE used_at IS NULL;
 CREATE INDEX ON audit_log (entity_type, entity_id, occurred_at DESC);
 CREATE INDEX ON audit_log (channel_id, occurred_at DESC);
@@ -1336,6 +1367,10 @@ ALTER TABLE sessions ADD FOREIGN KEY (user_id) REFERENCES users;
 ALTER TABLE user_channels ADD FOREIGN KEY (user_id) REFERENCES users;
 ALTER TABLE user_channels ADD FOREIGN KEY (channel_id) REFERENCES channels;
 ALTER TABLE user_channels ADD FOREIGN KEY (granted_by) REFERENCES users;
+ALTER TABLE licences ADD FOREIGN KEY (user_id) REFERENCES users;
+ALTER TABLE licences ADD FOREIGN KEY (issued_by) REFERENCES users;
+ALTER TABLE licences ADD FOREIGN KEY (revoked_by) REFERENCES users;
+ALTER TABLE installed_licence ADD FOREIGN KEY (user_id) REFERENCES users;
 ALTER TABLE user_recovery_codes ADD FOREIGN KEY (user_id) REFERENCES users;
 ALTER TABLE system_settings ADD FOREIGN KEY (emergency_stop_by) REFERENCES users;
 ALTER TABLE kill_switches ADD FOREIGN KEY (set_by) REFERENCES users;

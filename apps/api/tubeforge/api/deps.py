@@ -22,6 +22,7 @@ from tubeforge.api.errors import ProblemError, forbidden, unauthenticated
 from tubeforge.audit import Actor, security_event
 from tubeforge.auth import scope
 from tubeforge.auth.cookies import CSRF_COOKIE, CSRF_HEADER, SESSION_COOKIE, csrf_matches, unsign_session
+from tubeforge.auth.permissions import team_pc_permissions
 from tubeforge.db.models import Permission, Role, RolePermission, User, UserRole
 from tubeforge.db.models import Session as SessionRow
 
@@ -108,7 +109,20 @@ def _session_from_cookie(request: Request, db: Session) -> SessionRow:
     return row
 
 
+def licence_locked(request: Request, db: Session) -> ProblemError | None:
+    """Team edition (ADR-0055, T2): a worker PC without a valid licence for this PC is locked."""
+    from tubeforge.team import pc
+
+    found = pc.state(db, request.app.state.settings)
+    request.state.pc = found
+    if found.licensed:
+        return None
+    return ProblemError(423, found.code or "LICENCE_REQUIRED", "This PC is locked", found.message)
+
+
 def _principal(request: Request, db: Session, *, require_mfa: bool) -> Principal:
+    if request.app.state.settings.edition == "team" and (locked := licence_locked(request, db)) is not None:
+        raise locked
     row = _session_from_cookie(request, db)
     user = db.get(User, row.user_id)
     if user is None or user.deleted_at is not None:
@@ -117,6 +131,18 @@ def _principal(request: Request, db: Session, *, require_mfa: bool) -> Principal
         raise ProblemError(
             401, "MFA_REQUIRED", "Two-factor code needed", "Enter the code from your authenticator app."
         )
+    if request.app.state.settings.edition == "team":
+        # A worker PC holds one person's work: their licence decides their rights, never the database
+        # alone (no OWNER, no admin-only permission), and every channel there is theirs.
+        found = request.state.pc
+        if found.licence is None or found.user_id != user.id:
+            raise unauthenticated("This PC's licence is for someone else.")
+        roles = frozenset({found.licence.role})
+        principal = Principal(
+            user=user, session=row, roles=roles, permissions=team_pc_permissions(found.licence.role)
+        )
+        request.state.principal = principal
+        return principal
     roles, perms = load_permissions(db, user.id)
     if "OWNER" not in roles:  # Phase 15T T1: only the channels given to this user (tubeforge.auth.scope)
         db.info["tubeforge_scope_user"] = user.id

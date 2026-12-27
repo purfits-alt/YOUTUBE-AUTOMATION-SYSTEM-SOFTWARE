@@ -16,6 +16,7 @@ from tubeforge.api.deps import (
     Principal,
     authenticated,
     client_ip,
+    licence_locked,
     pre_mfa,
     public,
     request_id,
@@ -206,8 +207,16 @@ def login(body: LoginIn, request: Request, response: Response, db: Db) -> LoginO
         raise ProblemError(
             503, "NOT_READY", "Not ready", "The master key is missing. Run 'tubeforge-admin init-keys'."
         )
+    if request.app.state.settings.edition == "team" and (locked := licence_locked(request, db)) is not None:
+        raise locked  # a worker PC without its licence (ADR-0055, T2)
     now = datetime.now(UTC)
     user = db.scalar(select(User).where(User.email == body.email, User.deleted_at.is_(None)))
+    if (
+        user is not None
+        and request.app.state.settings.edition == "team"
+        and user.id != request.state.pc.user_id
+    ):
+        user = None  # on a worker PC only the licence holder signs in (an old account answers as unknown)
     if user is not None and user.locked_until is not None and user.locked_until > now:
         security_event(db, "LOGIN_LOCKED", "WARNING", user_id=user.id)
         db.commit()

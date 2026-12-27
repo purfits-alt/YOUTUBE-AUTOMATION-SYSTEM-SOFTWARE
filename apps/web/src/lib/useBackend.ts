@@ -12,8 +12,9 @@ import {
 } from "./api/client";
 
 /** Signed-in user (GET /api/v1/auth/me). `null` = not signed in. */
-export function useMe() {
+export function useMe(options: { enabled?: boolean } = {}) {
   return useQuery<Me | null>({
+    enabled: options.enabled ?? true,
     queryKey: ["me"],
     queryFn: async () => {
       try {

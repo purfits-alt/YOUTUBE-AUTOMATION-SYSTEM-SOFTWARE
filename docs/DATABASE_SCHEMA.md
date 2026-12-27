@@ -68,6 +68,24 @@ CREATE TABLE user_channels (                          -- Phase 15T T1 (ADR-0055)
 );
 CREATE INDEX ON user_channels (channel_id);
 
+CREATE TABLE team_admin_key (                         -- Phase 15T T2 (ADR-0055): the Admin PC's Ed25519 signing key, single row id = 1; the private half sealed with the master key (so it is in every backup)
+  id smallint PRIMARY KEY CHECK (id = 1), public_key bytea NOT NULL,
+  private_key_enc bytea NOT NULL, key_id text NOT NULL, created_at
+);
+
+CREATE TABLE licences (                               -- Phase 15T T2: a licence the Admin signed for one person on one PC (worker PCs keep only installed_licence)
+  id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES users,
+  machine_id text NOT NULL, role text NOT NULL CHECK (role IN ('EDITOR','AUTHOR','SUBSCRIBER')),
+  channels jsonb NOT NULL DEFAULT '[]', issued_by uuid NULL REFERENCES users, issued_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NULL, revoked_at timestamptz NULL, revoked_by uuid NULL REFERENCES users
+);
+CREATE INDEX ON licences (user_id) WHERE revoked_at IS NULL;
+
+CREATE TABLE installed_licence (                      -- Phase 15T T2: a worker PC's licence (Team edition), single row id = 1; admin_public_key is pinned at the first activation
+  id smallint PRIMARY KEY CHECK (id = 1), token text NOT NULL, licence_id uuid NOT NULL,
+  user_id uuid NOT NULL REFERENCES users, admin_public_key bytea NOT NULL, installed_at timestamptz NOT NULL DEFAULT now()
+);
+
 CREATE TABLE user_recovery_codes (                    -- 10 one-time TOTP recovery codes, Argon2-hashed (added in Phase 3)
   id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES users,
   code_hash text NOT NULL, used_at timestamptz NULL, created_at

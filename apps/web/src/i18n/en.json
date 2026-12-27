@@ -3357,5 +3357,49 @@
       "AUTHOR": "Makes videos and adds channels; an Editor or you decide on publishing.",
       "SUBSCRIBER": "Makes videos only on the channels you give them; cannot add channels or publish."
     }
+  },
+  "licences": {
+    "open": "PC licences",
+    "title": "PC licences for {name}",
+    "intro": "A licence opens TubeForge on one PC for this person. On their PC (Team edition) they see the PC's code: type it here. One person, one PC: a new licence replaces the earlier ones.",
+    "list": "Licences",
+    "code": "Their PC's code",
+    "codeInvalid": "A PC code has 20 letters and digits, like ABCDE-FGHIJ-KLMNO-PQRST.",
+    "ends": "Ends",
+    "noEnd": "no end date",
+    "days": "after {n} days",
+    "until": "ends: {date}",
+    "make": "Make the licence",
+    "made": "Licence made for PC {code}.",
+    "text": "The licence (send all of it)",
+    "copy": "Copy",
+    "copied": "Copied.",
+    "download": "Download {file}",
+    "howToSend": "Send it to them yourself (a chat message or a USB stick), or paste it on their PC when you install it. TubeForge asks for your password first. E-mailed invitations come in the next step.",
+    "revoke": "Revoke",
+    "revoked": "Licence revoked. Their PC stops at its next check-in with your PC (coming in step T4); until then the licence's end date stops it.",
+    "close": "Close",
+    "adminKey": "Your Admin key: {key}. A worker PC shows the same key after it opens with your licence.",
+    "status": {
+      "ACTIVE": "Active",
+      "EXPIRED": "Ended",
+      "REVOKED": "Revoked"
+    }
+  },
+  "activate": {
+    "title": "Open this PC with your licence",
+    "intro": "This PC needs a licence from your Admin.",
+    "pcCode": "This PC's code",
+    "copy": "Copy the code",
+    "copied": "Copied",
+    "sendCode": "Send this code to your Admin. They make a licence for this PC and send it to you.",
+    "licence": "Paste the licence",
+    "orFile": "…or choose the .tflicence file",
+    "password": "Choose your password (at least 12 characters)",
+    "repeat": "The same password again",
+    "licenceRequired": "Paste the whole licence your Admin sent.",
+    "notSame": "The two passwords are not the same.",
+    "passwordShort": "Use at least 12 characters.",
+    "submit": "Open this PC"
   }
 }

@@ -1,6 +1,8 @@
 """``tubeforge-admin``: one-time setup commands run by tubeforge.ps1 (OAUTH_SECURITY §2, §5).
 
   tubeforge-admin init-keys                       create the master key in Credential Manager
+  tubeforge-admin init-admin-key                  the Admin key that signs PC licences (owner's PC only)
+  tubeforge-admin pc-code                         this PC's code, for a licence from the Admin (ADR-0055)
   tubeforge-admin create-owner --email E --name N prompts for the password (twice, hidden)
   tubeforge-admin has-owner                       exit code 0 if an owner exists, 1 otherwise
   tubeforge-admin check-password --email E [--name N]   TUBEFORGE_OWNER_PASSWORD acceptable? (setup)
@@ -88,7 +90,47 @@ def check_password(email: str, name: str) -> int:
     return 1 if problems else 0
 
 
+def _team_edition() -> bool:
+    if get_settings().edition == "team":
+        print(
+            "This is a Team-edition PC (a worker PC). The Admin account lives only on the owner's PC.",
+            file=sys.stderr,
+        )
+        return True
+    return False
+
+
+def init_admin_key() -> int:
+    """The Admin key that signs PC licences (ADR-0055, T2); made once, sealed with the master key."""
+    if _team_edition():
+        return 2
+    from tubeforge.team import licence
+
+    settings = get_settings()
+    box = SecretBox(default_store(settings.env))
+    with Session(get_engine(settings.database_url)) as db:
+        made = licence.admin_public_key(db) is None
+        row = licence.ensure_admin_key(db, box)
+        db.commit()
+        print(f"Admin key {'created' if made else 'present'}: {licence.fingerprint(row.public_key)}")
+    return 0
+
+
+def pc_code() -> int:
+    """This PC's code, for a licence from the Admin (ADR-0055, T2)."""
+    from tubeforge.team import machine
+
+    try:
+        print(machine.this_pc(get_settings().env))
+    except machine.MachineIdError as exc:
+        print(f"This PC's code could not be read: {exc}", file=sys.stderr)
+        return 1
+    return 0
+
+
 def create_owner(email: str, name: str) -> int:
+    if _team_edition():
+        return 2
     if not EMAIL_RE.match(email):
         print("That e-mail address does not look valid.", file=sys.stderr)
         return 2
@@ -255,6 +297,8 @@ def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="tubeforge-admin")
     sub = parser.add_subparsers(dest="cmd", required=True)
     sub.add_parser("init-keys")
+    sub.add_parser("init-admin-key")
+    sub.add_parser("pc-code")
     owner = sub.add_parser("create-owner")
     owner.add_argument("--email", required=True)
     owner.add_argument("--name", default="Owner")
@@ -315,6 +359,10 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(similarity_check())
     if args.cmd == "init-keys":
         sys.exit(init_keys())
+    if args.cmd == "init-admin-key":
+        sys.exit(init_admin_key())
+    if args.cmd == "pc-code":
+        sys.exit(pc_code())
     if args.cmd == "create-owner":
         sys.exit(create_owner(args.email, args.name))
     if args.cmd == "reset-password":

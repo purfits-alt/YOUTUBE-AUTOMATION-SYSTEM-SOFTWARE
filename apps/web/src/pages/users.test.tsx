@@ -3,7 +3,7 @@ import { createMemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { App, makeQueryClient } from "../app/App";
 import { routes } from "../app/routes";
-import { AUTHOR_ME, resetTestApi, userRequests } from "../mocks/testApi";
+import { AUTHOR_ME, LOCKED_PC, resetTestApi, userRequests, usersMock } from "../mocks/testApi";
 
 function renderAt(path: string) {
   render(
@@ -67,5 +67,78 @@ describe("Settings › Users and roles (Phase 15T step T1)", () => {
     const links = screen.getAllByRole("link").map((a) => a.textContent ?? "");
     expect(links.some((l) => l.includes("Settings"))).toBe(true);
     expect(links.some((l) => l.includes("Security"))).toBe(false);
+  });
+});
+
+describe("PC licences (Phase 15T step T2)", () => {
+  it("the Admin makes a licence for a team member's PC, copies it and can revoke it", async () => {
+    const team = usersMock();
+    team.items.push({
+      id: "u-7",
+      email: "aisha@example.com",
+      display_name: "Aisha",
+      role: "AUTHOR",
+      admin: false,
+      channels: [],
+      two_step: false,
+      last_login_at: null,
+      created_at: "2026-12-27T08:00:00Z",
+      licences: [],
+    });
+    resetTestApi({ users: team });
+    renderAt("/settings");
+    const card = await screen.findByTestId("users-card");
+    expect(await within(card).findByTestId("admin-key")).toHaveTextContent("4F2A-91C0-7D3B-E6A8");
+    const row = await within(card).findByTestId("user-aisha@example.com");
+    fireEvent.click(within(row).getByRole("button", { name: "PC licences" }));
+    const dialog = await screen.findByTestId("user-licences");
+    fireEvent.change(within(dialog).getByLabelText("Their PC's code"), { target: { value: "not a code" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Make the licence" }));
+    expect(await within(dialog).findByText(/A PC code has 20 letters/)).toBeInTheDocument();
+    fireEvent.change(within(dialog).getByLabelText("Their PC's code"), {
+      target: { value: "biwkm-m3yl3-4yaqj-7ihk2" },
+    });
+    fireEvent.change(within(dialog).getByLabelText("Ends"), { target: { value: "90" } });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Make the licence" }));
+    const made = await within(dialog).findByTestId("licence-issued");
+    expect(made).toHaveTextContent("Licence made for PC BIWKM-M3YL3-4YAQJ-7IHK2");
+    expect(within(made).getByLabelText(/The licence/)).toHaveValue("TFL1.eyJzYW1wbGUiOnRydWV9.c2lnbmF0dXJl");
+    expect(userRequests().at(-1)).toMatchObject({
+      kind: "licence",
+      id: "u-7",
+      body: { pc_code: "biwkm-m3yl3-4yaqj-7ihk2", days: 90 },
+    });
+    fireEvent.click(
+      within(within(dialog).getByTestId("licence-row")).getByRole("button", { name: "Revoke" }),
+    );
+    await waitFor(() => expect(within(dialog).getByTestId("licence-row")).toHaveTextContent("Revoked"));
+  });
+
+  it("a worker PC without its licence shows its code and opens with the pasted licence", async () => {
+    resetTestApi({ team: LOCKED_PC, signedIn: false });
+    renderAt("/");
+    const form = await screen.findByTestId("activate-form");
+    expect(within(form).getByTestId("pc-code")).toHaveTextContent("BIWKM-M3YL3-4YAQJ-7IHK2");
+    expect(form).toHaveTextContent("This PC has no licence yet");
+    fireEvent.change(within(form).getByLabelText("Paste the licence"), {
+      target: { value: "hello there friend" },
+    });
+    fireEvent.change(within(form).getByLabelText(/Choose your password/), {
+      target: { value: "a long worker pass phrase" },
+    });
+    fireEvent.change(within(form).getByLabelText("The same password again"), {
+      target: { value: "a long worker pass phrase" },
+    });
+    fireEvent.click(within(form).getByRole("button", { name: "Open this PC" }));
+    expect(await within(form).findByRole("alert")).toHaveTextContent("This is not a TubeForge licence.");
+    fireEvent.change(within(form).getByLabelText("Paste the licence"), {
+      target: { value: "TFL1.eyJzYW1wbGUiOnRydWV9.c2lnbmF0dXJl" },
+    });
+    fireEvent.click(within(form).getByRole("button", { name: "Open this PC" }));
+    expect(await screen.findByTestId("login-form")).toBeInTheDocument();
+    expect(userRequests().at(-1)).toMatchObject({
+      kind: "activate",
+      body: { licence: "TFL1.eyJzYW1wbGUiOnRydWV9.c2lnbmF0dXJl", password: "a long worker pass phrase" },
+    });
   });
 });
