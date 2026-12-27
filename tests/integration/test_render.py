@@ -5,7 +5,7 @@ from __future__ import annotations
 import subprocess
 import uuid
 from collections.abc import Iterator, Sequence
-from datetime import UTC, datetime, time
+from datetime import UTC, datetime, time, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -423,7 +423,8 @@ def test_ram_guard_and_emergency_stop(
     _project, proxy = assembled(db, data_dir, tmp_path)
     monkeypatch.setattr(rendering.tools, "available_mb", lambda: 300)
     low = run(env, db, data_dir, proxy.id, now=lambda: NOON)
-    assert low.state == "WAITING_RESOURCES" and "free memory: 300 MB free, 1000 MB needed" in low.message
+    assert low.state == "WAITING_RESOURCES" and "free memory: 300 MB free, 600 MB is best" in low.message
+    assert "starts anyway at" in low.message
     db.expire_all()
     assert db.get_one(RenderJob, proxy.id).state == "WAITING_RESOURCES"
     assert scheduled(env, proxy.id)[-1] == datetime(2026, 12, 4, 12, 5, tzinfo=UTC)
@@ -437,6 +438,25 @@ def test_ram_guard_and_emergency_stop(
     db.commit()
     assert run(env, db, data_dir, proxy.id).state == "SUCCEEDED"
     assert run(env, db, data_dir, proxy.id).state == "SUCCEEDED"  # a duplicate job does nothing
+
+
+def test_a_render_short_of_memory_starts_anyway_after_20_minutes(
+    db: Session, env: Env, tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Owner PC 2026-12-27: a final waited forever with 670-1926 MB free on 8 GB; it rendered fine with
+    877 MB free in the benchmark (Windows pages). The wait is now at most 20 minutes."""
+    data_dir = tmp_path / "data"
+    _project, proxy = assembled(db, data_dir, tmp_path)
+    monkeypatch.setattr(rendering.tools, "available_mb", lambda: 300)
+    first = run(env, db, data_dir, proxy.id, now=lambda: NOON)
+    assert first.state == "WAITING_RESOURCES" and "starts anyway at" in first.message
+    later = run(env, db, data_dir, proxy.id, now=lambda: NOON + timedelta(minutes=17))
+    assert later.state == "WAITING_RESOURCES"
+    assert scheduled(env, proxy.id)[-1] == NOON + timedelta(minutes=20)  # not past the 20 minutes
+    started = run(env, db, data_dir, proxy.id, now=lambda: NOON + timedelta(minutes=20))
+    assert started.state == "SUCCEEDED"
+    db.expire_all()
+    assert "ram_wait_since" not in db.get_one(RenderJob, proxy.id).preset
 
 
 def test_a_file_without_rights_is_never_rendered(db: Session, env: Env, tmp_path: Path) -> None:

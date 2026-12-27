@@ -29,6 +29,7 @@ from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import select
 from sqlalchemy.orm import Session
@@ -65,6 +66,8 @@ ACTIVE = {"QUEUED", "WAITING_RESOURCES", "RUNNING", "SEGMENT_DONE", "CONCATENATI
 REDO = {"FAILED", "CANCELLED", "QC_FAILED"}
 BACKOFF_S = (60, 300)
 RAM_WAIT_S = 300
+#: After this long waiting for free memory the render starts anyway (slower while memory is short).
+RAM_MAX_WAIT = timedelta(minutes=20)
 JOB = "render.run"
 QC_JOB = "a23.quality_check"
 MAX_FIXES = 2
@@ -191,13 +194,22 @@ def _waiting(db: Session, job: RenderJob, reason: str, until: datetime) -> Outco
 def _must_wait(
     db: Session, job: RenderJob, project: VideoProject, now: datetime
 ) -> tuple[str, datetime] | None:
-    need = int(job.preset.get("ram_mb", 1500))
+    need = int(job.preset.get("ram_mb", 1200))
     free = tools.available_mb()
     if free is not None and free < need:
-        return (
-            f"Waiting for free memory: {free} MB free, {need} MB needed. Close other programs.",
-            now + timedelta(seconds=RAM_WAIT_S),
-        )
+        since_text = job.preset.get("ram_wait_since")
+        since = datetime.fromisoformat(since_text) if since_text else now
+        if since_text is None:
+            job.preset = {**job.preset, "ram_wait_since": now.isoformat()}
+        if now - since < RAM_MAX_WAIT:
+            s = _settings(db)
+            zone = ZoneInfo(s.owner_timezone if s is not None else "UTC")
+            start_by = (since + RAM_MAX_WAIT).astimezone(zone).strftime("%H:%M")
+            return (
+                f"Waiting for free memory: {free} MB free, {need} MB is best. Closing other programs "
+                f"helps; it starts anyway at {start_by} (slower while memory is short).",
+                min(now + timedelta(seconds=RAM_WAIT_S), since + RAM_MAX_WAIT),
+            )
     s = _settings(db)
     night = job.kind == "FINAL" and project.format == "LONG" and not job.preset.get("start_now")
     if (
@@ -376,6 +388,8 @@ def run_render(
     wait = _must_wait(db, job, project, now())
     if wait is not None:
         return _waiting(db, job, *wait)
+    if "ram_wait_since" in job.preset:  # a later retry waits afresh
+        job.preset = {k: v for k, v in job.preset.items() if k != "ram_wait_since"}
     if job.state == "WAITING_RESOURCES":
         engine.transition(db, RENDER, job.id, "resources_ok", actor=RENDERER)
     version = db.get_one(TimelineVersion, job.timeline_version_id)
