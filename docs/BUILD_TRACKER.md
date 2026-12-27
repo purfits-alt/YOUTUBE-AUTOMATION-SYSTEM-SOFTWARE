@@ -23,7 +23,7 @@ Each phase lists its steps and **your part** for that module.
 
 | | |
 |---|---|
-| **Current module** | **Phase 12 (upload and scheduling) built, waiting for your demo and "approved".** Approving a video now uploads it on its own (private, unlisted, public or scheduled exactly as you chose), then sets the thumbnail, captions and playlist and waits for YouTube to finish. New pages: **Upload Manager** and **Publishing Scheduler** (move a scheduled time). Gap G4 (duplicate guard) closed. Phases 10 and 11 approved 2026-12-13. Still open from Phase 9: your part, run `tubeforge.ps1 benchmark` once and send the table. |
+| **Current module** | **Phase 15 (security, testing and deployment hardening) built; report 2026-12-27 in PROJECT_PROGRESS; waiting for your parts and "approved".** Step E done: idle 791 MB of 1.5 GB, pages under 0.2 s, renders at below-normal priority. Steps A–D are built: backups, security review, the full automated pipeline test, the one-click installer and move-out, and `repair-db`. Publish pages (Render Manager, Upload Manager, Publishing Scheduler, Owner Approval Center) are built on the real API (Phases 9, 11, 12). They fill in as a video moves through the steps, and their real check is your test-channel run (step C2 = the Phase 12 demo, `docs/TEST_CHANNEL_RUN.md`). Still open from Phase 9: run `tubeforge.ps1 benchmark` once and send the table. |
 | Your channel | **Open Node AI**, handle **@OpenNodeAIHQ**, https://www.youtube.com/@OpenNodeAIHQ (created 2026-11-15; name, description and handle set from the setup kit) |
 | Created in TubeForge | yes, from the approved blueprint, as a test channel (private uploads only) |
 | Connected | ✅ 2026-11-15: Google sign-in done; private test upload visible (private) in YouTube Studio |
@@ -229,7 +229,8 @@ Each phase lists its steps and **your part** for that module.
 | Deployment guide verified on a clean Windows machine; installer (G5) | 🟡 2026-12-26 (step D): CI job "Windows — clean install following the deployment guide (timed)" follows the guide from the first command and restores from a backup + key file; DEPLOYMENT_GUIDE v1.1 corrected; G5 done · the green CI run confirms it |
 | One-click installer `install-tubeforge.ps1` (asks before each program; Admin / team PC; new or move) + `tubeforge.ps1 move-out` (owner request 2026-12-26) | 🟡 built; the CI clean-install job runs it as a new PC and as a move · your check below |
 | Your part (step D): on a second Windows user or spare PC, run move-out on the old PC, then the one-click installer ("Move from my old PC") | ⬜ |
-| Performance tuning | ⬜ |
+| Performance tuning | ✅ 2026-12-27 (step E): heavy worker at below-normal priority; page-speed test with a busy database (`tests/integration/test_page_speed.py`, slowest 189 ms, limit 0.6 s); on Windows (CI clean install): idle 791 MB of 1.5 GB, pages 26–38 ms, benchmark in every job summary (VIDEO_PRODUCTION_SPEC §11) |
+| Your part (step E): run `tubeforge.ps1 benchmark` once and send the table | ⬜ |
 | Your part (step A): download the key file to a USB stick, press Test restore once | ⬜ after the update |
 | Your part: none (a clean-machine check if you have one) | — |
 
