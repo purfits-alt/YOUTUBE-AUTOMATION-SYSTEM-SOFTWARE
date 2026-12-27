@@ -24,6 +24,7 @@ from starlette.types import Scope
 
 from tubeforge.api.errors import STANDARD_RESPONSES, install_error_handlers, problem_response
 from tubeforge.api.v1 import agents as agents_v1
+from tubeforge.api.v1 import ambience as ambience_v1
 from tubeforge.api.v1 import analytics as analytics_v1
 from tubeforge.api.v1 import approvals as approvals_v1
 from tubeforge.api.v1 import assets as assets_v1
@@ -258,6 +259,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(voice_v1.router, prefix="/api/v1")
     app.include_router(voice_profiles_v1.router, prefix="/api/v1")
     app.include_router(music_v1.router, prefix="/api/v1")
+    app.include_router(ambience_v1.router, prefix="/api/v1")
     app.include_router(stock_v1.router, prefix="/api/v1")
     app.include_router(timeline_v1.router, prefix="/api/v1")
     app.include_router(renders_v1.router, prefix="/api/v1")

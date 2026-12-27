@@ -2566,3 +2566,14 @@ Free-tier check: introduces no paid dependency ✔.
   - integration: job arguments, and an invalid variation is refused;
   - web: Fear / horror, variation 3.
 - Free-tier check: introduces no paid dependency ✔.
+
+**Step S2 done (2026-12-27):**
+- **Generator:** `tubeforge_media.ambience` makes 15 nature and ambience sounds by synthesis, each looping without a seam at about −24 dBFS. It also has `suggest(text)` for step S4.
+- **Job:** `media.ambience` stores a sound as `AUDIO_SFX` with SYSTEM_GENERATED rights.
+- **API:** `GET /ambience`, `POST /ambience/make`, and `POST /ambience` (import with its licence). Music and ambience share the licence table and the file reader.
+- **Web:** the Voiceover Studio has a card "Nature and ambience sounds".
+- **Tests:**
+  - unit: each sound's level, seam and determinism, sounds that differ, and scene-word suggestions;
+  - integration: the job, rights, the import checks, and music kept separate;
+  - web: make, then import with a licence.
+- Free-tier check: introduces no paid dependency ✔.

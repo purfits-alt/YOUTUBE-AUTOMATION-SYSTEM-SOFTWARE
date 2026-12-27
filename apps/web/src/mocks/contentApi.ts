@@ -621,8 +621,32 @@ export function trackMock(id = "mu-1", title = "Calm documentary bed"): TrackOut
   };
 }
 
+type AmbienceOut = components["schemas"]["AmbienceOut"];
+const SOUND_LIST = [
+  { id: "FOREST", label: "Forest (wind and birds)", group: "NATURE" },
+  { id: "SONGBIRDS", label: "Birds: morning songbirds", group: "ANIMALS" },
+  { id: "WATERFALL", label: "Waterfall", group: "WATER" },
+  { id: "RAIN", label: "Rain", group: "WEATHER" },
+  { id: "OCEAN", label: "Ocean waves", group: "WATER" },
+  { id: "CAMPFIRE", label: "Campfire", group: "FIRE" },
+];
+export function ambienceMock(id = "sfx-1", title = "Rain", sound = "RAIN"): AmbienceOut {
+  return {
+    id,
+    title,
+    sound,
+    source: "TUBEFORGE",
+    licence: "Made by TubeForge (original ambience sound)",
+    attribution: null,
+    commercial_use_allowed: true,
+    duration_s: 60,
+    audio_url: SILENT_WAV,
+  };
+}
+
 interface ContentState {
   stockReady: boolean;
+  ambience: AmbienceOut[];
   stockFills: number;
   licensed: AssetOut[];
   tracks: TrackOut[];
@@ -1087,6 +1111,7 @@ function initial(): ContentState {
     ],
     storyboard,
     tracks: [trackMock()],
+    ambience: [ambienceMock()],
     projectMusic: null,
     profiles: [],
     narration: narrationMock(PROJECT),
@@ -2266,6 +2291,26 @@ export const contentHandlers: HttpHandler[] = [
     content.tracks = [track, ...content.tracks];
     content.narrationRequests.push({ kind: "music", body: Object.fromEntries(q.entries()) });
     return HttpResponse.json(track, { status: 201 });
+  }),
+  http.get("/api/v1/ambience", () => HttpResponse.json({ sounds: SOUND_LIST, items: content.ambience })),
+  http.post("/api/v1/ambience/make", async ({ request }) => {
+    content.narrationRequests.push({ kind: "ambience", body: await request.json() });
+    return HttpResponse.json({ job_id: 91, transition_id: null, status: "QUEUED" }, { status: 202 });
+  }),
+  http.post("/api/v1/ambience", ({ request }) => {
+    const q = new URL(request.url).searchParams;
+    const item = {
+      ...ambienceMock(`sfx-${content.ambience.length + 1}`, q.get("title") ?? "Sound", q.get("sound") ?? ""),
+    };
+    const added: AmbienceOut = {
+      ...item,
+      source: q.get("source") ?? "OWN",
+      licence: "YouTube Audio Library (free for YouTube videos)",
+      attribution: q.get("attribution_text"),
+    };
+    content.ambience = [added, ...content.ambience];
+    content.narrationRequests.push({ kind: "ambience-import", body: Object.fromEntries(q.entries()) });
+    return HttpResponse.json(added, { status: 201 });
   }),
   http.get("/api/v1/projects/:id/music", () =>
     HttpResponse.json({

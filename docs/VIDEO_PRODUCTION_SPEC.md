@@ -166,6 +166,22 @@ Sources:
 
 Some moods add a plucked arpeggio or soft bells. All are still made by synthesis only (no samples or models: SYSTEM_GENERATED, commercial use OK). The track's lineage records `variation`.
 
+**Phase 15S step S2 (2026-12-27): nature and ambience sounds** (`tubeforge_media.ambience`). Each sound is a separate `AUDIO_SFX` item, and there are 15 of them:
+- forest; jungle;
+- birds: morning songbirds, chirping sparrows, owl at night;
+- crickets; insects (cicadas);
+- wind in the trees; waterfall; river or stream; rain; thunderstorm; ocean waves; campfire;
+- night (crickets, an owl, soft wind).
+
+How they are made and stored:
+- **Synthesis only:** shaped noise, chirps and pulses, with no samples or recordings, so the rights are SYSTEM_GENERATED and commercial use is OK.
+- **Level:** about −24 dBFS, quieter than music.
+- **Loops without a seam:** the noise is shaped over the whole length in the frequency domain, events wrap round the end, and steady pulses are rounded to whole cycles.
+- **Real recordings** (animal calls and the like) come only from the owner's imports, with their licence: their own recording, a YouTube Audio Library sound effect with its credit, or CC0 with its page.
+- **Separate from music:** sounds and music are listed separately.
+
+Step S3 layers them under the narration.
+
 **Not allowed by default:** CapCut library music, Canva Popular Music (ADR-0021), and any track without a rights record. Music ducks under narration by 10 dB.
 
 ## 8. Quality control (A23, after every FINAL render and on re-imported external edits)

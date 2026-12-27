@@ -375,8 +375,11 @@ Legend: **Perm** = permission code (OAUTH_SECURITY §3) · 🔁 = `Idempotency-K
 | Method | Path | Request → Response | Perm |
 |---|---|---|---|
 | GET | `/music?mood=` | moods and tracks (each with licence, credit, commercial flag, `audio_url`) | `content.view` |
-| POST | `/music/beds` ⚙ | `{mood, seconds 10–300}` → 202, job `media.music_bed` (an original TubeForge bed, SYSTEM_GENERATED) | `content.edit` |
+| POST | `/music/beds` ⚙ | `{mood (17 moods, Phase 15S S1), seconds 10–300, variation 1–3}` → 202, job `media.music_bed` (an original TubeForge bed, SYSTEM_GENERATED) | `content.edit` |
 | POST | `/music?title&source&confirm&mood&attribution_text&source_url` | raw WAV/MP3/OGG ≤ 40 MB; source `OWN` (OWNER_CREATED), `YOUTUBE_AUDIO_LIBRARY` (basis YOUTUBE_AUDIO_LIBRARY, with the credit text if asked), `CC0` (needs the https source page); `confirm` required | `content.edit` |
+| GET | `/ambience?sound=` | Phase 15S S2: the 15 kinds of sound (`{id, label, group}`) and the sounds in the library (`AUDIO_SFX`, each with licence, credit, commercial flag, `audio_url`) | `content.view` |
+| POST | `/ambience/make` ⚙ | `{sound, seconds 10–300}` → 202, job `media.ambience` (an original TubeForge sound, SYSTEM_GENERATED, loops without a seam) | `content.edit` |
+| POST | `/ambience?title&source&confirm&sound&attribution_text&source_url` | a real recording: raw WAV/MP3/OGG ≤ 40 MB, the same sources and checks as music import | `content.edit` |
 | GET/PUT | `/projects/{id}/music` | `{asset_id \| null, volume_db −30…−6}`; a non-commercial track is refused on a monetised channel (409 `MUSIC_BLOCKED`); stored in `video_projects.music`, mixed in Phase 9 | view `content.view` · set `content.edit` |
 
 ### 4.10 Timeline, render, captions

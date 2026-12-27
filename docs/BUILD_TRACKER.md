@@ -240,7 +240,7 @@ Each phase lists its steps and **your part** for that module.
 | Step | Status |
 |---|---|
 | S1 More music moods (TubeForge-made, several variations) | ✅ 17 moods × 3 variations (2026-12-27) |
-| S2 Nature and ambience sounds, each separate (forest, birds, waterfall, rain, thunder, …) | ⬜ |
+| S2 Nature and ambience sounds, each separate (forest, birds, waterfall, rain, thunder, …) | ✅ 15 sounds + import with licence (2026-12-27) |
 | S3 Layers per video and per scene, ducked under the narration | ⬜ |
 | S4 Automatic choice per channel style and per scene of the script | ⬜ |
 | S5 Sound studio: listen, add/remove per scene, volumes | ⬜ |

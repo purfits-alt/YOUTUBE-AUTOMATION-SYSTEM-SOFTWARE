@@ -20,6 +20,7 @@ import { LoadingSkeleton, PageTitle } from "../PageView";
 import { getPage } from "../registry";
 import { OtherChannelNote, ProjectProblem, ProjectSwitcher, useRememberProject } from "./ProjectMissing";
 import { StepGuide } from "./StepGuide";
+import { AmbienceSection } from "./AmbienceSection";
 import { MusicSection } from "./MusicSection";
 import { goToMyVoice, MyVoice, useVoiceProfiles, voiceNextStep } from "./MyVoice";
 
@@ -520,6 +521,7 @@ export function VoicePage() {
             baseVoiceId={data.voice.voice_id}
           />
           <MusicSection projectId={id} />
+          <AmbienceSection />
           {data.scenes.length === 0 ? (
             <StateCard message={t("pages.voice.empty")} />
           ) : (

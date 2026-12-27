@@ -2050,6 +2050,29 @@
       "record-consent-again": "Record your consent again."
     }
   },
+  "ambience": {
+    "title": "Nature and ambience sounds",
+    "intro": "Forest, birds, rain, waterfall, ocean, campfire and more, each a separate sound that loops without a gap. TubeForge makes them itself (free, commercial use OK), or add a real recording with its licence. Every sound needs a licence before it can go into a video.",
+    "sound": "Sound",
+    "make": "Make this sound",
+    "queued": "TubeForge is making the sound; it appears in the list in a moment.",
+    "items": "Ambience sounds",
+    "empty": "No sounds yet. Pick one and press Make this sound.",
+    "addTitle": "Add a real recording (an animal call, your own field recording …)",
+    "soundTitle": "Sound title",
+    "sources": {
+      "YOUTUBE_AUDIO_LIBRARY": "YouTube Audio Library sound effect (YouTube Studio › Audio Library › Sound effects)",
+      "OWN": "My own recording",
+      "CC0": "A CC0 (public domain) sound"
+    },
+    "confirm": {
+      "YOUTUBE_AUDIO_LIBRARY": "I downloaded this from the YouTube Audio Library, and I copied any attribution it asks for.",
+      "OWN": "I recorded this myself (or own its rights).",
+      "CC0": "This sound is CC0 at the page above."
+    },
+    "pickFile": "Choose the file (WAV, MP3 or OGG)",
+    "added": "Sound added with its licence."
+  },
   "music": {
     "title": "Background music",
     "intro": "Every track needs a licence. TubeForge can make an original music bed for a mood, or add your own music, a YouTube Audio Library track, or a CC0 track. The music is mixed quietly under your narration when the video is edited.",

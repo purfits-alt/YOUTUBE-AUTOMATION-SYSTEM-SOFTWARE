@@ -135,6 +135,28 @@ def make_bed(body: BedIn, request: Request, db: Db, p: Edit) -> QueuedOut:
     return QueuedOut(job_id=job)
 
 
+LICENCES: dict[str, tuple[str, str, str]] = {
+    "OWN": ("Your own recording", "OWNER_CREATED", "OWNER_UPLOAD"),
+    "YOUTUBE_AUDIO_LIBRARY": (
+        "YouTube Audio Library (free for YouTube videos)", "YOUTUBE_AUDIO_LIBRARY", "STOCK_MANUAL_IMPORT",
+    ),
+    "CC0": ("CC0 1.0 (public domain dedication)", "CC0", "CC0_IMPORT"),
+}  # fmt: skip
+
+
+async def read_audio(request: Request, what: str) -> tuple[bytes, str]:
+    """The raw request body as an audio file (≤ 40 MB, WAV, MP3 or OGG) and its type."""
+    data = bytearray()
+    async for chunk in request.stream():
+        data += chunk
+        if len(data) > MAX_IMPORT_BYTES:
+            raise ProblemError(413, "TOO_LARGE", "Too large", f"{what} must be 40 MB or smaller.")
+    mime = sniff(bytes(data))
+    if mime is None:
+        raise ProblemError(415, "UNSUPPORTED_TYPE", "Not audio", "Send a WAV, MP3 or OGG file.")
+    return bytes(data), mime
+
+
 @router.post(
     "/music",
     response_model=TrackOut,
@@ -173,23 +195,11 @@ async def import_track(
         raise ProblemError(
             422, "MUSIC_INVALID", "Where is it from?", "Give the https page you got the CC0 track from."
         )
-    data = bytearray()
-    async for chunk in request.stream():
-        data += chunk
-        if len(data) > MAX_IMPORT_BYTES:
-            raise ProblemError(413, "TOO_LARGE", "Too large", "A music file must be 40 MB or smaller.")
-    mime = sniff(bytes(data))
-    if mime is None:
-        raise ProblemError(415, "UNSUPPORTED_TYPE", "Not audio", "Send a WAV, MP3 or OGG file.")
-    licence, basis, origin = {
-        "OWN": ("Your own music", "OWNER_CREATED", "OWNER_UPLOAD"),
-        "YOUTUBE_AUDIO_LIBRARY": (
-            "YouTube Audio Library (free for YouTube videos)", "YOUTUBE_AUDIO_LIBRARY", "STOCK_MANUAL_IMPORT",
-        ),
-        "CC0": ("CC0 1.0 (public domain dedication)", "CC0", "CC0_IMPORT"),
-    }[source]  # fmt: skip
+    data, mime = await read_audio(request, "A music file")
+    licence, basis, origin = LICENCES[source]
+    licence = "Your own music" if source == "OWN" else licence
     asset = add_asset(
-        db, _data_dir(request), bytes(data), mime_type=mime, kind="AUDIO_MUSIC", origin=origin,
+        db, _data_dir(request), data, mime_type=mime, kind="AUDIO_MUSIC", origin=origin,
         rights=Rights(
             basis=basis, licence_name=licence, commercial_use_allowed=True,
             attribution_required=bool(attribution_text), attribution_text=attribution_text or None,
@@ -197,7 +207,7 @@ async def import_track(
             lineage={"title": title, "mood": mood, "music_source": source, "confirmed_by": str(p.user.id)},
         ),
         created_by=("USER", str(p.user.id)),
-        duration_s=wav_seconds(bytes(data)) if mime == "audio/wav" else None,
+        duration_s=wav_seconds(data) if mime == "audio/wav" else None,
     )  # fmt: skip
     rights = db.get_one(AssetRights, asset.id)
     out = track_out(asset, rights)

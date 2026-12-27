@@ -969,6 +969,30 @@ def music_bed(mood: str, seconds: int = 90, variation: int = 1) -> str:
     return f"{mood} bed (variation {variation}), {seconds} s"
 
 
+def ambience(sound: str, seconds: int = 60) -> str:
+    """media.ambience: an original TubeForge nature/ambience sound (SYSTEM_GENERATED, Phase 15S S2)."""
+    from tubeforge_media.ambience import SOUNDS, make
+    from tubeforge_media.music import wav_seconds
+
+    from tubeforge.assets import Rights, add_asset
+
+    data_dir = get_settings().resolved_data_dir
+    data = make(sound, seconds, seed=int(datetime.now(UTC).timestamp()) % 1000)
+    with _deps() as (db, *_):
+        add_asset(
+            db, data_dir, data, mime_type="audio/wav", kind="AUDIO_SFX", origin="PROCEDURAL",
+            rights=Rights(
+                basis="SYSTEM_GENERATED", licence_name="Made by TubeForge (original ambience sound)",
+                commercial_use_allowed=True,
+                lineage={"title": SOUNDS[sound].label, "sound": sound, "sound_source": "TUBEFORGE",
+                         "generator": "tubeforge_media.ambience v1"},
+            ),
+            created_by=("SYSTEM", "tubeforge_media.ambience"), duration_s=wav_seconds(data),
+        )  # fmt: skip
+        db.commit()
+    return f"{sound} sound, {seconds} s"
+
+
 def scene_media(scene_id: str, media_asset_id: str, template_id: str, caption: str = "") -> str:
     """media.scene_media: a scene drawn from the owner's own (or licensed) photo or clip."""
     from tubeforge_agents.storyboard import SceneEditError, attach_media

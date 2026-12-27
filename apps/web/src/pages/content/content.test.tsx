@@ -1178,6 +1178,41 @@ describe("Background music (Phase 8 step D)", () => {
   });
 });
 
+describe("Nature and ambience sounds (Phase 15S step S2)", () => {
+  it("makes a TubeForge sound and adds a real recording only with its licence", async () => {
+    renderAt("/projects/p-101/voice");
+    const box = await screen.findByTestId("ambience");
+    expect(await within(box).findByTestId("sound-sfx-1")).toHaveTextContent("Made by TubeForge");
+    await within(box).findByRole("option", { name: "Waterfall" });
+    fireEvent.change(within(box).getByLabelText("Sound"), { target: { value: "WATERFALL" } });
+    fireEvent.click(within(box).getByRole("button", { name: "Make this sound" }));
+    expect(await screen.findByText(/making the sound/)).toBeInTheDocument();
+    expect(content.narrationRequests).toContainEqual({
+      kind: "ambience",
+      body: { sound: "WATERFALL", seconds: 60 },
+    });
+
+    fireEvent.change(within(box).getByLabelText("Sound title"), { target: { value: "Waterfall walk" } });
+    const file = within(box).getByLabelText(/Choose the file/);
+    expect(file).toBeDisabled(); // confirm the licence first
+    fireEvent.click(within(box).getByLabelText(/I downloaded this from the YouTube Audio Library/));
+    fireEvent.change(file, {
+      target: { files: [new File(["ID3data"], "falls.mp3", { type: "audio/mpeg" })] },
+    });
+    expect(await screen.findByText("Sound added with its licence.")).toBeInTheDocument();
+    expect(await within(box).findByText("Waterfall walk")).toBeInTheDocument();
+    expect(content.narrationRequests).toContainEqual({
+      kind: "ambience-import",
+      body: expect.objectContaining({
+        title: "Waterfall walk",
+        source: "YOUTUBE_AUDIO_LIBRARY",
+        sound: "WATERFALL",
+        confirm: "true",
+      }) as unknown,
+    });
+  });
+});
+
 describe("Video Studio (real API, Phase 9 step D)", () => {
   it("shows the cut, edits a scene, sends an instruction and approves the cut", async () => {
     content.project = {
