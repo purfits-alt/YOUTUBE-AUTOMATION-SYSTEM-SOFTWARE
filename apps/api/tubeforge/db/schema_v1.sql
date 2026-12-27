@@ -688,7 +688,8 @@ CREATE TABLE render_jobs (
   finished_at timestamptz NULL,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
-  idempotency_key text UNIQUE NOT NULL
+  idempotency_key text UNIQUE NOT NULL,
+  deleted_at timestamptz NULL
 );
 CREATE TRIGGER render_jobs_updated_at BEFORE UPDATE ON render_jobs FOR EACH ROW EXECUTE FUNCTION tf_set_updated_at();
 

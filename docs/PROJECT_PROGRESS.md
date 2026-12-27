@@ -2535,3 +2535,9 @@ Free-tier check: introduces no paid dependency ✔.
   - A render short of memory checks again every 5 minutes for at most 20 minutes, then starts anyway (slower while memory is short). The message says when.
 - Owner benchmark (8 GB PC): final 0.17× real time (a 10-minute video ≈ 60 min). Recorded in VIDEO_PRODUCTION_SPEC §11 and RISK_REGISTER R07.
 - Test: `test_a_render_short_of_memory_starts_anyway_after_20_minutes`. Free-tier check: introduces no paid dependency ✔.
+
+**Fix (owner report 2026-12-27): "there is no delete button after selection/approval of rendered video, to delete/remove old rendering video".**
+- Every old render now has **Delete**, in the Render Manager and in Video Studio. It asks first; its video file is removed from the disk (unless another file record shares it) and the render is hidden from the lists. The row is kept for the history and the audit log (`render.deleted`, with the bytes freed).
+- Kept, with the reason shown: the project's final video; the preview waiting for your review; a render still running or waiting (cancel it first).
+- `DELETE /renders/{id}`; `RenderOut.can_delete` / `delete_blocked`; migration 0042 (`render_jobs.deleted_at`, with downgrade).
+- Tests: 2 integration tests (delete frees the file and hides the render; the final, a running render and the review preview are kept) and a web test (asks, deletes, never offered for the final). Free-tier check: introduces no paid dependency ✔.

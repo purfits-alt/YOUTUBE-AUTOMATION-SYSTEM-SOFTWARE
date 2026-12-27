@@ -500,7 +500,8 @@ CREATE TABLE render_jobs (
   attempt int NOT NULL DEFAULT 0, output_asset_id uuid NULL REFERENCES media_assets,
   qc_report jsonb NULL, error_class text NULL, error_detail text NULL,
   started_at timestamptz NULL, finished_at timestamptz NULL, created_at, updated_at,
-  idempotency_key text UNIQUE NOT NULL                -- project:timeline_sha:kind:preset_sha
+  idempotency_key text UNIQUE NOT NULL,               -- project:timeline_sha:kind:preset_sha
+  deleted_at timestamptz NULL                         -- the owner deleted this old render: file removed, hidden (0042)
 );
 
 CREATE TABLE thumbnails (

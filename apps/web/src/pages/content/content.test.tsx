@@ -1368,6 +1368,20 @@ describe("Render Manager (real API, Phase 9 step D)", () => {
     expect(await screen.findByTestId("render-r-next")).toBeInTheDocument();
     expect(screen.queryByTestId("render-r-proxy")).not.toBeInTheDocument();
   });
+
+  it("deletes an old render after asking, and never offers it for the final video", async () => {
+    renderAt("/renders");
+    const old = await screen.findByTestId("render-r-proxy");
+    const finalCard = screen.getByTestId("render-r-final");
+    expect(within(finalCard).queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
+    fireEvent.click(within(old).getByRole("button", { name: "Delete" }));
+    const dialog = await screen.findByTestId("confirm-delete-r-proxy");
+    expect(within(dialog).getByText(/removed from the disk/)).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole("button", { name: "Delete" }));
+    expect(await screen.findByText("Render deleted: 42 MB freed.")).toBeInTheDocument();
+    await waitFor(() => expect(screen.queryByTestId("render-r-proxy")).not.toBeInTheDocument());
+    expect(content.renders.some((r) => r.id === "r-proxy")).toBe(false);
+  });
 });
 
 describe("Thumbnail Creator (Phase 10 step A)", () => {

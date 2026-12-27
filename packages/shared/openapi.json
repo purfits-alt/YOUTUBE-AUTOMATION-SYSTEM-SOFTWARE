@@ -4600,19 +4600,6 @@
         "title": "Declaration",
         "type": "object"
       },
-      "DeletedOut": {
-        "properties": {
-          "deleted": {
-            "title": "Deleted",
-            "type": "integer"
-          }
-        },
-        "required": [
-          "deleted"
-        ],
-        "title": "DeletedOut",
-        "type": "object"
-      },
       "DeletionOut": {
         "properties": {
           "due_at": {
@@ -11183,10 +11170,28 @@
             "title": "Attempt",
             "type": "integer"
           },
+          "can_delete": {
+            "default": false,
+            "description": "The owner may delete this old render.",
+            "title": "Can Delete",
+            "type": "boolean"
+          },
           "created_at": {
             "format": "date-time",
             "title": "Created At",
             "type": "string"
+          },
+          "delete_blocked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "Why this render is kept.",
+            "title": "Delete Blocked"
           },
           "editor_name": {
             "anyOf": [
@@ -17062,6 +17067,19 @@
         "title": "QueuedOut",
         "type": "object"
       },
+      "tubeforge__api__v1__notifications__DeletedOut": {
+        "properties": {
+          "deleted": {
+            "title": "Deleted",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "deleted"
+        ],
+        "title": "DeletedOut",
+        "type": "object"
+      },
       "tubeforge__api__v1__projects__CommandIn": {
         "properties": {
           "note": {
@@ -17216,6 +17234,26 @@
           "job_id"
         ],
         "title": "QueuedOut",
+        "type": "object"
+      },
+      "tubeforge__api__v1__renders__DeletedOut": {
+        "properties": {
+          "freed_bytes": {
+            "description": "Disk space given back.",
+            "title": "Freed Bytes",
+            "type": "integer"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "freed_bytes"
+        ],
+        "title": "DeletedOut",
         "type": "object"
       },
       "tubeforge__api__v1__renders__FindingOut": {
@@ -37453,7 +37491,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "$ref": "#/components/schemas/DeletedOut"
+                  "$ref": "#/components/schemas/tubeforge__api__v1__notifications__DeletedOut"
                 }
               }
             },
@@ -48607,6 +48645,138 @@
       }
     },
     "/api/v1/renders/{render_id}": {
+      "delete": {
+        "description": "Delete an old render you no longer need (its video file is removed from the disk).",
+        "operationId": "delete_render_api_v1_renders__render_id__delete",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "render_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Render Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/tubeforge__api__v1__renders__DeletedOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR (field errors in errors[]) or a bad header"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_DELETABLE"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_READY (master key or database missing)"
+          }
+        },
+        "summary": "Delete Render",
+        "tags": [
+          "renders"
+        ]
+      },
       "get": {
         "operationId": "get_render_api_v1_renders__render_id__get",
         "parameters": [

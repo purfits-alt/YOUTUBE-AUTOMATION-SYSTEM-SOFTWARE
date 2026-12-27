@@ -231,6 +231,7 @@ Each phase lists its steps and **your part** for that module.
 | Your part (step D): on a second Windows user or spare PC, run move-out on the old PC, then the one-click installer ("Move from my old PC") | ⬜ |
 | Performance tuning | ✅ 2026-12-27 (step E): heavy worker at below-normal priority; page-speed test with a busy database (`tests/integration/test_page_speed.py`, slowest 189 ms, limit 0.6 s); on Windows (CI clean install): idle 791 MB of 1.5 GB, pages 26–38 ms, benchmark in every job summary (VIDEO_PRODUCTION_SPEC §11) |
 | Your part (step E): run `tubeforge.ps1 benchmark` once and send the table | ✅ 2026-12-27: final 0.17× real time (10-minute video ≈ 60 min), 877 MB free; recorded in VIDEO_PRODUCTION_SPEC §11 |
+| Fix (owner report 2026-12-27): "no delete button to remove old rendered videos" | ✅ **Delete** on every old render (Render Manager and Video Studio), after a confirmation; the file leaves the disk; the final video, the preview waiting for review and running renders are kept (migration 0042) |
 | Fix (owner report 2026-12-27): final stuck at "Waiting for free memory: 670 MB free, 2500 MB needed" | ✅ need lowered to the measured peak (1080p 1.2 GB, 720p 900 MB, preview 600 MB); the wait is at most 20 minutes, then it renders anyway |
 | Your part (step A): download the key file to a USB stick, press Test restore once | 🟡 2026-12-27: key file on USB ✅ · Test restore ⬜ |
 | Your part: none (a clean-machine check if you have one) | — |

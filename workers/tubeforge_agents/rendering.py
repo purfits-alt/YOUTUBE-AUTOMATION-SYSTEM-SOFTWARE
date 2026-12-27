@@ -703,3 +703,59 @@ def fix_cut(db: Session, project: VideoProject, *, actor: Actor) -> int | None:
     if queued is None and proxy.state == "SUCCEEDED":  # the preview of this cut exists: review it now
         _proxy_ready(db, proxy, version, again=True)
     return queued
+
+
+# ----------------------------------------------------------------------------- deleting old renders
+#: A preview made in these project states may be the one waiting for the owner's review.
+_REVIEW_STATES = {"ASSEMBLY", "ROUGH_CUT_REVIEW"}
+
+
+def delete_problem(db: Session, job: RenderJob, project: VideoProject) -> str | None:
+    """Why this render cannot be deleted now (owner request 2026-12-27), or None."""
+    if job.deleted_at is not None:
+        return "This render is already deleted."
+    if job.state in ACTIVE or job.state == "QC_CHECK":
+        return "This render is still running or waiting: cancel it first."
+    if job.kind == "FINAL" and project.final_render_job_id == job.id:
+        return "This is the video's final video (the one that is checked and uploaded); it is kept."
+    if job.kind == "PROXY" and job.state == "SUCCEEDED" and project.state in _REVIEW_STATES:
+        newest = db.scalar(
+            select(RenderJob.id)
+            .where(
+                RenderJob.project_id == project.id,
+                RenderJob.kind == "PROXY",
+                RenderJob.state == "SUCCEEDED",
+                RenderJob.deleted_at.is_(None),
+            )
+            .order_by(RenderJob.created_at.desc(), RenderJob.id.desc())
+            .limit(1)
+        )
+        if newest == job.id:
+            return "This is the preview waiting for your review; it is kept until you approve the cut."
+    return None
+
+
+def delete_render(db: Session, data_dir: Path, job: RenderJob, project: VideoProject, now: datetime) -> int:
+    """Delete an old render: its video file leaves the disk, the render is hidden from the lists.
+
+    Returns the bytes freed. The row stays for the history (audit log, quality reports)."""
+    problem = delete_problem(db, job, project)
+    if problem:
+        raise NotAllowedError(problem)
+    freed = 0
+    asset = db.get(MediaAsset, job.output_asset_id) if job.output_asset_id else None
+    if asset is not None and asset.deleted_at is None:
+        asset.deleted_at = now
+        db.flush()
+        shared = db.scalar(
+            select(MediaAsset.id)
+            .where(MediaAsset.sha256 == asset.sha256, MediaAsset.deleted_at.is_(None))
+            .limit(1)
+        )
+        path = blob_path(data_dir, asset.sha256, asset.mime_type)
+        if shared is None and path.exists():  # the same file can belong to another asset
+            freed = path.stat().st_size
+            path.unlink(missing_ok=True)
+    job.deleted_at = now
+    db.flush()
+    return freed
