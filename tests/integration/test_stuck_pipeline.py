@@ -27,7 +27,10 @@ from tubeforge.orchestrator.machines import MACHINES
 
 pytestmark = pytest.mark.integration
 
-LATER = datetime.now(UTC) + timedelta(minutes=10)
+
+def later() -> datetime:
+    """Ten minutes from now, read when used: a full test run is longer than ten minutes."""
+    return datetime.now(UTC) + timedelta(minutes=10)
 
 
 @pytest.fixture
@@ -111,11 +114,11 @@ def test_a_video_already_stuck_at_editing_moves_on_by_itself(
 
     assert rendering.recover(db, now=datetime.now(UTC)).to_review == []  # just moved: not yet
     db.commit()
-    found = rendering.recover(db, now=LATER)
+    found = rendering.recover(db, now=later())
     db.commit()
     assert found.to_review == [str(project.id)]
     assert _state(db, project.id) == "ROUGH_CUT_REVIEW"
-    assert rendering.recover(db, now=LATER).to_review == []  # once only
+    assert rendering.recover(db, now=later()).to_review == []  # once only
 
 
 def test_a_render_whose_worker_stopped_runs_again(
@@ -132,7 +135,7 @@ def test_a_render_whose_worker_stopped_runs_again(
         " AND args->>'render_id' = :r",
         r=str(proxy.id),
     )
-    found = rendering.recover(db, now=LATER)
+    found = rendering.recover(db, now=later())
     db.commit()
     assert len(found.restarted) == 1 and found.restarted[0].startswith("render.run:")
     db.expire_all()
@@ -152,11 +155,11 @@ def test_a_render_whose_job_was_lost_is_queued_again(
     project, proxy = assembled(db, data_dir, tmp_path)
     env.sql("DELETE FROM procrastinate_jobs WHERE task_name LIKE '%render.run'")
     assert rendering.recover(db, now=datetime.now(UTC)).requeued == []  # just queued: give it time
-    found = rendering.recover(db, now=LATER)
+    found = rendering.recover(db, now=later())
     db.commit()
     assert found.requeued == [f"render.run:{proxy.id}"]
     assert _jobs(env, "render.run", proxy.id) == ["todo"]
-    assert rendering.recover(db, now=LATER).requeued == []  # it has its job now
+    assert rendering.recover(db, now=later()).requeued == []  # it has its job now
     assert run(env, db, data_dir, proxy.id, now=lambda: NOON).state == "SUCCEEDED"
     assert _state(db, project.id) == "ROUGH_CUT_REVIEW"
 
@@ -167,7 +170,7 @@ def test_a_lost_quality_check_and_a_lost_after_check_step_are_queued_again(
     """The final video is rendered but the project waits at rendering: its next job was lost."""
     data_dir, project, final = final_rendered(api, db, env, tmp_path)
     env.sql("DELETE FROM procrastinate_jobs WHERE task_name LIKE '%a23.quality_check'")
-    found = rendering.recover(db, now=LATER)
+    found = rendering.recover(db, now=later())
     db.commit()
     assert found.requeued == [f"a23.quality_check:{final.id}"]
     assert _jobs(env, "a23.quality_check", final.id) == ["todo"]
@@ -175,7 +178,7 @@ def test_a_lost_quality_check_and_a_lost_after_check_step_are_queued_again(
     assert a23_quality.run_quality_check(db, data_dir, final.id).state == "SUCCEEDED"
     env.sql("DELETE FROM procrastinate_jobs WHERE task_name LIKE '%render.after_qc'")
     assert _state(db, project.id) == "RENDERING"
-    found = rendering.recover(db, now=LATER)
+    found = rendering.recover(db, now=later())
     db.commit()
     assert found.requeued == [f"render.after_qc:{final.id}"]
     assert rendering.after_quality_check(db, final.id).state == "PACKAGING"
@@ -191,7 +194,7 @@ def test_nothing_moves_while_emergency_stop_is_on(
     env.sql("DELETE FROM procrastinate_jobs WHERE task_name LIKE '%render.run'")
     db.get_one(SystemSettings, 1).emergency_stop = True
     db.commit()
-    assert rendering.recover(db, now=LATER) == rendering.Recovered([], [], [])
+    assert rendering.recover(db, now=later()) == rendering.Recovered([], [], [])
 
 
 def test_the_two_minute_reconcile_job_moves_stuck_videos_on_and_logs_it(
