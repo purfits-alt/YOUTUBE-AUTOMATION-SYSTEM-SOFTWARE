@@ -22,7 +22,7 @@ from fastapi import APIRouter, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from tubeforge_agents.assembly import EDIT_STATES, edit, scene_texts
+from tubeforge_agents.assembly import EDIT_STATES, apply_sounds, edit, scene_texts
 
 from tubeforge.api.deps import Db
 from tubeforge.api.errors import ProblemError, not_found, problem_doc
@@ -186,6 +186,23 @@ def _back_to_assembly(db: Session, project: VideoProject, request: Request, p: A
     except TransitionRejected as exc:
         raise ProblemError(409, "NOT_EDITABLE", "Not now", str(exc)) from exc
     db.refresh(project)
+
+
+def sounds_changed(db: Session, project: VideoProject, request: Request, p: Any) -> int | None:
+    """The music or the sound layers changed (Phase 15S step S3): put them on the current cut.
+
+    A new cut version and preview; a cut being reviewed goes back to assembly first. Returns the new
+    version, or None when there is no cut to change yet (the next assembly uses the choice).
+    """
+    if tlm.latest(db, project.id) is None or project.state not in EDIT_STATES:
+        return None
+    _back_to_assembly(db, project, request, p)
+    try:
+        saved = apply_sounds(db, project, by=("USER", str(p.user.id)))
+    except tlm.EditError as exc:
+        db.rollback()
+        raise ProblemError(422, "EDIT_INVALID", "Sound not possible", str(exc)) from exc
+    return saved.version if saved is not None else None
 
 
 @router.post("/projects/{project_id}/timeline/edits", response_model=TimelineOut, responses=WRITE)

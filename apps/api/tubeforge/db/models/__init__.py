@@ -197,6 +197,8 @@ class Channel(Base):
     public_release_test_passed: Mapped[bool] = mapped_column(Boolean, default=False)
     privacy_policy_url: Mapped[str | None] = mapped_column(Text)
     resume_to_state: Mapped[str | None] = mapped_column(Text)
+    # {mood, ambience: [sound ids], scene_sounds} (Phase 15S, 0043); None = chosen from the blueprint
+    sound_style: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     version: Mapped[int] = mapped_column(Integer, default=1)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
@@ -310,6 +312,8 @@ class VideoProject(Base):
     render_profile: Mapped[dict[str, Any]] = mapped_column(JSONB)
     locked_script_version_id: Mapped[uuid.UUID | None] = mapped_column(UUID(as_uuid=True))
     music: Mapped[dict[str, Any] | None] = mapped_column(JSONB)  # {asset_id, volume_db}, Phase 8 D
+    # [{asset_id, volume_db, scene_ids | None}] nature/ambience layers (Phase 15S, 0043)
+    ambience: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB)
     voice: Mapped[dict[str, Any] | None] = mapped_column(
         JSONB
     )  # {source: OWNER_CLONE, voice_profile_id} (0041)

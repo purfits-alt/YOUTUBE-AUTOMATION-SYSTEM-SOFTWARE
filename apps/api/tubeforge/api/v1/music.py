@@ -84,6 +84,9 @@ class ProjectMusicIn(BaseModel):
 class ProjectMusicOut(BaseModel):
     track: TrackOut | None
     volume_db: float
+    cut_version: int | None = Field(
+        default=None, description="The new cut version when the change was put on the current cut."
+    )
 
 
 def _data_dir(request: Request) -> Path:
@@ -260,6 +263,9 @@ def set_project_music(
         project,
         asset_id=str(body.asset_id) if body.asset_id else None,
     )
-    out = project_music_out(db, project.music)
+    from tubeforge.api.v1.timeline import sounds_changed
+
+    version = sounds_changed(db, project, request, p)
+    out = project_music_out(db, project.music).model_copy(update={"cut_version": version})
     db.commit()
     return out

@@ -2577,3 +2577,11 @@ Free-tier check: introduces no paid dependency ✔.
   - integration: the job, rights, the import checks, and music kept separate;
   - web: make, then import with a licence.
 - Free-tier check: introduces no paid dependency ✔.
+
+**Step S3 done (2026-12-27):**
+- **Migration 0043:** `video_projects.ambience`, plus `channels.sound_style` for step S4.
+- **Timeline:** `AudioClip.layer` (`music` or `ambience`); `relayout` places a scene's layer on its scene with fades; the asset checks are per layer.
+- **Assembly:** `music_clips`, `ambience_clips` and `sound_clips`, plus `apply_sounds`, which puts a changed sound on the current cut as a new version and preview, outside A17's edit operations.
+- **API:** `GET/PUT /projects/{id}/ambience`. `PUT /projects/{id}/music` now also updates an existing cut.
+- **Tests (integration):** a real preview render with a whole-video layer and a one-scene layer; the review goes back to assembly; a music change reaches the cut; the licence and scene checks.
+- Free-tier check: introduces no paid dependency ✔.

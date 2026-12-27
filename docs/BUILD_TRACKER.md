@@ -241,7 +241,7 @@ Each phase lists its steps and **your part** for that module.
 |---|---|
 | S1 More music moods (TubeForge-made, several variations) | ✅ 17 moods × 3 variations (2026-12-27) |
 | S2 Nature and ambience sounds, each separate (forest, birds, waterfall, rain, thunder, …) | ✅ 15 sounds + import with licence (2026-12-27) |
-| S3 Layers per video and per scene, ducked under the narration | ⬜ |
+| S3 Layers per video and per scene, ducked under the narration | ✅ up to 8 layers, whole video or scenes; on an existing cut as a new version (2026-12-27) |
 | S4 Automatic choice per channel style and per scene of the script | ⬜ |
 | S5 Sound studio: listen, add/remove per scene, volumes | ⬜ |
 | Your part: pick a sound style per channel; import any real recordings you want (with their licence) | ⬜ when S5 is built |

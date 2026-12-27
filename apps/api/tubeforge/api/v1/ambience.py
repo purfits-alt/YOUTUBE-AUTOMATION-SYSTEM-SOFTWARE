@@ -13,20 +13,22 @@ Each sound is a separate ``AUDIO_SFX`` item. Step S3 layers them under the narra
 from __future__ import annotations
 
 import uuid
-from typing import Annotated, Literal
+from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
+from sqlalchemy.orm import Session
 from tubeforge_media.ambience import SOUNDS
 from tubeforge_media.music import wav_seconds
 
 from tubeforge.api.deps import Db
 from tubeforge.api.errors import ProblemError
 from tubeforge.api.v1.music import LICENCES, WRITE, Source, _data_dir, read_audio
-from tubeforge.api.v1.projects import Edit, QueuedOut, View
-from tubeforge.assets import Rights, add_asset
-from tubeforge.db.models import AssetRights, MediaAsset
+from tubeforge.api.v1.projects import Edit, QueuedOut, View, _audit, _project
+from tubeforge.assets import Rights, add_asset, usable
+from tubeforge.content.timeline import MAX_AMBIENCE_LAYERS
+from tubeforge.db.models import AssetRights, Channel, MediaAsset, Scene, Storyboard
 from tubeforge.queue import defer_in_transaction
 
 router = APIRouter(tags=["ambience"])
@@ -157,5 +159,101 @@ async def import_sound(
         duration_s=wav_seconds(data) if mime == "audio/wav" else None,
     )  # fmt: skip
     out = ambience_out(asset, db.get_one(AssetRights, asset.id))
+    db.commit()
+    return out
+
+
+# ------------------------------------------------------------------ the video's layers (step S3)
+class LayerIn(BaseModel):
+    asset_id: uuid.UUID
+    volume_db: Annotated[float, Field(ge=-30, le=0, description="Gain on the sound file.")] = -6
+    scene_ids: list[uuid.UUID] | None = Field(
+        default=None, max_length=500, description="None = the whole video; else only these scenes."
+    )
+
+
+class ProjectAmbienceIn(BaseModel):
+    layers: list[LayerIn] = Field(max_length=MAX_AMBIENCE_LAYERS)
+
+
+class LayerOut(BaseModel):
+    sound: AmbienceOut
+    volume_db: float
+    scene_ids: list[uuid.UUID] | None
+
+
+class ProjectAmbienceOut(BaseModel):
+    layers: list[LayerOut]
+    chosen: bool = Field(description="False = not chosen for this video yet.")
+    cut_version: int | None = Field(
+        default=None, description="The new cut version when the change was put on the current cut."
+    )
+
+
+def project_ambience_out(db: Session, layers: list[dict[str, Any]] | None) -> ProjectAmbienceOut:
+    out: list[LayerOut] = []
+    for layer in layers or []:
+        asset = db.get(MediaAsset, uuid.UUID(str(layer["asset_id"])))
+        rights = usable(db, asset) if asset else None
+        if asset is None or rights is None:
+            continue  # the sound was deleted: it is left out of the video too
+        ids = layer.get("scene_ids")
+        out.append(
+            LayerOut(
+                sound=ambience_out(asset, rights),
+                volume_db=float(layer.get("volume_db", -6)),
+                scene_ids=[uuid.UUID(str(x)) for x in ids] if ids is not None else None,
+            )
+        )
+    return ProjectAmbienceOut(layers=out, chosen=layers is not None)
+
+
+@router.get("/projects/{project_id}/ambience", response_model=ProjectAmbienceOut)
+def get_project_ambience(project_id: uuid.UUID, db: Db, p: View) -> ProjectAmbienceOut:
+    return project_ambience_out(db, _project(db, project_id).ambience)
+
+
+@router.put("/projects/{project_id}/ambience", response_model=ProjectAmbienceOut, responses=WRITE)
+def set_project_ambience(
+    project_id: uuid.UUID, body: ProjectAmbienceIn, request: Request, db: Db, p: Edit
+) -> ProjectAmbienceOut:
+    """This video's nature/ambience layers (an empty list = none), each for the whole video or for
+    some scenes, all ducked under the narration. Put on the current cut as a new version."""
+    project = _project(db, project_id, lock=True)
+    channel = db.get_one(Channel, project.channel_id)
+    scenes = set(
+        db.scalars(
+            select(Scene.id).join(Storyboard, Storyboard.id == Scene.storyboard_id)
+            .where(Storyboard.project_id == project.id)
+        )
+    )  # fmt: skip
+    for layer in body.layers:
+        asset = db.get(MediaAsset, layer.asset_id)
+        rights = usable(db, asset) if asset else None
+        if asset is None or rights is None or asset.kind != "AUDIO_SFX":
+            raise ProblemError(
+                422, "MUSIC_INVALID", "Not an ambience sound", "Choose a sound from the ambience library."
+            )
+        if channel.is_monetised and not rights.commercial_use_allowed:
+            raise ProblemError(
+                409,
+                "MUSIC_BLOCKED",
+                "Not for monetised channels",
+                "This sound does not allow commercial use.",
+            )
+        if layer.scene_ids is not None and (not layer.scene_ids or set(layer.scene_ids) - scenes):
+            raise ProblemError(
+                422, "MUSIC_INVALID", "Which scenes?", "Choose one or more scenes of this video."
+            )
+    project.ambience = [
+        {"asset_id": str(x.asset_id), "volume_db": x.volume_db,
+         "scene_ids": [str(s) for s in x.scene_ids] if x.scene_ids is not None else None}
+        for x in body.layers
+    ]  # fmt: skip
+    _audit(request, db, p, "project.ambience_chosen", project, layers=len(body.layers))
+    from tubeforge.api.v1.timeline import sounds_changed
+
+    version = sounds_changed(db, project, request, p)
+    out = project_ambience_out(db, project.ambience).model_copy(update={"cut_version": version})
     db.commit()
     return out
