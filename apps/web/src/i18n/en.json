@@ -3403,6 +3403,8 @@
     "licenceRequired": "Paste the whole licence your Admin sent.",
     "notSame": "The two passwords are not the same.",
     "passwordShort": "Use at least 12 characters.",
-    "submit": "Open this PC"
+    "submit": "Open this PC",
+    "notAdminTitle": "This is not the Admin PC",
+    "notAdminHelp": "Owner: move your TubeForge here with the one-click installer (\"ADMIN PC, moving from my OLD PC\"), your backup folder and your USB key file. Team member: install TubeForge as a TEAM MEMBER PC and open it with the licence from your Admin."
   }
 }

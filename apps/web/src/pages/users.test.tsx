@@ -3,7 +3,14 @@ import { createMemoryRouter } from "react-router";
 import { describe, expect, it } from "vitest";
 import { App, makeQueryClient } from "../app/App";
 import { routes } from "../app/routes";
-import { AUTHOR_ME, LOCKED_PC, resetTestApi, userRequests, usersMock } from "../mocks/testApi";
+import {
+  AUTHOR_ME,
+  FOREIGN_ADMIN_PC,
+  LOCKED_PC,
+  resetTestApi,
+  userRequests,
+  usersMock,
+} from "../mocks/testApi";
 
 function renderAt(path: string) {
   render(
@@ -150,5 +157,15 @@ describe("PC licences (Phase 15T step T2)", () => {
       kind: "activate",
       body: { licence: "TFL1.eyJzYW1wbGUiOnRydWV9.c2lnbmF0dXJl", password: "a long worker pass phrase" },
     });
+  });
+
+  it("a copy that is not the owner's Admin PC stays locked and says how to install", async () => {
+    resetTestApi({ team: FOREIGN_ADMIN_PC, signedIn: false });
+    renderAt("/");
+    const page = await screen.findByTestId("not-admin-pc");
+    expect(page).toHaveTextContent("This is not the Admin PC");
+    expect(page).toHaveTextContent("its Admin key is 0000-1111-2222-3333");
+    expect(page).toHaveTextContent("TEAM MEMBER PC");
+    expect(screen.queryByTestId("login-form")).not.toBeInTheDocument();
   });
 });

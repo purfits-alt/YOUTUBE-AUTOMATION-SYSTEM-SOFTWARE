@@ -2703,3 +2703,20 @@ Free-tier check: introduces no paid dependency ✔.
 - **Next (T3):** the PC code arrives with the invitation, so the key is made without typing the code.
 - Tests: `tests/integration/test_team_licences.py`, `src/pages/users.test.tsx`.
 - Free-tier check: introduces no paid dependency ✔.
+
+### Only the owner's PC is an Admin PC (owner decision 2026-12-27)
+- **Plan approved** (steps 1-4; private repository "later"):
+  1. pin the owner's Admin key;
+  2. a new Admin PC only from the owner's backup and key file;
+  3. new users get a team member PC;
+  4. update the install guides.
+- **Built:**
+  - **the owner's key is pinned** (`19F3-BF81-300C-2FE0`, `tubeforge/team/admin_pin.py`). An Admin-edition copy without it stays locked: "This is not the Admin PC" (423 `NO_ADMIN_KEY` / `NOT_THE_ADMIN_PC`);
+  - **no new Admin key on a new PC:** setup stops with "this PC cannot become an Admin PC". During a move the key comes back with the restore (backup + USB key file + passphrase). A restore of an older backup keeps this PC's own key; restore is refused on a team member PC;
+  - **installer:** "Which PC is this?" now offers only 1 = TEAM MEMBER PC (installs the Team edition) and 2 = ADMIN PC (owner only), moving from my old PC;
+  - **guides, two separate files (owner request 2026-12-27):** `docs/ADMIN_PC_GUIDE.md` (C1: back up the old PC, set up the new empty PC from the backup, give team members licences) and `docs/TEAM_MEMBER_PC_GUIDE.md` (C2: install, send the PC code, paste the licence, own AI keys). Setup copies them to `D:\...\Guides` (the Admin guide on the Admin PC only); `NEW_PC_SETUP_GUIDE.md` is now an index; DEPLOYMENT_GUIDE §2 updated;
+  - CI and tests set `TUBEFORGE_CI_UNPINNED=1` for their throwaway keys.
+- **Owner's part:** after updating, run `tubeforge.ps1 move-out -Out "E:\TubeForge move"` once more, so the USB stick has a backup that carries the Admin key (backups made before the T2 update do not).
+- **Honest limit:** the code is public; a programmer can remove the pin and run a separate copy with nothing of yours. Making the repository private is decided "later".
+- Tests: `tests/unit/test_admin_pin.py`, `tests/integration/test_team_licences.py`, `tests/unit/test_windows_installer.py`, `src/pages/users.test.tsx`.
+- Free-tier check: introduces no paid dependency ✔.

@@ -1,0 +1,165 @@
+TUBEFORGE - TEAM MEMBER PC GUIDE (C2) - for Editors, Authors and Subscribers/Workers
+==================================================================================
+
+Source: docs/TEAM_MEMBER_PC_GUIDE.md in the TubeForge repository. TubeForge copies it to
+D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE\Guides every time setup or update runs.
+
+Everything here is free. Nothing asks for a credit card. Time: about 45-60 minutes.
+
+WHAT A TEAM MEMBER PC IS
+  - Your own TubeForge on your own PC, with the role your Admin gives you: Editor, Author or
+    Subscriber/Worker. There is no Admin panel on it.
+  - It opens only with the licence your Admin makes for YOUR Gmail, YOUR role and THIS PC.
+    A licence for another PC, or a copy of TubeForge without a licence, stays locked.
+  - You use your OWN free AI keys, made with your own Gmail. The Admin's keys are never shared.
+
+STEP 1. Ask your Admin to add you (your name, your Gmail, your role and your channels).
+        Use only the team member installer below (install-team-pc.ps1).
+
+---------------------------------------------------------------------------
+STEP 2. Install TubeForge with the one-click installer
+---------------------------------------------------------------------------
+1. Press the Windows key, type PowerShell, press Enter (a normal window is fine).
+2. Paste these one at a time and press Enter after each:
+
+     cd $env:USERPROFILE\Downloads
+     curl.exe -L -o install-team-pc.ps1 https://raw.githubusercontent.com/purfits-alt/YOUTUBE-AUTOMATION-SYSTEM-SOFTWARE/main/infra/windows/install-team-pc.ps1
+     powershell -ExecutionPolicy Bypass -File .\install-team-pc.ps1
+
+3. Answer its questions. It shows "==== STEP ..." before each part:
+   - It installs only a TEAM MEMBER PC (no Admin panel).
+   - STEP A2: Git, then uv, then Node.js. For each one it asks "Install ... now? (Y/N)".
+     Type Y. Windows may show "Do you want to allow this app to make changes?": click Yes.
+     A program that is already on the PC is skipped.
+   - STEP A3: PostgreSQL 16. Type Y. PostgreSQL's own installer window opens. Choose:
+       Data Directory: D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE\pgdata
+       Password: choose one for "postgres" and WRITE IT DOWN
+       Port: 5432 ; at the end untick Stack Builder.
+     Back in PowerShell, give that password once (stars show; paste works).
+     TubeForge uses it for the rest of the install and does not ask again.
+   - STEP B1-B3: it downloads TubeForge, checks the PC and runs setup (10-30 minutes).
+     No account is made here; you choose your password in STEP 4.
+     "Install your own-voice clone too? (y/N)": press N.
+   - STEP B4-B5: the database is set to answer this PC only, and TubeForge starts.
+4. At the end it says "TubeForge is installed and running" and opens http://127.0.0.1:8765.
+5. Restart the PC once (so the database answers this PC only).
+
+If it stops with a red FAIL line, it says why. Fix that and run the same command again.
+By hand instead (only if the installer tells you to): PART A and PART B at the end.
+
+
+---------------------------------------------------------------------------
+STEP 3. Send THIS PC'S CODE to your Admin
+---------------------------------------------------------------------------
+Open http://127.0.0.1:8765. It says "Open this PC with your licence" and shows THIS PC'S
+CODE (like ABCDE-FGHIJ-KLMNO-PQRST). Press "Copy the code" and send it to your Admin.
+(In PowerShell also:  powershell -ExecutionPolicy Bypass -File .\tubeforge.ps1 pc-code)
+Your Admin makes your licence and sends it to you (text or a .tflicence file).
+
+
+---------------------------------------------------------------------------
+STEP 4. Open this PC with your licence
+---------------------------------------------------------------------------
+1. Paste the licence into "Paste the licence" (or choose the .tflicence file).
+2. Choose your password (at least 12 characters) and type it again.
+3. Press "Open this PC", then sign in with your Gmail and that password.
+4. Check: the licence shows the Admin key your Admin told you (for example 19F3-BF81-300C-2FE0).
+
+
+---------------------------------------------------------------------------
+STEP 5. Add your OWN free AI keys
+---------------------------------------------------------------------------
+1. With your own Gmail, make a free key on the provider's site (for example Google AI Studio
+   or Groq). Never use a paid plan and never turn on billing.
+2. In TubeForge: AI Agent Control Center > Providers: paste your key and save it.
+
+
+---------------------------------------------------------------------------
+EVERY DAY / UPDATES
+---------------------------------------------------------------------------
+Start:   double-click the TubeForge icon on the desktop.
+Update:  open PowerShell, then
+           cd "D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE\app\infra\windows"
+           powershell -ExecutionPolicy Bypass -File .\tubeforge.ps1 update
+           powershell -ExecutionPolicy Bypass -File .\tubeforge.ps1 status
+         then open http://127.0.0.1:8765 and press Ctrl+F5.
+         (Every update makes a database backup first.)
+Stop:    powershell -ExecutionPolicy Bypass -File .\tubeforge.ps1 stop
+
+
+---------------------------------------------------------------------------
+IF SOMETHING GOES WRONG
+---------------------------------------------------------------------------
+- "This PC has no licence yet": do STEP 3 and STEP 4.
+- "This licence is for another PC": the licence was made for a different PC code. Send THIS
+  PC'S CODE to your Admin again; they make a new licence.
+- "This licence has ended" or it was revoked: ask your Admin for a new licence.
+- "winget is not recognized": update "App Installer" from Microsoft Store.
+- "uv / git / psql not found" after installing: close PowerShell and open a new one.
+- The page says "The TubeForge backend is not responding": run  tubeforge.ps1 repair-db
+  and click Yes when Windows asks.
+- Old pages still show after an update: press Ctrl+F5 in Edge.
+- Anything else: run  tubeforge.ps1 doctor  and send the red FAIL lines to your Admin.
+
+
+---------------------------------------------------------------------------
+PART A - Install the free programs TubeForge needs (by hand)
+---------------------------------------------------------------------------
+The new PC needs Windows 10 22H2 or Windows 11, 8 GB RAM and at least 60 GB free on D:.
+
+A1. Open PowerShell
+    Press the Windows key, type PowerShell, press Enter.
+    (A normal window is fine. Do not choose "Run as administrator" unless Windows asks.)
+
+A2. Install Git, uv (runs Python for TubeForge) and Node.js (builds the pages).
+    Paste these one at a time and press Enter after each. Answer Y if asked.
+
+      winget install --id Git.Git -e
+      winget install --id astral-sh.uv -e
+      winget install --id OpenJS.NodeJS.LTS -e
+
+    If "winget" is not found: open Microsoft Store, search "App Installer",
+    install or update it, then try again.
+
+A3. Install PostgreSQL 16 (the database)
+    1. In Edge open https://www.postgresql.org/download/windows/
+       and click "Download the installer" (EDB). Choose version 16.x for Windows x86-64.
+    2. Run the installer and click Next through it, with these choices:
+       - Components: keep all ticked (Stack Builder is not needed; you may untick it).
+       - Data directory: D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE\pgdata
+       - Password: choose a password for the "postgres" user.
+         WRITE IT DOWN. TubeForge asks for it during setup.
+       - Port: 5432
+       - Locale: Default
+    3. Finish. If it offers Stack Builder at the end, untick it and close.
+
+A4. Close PowerShell and open a NEW PowerShell window
+    (so it sees the programs you just installed).
+
+
+---------------------------------------------------------------------------
+PART B - Install TubeForge as a team member PC (by hand)
+---------------------------------------------------------------------------
+B1. Download TubeForge into D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE\app
+    Paste these one at a time:
+
+      cd $env:USERPROFILE\Downloads
+      curl.exe -L -o get-tubeforge.ps1 https://raw.githubusercontent.com/purfits-alt/YOUTUBE-AUTOMATION-SYSTEM-SOFTWARE/main/infra/windows/get-tubeforge.ps1
+      powershell -ExecutionPolicy Bypass -File .\get-tubeforge.ps1
+
+B2. Go to TubeForge's folder and check the PC:
+
+      cd "D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE\app\infra\windows"
+      powershell -ExecutionPolicy Bypass -File .\tubeforge.ps1 doctor
+
+B3. Run setup as a team member PC (10-30 minutes):
+
+      powershell -ExecutionPolicy Bypass -File .\tubeforge.ps1 setup -Edition team
+
+    It asks for the PostgreSQL "postgres" password from step A3 and prints THIS PC'S CODE.
+
+B4. Start TubeForge:
+
+      powershell -ExecutionPolicy Bypass -File .\tubeforge.ps1 start
+
+    Then do STEP 3 below.

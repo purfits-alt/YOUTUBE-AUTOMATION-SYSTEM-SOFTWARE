@@ -85,6 +85,11 @@ Enforced by a FastAPI dependency `require(permission, channel_id)` on every rout
   - every channel on a worker PC is theirs (no channel filter there).
 - **Activation** makes the holder's account with the password they choose. A renewal keeps their password; a password sent with a renewal is ignored, so a licence cannot take over the account.
 - **Not yet:** revocation reaches the worker PC at its daily check-in (T4); until then the licence's end date stops it. The local clock decides the end date until the check-in (T4) confirms it.
+- **Only the owner's PC is an Admin PC** (owner, 2026-12-27; `tubeforge/team/admin_pin.py`):
+  - the Admin edition opens only with the owner's pinned Admin key (otherwise 423 `NO_ADMIN_KEY` / `NOT_THE_ADMIN_PC` for login and every signed-in route);
+  - `init-admin-key` makes no new key on a new PC, so an Admin PC comes only from the owner's backup, key file and passphrase;
+  - `restore` is refused on a team member PC;
+  - test suites and CI set `TUBEFORGE_CI_UNPINNED=1` for their throwaway keys.
 - **Honest limit (ADR-0055):** the repository is public, so this stops ordinary users, not a programmer who rebuilds TubeForge from source.
 - Tests: `tests/unit/test_team_licence.py`, `tests/integration/test_team_licences.py`.
 

@@ -110,7 +110,8 @@ def _session_from_cookie(request: Request, db: Session) -> SessionRow:
 
 
 def licence_locked(request: Request, db: Session) -> ProblemError | None:
-    """Team edition (ADR-0055, T2): a worker PC without a valid licence for this PC is locked."""
+    """Locked PCs (ADR-0055): a worker PC without a valid licence for this PC (T2), or an Admin-edition
+    copy that does not hold the owner's Admin key (owner, 2026-12-27)."""
     from tubeforge.team import pc
 
     found = pc.state(db, request.app.state.settings)
@@ -121,7 +122,7 @@ def licence_locked(request: Request, db: Session) -> ProblemError | None:
 
 
 def _principal(request: Request, db: Session, *, require_mfa: bool) -> Principal:
-    if request.app.state.settings.edition == "team" and (locked := licence_locked(request, db)) is not None:
+    if (locked := licence_locked(request, db)) is not None:
         raise locked
     row = _session_from_cookie(request, db)
     user = db.get(User, row.user_id)

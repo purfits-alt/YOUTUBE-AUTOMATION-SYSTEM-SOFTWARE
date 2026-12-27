@@ -47,6 +47,14 @@ def pc_code(settings: Settings) -> tuple[str | None, str | None]:
 
 def state(db: Session, settings: Settings, now: datetime | None = None) -> PcState:
     if settings.edition != "team":
+        from tubeforge.team import admin_pin
+        from tubeforge.team.licence import admin_public_key
+
+        locked = admin_pin.problem(admin_public_key(db))
+        if locked:  # only the owner's PC is an Admin PC (owner, 2026-12-27)
+            return PcState(
+                edition=settings.edition, pc_code=None, licensed=False, code=locked[0], message=locked[1]
+            )
         return PcState(edition=settings.edition, pc_code=None, licensed=True)
     code, problem = pc_code(settings)
     if code is None:

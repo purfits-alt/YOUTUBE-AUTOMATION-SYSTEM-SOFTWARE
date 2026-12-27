@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 from tubeforge import backup
 from tubeforge.audit import SYSTEM, record
 from tubeforge.config import get_settings
-from tubeforge.db.models import Backup
+from tubeforge.db.models import Backup, TeamAdminKey
 from tubeforge.db.session import get_engine
 from tubeforge.secrets import SecretBox, default_store
 
@@ -132,6 +132,11 @@ def restore_test(file: str, key_file: str) -> int:
 def restore(file: str, key_file: str, yes: bool) -> int:
     """Stop TubeForge first (tubeforge.ps1 restore does). The current database is backed up first."""
     settings = get_settings()
+    if settings.edition == "team":  # owner, 2026-12-27: an Admin backup never goes on a team member PC
+        raise SystemExit(
+            "This is a team member PC: it is set up fresh and opens with its licence. Backups are "
+            "restored only on the owner's Admin PC."
+        )
     box = SecretBox(default_store(settings.env))
     dump = Path(file)
     if not dump.is_file():
@@ -148,6 +153,10 @@ def restore(file: str, key_file: str, yes: bool) -> int:
         return 1
     engine = get_engine(settings.database_url)
     with Session(engine, expire_on_commit=False) as db:
+        admin_key = db.get(TeamAdminKey, 1)  # kept if the backup is older than the Admin key (T2)
+        if admin_key is not None:
+            db.expunge(admin_key)
+            old_master = box.master_key()
         before = backup.run_backup(db, box, settings, label="BEFORE_RESTORE")
     if before.status != "OK":
         print(f"The current database could not be backed up, so nothing was changed: {before.error}")
@@ -171,6 +180,9 @@ def restore(file: str, key_file: str, yes: bool) -> int:
     with Session(engine, expire_on_commit=False) as db:
         if report.ok:
             db.merge(before)  # the restored database did not know about the safety copy
+            if admin_key is not None and master == old_master and db.get(TeamAdminKey, 1) is None:
+                db.merge(admin_key)  # an older backup: this PC's own Admin key stays
+                db.flush()
             backup.check_database(db, report)
             backup.check_secrets(db, box, report)
             record(
@@ -186,6 +198,14 @@ def restore(file: str, key_file: str, yes: bool) -> int:
     if not report.ok:
         print(f"Restore FAILED. Your previous database is in {before.path}.")
         return 1
+    from tubeforge.team import admin_pin
+    from tubeforge.team.licence import admin_public_key
+
+    with Session(engine) as db:
+        locked = admin_pin.problem(admin_public_key(db))
+    if locked:
+        print(f"Restore OK, but this PC stays locked: {locked[1]}")
+        return 0
     print("Restore OK. Run tubeforge.ps1 start (restore runs the database upgrade for you).")
     return 0
 

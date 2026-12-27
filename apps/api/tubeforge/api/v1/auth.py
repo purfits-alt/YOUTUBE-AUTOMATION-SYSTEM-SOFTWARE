@@ -207,7 +207,7 @@ def login(body: LoginIn, request: Request, response: Response, db: Db) -> LoginO
         raise ProblemError(
             503, "NOT_READY", "Not ready", "The master key is missing. Run 'tubeforge-admin init-keys'."
         )
-    if request.app.state.settings.edition == "team" and (locked := licence_locked(request, db)) is not None:
+    if (locked := licence_locked(request, db)) is not None:
         raise locked  # a worker PC without its licence (ADR-0055, T2)
     now = datetime.now(UTC)
     user = db.scalar(select(User).where(User.email == body.email, User.deleted_at.is_(None)))

@@ -240,3 +240,28 @@ def test_the_admin_key_rides_in_the_database_sealed(env: Env, db: Session) -> No
     assert stored[0][2] == "master-key-v1"
     # nonce (12) + the 32-byte private key encrypted + tag (16): never the key in the clear
     assert len(bytes(stored[0][1])) == 60  # type: ignore[arg-type]
+
+
+def test_only_the_owners_admin_key_opens_an_admin_pc(
+    env: Env, db: Session, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    """Owner, 2026-12-27: a fresh or foreign Admin install stays locked; the owner's key opens it."""
+    from tubeforge.team import admin_pin
+
+    monkeypatch.delenv(admin_pin.TEST_SWITCH)
+    with env.client() as client:
+        status = client.get("/api/v1/team/status").json()
+        assert (status["edition"], status["licensed"], status["code"]) == ("admin", False, "NO_ADMIN_KEY")
+        r = client.post("/api/v1/auth/login", json={"email": env.owner.email, "password": OWNER_PASSWORD})
+        assert r.status_code == 423 and r.json()["code"] == "NO_ADMIN_KEY"
+
+        row = lic.ensure_admin_key(db, _box(env))  # a key of its own: not the owner's
+        db.commit()
+        r = client.post("/api/v1/auth/login", json={"email": env.owner.email, "password": OWNER_PASSWORD})
+        assert r.status_code == 423 and r.json()["code"] == "NOT_THE_ADMIN_PC"
+        assert lic.fingerprint(row.public_key) in r.json()["detail"]
+
+        monkeypatch.setattr(admin_pin, "OWNER_ADMIN_KEYS", frozenset({lic.fingerprint(row.public_key)}))
+        assert client.get("/api/v1/team/status").json()["licensed"] is True
+        h = login(client)
+        assert client.get("/api/v1/users", headers=h).status_code == 200

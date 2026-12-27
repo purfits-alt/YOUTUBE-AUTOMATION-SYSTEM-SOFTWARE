@@ -45,6 +45,13 @@ export const ADMIN_PC: TeamStatusOut = {
   licence: null,
   has_account: false,
 };
+/** An Admin-edition copy without the owner's Admin key (owner, 2026-12-27). */
+export const FOREIGN_ADMIN_PC: TeamStatusOut = {
+  ...ADMIN_PC,
+  licensed: false,
+  code: "NOT_THE_ADMIN_PC",
+  message: "This copy of TubeForge is not the owner's Admin PC (its Admin key is 0000-1111-2222-3333).",
+};
 /** A worker PC (Team edition) before its licence (Phase 15T T2). */
 export const LOCKED_PC: TeamStatusOut = {
   edition: "team",

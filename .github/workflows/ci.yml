@@ -16,6 +16,8 @@ concurrency:
   cancel-in-progress: true
 
 env:
+  # CI machines make throwaway Admin keys; only the owner's key opens a real Admin PC (ADR-0055).
+  TUBEFORGE_CI_UNPINNED: "1"
   UV_VERSION: "0.11.32"
   PNPM_VERSION: "10.28.0"
   NODE_VERSION: "22"

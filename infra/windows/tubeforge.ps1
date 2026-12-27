@@ -555,7 +555,9 @@ function Invoke-Setup {
         } else {
             # The Admin key signs licences for worker PCs; sealed with the master key, so backups carry it.
             & (Join-Path $VenvScripts 'tubeforge-admin.exe') init-admin-key
-            if ($LASTEXITCODE -ne 0) { throw 'creating the Admin key failed' }
+            # Only the owner's PC is an Admin PC (owner, 2026-12-27): a new Admin PC comes only from the
+            # owner's backup and key file (install-tubeforge.ps1, "move"); team PCs use -Edition team.
+            if ($LASTEXITCODE -ne 0) { throw 'this PC cannot become an Admin PC (the reason is above). For a team member PC run: setup -Edition team' }
             Write-Check 'Admin key' 'OK' 'signs PC licences for your team (in every backup)'
             Initialize-Owner
         }
@@ -746,16 +748,25 @@ function Invoke-ResetPassword {
 }
 
 function Copy-Guides {
-    # Owner request 2026-12-26: the new-PC setup guide in a folder on D:, kept current by every
-    # setup and update (update runs setup). Plain text, so a double-click opens it in Notepad.
-    $source = Join-Path $AppDir 'docs\NEW_PC_SETUP_GUIDE.md'
-    if (-not (Test-Path -LiteralPath $source)) { return }
-    $target = Join-Path $Paths.Guides 'TubeForge - New PC setup guide.txt'
-    try {
-        Copy-Item -LiteralPath $source -Destination $target -Force
-        Write-Check 'Setup guide' 'OK' $target
-    } catch {
-        Write-Check 'Setup guide' 'WARN' "could not copy the guide to $($Paths.Guides)"
+    # Owner requests 2026-12-26 and 2026-12-27: the install guides in a folder on D:, kept current by
+    # every setup and update (update runs setup), as two files: the Admin PC guide (C1, on the Admin PC
+    # only) and the team member PC guide (C2). Plain text, so a double-click opens it in Notepad.
+    $guides = [ordered]@{ 'TEAM_MEMBER_PC_GUIDE.md' = 'TubeForge - Team member PC guide (C2).txt' }
+    if ((Get-Edition) -ne 'team') { $guides['ADMIN_PC_GUIDE.md'] = 'TubeForge - Admin PC guide (C1).txt' }
+    # The older single guide's copy now points to the two files (it is overwritten, not left stale).
+    if (Test-Path -LiteralPath (Join-Path $Paths.Guides 'TubeForge - New PC setup guide.txt')) {
+        $guides['NEW_PC_SETUP_GUIDE.md'] = 'TubeForge - New PC setup guide.txt'
+    }
+    foreach ($name in $guides.Keys) {
+        $source = Join-Path $AppDir "docs\$name"
+        if (-not (Test-Path -LiteralPath $source)) { continue }
+        $target = Join-Path $Paths.Guides $guides[$name]
+        try {
+            Copy-Item -LiteralPath $source -Destination $target -Force
+            Write-Check 'Guide' 'OK' $target
+        } catch {
+            Write-Check 'Guide' 'WARN' "could not copy $name to $($Paths.Guides)"
+        }
     }
 }
 

@@ -18,6 +18,12 @@ TEST_DB_ENV = "TUBEFORGE_TEST_DATABASE_URL"
 
 
 @pytest.fixture(autouse=True)
+def _throwaway_admin_keys(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Tests make their own Admin keys; the owner's pinned key is tested in test_admin_pin.py."""
+    monkeypatch.setenv("TUBEFORGE_CI_UNPINNED", "1")
+
+
+@pytest.fixture(autouse=True)
 def _no_polite_waits(monkeypatch: pytest.MonkeyPatch) -> None:
     """The research fetcher and the AI Gateway wait politely in real use; tests never wait for real."""
     monkeypatch.setattr(research_fetcher, "_sleep", lambda _s: None)
