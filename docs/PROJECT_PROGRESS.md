@@ -2541,3 +2541,18 @@ Free-tier check: introduces no paid dependency ✔.
 - Kept, with the reason shown: the project's final video; the preview waiting for your review; a render still running or waiting (cancel it first).
 - `DELETE /renders/{id}`; `RenderOut.can_delete` / `delete_blocked`; migration 0042 (`render_jobs.deleted_at`, with downgrade).
 - Tests: 2 integration tests (delete frees the file and hides the render; the final, a running render and the review preview are kept) and a web test (asks, deletes, never offered for the final). Free-tier check: introduces no paid dependency ✔.
+
+## Phase 15S — Sound library: music moods, nature and ambience sounds (started 2026-12-27, owner: "approved, 15S")
+
+**Plan** (roadmap Phase 15S; everything TubeForge-made by synthesis, offline, no samples or models, so it is TubeForge's own work: SYSTEM_GENERATED, commercial use OK; real recordings only as the owner's own licensed imports):
+- **S1, music moods:** grow the 5 moods to about 16 (Fear/Horror, Happy, Sad, Epic, Mystery, Action, Romantic, Relaxing/Meditation, Playful, Luxury, Tech, Motivational, and the 5 existing). Each has 3 variations, which change the tempo, voicing, octave and an arpeggio or bell layer. Library page: make any mood and variation; listen.
+- **S2, nature and ambience sounds,** each a separate `AUDIO_SFX` item, loop-friendly: forest, jungle, birds (morning songbirds, sparrows' chirps, owl at night), insects/crickets, wind in trees, waterfall, river, rain, thunder, ocean waves, campfire and night.
+  - Imported recordings (CC0, YouTube Audio Library, your own) keep a rights record, like music.
+- **S3, layers:** a video has one music bed plus up to 3 ambience layers, for the whole video or for given scenes. Each layer has its own volume, and every layer ducks under the narration. The timeline gets a `layer` (music or ambience) on its music-track clips; the mixer already mixes several clips with their own start, volume, loop and fades.
+- **S4, automatic choice:**
+  - Each channel gets a sound style: a mood and default ambience, chosen from the blueprint's niche and tone by local rules.
+  - Each scene gets ambience from its script words (rain, forest, sea, night, fire …), using local keyword rules. No AI is needed; any later AI step goes through the gateway.
+  - The owner can change all of this.
+- **S5, sound studio per video:** listen to each layer, add or remove a layer for the whole video or per scene, set volumes, and hear a 20-second preview mix.
+- Tests for each step; docs (VIDEO_PRODUCTION_SPEC §7, FRONTEND_SPECIFICATION, BUILD_TRACKER).
+- Free-tier check: introduces no paid dependency ✔.
