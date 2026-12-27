@@ -214,6 +214,7 @@ function Licences({ user, onClose }: { user: User; onClose: (changed: boolean) =
   const [days, setDays] = useState<(typeof DAYS)[number]>(0);
   const [error, setError] = useState<string | null>(null);
   const [issued, setIssued] = useState<Issued | null>(null);
+  const [fresh, setFresh] = useState(true);
   const [changed, setChanged] = useState(false);
   const [list, setList] = useState(user.licences ?? []);
   const make = async () => {
@@ -230,6 +231,7 @@ function Licences({ user, onClose }: { user: User; onClose: (changed: boolean) =
         }),
       );
       setIssued(out);
+      setFresh(true);
       setList([out.licence, ...list.map((l) => (l.status === "ACTIVE" ? { ...l, status: "REVOKED" } : l))]);
       setChanged(true);
     } catch (e) {
@@ -244,6 +246,18 @@ function Licences({ user, onClose }: { user: User; onClose: (changed: boolean) =
       setList(list.map((l) => (l.id === id ? out : l)));
       setChanged(true);
       toast(t("licences.revoked"));
+    } catch (e) {
+      setError(problem(e));
+    }
+  };
+  const showKey = async (id: string) => {
+    setError(null);
+    try {
+      const out = await call(() =>
+        api.POST("/api/v1/licences/{licence_id}/key", { params: { path: { licence_id: id } } }),
+      );
+      setIssued(out);
+      setFresh(false);
     } catch (e) {
       setError(problem(e));
     }
@@ -274,18 +288,21 @@ function Licences({ user, onClose }: { user: User; onClose: (changed: boolean) =
                   {t(`licences.status.${l.status}`)}
                 </Badge>
                 <span className="text-xs text-muted">{t("licences.until", { date: day(l.expires_at) })}</span>
-                {l.status === "ACTIVE" && (
-                  <Button className="ms-auto" onClick={() => void revoke(l.id)}>
-                    {t("licences.revoke")}
-                  </Button>
-                )}
+                <span className="ms-auto flex gap-2">
+                  {l.saved && <Button onClick={() => void showKey(l.id)}>{t("licences.show")}</Button>}
+                  {l.status === "ACTIVE" && (
+                    <Button onClick={() => void revoke(l.id)}>{t("licences.revoke")}</Button>
+                  )}
+                </span>
               </li>
             ))}
           </ul>
         )}
         {issued ? (
           <div className="space-y-2 rounded-lg border border-line p-3" data-testid="licence-issued">
-            <p className="font-medium">{t("licences.made", { code: issued.licence.pc_code })}</p>
+            <p className="font-medium">
+              {t(fresh ? "licences.made" : "licences.savedKey", { code: issued.licence.pc_code })}
+            </p>
             <label className="block text-sm" htmlFor="licence-text">
               {t("licences.text")}
               <textarea
@@ -309,6 +326,7 @@ function Licences({ user, onClose }: { user: User; onClose: (changed: boolean) =
               </Button>
             </div>
             <p className="text-xs text-muted">{t("licences.howToSend")}</p>
+            <Button onClick={() => setIssued(null)}>{t("licences.another")}</Button>
           </div>
         ) : (
           <div className="space-y-2">

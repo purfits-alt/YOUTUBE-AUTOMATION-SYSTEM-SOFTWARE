@@ -111,10 +111,22 @@ def test_the_admin_signs_a_licence_for_one_person_on_one_pc(env: Env, add_user, 
         assert team["admin_key"] == data.admin_fingerprint
         member = next(u for u in team["items"] if u["email"] == "author@example.com")
         assert [x["status"] for x in member["licences"]] == ["ACTIVE", "REVOKED"]  # one person, one PC
+        assert all(x["saved"] for x in member["licences"])
+        # The owner can show any saved key again (owner, 2026-12-27), even a replaced one.
+        again = client.post(f"/api/v1/licences/{body['licence']['id']}/key", headers=h)
+        assert again.status_code == 200 and again.json()["token"] == body["token"]
+        assert again.json()["file_name"] == "author.tflicence"
         revoked = client.post(f"/api/v1/licences/{second.json()['licence']['id']}/revoke", headers=h)
         assert revoked.status_code == 200 and revoked.json()["status"] == "REVOKED"
+    stored = env.sql("SELECT token_enc, key_id FROM licences WHERE id = :i", i=body["licence"]["id"])
+    assert stored[0][1] == "master-key-v1"
+    assert b"TFL1." not in bytes(stored[0][0])  # type: ignore[arg-type]  # sealed, never in the clear
     actions = {r[0] for r in env.sql("SELECT action FROM audit_log WHERE entity_type = 'licence'")}
-    assert {"licence.issued", "licence.revoked"} <= actions
+    assert {"licence.issued", "licence.revoked", "licence.key_shown"} <= actions
+    with env.client() as client:  # showing a key needs the password again
+        h = login(client)
+        r = client.post(f"/api/v1/licences/{body['licence']['id']}/key", headers=h)
+        assert r.status_code == 403 and r.json()["code"] == "REAUTH_REQUIRED"
 
 
 def test_a_worker_pc_stays_locked_until_its_own_licence_is_pasted(env: Env, db: Session, pc: str) -> None:

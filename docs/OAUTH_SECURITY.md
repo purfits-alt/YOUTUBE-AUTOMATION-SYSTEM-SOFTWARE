@@ -76,6 +76,7 @@ Enforced by a FastAPI dependency `require(permission, channel_id)` on every rout
 - **Licence** (`tubeforge/team/licence.py`): `TFL1.<payload>.<Ed25519 signature>`. The payload holds the person (e-mail, name), role, channels, PC code, issue and end date, and the Admin public key.
   - The first activation pins that key; later licences from another key are refused (`LICENCE_OTHER_ADMIN`).
   - A new licence for a person revokes their earlier ones (one person, one PC).
+  - **Saved in full on the Admin PC** (owner, 2026-12-27; migration 0046): `licences.token_enc` holds the whole licence text, sealed with the master key (AAD `licences:token_enc:<id>`). `POST /licences/{id}/key` shows it again after password re-entry and records `licence.key_shown` in the audit log. A worker PC never holds anyone's key but its own.
 - **Worker PC lock** (`api/deps.py`, `team/pc.py`): until a valid licence for this PC is installed, login and every signed-in route answer **423**. The codes are `LICENCE_REQUIRED`, `LICENCE_OTHER_PC` (copied to another PC), `LICENCE_EXPIRED` and `LICENCE_INVALID` (changed). Only `GET /team/status` and `POST /team/activate` answer before that.
 - **Rights on a worker PC:**
   - the licence decides the role, never the database alone, so there is no OWNER there;

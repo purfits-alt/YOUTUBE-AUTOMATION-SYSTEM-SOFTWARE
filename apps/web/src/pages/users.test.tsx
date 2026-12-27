@@ -112,6 +112,16 @@ describe("PC licences (Phase 15T step T2)", () => {
       within(within(dialog).getByTestId("licence-row")).getByRole("button", { name: "Revoke" }),
     );
     await waitFor(() => expect(within(dialog).getByTestId("licence-row")).toHaveTextContent("Revoked"));
+    // Every key is saved on the Admin PC and can be shown again (owner, 2026-12-27).
+    fireEvent.click(
+      within(within(dialog).getByTestId("licence-row")).getByRole("button", { name: "Show key" }),
+    );
+    const saved = await within(dialog).findByTestId("licence-issued");
+    expect(saved).toHaveTextContent("Saved key for PC BIWKM-M3YL3-4YAQJ-7IHK2");
+    expect(within(saved).getByLabelText(/The licence/)).toHaveValue("TFL1.saved.sample");
+    expect(userRequests().at(-1)).toMatchObject({ kind: "key" });
+    fireEvent.click(within(dialog).getByRole("button", { name: "Make a licence for another PC" }));
+    expect(within(dialog).getByLabelText("Their PC's code")).toBeInTheDocument();
   });
 
   it("a worker PC without its licence shows its code and opens with the pasted licence", async () => {

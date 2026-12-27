@@ -99,6 +99,7 @@ Legend: **Perm** = permission code (OAUTH_SECURITY §3) · 🔁 = `Idempotency-K
 | PATCH | `/users/{id}` 🔐 | `{display_name?, role?, channel_ids?}` → user; the Admin account: 409 `ADMIN_USER` | `settings.manage` |
 | POST | `/users/{id}/remove` 🔐 | signs them out at once; they cannot sign in again; their work stays; their PC licences are revoked | `settings.manage` |
 | POST | `/users/{id}/licences` 🔐 | `{pc_code, days?}` → 201 `{licence (id, pc_code, role, channels, issued_at, expires_at, revoked_at, status ACTIVE\|EXPIRED\|REVOKED), token, file_name}`; earlier licences of that person are revoked; 422 `PC_CODE_INVALID`, 409 `NOT_A_TEAM_MEMBER` (Phase 15T T2, OAUTH_SECURITY §3.1) | `settings.manage` |
+| POST | `/licences/{id}/key` 🔐 | → `{licence, token, file_name}`: the saved key again (sealed with the master key; audit `licence.key_shown`); 409 `KEY_NOT_SAVED` for licences made before migration 0046 | `settings.manage` |
 | POST | `/licences/{id}/revoke` 🔐 | → licence; the worker PC locks at its next check-in (T4) | `settings.manage` |
 | GET | `/team/status` | → `{edition, licensed, pc_code, code, message, licence {email, display_name, role, channels, expires_at, admin_key}, has_account}` | public |
 | POST | `/team/activate` | `{licence, password?}` (Team edition) → status; 409 `LICENCE_OTHER_PC` / `LICENCE_EXPIRED` / `LICENCE_OTHER_ADMIN` / `NOT_TEAM_EDITION`, 422 `LICENCE_INVALID` / `PASSWORD_NEEDED` / `PASSWORD_WEAK` | public |

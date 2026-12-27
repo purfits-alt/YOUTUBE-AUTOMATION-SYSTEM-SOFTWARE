@@ -93,7 +93,9 @@ CREATE TABLE licences (
   issued_at timestamptz NOT NULL DEFAULT now(),
   expires_at timestamptz NULL,
   revoked_at timestamptz NULL,
-  revoked_by uuid NULL
+  revoked_by uuid NULL,
+  token_enc bytea NULL,
+  key_id text NULL
 );
 
 CREATE TABLE installed_licence (
