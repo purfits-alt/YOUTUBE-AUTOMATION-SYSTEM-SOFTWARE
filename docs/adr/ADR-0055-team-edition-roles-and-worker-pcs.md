@@ -77,6 +77,21 @@
 - **Tests and CI** make throwaway Admin keys and set `TUBEFORGE_CI_UNPINNED=1`.
 - **Honest limit:** the code is public, so a programmer can remove the pin and run a separate copy. That copy has nothing of the owner's and cannot open the owner's team PCs (their licences must be signed by the owner's key). Making the repository private is the further step, decided "later" by the owner (2026-12-27). It needs a separate public repository for the privacy page, fewer Windows CI runs to stay within the free minutes, and a read-only download key on each PC.
 
+**Amendment 2026-12-27 (owner decision D-18): new Admin PCs (C3).**
+- **Three kinds of PC:**
+  - **C1** is the owner's main Admin PC (pinned key; a new C1 only from the owner's backup);
+  - **C2** is a team member PC (a user licence from its own Admin);
+  - **C3** is a new, separate Admin PC: a white-label customer, or the owner's second business with new channels.
+- **How a C3 opens:** a fresh install stays locked and shows its PC code. The owner makes an **Admin licence** on C1 (Settings › Admin licences: name, Gmail, PC code, end date), signed with the owner's pinned Admin key, saved in full and shown again like user licences. Pasted on the new PC, it lets that PC make **its own** Admin key.
+- **What a C3 then is:** a full, independent Admin with its own owner account, channels, team (its C2 licences are signed by its own key), backups and AI keys. Neither C1 nor C3 can see the other's data.
+- **Owner's choices (all as recommended):**
+  - a) a C3 shows its own name and logo instead of "TubeForge", on the C3 and on its C2 PCs;
+  - b) every Admin licence has an end date (renewable), because revocation reaches PCs only with the T4 check-in;
+  - c) **only the owner, on C1, makes Admin licences**: a C3 Admin cannot make Admin licences for other Admins;
+  - d) any payment for a white-label licence happens outside TubeForge; TubeForge adds no paid service or billing.
+- **Before selling:** the third-party licences are checked for commercial use (`tools/check_licenses.py`).
+- **Build:** roadmap Phase 15T step T2c (BUILD_TRACKER).
+
 ## Free-tier status
 Tailscale Personal (free; paid plans never enabled), Gmail sending, YouTube Analytics read: free ✔. Introduces no paid dependency ✔.
 

@@ -89,6 +89,7 @@ P1 Foundation ─┬─ P2 Frontend shell
 | D-15 | Install location — **decided: `D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE`** (all program/data/DB/models on D:) | ✅ C3 |
 | D-14 | Stock media — **decided: manual import always; Pexels/Pixabay optional; paid APIs disabled, budget 0 (ADR-0020)** | ✅ C2 |
 | D-17 | Team edition AI keys — **decided (owner, 2026-12-27): every member uses their own free keys from their own Gmail, entered on their own PC; the Admin's keys are never shared; the Admin gives only the PC licence (Gmail + role + PC)** (ADR-0055 amendment) | ✅ |
+| D-18 | New Admin PCs (C3) — **decided (owner, 2026-12-27):** a separate, fresh Admin (a white-label customer or the owner's second business) opens only with an **Admin licence** the owner makes on C1 (name, Gmail, PC code, end date; saved, shown again); it then makes its own Admin key and is fully separate from C1. a) its own name and logo instead of "TubeForge"; b) every Admin licence has an end date (renewable); c) **only the owner, on C1, makes Admin licences**: a C3 Admin cannot; d) any payment happens outside TubeForge, with no paid service or billing (ADR-0055 amendment) | build in T2c |
 | D-16 | Optional external editors (Canva, CapCut, InShot, Filmora, any other) — **decided: built-in default + optional hand-off/re-import picker (ADR-0021)** | ✅ owner request, Step 0.5 |
 
 ---
