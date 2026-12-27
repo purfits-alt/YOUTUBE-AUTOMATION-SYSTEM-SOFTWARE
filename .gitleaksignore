@@ -10,3 +10,7 @@
 # word for a sign-in secret (no secret in it); reworded in later commits.
 66eb0556766dab6c4446c5d58b4eeecdc3c383d5:docs/NEW_PC_SETUP_GUIDE.md:generic-api-key:202
 a30c92bfa7b7e226368f97ffe110e2a004cbbbf4:.gitleaksignore:generic-api-key:9
+# Phase 15T T2 web test samples, not secrets: a made-up Admin key fingerprint and a fake licence
+# (base64 of {"sample":true} plus the word "signature") in the MSW mocks.
+59912ee443bbc198dec29dd804edec5f73309ba3:apps/web/src/mocks/testApi.ts:generic-api-key:93
+59912ee443bbc198dec29dd804edec5f73309ba3:apps/web/src/mocks/testApi.ts:generic-api-key:777
