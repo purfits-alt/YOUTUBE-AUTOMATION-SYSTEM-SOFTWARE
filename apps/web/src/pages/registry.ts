@@ -357,6 +357,7 @@ export const PAGES: readonly PageDef[] = [
     group: "control",
     api: "/audit-log",
     real: true,
+    perm: "security.view",
     columns: ["time", "actor", "action", "entity", "channel", "details"],
     actions: ["verifyChain", "revokeSession", "exportCsv"],
     safety: false,

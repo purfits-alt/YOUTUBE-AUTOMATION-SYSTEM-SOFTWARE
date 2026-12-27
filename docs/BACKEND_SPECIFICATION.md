@@ -94,6 +94,10 @@ Legend: **Perm** = permission code (OAUTH_SECURITY §3) · 🔁 = `Idempotency-K
 | POST | `/system/publishing-kill-switch` 🔁 | `{active, reason}` → controls | `publishing.control` |
 | POST | `/system/kill-switches` 🔁 | `{scope, target_id, reason}` → KillSwitch | `controls.manage` |
 | DELETE | `/system/kill-switches/{id}` | → 204 | `controls.manage` |
+| GET | `/users` | → `{items[] (id, email, display_name, role, admin, channels[] {id, name}, two_step, last_login_at, created_at), roles[] (name, description, permissions[], team), channels[]}` (Phase 15T T1) | `settings.manage` |
+| POST | `/users` 🔐 | `{email, display_name, role: EDITOR\|AUTHOR\|SUBSCRIBER, channel_ids[], password (≥ 12, strength-checked)}` → 201 user; 409 `USER_EXISTS`, 422 `PASSWORD_WEAK` / `CHANNEL_NOT_FOUND` | `settings.manage` |
+| PATCH | `/users/{id}` 🔐 | `{display_name?, role?, channel_ids?}` → user; the Admin account: 409 `ADMIN_USER` | `settings.manage` |
+| POST | `/users/{id}/remove` 🔐 | signs them out at once; they cannot sign in again; their work stays | `settings.manage` |
 | GET/PUT | `/settings` | SettingsIn (quiet hours, night window, disk budget, timezone, defaults) | `settings.manage` (PUT needs If-Match) |
 | GET | `/system/health` | → `{ram, disk_d_free_gb, queue_depth, workers[], db, keyring, windows_build, last_backup}` | `dashboard.view` |
 | POST | `/system/backups` ⚙ | → 202 `{queued, message}`; queues `mnt.backup_now` (one at a time). **As built (Phase 15 A, ADR-0054):** database only (media is copied by hand) | `settings.manage` |

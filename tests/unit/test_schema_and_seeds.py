@@ -11,7 +11,7 @@ from types import ModuleType
 import pytest
 
 from tools import gen_schema_sql
-from tubeforge.auth.permissions import PERMISSIONS, ROLE_PERMISSIONS
+from tubeforge.auth.permissions import PERMISSIONS, ROLE_DESCRIPTIONS, ROLE_PERMISSIONS, TEAM_ROLES
 from tubeforge.db.ids import uuid7
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -36,8 +36,9 @@ def test_every_documented_table_is_generated() -> None:
     schema, _ = gen_schema_sql.build()
     assert set(gen_schema_sql.table_names(schema)) == documented
     assert (
-        len(documented) == 86
-    )  # + job_progress, channel_art, recording_tokens, video_retention, gmail_clients, gmail_accounts
+        len(documented) == 87
+    )  # + job_progress, channel_art, recording_tokens, video_retention, gmail_clients, gmail_accounts,
+    # user_channels
 
 
 def test_enum_checks_are_per_table() -> None:
@@ -49,23 +50,40 @@ def test_enum_checks_are_per_table() -> None:
 def test_seed_migration_matches_permission_module() -> None:
     seed = _load(ROOT / "apps" / "api" / "migrations" / "versions" / "0003_seed_roles_permissions.py")
     assert dict(seed.PERMISSIONS) == PERMISSIONS
-    assert {r: frozenset(p) for r, p in seed.ROLE_PERMISSIONS.items()} == ROLE_PERMISSIONS
+    team = _load(ROOT / "apps" / "api" / "migrations" / "versions" / "0044_team_roles.py")
+    final = {r: frozenset(p) for r, p in seed.ROLE_PERMISSIONS.items()}
+    final.update({r: frozenset(p) for r, p in team.ROLE_PERMISSIONS.items()})
+    assert final == ROLE_PERMISSIONS
+    assert {**seed.ROLE_DESCRIPTIONS, **team.ROLE_DESCRIPTIONS} == ROLE_DESCRIPTIONS
 
 
 def test_role_hierarchy() -> None:
     assert ROLE_PERMISSIONS["OWNER"] == frozenset(PERMISSIONS)
     assert ROLE_PERMISSIONS["VIEWER"] < ROLE_PERMISSIONS["REVIEWER"] < ROLE_PERMISSIONS["OWNER"]
     assert ROLE_PERMISSIONS["VIEWER"] < ROLE_PERMISSIONS["EDITOR"] < ROLE_PERMISSIONS["OWNER"]
-    owner_only = {
+    # TEAM_ROLES_PLAN §2: Subscriber < Author < Editor < Admin.
+    assert ROLE_PERMISSIONS["SUBSCRIBER"] < ROLE_PERMISSIONS["AUTHOR"] < ROLE_PERMISSIONS["EDITOR"]
+    admin_only = {
         "emergency.clear",
-        "publish.decide",
         "audit.override",
         "channel.mode",
+        "providers.manage",
         "providers.paid",
         "security.view",
+        "settings.manage",
+        "voice.profile",  # ADR-0019: only the owner's own voice
+        "stock.purchase",
+        "controls.manage",
+        "publishing.control",
+        "agents.manage",
     }
-    for role in ("EDITOR", "REVIEWER", "VIEWER"):
-        assert not owner_only & ROLE_PERMISSIONS[role]
+    for role in ("EDITOR", "AUTHOR", "SUBSCRIBER", "REVIEWER", "VIEWER"):
+        assert not admin_only & ROLE_PERMISSIONS[role], role
+    # Only an Editor (on their channels) and the Admin decide on publishing and upload.
+    for role in ("AUTHOR", "SUBSCRIBER", "REVIEWER", "VIEWER"):
+        assert not {"publish.decide", "upload.execute"} & ROLE_PERMISSIONS[role], role
+    assert "channel.manage" not in ROLE_PERMISSIONS["SUBSCRIBER"]  # works only on channels given
+    assert set(TEAM_ROLES) <= set(ROLE_PERMISSIONS)
 
 
 def test_uuid7_layout_and_ordering() -> None:

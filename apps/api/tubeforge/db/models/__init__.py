@@ -91,6 +91,16 @@ class UserRole(Base):
     channel_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("channels.id"))
 
 
+class UserChannel(Base):
+    """Phase 15T T1: a channel a user other than the Admin works on (ADR-0055)."""
+
+    __tablename__ = "user_channels"
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"), primary_key=True)
+    channel_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("channels.id"), primary_key=True)
+    granted_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
+
+
 class Session(Base):
     __tablename__ = "sessions"
     id: Mapped[uuid.UUID] = mapped_column(UUID(as_uuid=True), primary_key=True)

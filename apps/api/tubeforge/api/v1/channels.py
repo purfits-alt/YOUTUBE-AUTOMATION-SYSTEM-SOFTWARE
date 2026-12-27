@@ -21,6 +21,7 @@ from tubeforge.api.errors import ProblemError, not_found, problem_doc
 from tubeforge.api.idempotency import Idempotency
 from tubeforge.api.pagination import Cursor, Limit, Page, clamp_limit
 from tubeforge.audit import record, security_event
+from tubeforge.auth import scope
 from tubeforge.channel_handles import suggest_handles
 from tubeforge.db.ids import uuid7
 from tubeforge.db.models import (
@@ -418,6 +419,7 @@ def create_channel(body: ChannelCreate, request: Request, db: Db, p: ChannelMana
     db.flush()
     db.add(ChannelPublishingRules(channel_id=channel.id))
     db.flush()
+    scope.made_by(db, channel.id)  # Phase 15T T1: a team member's own channel
     db.refresh(channel)
     _audit(request, db, p, "channel.created", channel, name=channel.name)
     out = channel_out(db, channel)

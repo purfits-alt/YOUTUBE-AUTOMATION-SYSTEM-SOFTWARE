@@ -336,7 +336,11 @@ def test_client_in_use_cannot_be_deleted_and_viewer_cannot_connect(ctx: Ctx, add
     [row] = ctx.client.get("/api/v1/oauth/clients").json()
     r = ctx.client.delete(f"/api/v1/oauth/clients/{row['id']}", headers=ctx.headers)
     assert r.status_code == 409 and r.json()["code"] == "CLIENT_IN_USE"
-    add_user("viewer@example.com", "VIEWER")
+    viewer_user = add_user("viewer@example.com", "VIEWER")
+    # Phase 15T T1: a non-Admin sees only the channels given to them
+    ctx.env.sql(
+        "INSERT INTO user_channels (user_id, channel_id) VALUES (:u, :c)", u=viewer_user.id, c=ctx.channel_id
+    )
     with TestClient(ctx.client.app, base_url=BASE_URL) as viewer:
         h = login(viewer, "viewer@example.com")
         r = viewer.post(

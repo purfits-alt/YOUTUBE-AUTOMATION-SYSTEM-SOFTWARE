@@ -20,6 +20,7 @@ from sqlalchemy.orm import Session, sessionmaker
 
 from tubeforge.api.errors import ProblemError, forbidden, unauthenticated
 from tubeforge.audit import Actor, security_event
+from tubeforge.auth import scope
 from tubeforge.auth.cookies import CSRF_COOKIE, CSRF_HEADER, SESSION_COOKIE, csrf_matches, unsign_session
 from tubeforge.db.models import Permission, Role, RolePermission, User, UserRole
 from tubeforge.db.models import Session as SessionRow
@@ -117,6 +118,9 @@ def _principal(request: Request, db: Session, *, require_mfa: bool) -> Principal
             401, "MFA_REQUIRED", "Two-factor code needed", "Enter the code from your authenticator app."
         )
     roles, perms = load_permissions(db, user.id)
+    if "OWNER" not in roles:  # Phase 15T T1: only the channels given to this user (tubeforge.auth.scope)
+        db.info["tubeforge_scope_user"] = user.id
+        scope.limit(db, scope.channels_of(db, user.id))
     principal = Principal(user=user, session=row, roles=roles, permissions=perms)
     request.state.principal = principal
     return principal

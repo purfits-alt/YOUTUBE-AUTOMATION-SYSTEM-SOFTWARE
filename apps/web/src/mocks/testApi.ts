@@ -31,6 +31,56 @@ type GrowthOut = Schemas["GrowthOut"];
 type CommentItem = Schemas["CommentSuggestionOut"];
 type CommentsOut = Schemas["CommentsOut"];
 type GrowthSuggestionOut = Schemas["GrowthSuggestionOut"];
+type UsersOut = Schemas["TeamOut"];
+type UserOut = Schemas["TeamMemberOut"];
+
+/** A team member (Phase 15T T1): only the pages and parts of Settings their role allows. */
+export const AUTHOR_ME: Me = {
+  user: {
+    id: "u-2",
+    email: "author@example.com",
+    display_name: "Aisha",
+    timezone: "Asia/Karachi",
+    mfa_enabled: false,
+  },
+  roles: ["AUTHOR"],
+  permissions: ["dashboard.view", "channel.view", "content.view", "content.edit", "emergency.activate"],
+  mfa_enabled: false,
+  mfa_passed: true,
+  reauth_valid_until: null,
+};
+
+function usersMock(): UsersOut {
+  const admin: UserOut = {
+    id: "u-1",
+    email: "owner@example.com",
+    display_name: "Owner",
+    role: "OWNER",
+    admin: true,
+    channels: [],
+    two_step: true,
+    last_login_at: "2026-12-27T07:00:00Z",
+    created_at: "2026-11-08T09:00:00Z",
+  };
+  return {
+    items: [admin],
+    channels: [
+      { id: "ch-1", name: "Calm Science" },
+      { id: "ch-2", name: "Rainforest Wildlife" },
+    ],
+    roles: [
+      {
+        name: "OWNER",
+        description: "Admin: all permissions and every channel",
+        permissions: [],
+        team: false,
+      },
+      { name: "EDITOR", description: "Makes, approves and publishes", permissions: [], team: true },
+      { name: "AUTHOR", description: "Makes videos and adds channels", permissions: [], team: true },
+      { name: "SUBSCRIBER", description: "Makes videos on given channels", permissions: [], team: true },
+    ],
+  };
+}
 
 const OWNER: Me = {
   user: {
@@ -68,6 +118,9 @@ interface State {
   upload: UploadJobOut | null;
   uploadPolls: number;
   signedIn: boolean;
+  me: Me;
+  users: UsersOut;
+  userRequests: unknown[];
   controls: Controls;
   reauthUntil: number;
   settings: SettingsOut;
@@ -238,6 +291,9 @@ function initial(): State {
     upload: null,
     uploadPolls: 0,
     signedIn: true,
+    me: OWNER,
+    users: usersMock(),
+    userRequests: [],
     controls: {
       emergency_stop: { active: false, reason: null, since: null, by: null },
       publishing_kill_switch: false,
@@ -271,6 +327,11 @@ function initial(): State {
 }
 
 let state = initial();
+
+/** Requests the Users card sent (Phase 15T T1 tests). */
+export function userRequests(): unknown[] {
+  return state.userRequests;
+}
 
 export function resetTestApi(overrides: Partial<State> = {}): void {
   state = { ...initial(), ...overrides };
@@ -658,7 +719,48 @@ function setNotifyChannel(ch: NotifyChannelOut): NotifyChannelOut {
 }
 
 export const testApiHandlers: HttpHandler[] = [
-  http.get("/api/v1/auth/me", () => (state.signedIn ? HttpResponse.json(OWNER) : unauth())),
+  http.get("/api/v1/auth/me", () => (state.signedIn ? HttpResponse.json(state.me) : unauth())),
+  http.get("/api/v1/users", () => HttpResponse.json(state.users)),
+  http.post("/api/v1/users", async ({ request }) => {
+    const body = (await request.json()) as Schemas["TeamMemberIn"];
+    state.userRequests.push({ kind: "add", body });
+    const user: UserOut = {
+      id: `u-${String(state.users.items.length + 1)}`,
+      email: body.email,
+      display_name: body.display_name,
+      role: body.role,
+      admin: false,
+      two_step: false,
+      last_login_at: null,
+      created_at: "2026-12-27T08:00:00Z",
+      channels: state.users.channels.filter((c) => (body.channel_ids ?? []).includes(c.id)),
+    };
+    state.users = { ...state.users, items: [...state.users.items, user] };
+    return HttpResponse.json(user, { status: 201 });
+  }),
+  http.patch("/api/v1/users/:id", async ({ params, request }) => {
+    const body = (await request.json()) as Schemas["TeamMemberPatch"];
+    state.userRequests.push({ kind: "change", id: params.id, body });
+    const items = state.users.items.map((u) =>
+      u.id === params.id
+        ? {
+            ...u,
+            role: body.role ?? u.role,
+            channels: body.channel_ids
+              ? state.users.channels.filter((c) => body.channel_ids?.includes(c.id))
+              : u.channels,
+          }
+        : u,
+    );
+    state.users = { ...state.users, items };
+    return HttpResponse.json(items.find((u) => u.id === params.id));
+  }),
+  http.post("/api/v1/users/:id/remove", ({ params }) => {
+    state.userRequests.push({ kind: "remove", id: params.id });
+    const gone = state.users.items.find((u) => u.id === params.id);
+    state.users = { ...state.users, items: state.users.items.filter((u) => u.id !== params.id) };
+    return HttpResponse.json(gone);
+  }),
   http.post("/api/v1/auth/login", async ({ request }) => {
     const body = (await request.json()) as { email: string; password: string };
     if (body.password !== "right password") {
