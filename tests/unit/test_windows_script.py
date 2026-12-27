@@ -193,4 +193,5 @@ def test_repair_db_brings_the_database_back_and_start_and_setup_use_it() -> None
     assert "repair-db" in _function("Invoke-Status") and "repair-db" in _function("Invoke-Doctor")
     # db-local-only names the address itself: 'localhost' can mean ::1 only on Windows.
     local_only = _function("Invoke-DbLocalOnly")
-    assert "listen_addresses = '127.0.0.1'" in local_only and "listen_addresses = 'localhost'" not in local_only
+    assert "listen_addresses = '127.0.0.1'" in local_only
+    assert "listen_addresses = 'localhost'" not in local_only
