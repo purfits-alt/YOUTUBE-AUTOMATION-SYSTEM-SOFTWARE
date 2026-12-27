@@ -303,6 +303,7 @@ jobs:
           $script = Join-Path $root 'app\infra\windows\tubeforge.ps1'
           $installer = "$env:GITHUB_WORKSPACE\infra\windows\install-tubeforge.ps1"
           $times = New-Object System.Collections.Generic.List[string]
+          $measures = New-Object System.Collections.Generic.List[string]
           $total = [Diagnostics.Stopwatch]::StartNew()
           function Step([string]$Name, [scriptblock]$Body, [string]$Must = '') {
             # Strict: a red FAIL line fails the step even when the script carries on (it did once:
@@ -335,6 +336,27 @@ jobs:
             } '\[OK\s*\] Dashboard build'
             Step 'status (all OK, web pages current)' { & $script status } '\[OK\s*\] Web pages\s+built from the installed version'
             SignIn 'after setup'
+            # Phase 15 step E (NFR-PERF-01): memory at rest, after the workers have settled.
+            Start-Sleep -Seconds 30
+            $idleLog = Join-Path $env:RUNNER_TEMP 'idle-status.log'
+            Start-Transcript -LiteralPath $idleLog | Out-Null
+            try { & $script status | Out-Null } finally { Stop-Transcript | Out-Null }
+            $tfMb = 0
+            if ((Get-Content -LiteralPath $idleLog -Raw) -match 'TubeForge memory\s+(\d+) MB') { $tfMb = [int]$Matches[1] }
+            $pgMb = [math]::Round(((Get-Process -Name postgres -ErrorAction SilentlyContinue | Measure-Object WorkingSet64 -Sum).Sum) / 1MB)
+            $measures.Add("| TubeForge at rest (API + 2 workers) | $tfMb MB |")
+            $measures.Add("| PostgreSQL at rest | $pgMb MB |")
+            $measures.Add(('| Together (target: at most 1.5 GB) | {0} MB |' -f ($tfMb + $pgMb)))
+            # Dashboard answers (NFR-PERF-03: under 2 s), signed in, through the real API.
+            $login = @{ email = $env:TUBEFORGE_OWNER_EMAIL; password = $env:TUBEFORGE_OWNER_PASSWORD } | ConvertTo-Json
+            Invoke-WebRequest -UseBasicParsing -Method Post -Uri 'http://127.0.0.1:8765/api/v1/auth/login' `
+              -ContentType 'application/json' -Body $login -SessionVariable web | Out-Null
+            foreach ($page in @('/', '/api/v1/channels', '/api/v1/projects', '/api/v1/pipeline', '/api/v1/notifications', '/api/v1/audit-log')) {
+              Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:8765$page" -WebSession $web | Out-Null
+              $watch = [Diagnostics.Stopwatch]::StartNew()
+              Invoke-WebRequest -UseBasicParsing -Uri "http://127.0.0.1:8765$page" -WebSession $web | Out-Null
+              $measures.Add(('| Answer for {0} | {1:n0} ms |' -f $page, $watch.Elapsed.TotalMilliseconds))
+            }
             Step 'backup' { & $script backup }
             $key = Join-Path $root 'usb-stick\tubeforge.tfkey'
             New-Item -ItemType Directory -Force -Path (Split-Path $key) | Out-Null
@@ -361,10 +383,26 @@ jobs:
           } finally {
             $minutes = $total.Elapsed.TotalMinutes
             $summary = @('### Clean install following the deployment guide', '', '| Step | Time | Result |', '|---|---|---|') +
-              $times + @('', ('**Total: {0:n1} minutes** (target: under 60)' -f $minutes))
+              $times + @('', ('**Total: {0:n1} minutes** (target: under 60)' -f $minutes)) +
+              @('', '### Resources on this machine (Phase 15 step E)', '', '| What | Measured |', '|---|---|') + $measures
             $summary -join "`n" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
             $summary | ForEach-Object { Write-Host $_ }
             Get-ChildItem (Join-Path $root 'data\logs') -ErrorAction SilentlyContinue |
               ForEach-Object { Write-Host "== $($_.Name)"; Get-Content $_.FullName -Tail 15 }
           }
           if ($minutes -ge 60) { throw ('The clean install took {0:n1} minutes; the guide promises under 60.' -f $minutes) }
+      - name: Speed test on this Windows machine (tubeforge.ps1 benchmark, Phase 15 step E)
+        shell: powershell
+        run: |
+          $ErrorActionPreference = 'Stop'
+          $script = Join-Path $env:INSTALL_ROOT 'app\infra\windows\tubeforge.ps1'
+          $cpu = Get-CimInstance Win32_Processor | Select-Object -First 1
+          $log = Join-Path $env:RUNNER_TEMP 'benchmark.log'
+          Start-Transcript -LiteralPath $log | Out-Null
+          try { & $script benchmark; $code = $LASTEXITCODE } finally { Stop-Transcript | Out-Null }
+          $rows = @((Get-Content -LiteralPath $log) | Where-Object { $_ -match '^(Sample:|Job |Preview render|Final render|Quality check|Narration|\()' })
+          $summary = @('### Speed test (tubeforge.ps1 benchmark) on this GitHub Windows machine', '',
+            "CPU: $($cpu.Name.Trim()) ($($cpu.NumberOfLogicalProcessors) threads)", '', '```') + $rows + @('```')
+          $summary -join "`n" | Out-File -FilePath $env:GITHUB_STEP_SUMMARY -Encoding utf8 -Append
+          $summary | ForEach-Object { Write-Host $_ }
+          if ($code -ne 0) { throw "benchmark failed (exit $code)" }

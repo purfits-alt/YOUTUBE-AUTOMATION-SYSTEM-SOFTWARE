@@ -804,7 +804,15 @@ function Invoke-Start {
         if ($p.Args.Count -gt 0) { $startArgs.ArgumentList = $p.Args }
         $proc = Start-Process @startArgs
         Set-Content -LiteralPath (Get-PidFile $p.Name) -Value $proc.Id -Encoding ASCII
-        Write-Check $p.Name 'OK' "started (pid $($proc.Id))"
+        $note = ''
+        if ($p.Name -eq 'worker-heavy') {
+            # Phase 15 step E: renders, voices and the quality check run in this worker. Below-normal
+            # priority (FFmpeg and the voice programs it starts inherit it) keeps the PC responsive
+            # while a video renders; with nothing else running, a render is as fast as before.
+            try { $proc.PriorityClass = [Diagnostics.ProcessPriorityClass]::BelowNormal; $note = ', below-normal priority' }
+            catch { $note = '' }
+        }
+        Write-Check $p.Name 'OK' "started (pid $($proc.Id)$note)"
     }
     $url = "http://127.0.0.1:$Port"
     for ($i = 0; $i -lt 30; $i++) {

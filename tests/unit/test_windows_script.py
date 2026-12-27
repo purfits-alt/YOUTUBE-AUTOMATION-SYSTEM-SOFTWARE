@@ -195,3 +195,9 @@ def test_repair_db_brings_the_database_back_and_start_and_setup_use_it() -> None
     local_only = _function("Invoke-DbLocalOnly")
     assert "listen_addresses = '127.0.0.1'" in local_only
     assert "listen_addresses = 'localhost'" not in local_only
+
+
+def test_the_heavy_worker_runs_below_normal_priority() -> None:
+    # Phase 15 step E: renders must not make the owner's 8 GB PC sluggish.
+    body = _function("Invoke-Start")
+    assert "if ($p.Name -eq 'worker-heavy')" in body and "ProcessPriorityClass]::BelowNormal" in body
