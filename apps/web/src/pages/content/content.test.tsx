@@ -1213,6 +1213,56 @@ describe("Nature and ambience sounds (Phase 15S step S2)", () => {
   });
 });
 
+describe("Sound studio and the channel's sound style (Phase 15S steps S4–S5)", () => {
+  it("adds a sound for the whole video and one for a scene, sets volumes and saves to the cut", async () => {
+    renderAt("/projects/p-101/voice");
+    const box = await screen.findByTestId("sound-studio");
+    expect(await within(box).findByText("No ambience sounds for this video yet.")).toBeInTheDocument();
+    await within(box).findByRole("option", { name: "Rain" });
+    fireEvent.change(within(box).getByLabelText(/Sound \(from the ambience library/), {
+      target: { value: "sfx-1" },
+    });
+    fireEvent.click(within(box).getByRole("button", { name: "Add this sound" }));
+    expect(within(box).getByTestId("layer-0")).toHaveTextContent("Whole video");
+
+    // The scene's words suggest rain: one click adds it for that scene only.
+    fireEvent.click(within(within(box).getByTestId("suggest-2")).getByRole("button", { name: "Rain" }));
+    expect(within(box).getByTestId("layer-1")).toHaveTextContent("Scenes 2");
+    fireEvent.change(within(within(box).getByTestId("layer-1")).getByLabelText("Volume of Rain"), {
+      target: { value: "-12" },
+    });
+    fireEvent.click(within(box).getByRole("button", { name: "Save the sounds" }));
+    expect(await screen.findByText(/put on the cut \(version 4\)/)).toBeInTheDocument();
+    expect(content.narrationRequests).toContainEqual({
+      kind: "layers",
+      body: {
+        layers: [
+          { asset_id: "sfx-1", volume_db: -9, scene_ids: null },
+          { asset_id: "sfx-1", volume_db: -12, scene_ids: ["sc-2"] },
+        ],
+      },
+    });
+  });
+
+  it("uses TubeForge's suggested sound style for the channel, then turns it off", async () => {
+    renderAt("/projects/p-101/voice");
+    const box = await screen.findByTestId("sound-style");
+    expect(await within(box).findByText("Not set: no automatic sounds")).toBeInTheDocument();
+    expect(within(box).getByText(/TubeForge suggests: Calm documentary/)).toBeInTheDocument();
+    await within(box).findByRole("option", { name: "Fear / horror" });
+    fireEvent.change(within(box).getByLabelText("Music mood"), { target: { value: "FEAR_HORROR" } });
+    fireEvent.click(within(box).getByLabelText("Rain"));
+    fireEvent.click(within(box).getByRole("button", { name: "Save the sound style" }));
+    expect(await screen.findByText(/Sound style saved/)).toBeInTheDocument();
+    expect(content.narrationRequests).toContainEqual({
+      kind: "style",
+      body: { style: { mood: "FEAR_HORROR", ambience: ["FOREST", "RAIN"], scene_sounds: true } },
+    });
+    fireEvent.click(await within(box).findByRole("button", { name: "Turn off automatic sounds" }));
+    expect(await screen.findByText(/Automatic sounds are off/)).toBeInTheDocument();
+  });
+});
+
 describe("Video Studio (real API, Phase 9 step D)", () => {
   it("shows the cut, edits a scene, sends an instruction and approves the cut", async () => {
     content.project = {

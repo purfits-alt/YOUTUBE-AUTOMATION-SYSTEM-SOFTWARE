@@ -22,6 +22,7 @@ import { OtherChannelNote, ProjectProblem, ProjectSwitcher, useRememberProject }
 import { StepGuide } from "./StepGuide";
 import { AmbienceSection } from "./AmbienceSection";
 import { MusicSection } from "./MusicSection";
+import { SoundStudio, SoundStyleCard } from "./SoundStudio";
 import { goToMyVoice, MyVoice, useVoiceProfiles, voiceNextStep } from "./MyVoice";
 
 type Command = "retry-voice" | "finish-narration" | "redo-voice";
@@ -521,6 +522,8 @@ export function VoicePage() {
             baseVoiceId={data.voice.voice_id}
           />
           <MusicSection projectId={id} />
+          <SoundStudio projectId={id} />
+          <SoundStyleCard channelId={data.voice.channel_id} />
           <AmbienceSection />
           {data.scenes.length === 0 ? (
             <StateCard message={t("pages.voice.empty")} />

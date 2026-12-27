@@ -242,10 +242,10 @@ Each phase lists its steps and **your part** for that module.
 | S1 More music moods (TubeForge-made, several variations) | ✅ 17 moods × 3 variations (2026-12-27) |
 | S2 Nature and ambience sounds, each separate (forest, birds, waterfall, rain, thunder, …) | ✅ 15 sounds + import with licence (2026-12-27) |
 | S3 Layers per video and per scene, ducked under the narration | ✅ up to 8 layers, whole video or scenes; on an existing cut as a new version (2026-12-27) |
-| S4 Automatic choice per channel style and per scene of the script | ⬜ |
-| S5 Sound studio: listen, add/remove per scene, volumes | ⬜ |
-| Your part: pick a sound style per channel; import any real recordings you want (with their licence) | ⬜ when S5 is built |
-| Open question: build before or after Phase 15T? | ask when Phase 15 ends |
+| S4 Automatic choice per channel style and per scene of the script | ✅ local rules; style suggested from the blueprint, owner saves it (2026-12-27) |
+| S5 Sound studio: listen, add/remove per scene, volumes | ✅ Voiceover Studio › Sound studio for this video (2026-12-27) |
+| Your part: pick a sound style per channel (Voiceover Studio › How this channel sounds); import any real recordings you want (with their licence) | ⬜ now |
+| Open question: build before or after Phase 15T? | ✅ answered: 15S first (owner, 2026-12-27: "approved, 15S") |
 
 ## Phase 15T — Team edition: roles, worker PCs, onboarding ⬜ (ADR-0055, decided 2026-12-26; after Phase 15)
 | Step | Status |

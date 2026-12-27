@@ -6940,6 +6940,12 @@
       },
       "LayerOut": {
         "properties": {
+          "auto": {
+            "default": false,
+            "description": "Chosen by TubeForge from the channel's sound style.",
+            "title": "Auto",
+            "type": "boolean"
+          },
           "scene_ids": {
             "anyOf": [
               {
@@ -10370,6 +10376,14 @@
             },
             "title": "Layers",
             "type": "array"
+          },
+          "scenes": {
+            "description": "This video's scenes, in order.",
+            "items": {
+              "$ref": "#/components/schemas/SceneSoundOut"
+            },
+            "title": "Scenes",
+            "type": "array"
           }
         },
         "required": [
@@ -10523,6 +10537,12 @@
       },
       "ProjectMusicOut": {
         "properties": {
+          "auto": {
+            "default": false,
+            "description": "Chosen by TubeForge from the channel's sound style.",
+            "title": "Auto",
+            "type": "boolean"
+          },
           "cut_version": {
             "anyOf": [
               {
@@ -12683,6 +12703,39 @@
         "title": "SceneOut",
         "type": "object"
       },
+      "SceneSoundOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "position": {
+            "title": "Position",
+            "type": "integer"
+          },
+          "suggested": {
+            "description": "Sounds this scene's words suggest, best first (local rules).",
+            "items": {
+              "type": "string"
+            },
+            "title": "Suggested",
+            "type": "array"
+          },
+          "text": {
+            "title": "Text",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "position",
+          "text",
+          "suggested"
+        ],
+        "title": "SceneSoundOut",
+        "type": "object"
+      },
       "SceneVisualIn": {
         "properties": {
           "params": {
@@ -13288,6 +13341,115 @@
           "group"
         ],
         "title": "SoundKindOut",
+        "type": "object"
+      },
+      "SoundStyle": {
+        "properties": {
+          "ambience": {
+            "description": "Under every video.",
+            "items": {
+              "enum": [
+                "FOREST",
+                "JUNGLE",
+                "SONGBIRDS",
+                "SPARROWS",
+                "OWL",
+                "CRICKETS",
+                "INSECTS",
+                "WIND_TREES",
+                "WATERFALL",
+                "RIVER",
+                "RAIN",
+                "THUNDER",
+                "OCEAN",
+                "CAMPFIRE",
+                "NIGHT"
+              ],
+              "type": "string"
+            },
+            "maxItems": 3,
+            "title": "Ambience",
+            "type": "array"
+          },
+          "mood": {
+            "description": "The music mood for this channel's videos.",
+            "enum": [
+              "CALM_DOCUMENTARY",
+              "INSPIRING",
+              "UPBEAT",
+              "SUSPENSE",
+              "NEUTRAL",
+              "FEAR_HORROR",
+              "HAPPY",
+              "SAD",
+              "EPIC",
+              "MYSTERY",
+              "ACTION",
+              "ROMANTIC",
+              "RELAXING",
+              "PLAYFUL",
+              "LUXURY",
+              "TECH",
+              "MOTIVATIONAL"
+            ],
+            "title": "Mood",
+            "type": "string"
+          },
+          "scene_sounds": {
+            "default": true,
+            "description": "Add a sound per scene from its words.",
+            "title": "Scene Sounds",
+            "type": "boolean"
+          }
+        },
+        "required": [
+          "mood"
+        ],
+        "title": "SoundStyle",
+        "type": "object"
+      },
+      "SoundStyleIn": {
+        "properties": {
+          "style": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SoundStyle"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "description": "None = no automatic sounds for this channel."
+          }
+        },
+        "required": [
+          "style"
+        ],
+        "title": "SoundStyleIn",
+        "type": "object"
+      },
+      "SoundStyleOut": {
+        "properties": {
+          "style": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SoundStyle"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "suggested": {
+            "$ref": "#/components/schemas/SoundStyle",
+            "description": "TubeForge's suggestion from the channel's blueprint."
+          }
+        },
+        "required": [
+          "style",
+          "suggested"
+        ],
+        "title": "SoundStyleOut",
         "type": "object"
       },
       "SourceIn": {
@@ -29918,6 +30080,317 @@
         "summary": "Replicate Overview",
         "tags": [
           "content"
+        ]
+      }
+    },
+    "/api/v1/channels/{channel_id}/sound-style": {
+      "get": {
+        "description": "The channel's sound style, and TubeForge's suggestion from its blueprint (local rules).",
+        "operationId": "get_sound_style_api_v1_channels__channel_id__sound_style_get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Channel Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SoundStyleOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR (field errors in errors[]) or a bad header"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "State conflict (e.g. IDEMPOTENCY_IN_PROGRESS)"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_READY (master key or database missing)"
+          }
+        },
+        "summary": "Get Sound Style",
+        "tags": [
+          "ambience"
+        ]
+      },
+      "put": {
+        "description": "Set the channel's sound style (or none). New cuts of its videos then get their music and\nambience chosen automatically; a video's own choice is never replaced.",
+        "operationId": "set_sound_style_api_v1_channels__channel_id__sound_style_put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "channel_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Channel Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SoundStyleIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SoundStyleOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "400": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "VALIDATION_ERROR (field errors in errors[]) or a bad header"
+          },
+          "401": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS"
+          },
+          "403": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED"
+          },
+          "404": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_FOUND"
+          },
+          "409": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "MUSIC_BLOCKED"
+          },
+          "413": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "TOO_LARGE: over 40 MB"
+          },
+          "415": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "UNSUPPORTED_TYPE: send WAV, MP3 or OGG"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "CONFIRM / MUSIC_INVALID / VALIDATION_ERROR"
+          },
+          "503": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              },
+              "application/problem+json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Problem"
+                }
+              }
+            },
+            "description": "NOT_READY (master key or database missing)"
+          }
+        },
+        "summary": "Set Sound Style",
+        "tags": [
+          "ambience"
         ]
       }
     },

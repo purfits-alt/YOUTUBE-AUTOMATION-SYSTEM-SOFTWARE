@@ -19,16 +19,18 @@ from fastapi import APIRouter, Query, Request
 from pydantic import BaseModel, Field
 from sqlalchemy import select
 from sqlalchemy.orm import Session
-from tubeforge_media.ambience import SOUNDS
-from tubeforge_media.music import wav_seconds
+from tubeforge_media.ambience import SOUNDS, suggest
+from tubeforge_media.music import MOODS, wav_seconds
 
-from tubeforge.api.deps import Db
-from tubeforge.api.errors import ProblemError
+from tubeforge.api.deps import Db, client_ip, request_id
+from tubeforge.api.errors import ProblemError, not_found
+from tubeforge.api.v1.channels import ChannelManage, ChannelView
 from tubeforge.api.v1.music import LICENCES, WRITE, Source, _data_dir, read_audio
 from tubeforge.api.v1.projects import Edit, QueuedOut, View, _audit, _project
 from tubeforge.assets import Rights, add_asset, usable
+from tubeforge.audit import record
 from tubeforge.content.timeline import MAX_AMBIENCE_LAYERS
-from tubeforge.db.models import AssetRights, Channel, MediaAsset, Scene, Storyboard
+from tubeforge.db.models import AssetRights, Channel, MediaAsset, Scene, Storyboard, VideoProject
 from tubeforge.queue import defer_in_transaction
 
 router = APIRouter(tags=["ambience"])
@@ -180,11 +182,20 @@ class LayerOut(BaseModel):
     sound: AmbienceOut
     volume_db: float
     scene_ids: list[uuid.UUID] | None
+    auto: bool = Field(default=False, description="Chosen by TubeForge from the channel's sound style.")
+
+
+class SceneSoundOut(BaseModel):
+    id: uuid.UUID
+    position: int
+    text: str
+    suggested: list[str] = Field(description="Sounds this scene's words suggest, best first (local rules).")
 
 
 class ProjectAmbienceOut(BaseModel):
     layers: list[LayerOut]
     chosen: bool = Field(description="False = not chosen for this video yet.")
+    scenes: list[SceneSoundOut] = Field(default_factory=list, description="This video's scenes, in order.")
     cut_version: int | None = Field(
         default=None, description="The new cut version when the change was put on the current cut."
     )
@@ -203,14 +214,28 @@ def project_ambience_out(db: Session, layers: list[dict[str, Any]] | None) -> Pr
                 sound=ambience_out(asset, rights),
                 volume_db=float(layer.get("volume_db", -6)),
                 scene_ids=[uuid.UUID(str(x)) for x in ids] if ids is not None else None,
+                auto=bool(layer.get("auto")),
             )
         )
     return ProjectAmbienceOut(layers=out, chosen=layers is not None)
 
 
+def _scenes(db: Session, project: VideoProject) -> list[SceneSoundOut]:
+    from tubeforge_agents.narration import _current_scenes
+
+    return [
+        SceneSoundOut(
+            id=s.id, position=s.position, text=s.narration[:200],
+            suggested=suggest(f"{s.narration} {s.visual_instruction or ''} {s.on_screen_text or ''}")[:3],
+        )
+        for s in _current_scenes(db, project)
+    ]  # fmt: skip
+
+
 @router.get("/projects/{project_id}/ambience", response_model=ProjectAmbienceOut)
 def get_project_ambience(project_id: uuid.UUID, db: Db, p: View) -> ProjectAmbienceOut:
-    return project_ambience_out(db, _project(db, project_id).ambience)
+    project = _project(db, project_id)
+    return project_ambience_out(db, project.ambience).model_copy(update={"scenes": _scenes(db, project)})
 
 
 @router.put("/projects/{project_id}/ambience", response_model=ProjectAmbienceOut, responses=WRITE)
@@ -254,6 +279,75 @@ def set_project_ambience(
     from tubeforge.api.v1.timeline import sounds_changed
 
     version = sounds_changed(db, project, request, p)
-    out = project_ambience_out(db, project.ambience).model_copy(update={"cut_version": version})
+    out = project_ambience_out(db, project.ambience).model_copy(
+        update={"cut_version": version, "scenes": _scenes(db, project)}
+    )
     db.commit()
     return out
+
+
+# --------------------------------------------------------------- the channel's sound style (step S4)
+MoodId = Literal[
+    "CALM_DOCUMENTARY", "INSPIRING", "UPBEAT", "SUSPENSE", "NEUTRAL", "FEAR_HORROR", "HAPPY", "SAD",
+    "EPIC", "MYSTERY", "ACTION", "ROMANTIC", "RELAXING", "PLAYFUL", "LUXURY", "TECH", "MOTIVATIONAL",
+]  # fmt: skip
+
+
+class SoundStyle(BaseModel):
+    mood: MoodId = Field(description="The music mood for this channel's videos.")
+    ambience: list[SoundId] = Field(default_factory=list, max_length=3, description="Under every video.")
+    scene_sounds: bool = Field(default=True, description="Add a sound per scene from its words.")
+
+
+class SoundStyleIn(BaseModel):
+    style: SoundStyle | None = Field(description="None = no automatic sounds for this channel.")
+
+
+class SoundStyleOut(BaseModel):
+    style: SoundStyle | None
+    suggested: SoundStyle = Field(description="TubeForge's suggestion from the channel's blueprint.")
+
+
+def _style_out(db: Session, channel: Channel) -> SoundStyleOut:
+    from tubeforge_agents.sound_style import channel_text, suggest_style
+
+    stored = SoundStyle.model_validate(channel.sound_style) if channel.sound_style else None
+    return SoundStyleOut(
+        style=stored, suggested=SoundStyle.model_validate(suggest_style(*channel_text(db, channel)))
+    )
+
+
+def _channel(db: Session, channel_id: uuid.UUID) -> Channel:
+    channel = db.get(Channel, channel_id)
+    if channel is None or channel.deleted_at is not None:
+        raise not_found("No such channel.")
+    return channel
+
+
+@router.get("/channels/{channel_id}/sound-style", response_model=SoundStyleOut)
+def get_sound_style(channel_id: uuid.UUID, db: Db, p: ChannelView) -> SoundStyleOut:
+    """The channel's sound style, and TubeForge's suggestion from its blueprint (local rules)."""
+    return _style_out(db, _channel(db, channel_id))
+
+
+@router.put("/channels/{channel_id}/sound-style", response_model=SoundStyleOut, responses=WRITE)
+def set_sound_style(
+    channel_id: uuid.UUID, body: SoundStyleIn, request: Request, db: Db, p: ChannelManage
+) -> SoundStyleOut:
+    """Set the channel's sound style (or none). New cuts of its videos then get their music and
+    ambience chosen automatically; a video's own choice is never replaced."""
+    channel = _channel(db, channel_id)
+    channel.sound_style = body.style.model_dump(mode="json") if body.style else None
+    record(
+        db, actor=p.actor, action="channel.sound_style_set", entity_type="channel",
+        entity_id=str(channel.id), channel_id=channel.id,
+        details={"mood": body.style.mood if body.style else None,
+                 "ambience": list(body.style.ambience) if body.style else []},
+        request_id=request_id(request), ip=client_ip(request),
+    )  # fmt: skip
+    out = _style_out(db, channel)
+    db.commit()
+    return out
+
+
+assert set(MoodId.__args__) == set(MOODS)  # type: ignore[attr-defined]

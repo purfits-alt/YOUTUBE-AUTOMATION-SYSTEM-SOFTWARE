@@ -16,6 +16,7 @@ Real recordings (animal calls and so on) come only from the owner's own licensed
 from __future__ import annotations
 
 import io
+import re
 import wave
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -276,10 +277,10 @@ def make(sound_id: str, seconds: float = 60.0, seed: int = 1) -> bytes:
 
 def suggest(text: str) -> list[str]:
     """Sounds that the words of a scene suggest, best first (Phase 15S step S4: local rules, no AI)."""
-    low = f" {text.lower()} "
+    low = text.lower()
     hits: list[tuple[int, str]] = []
     for s in SOUNDS.values():
-        score = sum(low.count(f" {w} ") + low.count(f" {w},") + low.count(f" {w}.") for w in s.words)
+        score = sum(len(re.findall(rf"\b{re.escape(w)}\b", low)) for w in s.words)
         if score:
             hits.append((score, s.id))
     return [sid for _, sid in sorted(hits, key=lambda h: (-h[0], h[1]))]

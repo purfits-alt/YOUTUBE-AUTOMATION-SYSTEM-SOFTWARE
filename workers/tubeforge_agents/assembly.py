@@ -387,6 +387,10 @@ def run_assembly(db: Session, project_id: uuid.UUID) -> AssemblyResult:
     project = db.get_one(VideoProject, project_id)
     if project.state not in ASSEMBLY_STATES:
         raise PipelineError("FAILED", f"The project is {project.state}, not ASSEMBLY.")
+    from tubeforge.config import get_settings
+    from tubeforge_agents.sound_style import auto_sounds  # Phase 15S step S4
+
+    auto_sounds(db, get_settings().resolved_data_dir, project, _current_scenes(db, project))
     progress.report(20, "Putting the scenes, narration and music on the timeline")
     tl = build(db, project)
     progress.report(70, "Checking every file and its rights")

@@ -644,9 +644,32 @@ export function ambienceMock(id = "sfx-1", title = "Rain", sound = "RAIN"): Ambi
   };
 }
 
+type SoundStyle = components["schemas"]["SoundStyle"];
+type ProjectLayer = { asset_id: string; volume_db: number; scene_ids: string[] | null };
+const SUGGESTED_STYLE: SoundStyle = { mood: "CALM_DOCUMENTARY", ambience: ["FOREST"], scene_sounds: true };
+const SOUND_SCENES = [
+  { id: "sc-1", position: 1, text: "We walk into the forest.", suggested: ["FOREST"] },
+  { id: "sc-2", position: 2, text: "Then the rain starts.", suggested: ["RAIN"] },
+  { id: "sc-3", position: 3, text: "Our budget grew.", suggested: [] },
+];
+function projectAmbience(): components["schemas"]["ProjectAmbienceOut"] {
+  const layers = content.projectLayers ?? [];
+  return {
+    chosen: content.projectLayers !== null,
+    cut_version: null,
+    scenes: SOUND_SCENES,
+    layers: layers.flatMap((l) => {
+      const sound = content.ambience.find((x) => x.id === l.asset_id);
+      return sound ? [{ sound, volume_db: l.volume_db, scene_ids: l.scene_ids, auto: false }] : [];
+    }),
+  };
+}
+
 interface ContentState {
   stockReady: boolean;
   ambience: AmbienceOut[];
+  projectLayers: ProjectLayer[] | null;
+  soundStyle: SoundStyle | null;
   stockFills: number;
   licensed: AssetOut[];
   tracks: TrackOut[];
@@ -1112,6 +1135,8 @@ function initial(): ContentState {
     storyboard,
     tracks: [trackMock()],
     ambience: [ambienceMock()],
+    projectLayers: null,
+    soundStyle: null,
     projectMusic: null,
     profiles: [],
     narration: narrationMock(PROJECT),
@@ -2311,6 +2336,22 @@ export const contentHandlers: HttpHandler[] = [
     content.ambience = [added, ...content.ambience];
     content.narrationRequests.push({ kind: "ambience-import", body: Object.fromEntries(q.entries()) });
     return HttpResponse.json(added, { status: 201 });
+  }),
+  http.get("/api/v1/projects/:id/ambience", () => HttpResponse.json(projectAmbience())),
+  http.put("/api/v1/projects/:id/ambience", async ({ request }) => {
+    const body = (await request.json()) as { layers: ProjectLayer[] };
+    content.projectLayers = body.layers;
+    content.narrationRequests.push({ kind: "layers", body });
+    return HttpResponse.json({ ...projectAmbience(), cut_version: 4 });
+  }),
+  http.get("/api/v1/channels/:id/sound-style", () =>
+    HttpResponse.json({ style: content.soundStyle, suggested: SUGGESTED_STYLE }),
+  ),
+  http.put("/api/v1/channels/:id/sound-style", async ({ request }) => {
+    const body = (await request.json()) as { style: SoundStyle | null };
+    content.soundStyle = body.style;
+    content.narrationRequests.push({ kind: "style", body });
+    return HttpResponse.json({ style: content.soundStyle, suggested: SUGGESTED_STYLE });
   }),
   http.get("/api/v1/projects/:id/music", () =>
     HttpResponse.json({

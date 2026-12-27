@@ -2585,3 +2585,18 @@ Free-tier check: introduces no paid dependency ✔.
 - **API:** `GET/PUT /projects/{id}/ambience`. `PUT /projects/{id}/music` now also updates an existing cut.
 - **Tests (integration):** a real preview render with a whole-video layer and a one-scene layer; the review goes back to assembly; a music change reaches the cut; the licence and scene checks.
 - Free-tier check: introduces no paid dependency ✔.
+
+**Steps S4 and S5 done (2026-12-27):**
+- **S4:** `tubeforge_agents.sound_style`:
+  - `suggest_style` picks a mood with niche-first keyword rules and ambience from the channel's words;
+  - `auto_sounds` runs in `run_assembly` and reuses or makes TubeForge sounds;
+  - per-scene picks come from the scene's words; the owner's own choice is never replaced.
+- **S4 API:** `GET/PUT /channels/{id}/sound-style` (`channel.manage`). Project music and layers now carry `auto`, and `GET /projects/{id}/ambience` lists the scenes with their suggestions.
+- **S5:** the Voiceover Studio has a "Sound studio for this video" card (layers, players, volumes, per-scene add, suggestions, save to the cut) and a "How this channel sounds" card.
+- **Tests:**
+  - unit: style rules (the niche decides first) and per-scene picks;
+  - integration: a style suggested from the blueprint, the automatic choice at assembly, library sounds reused, the owner's choice kept;
+  - web: the sound studio and the sound style;
+  - the e2e fixtures cover the new calls.
+- **The plan's "20-second preview mix":** the video's own new preview (made after Save) is used instead, so the owner hears the real mix.
+- Free-tier check: introduces no paid dependency ✔.

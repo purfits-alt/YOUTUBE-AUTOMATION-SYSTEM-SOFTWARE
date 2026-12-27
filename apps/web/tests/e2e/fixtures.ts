@@ -188,6 +188,12 @@ export const SUCCESS_FIXTURES: Record<string, Record<string, unknown>> = {
   voice: {
     "/api/v1/projects/p-101/narration": narrationMock("p-101"),
     "/api/v1/projects/p-101/music": { track: null, volume_db: -18 },
+    // Sound studio and the channel's sound style (Phase 15S).
+    "/api/v1/projects/p-101/ambience": { layers: [], chosen: false, cut_version: null, scenes: [] },
+    "/api/v1/channels/ch-1/sound-style": {
+      style: null,
+      suggested: { mood: "CALM_DOCUMENTARY", ambience: [], scene_sounds: true },
+    },
   },
   // A cut, its preview and a final that failed the quality check (Phase 9 step D): no worker
   // assembles or renders in e2e. No video files exist there, so the players are left out.

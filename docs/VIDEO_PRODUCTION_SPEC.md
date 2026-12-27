@@ -186,6 +186,25 @@ How they are made and stored:
 - **Rights:** an ambience clip must be an `AUDIO_SFX` file with a rights record (commercial-OK on a monetised channel), and it is an input of the render's lineage.
 - **Changing sounds on an existing cut:** a change to the music or the layers after the cut exists makes a new cut version and a new preview (`assembly.apply_sounds`), and a cut under review goes back to assembly. This does not go through the edit operations, so A17 can never choose sounds.
 
+**Phase 15S step S4 (2026-12-27): automatic choice** (`tubeforge_agents.sound_style`, local rules, no AI).
+- **The channel's sound style** (`channels.sound_style`, `GET/PUT /channels/{id}/sound-style`) is `{mood, ambience: up to 3 sounds under every video, scene_sounds}`.
+  - TubeForge suggests one from the blueprint. Keyword rules look at the niche first, then the tone, then the pillars, the description and the channel's name. For example, a horror channel gets Fear / horror, a meditation channel gets Relaxing plus rain, and an ocean-wildlife channel gets Calm documentary plus ocean waves.
+  - Nothing is automatic until the owner saves a style.
+- **At assembly,** for a channel with a style:
+  - a video with no music gets a TubeForge bed of the mood (reused from the library, or made);
+  - a video with no layers gets the style's sounds under the whole video, plus (with `scene_sounds`) one sound per scene from its words (narration, picture description, on-screen text), with scenes that share a sound joined into one layer;
+  - everything is marked `auto` and shown as "chosen automatically";
+  - the owner's own choice is never replaced.
+- Any later AI step for this goes only through the AI Provider Gateway.
+
+**Phase 15S step S5 (2026-12-27): the sound studio** (Voiceover Studio › **Sound studio for this video**):
+- every layer with a player (on loop), where it plays (Whole video or Scenes n, m) and a volume slider (−30…0 dB), plus Remove;
+- **Add a sound** from the ambience library, for the whole video or for ticked scenes;
+- **Suggested from the words of each scene**: one click adds that sound for that scene, and if it is not in the library yet TubeForge makes it;
+- **Save the sounds**: on an edited video this makes a new cut version, and the new preview is the way to hear the mix.
+
+Beside it, **How this channel sounds**: the suggested style, the music mood, up to 3 nature sounds, sounds per scene on or off, Use the suggestion, Save, and Turn off automatic sounds.
+
 **Not allowed by default:** CapCut library music, Canva Popular Music (ADR-0021), and any track without a rights record. Music ducks under narration by 10 dB.
 
 ## 8. Quality control (A23, after every FINAL render and on re-imported external edits)

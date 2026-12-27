@@ -84,6 +84,7 @@ class ProjectMusicIn(BaseModel):
 class ProjectMusicOut(BaseModel):
     track: TrackOut | None
     volume_db: float
+    auto: bool = Field(default=False, description="Chosen by TubeForge from the channel's sound style.")
     cut_version: int | None = Field(
         default=None, description="The new cut version when the change was put on the current cut."
     )
@@ -225,7 +226,11 @@ def project_music_out(db: Session, music: dict[str, Any] | None) -> ProjectMusic
         rights = usable(db, asset) if asset else None
         if asset is not None and rights is not None:
             track = track_out(asset, rights)
-    return ProjectMusicOut(track=track, volume_db=float((music or {}).get("volume_db", -18)))
+    return ProjectMusicOut(
+        track=track,
+        volume_db=float((music or {}).get("volume_db", -18)),
+        auto=bool((music or {}).get("auto")),
+    )
 
 
 @router.get("/projects/{project_id}/music", response_model=ProjectMusicOut)

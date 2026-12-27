@@ -80,7 +80,12 @@ def test_music_library_imports_with_licence_and_project_choice(
     # Choose music for a video; a non-commercial track is refused on a monetised channel.
     project = voiceover_project(db)
     pm = f"/api/v1/projects/{project.id}/music"
-    assert client.get(pm, headers=h).json() == {"track": None, "volume_db": -18.0, "cut_version": None}
+    assert client.get(pm, headers=h).json() == {
+        "track": None,
+        "volume_db": -18.0,
+        "auto": False,
+        "cut_version": None,
+    }
     chosen = client.put(pm, json={"asset_id": track["id"], "volume_db": -20}, headers=h)
     assert chosen.status_code == 200 and chosen.json()["track"]["title"] == "Morning Mist"
     nc = add_asset(db, client.app.state.settings.resolved_data_dir, wav, mime_type="audio/wav", kind="AUDIO_MUSIC",  # type: ignore[attr-defined]
