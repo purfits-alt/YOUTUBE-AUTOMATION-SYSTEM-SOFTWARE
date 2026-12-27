@@ -1,9 +1,10 @@
 """Page speed with a busy owner's data (Phase 15 step E, NFR-PERF-03: pages load in < 2 s).
 
 The database is filled the way about a year of use fills it, then every list the dashboard pages read
-is timed through the real API. First measurement (2026-12-27, build machine): the slowest was
-/pipeline at 189 ms. The limit here is 0.6 s per request, so an 8 GB PC about 3x slower than the build
-machine still stays under the 2 s target; the slowest are printed (pytest -s)."""
+is timed through the real API. First measurement (2026-12-27): /pipeline took 189 ms on the build
+machine and 0.87 s on GitHub's Windows machine (one query per video); after batching it is 58 ms.
+The limit here is 0.6 s per request, so an 8 GB PC about 3x slower than the build machine still
+stays under the 2 s target; the slowest are printed (pytest -s)."""
 
 from __future__ import annotations
 
