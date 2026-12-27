@@ -22,6 +22,7 @@ from tests.integration.conftest import OWNER_PASSWORD, Env, login
 from tests.integration.test_preupload_audits import music_rights, sent
 from tests.integration.test_storyboard_api import idem
 from tubeforge.audit import Actor
+from tubeforge.auth import scope
 from tubeforge.content import upload_package
 from tubeforge.db.ids import uuid7
 from tubeforge.db.models import (
@@ -203,11 +204,14 @@ def test_request_changes_and_reject_send_the_video_back_to_packaging(
 
 
 def test_only_a_publisher_may_decide(db: Session, env: Env, gw: Gateway, add_user) -> None:  # type: ignore[no-untyped-def]
-    add_user("editor@example.com", "EDITOR")
+    """An Author (Phase 15T T1) makes videos on their channel; an Editor or the Admin decides the upload."""
+    author = add_user("author@example.com", "AUTHOR")
     with env.client() as client:
         project = _ready(db, gw, _data(client))
         row = _pending(db, project)
-        h = login(client, "editor@example.com")
+        scope.grant(db, author.id, project.channel_id, by=env.owner.id)
+        db.commit()
+        h = login(client, "author@example.com")
         assert client.get(f"/api/v1/approvals/{row.id}", headers=h).status_code == 200
         r = _decide(client, h, row.id, row.subject_sha256, decision="REJECT", comment="no")
         assert r.status_code == 403 and r.json()["code"] != "REAUTH_REQUIRED"

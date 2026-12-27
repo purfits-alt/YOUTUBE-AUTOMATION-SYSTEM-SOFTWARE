@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { NavLink, useLocation } from "react-router";
 import { t } from "../i18n";
 import { useSelectedChannel } from "../lib/channel";
+import { useMe } from "../lib/useBackend";
 import { GROUP_ORDER, PAGES, navHref, getPage } from "../pages/registry";
 import type { GroupKey, PageDef } from "../pages/types";
 import { Dialog } from "./Dialog";
@@ -92,10 +93,14 @@ export function NavGroups({
   onDark?: boolean;
   onNavigate?: () => void;
 }) {
+  const me = useMe().data;
   return (
     <>
       {GROUP_ORDER.map((group) => {
-        const pages = PAGES.filter((p) => p.group === group);
+        const pages = PAGES.filter(
+          (p) => p.group === group && (!p.perm || !me || me.permissions.includes(p.perm)),
+        );
+        if (pages.length === 0) return null;
         const headingId = `nav-group-${group}${rail ? "-rail" : ""}${onNavigate ? "-drawer" : ""}`;
         return (
           <div key={group} className="mb-4">

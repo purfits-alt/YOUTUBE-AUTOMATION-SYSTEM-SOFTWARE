@@ -1,6 +1,18 @@
 """Permission codes and role grants (OAUTH_SECURITY §3, BACKEND_SPECIFICATION §4 "Perm").
 
-The seed migration (0003) stores a frozen copy of these lists; tests assert they match.
+The seed migrations store a frozen copy of these lists (0003, and 0044 for the team roles of
+ADR-0055); tests assert they match.
+
+Team roles (Phase 15T step T1, TEAM_ROLES_PLAN §2, owner's choice 2026-12-26):
+- **OWNER** is the Admin: every permission and every channel.
+- **EDITOR**, **AUTHOR** and **SUBSCRIBER** work only on the channels given to them
+  (``user_channels``; enforced for every database read by :mod:`tubeforge.auth.scope`).
+  - An Editor approves and publishes on their channels.
+  - An Author makes videos and sends them to an Editor or the Admin for the publish decision.
+  - A Subscriber/Worker makes videos on the channels given to them, and cannot add channels.
+- Admin only: settings and users, provider keys and budgets, kill switches, clearing Emergency Stop,
+  the security pages, overriding audits, paid stock, the voice clone (ADR-0019) and the channel mode.
+- REVIEWER and VIEWER are kept from Phase 3 and are not offered when adding a user.
 """
 
 from __future__ import annotations
@@ -67,29 +79,51 @@ _VIEW = {
     "voice.view",
 }
 
+#: Making videos: discovery, ideas, scripts, storyboards, pictures, voice-over, the cut and renders.
+_MAKE = {
+    "content.edit",
+    "content.approve",  # the research, script and cut gates of their own videos
+    "asset.edit",
+    "research.run",
+    "research.lookup",
+    "stock.search",
+    "stock.import",
+    "render.run",
+    "emergency.activate",
+}
+
 ROLE_PERMISSIONS: Final[dict[str, frozenset[str]]] = {
     "OWNER": frozenset(PERMISSIONS),
     "EDITOR": frozenset(
         _VIEW
+        | _MAKE
         | {
-            "content.edit",
-            "asset.edit",
-            "research.run",
-            "research.lookup",
-            "stock.search",
-            "stock.import",
-            "render.run",
-            "emergency.activate",
+            "project.cancel",
+            "channel.manage",
+            "strategy.manage",
+            "oauth.manage",
+            "comments.moderate",
+            "upload.execute",
+            "publish.decide",
         }
     ),
+    "AUTHOR": frozenset(
+        _VIEW | _MAKE | {"project.cancel", "channel.manage", "strategy.manage", "oauth.manage"}
+    ),
+    "SUBSCRIBER": frozenset(_VIEW | _MAKE),
     # "Approve gates (if delegated)" is granted per user later, not by default.
     "REVIEWER": frozenset(_VIEW | {"emergency.activate"}),
     "VIEWER": frozenset(_VIEW),
 }
 
+#: The roles the Admin can give when adding a user (TEAM_ROLES_PLAN §2).
+TEAM_ROLES: Final[tuple[str, ...]] = ("EDITOR", "AUTHOR", "SUBSCRIBER")
+
 ROLE_DESCRIPTIONS: Final[dict[str, str]] = {
-    "OWNER": "Owner: all permissions",
-    "EDITOR": "Edits content; cannot approve or publish",
+    "OWNER": "Admin: all permissions and every channel",
+    "EDITOR": "Makes videos, approves and publishes them on the channels given to them",
+    "AUTHOR": "Makes videos and adds channels; an Editor or the Admin decides on publishing",
+    "SUBSCRIBER": "Makes videos on the channels given to them",
     "REVIEWER": "Reviews and comments; may be delegated gate approvals",
     "VIEWER": "Read-only",
 }

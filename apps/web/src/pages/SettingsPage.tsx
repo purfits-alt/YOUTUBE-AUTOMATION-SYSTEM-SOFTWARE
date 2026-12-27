@@ -5,6 +5,7 @@ import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { ProblemDisplay } from "../components/ProblemDisplay";
 import { BackupsCard } from "./BackupsCard";
+import { UsersCard } from "./UsersCard";
 import { useToast } from "../components/Toasts";
 import { Badge, Button, Card } from "../components/ui";
 import { t } from "../i18n";
@@ -320,6 +321,28 @@ function Sessions() {
 
 /** Page 31 — Settings & Integrations (real system settings, 2FA, password, sessions since Phase 3). */
 export function SettingsPage() {
+  const me = useMe().data;
+  if (me && !me.permissions.includes("settings.manage")) return <MySettings />;
+  return <AdminSettings />;
+}
+
+/** A team member's Settings (Phase 15T T1): only their own sign-in; the PC's settings are the Admin's. */
+function MySettings() {
+  const page = getPage("settings");
+  return (
+    <div className="space-y-4" data-testid="page-settings">
+      <PageTitle page={page} />
+      <p className="text-muted">{t("users.mySettings")}</p>
+      <div data-testid="state-success" className="grid gap-4 xl:grid-cols-2">
+        <TwoFactor />
+        <ChangePassword />
+        <Sessions />
+      </div>
+    </div>
+  );
+}
+
+function AdminSettings() {
   const page = getPage("settings");
   const query = useQuery({
     queryKey: ["page", "settings"],
@@ -338,6 +361,9 @@ export function SettingsPage() {
           <TwoFactor />
           <ChangePassword />
           <Sessions />
+          <div className="xl:col-span-2">
+            <UsersCard />
+          </div>
           <div className="xl:col-span-2">
             <BackupsCard />
           </div>

@@ -22,4 +22,6 @@ export interface PageDef {
   projectScoped: boolean;
   /** Backed by the real API (packages/shared/openapi.json) rather than mock data. */
   real?: true;
+  /** Shown only to users with this permission (Phase 15T T1: team members do not see admin pages). */
+  perm?: string;
 }

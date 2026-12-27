@@ -59,6 +59,7 @@ from tubeforge.api.v1 import thumbnails as thumbnails_v1
 from tubeforge.api.v1 import timeline as timeline_v1
 from tubeforge.api.v1 import trends as trends_v1
 from tubeforge.api.v1 import uploads as uploads_v1
+from tubeforge.api.v1 import users as users_v1
 from tubeforge.api.v1 import voice as voice_v1
 from tubeforge.api.v1 import voice_profiles as voice_profiles_v1
 from tubeforge.config import Settings, get_settings
@@ -236,6 +237,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(security_v1.router, prefix="/api/v1")
     app.include_router(system_v1.router, prefix="/api/v1")
     app.include_router(backups_v1.router, prefix="/api/v1")
+    app.include_router(users_v1.router, prefix="/api/v1")
     app.include_router(events_v1.router, prefix="/api/v1")
     app.include_router(channels_v1.router, prefix="/api/v1")
     app.include_router(oauth_v1.router, prefix="/api/v1")

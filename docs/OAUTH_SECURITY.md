@@ -41,6 +41,15 @@
 
 Roles: OWNER (all permissions) · EDITOR · REVIEWER · VIEWER. Only OWNER exists in v1, but the checks are implemented now.
 
+**As built (Phase 15T step T1, ADR-0055, TEAM_ROLES_PLAN §2, migration 0044):** the team roles are **Admin** (= OWNER, the owner's PC), **Editor**, **Author** and **Subscriber / Worker**. REVIEWER and VIEWER stay in the database but are not offered.
+- **Every team role:** view; make videos (`content.edit`, `content.approve` for the making steps (research, script, cut), assets, research, stock search and import, render); Emergency Stop (activate).
+- **Author** and **Editor** also add channels and connect them (`channel.manage`, `strategy.manage`, `oauth.manage`) and cancel a video.
+- **Editor only** also approves uploads and publishing (`publish.decide`, `upload.execute`) and moderates comments.
+- **Admin only:** clear Emergency Stop, audit overrides, channel mode, providers and paid activation, budgets, security log, settings, users, backups, voice profiles, stock purchase, kill switches, agents.
+- **Channel scope** (`tubeforge/auth/scope.py`): a team member works only on the channels in `user_channels` (given by the Admin, or made by them). Every database read in their request is filtered centrally (SQLAlchemy loader criteria on every table with a `channel_id`), so another channel's video or channel answers 404 and lists leave it out. The Admin sees every channel.
+- Workflow edges marked `[OWNER]` accept any signed-in person (actor type USER counts as human); the route's permission decides who may send the command, and the audit log keeps their own user id.
+- Tests: `tests/integration/test_team_roles.py` (every team role × every route: 403 without the permission, never 403 on a page it may read; channel isolation; the Users API).
+
 | Permission group | OWNER | EDITOR | REVIEWER | VIEWER |
 |---|---|---|---|---|
 | View dashboards, projects, analytics | ✔ | ✔ | ✔ | ✔ |

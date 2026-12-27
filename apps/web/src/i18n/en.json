@@ -3315,5 +3315,47 @@
     "keepN": "Only the newest {n}",
     "keepSave": "Save",
     "keepsNewest": "Keeps the newest {n} backups; older ones are deleted automatically."
+  },
+  "users": {
+    "title": "Users and roles",
+    "intro": "Add the people who work with you on this PC. Each one signs in with their own e-mail and password and works only on the channels you give them (and channels they make, if their role may). You keep every right and see every channel. Invitations by e-mail and worker PCs come in the next steps.",
+    "mySettings": "Your own sign-in settings. The PC's settings, backups and users are the Admin's.",
+    "name": "Name",
+    "email": "E-mail",
+    "role": "Role",
+    "firstPassword": "First password (they change it after signing in)",
+    "channels": "Channels they work on",
+    "noChannelsYet": "No channels yet.",
+    "nameRequired": "Write their name.",
+    "emailInvalid": "That e-mail address does not look valid.",
+    "passwordShort": "Use at least 12 characters.",
+    "addTitle": "Add a team member",
+    "add": "Add this person",
+    "addHint": "TubeForge asks for your password first. Give them the first password yourself, not by e-mail.",
+    "added": "{name} was added.",
+    "saved": "{name} was changed.",
+    "removed": "{name} was removed and signed out.",
+    "allChannels": "Every channel (Admin)",
+    "noChannels": "No channels yet",
+    "noTwoStep": "No two-step sign-in yet",
+    "change": "Change",
+    "remove": "Remove",
+    "save": "Save",
+    "cancel": "Cancel",
+    "editTitle": "Change {name}",
+    "removeTitle": "Remove {name}?",
+    "removeBody": "They are signed out at once and cannot sign in again. Their videos and channels stay on this PC.",
+    "removeConfirm": "Remove",
+    "roles": {
+      "OWNER": "Admin",
+      "EDITOR": "Editor",
+      "AUTHOR": "Author",
+      "SUBSCRIBER": "Subscriber / worker"
+    },
+    "roleHelp": {
+      "EDITOR": "Makes videos, approves them and uploads them on their channels; adds channels.",
+      "AUTHOR": "Makes videos and adds channels; an Editor or you decide on publishing.",
+      "SUBSCRIBER": "Makes videos only on the channels you give them; cannot add channels or publish."
+    }
   }
 }

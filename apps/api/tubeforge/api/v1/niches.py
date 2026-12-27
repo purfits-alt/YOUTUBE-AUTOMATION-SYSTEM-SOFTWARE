@@ -24,6 +24,7 @@ from tubeforge.api.deps import Db, Principal, client_ip, request_id, require
 from tubeforge.api.errors import ProblemError, not_found, problem_doc
 from tubeforge.api.idempotency import Idempotency
 from tubeforge.audit import record
+from tubeforge.auth import scope
 from tubeforge.db.ids import uuid7
 from tubeforge.db.models import (
     Channel,
@@ -741,6 +742,7 @@ def strategy_command(
             db.add(channel)
             db.flush()
             db.add(ChannelPublishingRules(channel_id=channel.id))
+            scope.made_by(db, channel.id)  # Phase 15T T1: a team member's own channel
         row.channel_id = channel.id
         row.status = "APPROVED"
         row.approved_by = p.user.id

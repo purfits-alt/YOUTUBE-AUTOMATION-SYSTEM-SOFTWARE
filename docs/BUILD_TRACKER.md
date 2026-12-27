@@ -250,7 +250,7 @@ Each phase lists its steps and **your part** for that module.
 ## Phase 15T — Team edition: roles, worker PCs, onboarding ⬜ (ADR-0055, decided 2026-12-26; after Phase 15)
 | Step | Status |
 |---|---|
-| T1 Roles and permission checks on one PC | ⬜ |
+| T1 Roles and permission checks on one PC | ✅ Editor, Author, Subscriber; channels per person; Settings › Users and roles (2026-12-27) |
 | T2 Admin key, PC-bound licences, `setup -Edition team` | ⬜ |
 | T3 E-mail invitations and activation codes | ⬜ |
 | T4 Tailscale hub link: activate, check-in, revoke, daily report | ⬜ |

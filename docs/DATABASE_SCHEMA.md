@@ -43,7 +43,7 @@ CREATE TABLE users (                                  -- (SD)
   created_at, updated_at, deleted_at
 );
 
-CREATE TABLE roles (id uuid PK, name text UNIQUE NOT NULL CHECK (name IN ('OWNER','EDITOR','REVIEWER','VIEWER')), description text);
+CREATE TABLE roles (id uuid PK, name text UNIQUE NOT NULL CHECK (name IN ('OWNER','EDITOR','AUTHOR','SUBSCRIBER','REVIEWER','VIEWER')), description text);
 CREATE TABLE permissions (id uuid PK, code text UNIQUE NOT NULL, description text);       -- e.g. 'project.approve', 'upload.execute'
 CREATE TABLE role_permissions (role_id uuid REFERENCES roles, permission_id uuid REFERENCES permissions, PRIMARY KEY (role_id, permission_id));
 CREATE TABLE user_roles (user_id uuid REFERENCES users, role_id uuid REFERENCES roles,
@@ -60,6 +60,13 @@ CREATE TABLE sessions (
   revoked_at timestamptz NULL, user_agent text, ip inet
 );
 CREATE INDEX ON sessions (user_id) WHERE revoked_at IS NULL;
+
+CREATE TABLE user_channels (                          -- Phase 15T T1 (ADR-0055): the channels a user other than the Admin works on; every read of that user is limited to them
+  user_id uuid NOT NULL REFERENCES users, channel_id uuid NOT NULL REFERENCES channels,
+  granted_by uuid NULL REFERENCES users, created_at,
+  PRIMARY KEY (user_id, channel_id)
+);
+CREATE INDEX ON user_channels (channel_id);
 
 CREATE TABLE user_recovery_codes (                    -- 10 one-time TOTP recovery codes, Argon2-hashed (added in Phase 3)
   id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES users,

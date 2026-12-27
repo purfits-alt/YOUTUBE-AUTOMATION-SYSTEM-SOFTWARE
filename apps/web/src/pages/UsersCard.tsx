@@ -1,0 +1,290 @@
+import { zodResolver } from "@hookform/resolvers/zod";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useState } from "react";
+import { useForm } from "react-hook-form";
+import { z } from "zod";
+import { Dialog } from "../components/Dialog";
+import { useToast } from "../components/Toasts";
+import { Badge, Button, Card } from "../components/ui";
+import { t } from "../i18n";
+import { api, call, ProblemError } from "../lib/api/client";
+import type { components } from "../lib/api/schema";
+
+type User = components["schemas"]["TeamMemberOut"];
+type Role = components["schemas"]["TeamMemberIn"]["role"];
+type Channel = components["schemas"]["TeamChannelOut"];
+
+const inputCls = "mt-1 w-full rounded-lg border border-line bg-bg px-3 py-2";
+const ROLES: Role[] = ["EDITOR", "AUTHOR", "SUBSCRIBER"];
+
+const addSchema = z.object({
+  display_name: z.string().trim().min(1, t("users.nameRequired")).max(120),
+  email: z.string().trim().email(t("users.emailInvalid")),
+  role: z.enum(["EDITOR", "AUTHOR", "SUBSCRIBER"]),
+  password: z.string().min(12, t("users.passwordShort")).max(200),
+});
+type AddForm = z.infer<typeof addSchema>;
+
+function problem(e: unknown): string {
+  return e instanceof ProblemError ? (e.problem.detail ?? e.problem.title) : t("states.errorTitle");
+}
+
+function ChannelPicks({
+  channels,
+  chosen,
+  onChange,
+  idPrefix,
+}: {
+  channels: Channel[];
+  chosen: string[];
+  onChange: (ids: string[]) => void;
+  idPrefix: string;
+}) {
+  if (channels.length === 0) return <p className="text-sm text-muted">{t("users.noChannelsYet")}</p>;
+  return (
+    <div className="mt-1 flex flex-wrap gap-x-4 gap-y-1">
+      {channels.map((c) => (
+        <label key={c.id} className="flex items-center gap-1.5 text-sm" htmlFor={`${idPrefix}-${c.id}`}>
+          <input
+            id={`${idPrefix}-${c.id}`}
+            type="checkbox"
+            checked={chosen.includes(c.id)}
+            onChange={() =>
+              onChange(chosen.includes(c.id) ? chosen.filter((x) => x !== c.id) : [...chosen, c.id])
+            }
+          />
+          {c.name}
+        </label>
+      ))}
+    </div>
+  );
+}
+
+function AddUser({ channels, onDone }: { channels: Channel[]; onDone: () => void }) {
+  const toast = useToast();
+  const [picked, setPicked] = useState<string[]>([]);
+  const [error, setError] = useState<string | null>(null);
+  const form = useForm<AddForm>({
+    resolver: zodResolver(addSchema),
+    defaultValues: { display_name: "", email: "", role: "AUTHOR", password: "" },
+  });
+  const submit = form.handleSubmit(async (v) => {
+    setError(null);
+    try {
+      await call(() => api.POST("/api/v1/users", { body: { ...v, channel_ids: picked } }));
+      toast(t("users.added", { name: v.display_name }));
+      form.reset();
+      setPicked([]);
+      onDone();
+    } catch (e) {
+      setError(problem(e));
+    }
+  });
+  const err = form.formState.errors;
+  return (
+    <form onSubmit={(e) => void submit(e)} className="space-y-3 rounded-lg border border-line p-3" noValidate>
+      <p className="font-medium">{t("users.addTitle")}</p>
+      <div className="grid gap-3 md:grid-cols-2">
+        <label className="block text-sm">
+          {t("users.name")}
+          <input className={inputCls} {...form.register("display_name")} />
+          {err.display_name && <span className="text-danger-text">{err.display_name.message}</span>}
+        </label>
+        <label className="block text-sm">
+          {t("users.email")}
+          <input className={inputCls} type="email" autoComplete="off" {...form.register("email")} />
+          {err.email && <span className="text-danger-text">{err.email.message}</span>}
+        </label>
+        <label className="block text-sm">
+          {t("users.role")}
+          <select className={inputCls} {...form.register("role")}>
+            {ROLES.map((r) => (
+              <option key={r} value={r}>
+                {t(`users.roles.${r}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="block text-sm">
+          {t("users.firstPassword")}
+          <input
+            className={inputCls}
+            type="password"
+            autoComplete="new-password"
+            {...form.register("password")}
+          />
+          {err.password && <span className="text-danger-text">{err.password.message}</span>}
+        </label>
+      </div>
+      <p className="text-xs text-muted">{t(`users.roleHelp.${form.watch("role")}`)}</p>
+      <fieldset>
+        <legend className="text-sm">{t("users.channels")}</legend>
+        <ChannelPicks channels={channels} chosen={picked} onChange={setPicked} idPrefix="add-ch" />
+      </fieldset>
+      {error && (
+        <p role="alert" className="text-sm text-danger-text">
+          {error}
+        </p>
+      )}
+      <Button variant="primary" type="submit" disabled={form.formState.isSubmitting}>
+        {t("users.add")}
+      </Button>
+      <p className="text-xs text-muted">{t("users.addHint")}</p>
+    </form>
+  );
+}
+
+function EditUser({
+  user,
+  channels,
+  onClose,
+}: {
+  user: User;
+  channels: Channel[];
+  onClose: (changed: boolean) => void;
+}) {
+  const toast = useToast();
+  const [role, setRole] = useState<Role>(user.role as Role);
+  const [picked, setPicked] = useState<string[]>(user.channels.map((c) => c.id));
+  const [error, setError] = useState<string | null>(null);
+  const save = async () => {
+    try {
+      await call(() =>
+        api.PATCH("/api/v1/users/{user_id}", {
+          params: { path: { user_id: user.id } },
+          body: { role, channel_ids: picked },
+        }),
+      );
+      toast(t("users.saved", { name: user.display_name }));
+      onClose(true);
+    } catch (e) {
+      setError(problem(e));
+    }
+  };
+  return (
+    <Dialog
+      open
+      title={t("users.editTitle", { name: user.display_name })}
+      onClose={() => onClose(false)}
+      testId="user-edit"
+    >
+      <div className="space-y-3">
+        <label className="block text-sm">
+          {t("users.role")}
+          <select className={inputCls} value={role} onChange={(e) => setRole(e.target.value as Role)}>
+            {ROLES.map((r) => (
+              <option key={r} value={r}>
+                {t(`users.roles.${r}`)}
+              </option>
+            ))}
+          </select>
+        </label>
+        <p className="text-xs text-muted">{t(`users.roleHelp.${role}`)}</p>
+        <fieldset>
+          <legend className="text-sm">{t("users.channels")}</legend>
+          <ChannelPicks channels={channels} chosen={picked} onChange={setPicked} idPrefix="edit-ch" />
+        </fieldset>
+        {error && (
+          <p role="alert" className="text-sm text-danger-text">
+            {error}
+          </p>
+        )}
+        <div className="flex gap-2">
+          <Button variant="primary" onClick={() => void save()}>
+            {t("users.save")}
+          </Button>
+          <Button onClick={() => onClose(false)}>{t("users.cancel")}</Button>
+        </div>
+      </div>
+    </Dialog>
+  );
+}
+
+/** Settings › Users and roles (Phase 15T step T1, ADR-0055): the Admin's team on this PC. */
+export function UsersCard() {
+  const qc = useQueryClient();
+  const toast = useToast();
+  const users = useQuery({ queryKey: ["users"], queryFn: () => call(() => api.GET("/api/v1/users")) });
+  const [editing, setEditing] = useState<User | null>(null);
+  const [removing, setRemoving] = useState<User | null>(null);
+  const refresh = () => void qc.invalidateQueries({ queryKey: ["users"] });
+  const remove = async (u: User) => {
+    try {
+      await call(() => api.POST("/api/v1/users/{user_id}/remove", { params: { path: { user_id: u.id } } }));
+      toast(t("users.removed", { name: u.display_name }));
+      setRemoving(null);
+      refresh();
+    } catch (e) {
+      toast(problem(e), "danger");
+    }
+  };
+  const data = users.data;
+  return (
+    <Card title={t("users.title")}>
+      <div className="space-y-4" data-testid="users-card">
+        <p className="text-muted">{t("users.intro")}</p>
+        {users.isError && <p role="alert">{problem(users.error)}</p>}
+        {data && (
+          <ul className="divide-y divide-line" aria-label={t("users.title")}>
+            {data.items.map((u) => (
+              <li
+                key={u.id}
+                className="flex flex-wrap items-center gap-2 py-2"
+                data-testid={`user-${u.email}`}
+              >
+                <span className="min-w-48 flex-1">
+                  <span className="font-medium">{u.display_name}</span>{" "}
+                  <span className="text-sm text-muted">{u.email}</span>
+                  <span className="block text-xs text-muted">
+                    {u.admin
+                      ? t("users.allChannels")
+                      : u.channels.length
+                        ? u.channels.map((c) => c.name).join(", ")
+                        : t("users.noChannels")}
+                  </span>
+                </span>
+                <Badge tone={u.admin ? "info" : "neutral"}>
+                  {t(`users.roles.${u.role as Role | "OWNER"}`)}
+                </Badge>
+                {!u.two_step && <Badge tone="warn">{t("users.noTwoStep")}</Badge>}
+                {!u.admin && (
+                  <>
+                    <Button onClick={() => setEditing(u)}>{t("users.change")}</Button>
+                    <Button onClick={() => setRemoving(u)}>{t("users.remove")}</Button>
+                  </>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
+        {data && <AddUser channels={data.channels} onDone={refresh} />}
+        {editing && data && (
+          <EditUser
+            user={editing}
+            channels={data.channels}
+            onClose={(changed) => {
+              setEditing(null);
+              if (changed) refresh();
+            }}
+          />
+        )}
+        {removing && (
+          <Dialog
+            open
+            title={t("users.removeTitle", { name: removing.display_name })}
+            onClose={() => setRemoving(null)}
+            testId="user-remove"
+          >
+            <p>{t("users.removeBody")}</p>
+            <div className="mt-3 flex gap-2">
+              <Button variant="danger" onClick={() => void remove(removing)}>
+                {t("users.removeConfirm")}
+              </Button>
+              <Button onClick={() => setRemoving(null)}>{t("users.cancel")}</Button>
+            </div>
+          </Dialog>
+        )}
+      </div>
+    </Card>
+  );
+}

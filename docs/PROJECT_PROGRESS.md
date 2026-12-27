@@ -2653,3 +2653,19 @@ Free-tier check: introduces no paid dependency ✔.
 - **Tests:** `tests/integration/test_stuck_pipeline.py`, 7 tests. Each stuck case is reproduced first; the same-cut test fails without the fix.
 - **Docs:** WORKFLOW_STATE_MACHINE (Reconciler).
 - Free-tier check: introduces no paid dependency ✔.
+
+## Phase 15T step T1 — roles and permission checks on one PC (2026-12-27)
+- **Plan:** roles in the permission table and migration 0044; a `user_channels` table; one central channel filter for team members; a local Users API; Settings › Users and roles; tests for every role on every route.
+- **Built:**
+  - roles Editor, Author, Subscriber / Worker as in TEAM_ROLES_PLAN §2 (OAUTH_SECURITY §3 "As built");
+  - `user_channels` (DATABASE_SCHEMA): the channels each person works on; a channel a person makes is theirs at once;
+  - `tubeforge/auth/scope.py`: every database read in a team member's request leaves out other channels, so their pages, lists and commands see only their channels (404 for anything else);
+  - `GET/POST /users`, `PATCH /users/{id}`, `POST /users/{id}/remove` (password re-entry; the Admin account cannot be changed there);
+  - web: Settings › **Users and roles**; team members see only their own sign-in settings and no admin pages.
+- **Choice (in line with TEAM_ROLES_PLAN §2):** Authors and Subscribers approve the making steps (research, script, rough cut) on their own channels, so they can make a video from start to end. Only an Editor or the Admin approves the upload and publishing.
+- **Known limits until the next steps:**
+  - everyone signs in on this PC; e-mail invitations come in T3 and worker PCs in T2/T4;
+  - draft blueprints not yet tied to a channel and niche research results are visible to every team member;
+  - "own PC" rights for Editors (provider keys, backups) come with the worker PCs (T2).
+- **Tests:** `tests/integration/test_team_roles.py`: the Users API; channel isolation; and Editor, Author and Subscriber against every route (403 without the permission, never 403 on a page they may read). `tests/unit/test_schema_and_seeds.py`: the role hierarchy. Web: `src/pages/users.test.tsx`.
+- Free-tier check: introduces no paid dependency ✔.
