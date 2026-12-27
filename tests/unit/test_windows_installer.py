@@ -40,11 +40,16 @@ def test_the_postgres_password_never_goes_on_a_command_line_or_into_a_file() -> 
 
 
 def test_new_people_get_a_team_member_pc_and_only_the_owner_moves_an_admin_pc() -> None:
-    """Owner decision 2026-12-27 (ADR-0055): the menu offers a team PC or moving the owner's Admin PC."""
+    """Owner decisions 2026-12-27 (ADR-0055, D-18): a team PC, moving the owner's Admin PC, or a new
+    Admin PC that opens with the owner's Admin licence. Never a brand-new Admin PC of its own."""
     menu = INSTALLER.split("$pick = Read-Choice 'Which PC is this?'")[1].split("$script:Installing")[0]
     assert "TEAM MEMBER PC" in menu and "ADMIN PC (the owner only), moving from my OLD PC" in menu
-    assert "brand-new" not in menu  # a brand-new Admin PC is not offered
-    assert "$Role = @('team', 'admin')[$pick - 1]" in menu and "$Mode = @('new', 'move')[$pick - 1]" in menu
+    assert "NEW ADMIN PC (white label or a second business) - opens with an Admin licence" in menu
+    assert "brand-new" not in menu  # a brand-new Admin PC of its own is not offered
+    assert "$Role = @('team', 'admin', 'newadmin')[$pick - 1]" in menu
+    assert "$Mode = @('new', 'move', 'new')[$pick - 1]" in menu
+    assert "if ($Role -eq 'newadmin') { $env:TUBEFORGE_NEW_ADMIN = '1' }" in INSTALLER
+    assert "Env:\\TUBEFORGE_NEW_ADMIN" in INSTALLER  # cleared again after setup
     assert "if ($Role -eq 'team') { $setupArgs['Edition'] = 'team' }" in INSTALLER
     team = INSTALLER.split("if ($Role -eq 'team') {\n    Write-Host 'This is a TEAM MEMBER PC.")[1][:600]
     assert "PC''S CODE" in INSTALLER and "licence" in team and "OWN free AI keys" in team
@@ -53,6 +58,9 @@ def test_new_people_get_a_team_member_pc_and_only_the_owner_moves_an_admin_pc() 
 def test_setup_refuses_an_admin_pc_without_the_owners_key() -> None:
     manager = (WINDOWS / "tubeforge.ps1").read_text(encoding="utf-8")
     assert "this PC cannot become an Admin PC" in manager
+    # A new Admin PC (D-18): no account at setup; it is made with the owner's Admin licence.
+    owner = manager.split("function Initialize-Owner {")[1].split("\nfunction ")[0]
+    assert owner.index("TUBEFORGE_NEW_ADMIN") < owner.index("create-owner")
 
 
 def test_the_installer_says_which_pc_it_installs_at_every_step() -> None:
@@ -81,9 +89,12 @@ def test_the_old_pc_fills_the_move_folder_in_one_command() -> None:
 
 
 def test_the_admin_pc_and_team_pcs_have_separate_installers() -> None:
-    """Owner request 2026-12-27: separate installers and downloads for C1 and C2."""
+    """Owner request 2026-12-27: separate installers and downloads for C1, C2 and (D-18) C3."""
     admin = (WINDOWS / "install-admin-pc.ps1").read_text(encoding="utf-8")
     team = (WINDOWS / "install-team-pc.ps1").read_text(encoding="utf-8")
+    new_admin = (WINDOWS / "install-new-admin-pc.ps1").read_text(encoding="utf-8")
+    assert "Role = 'newadmin'; Mode = 'new'" in new_admin and "MoveFrom" not in new_admin
+    assert "& $main @named" in new_admin and all(ord(c) < 128 for c in new_admin)
     assert "Role = 'admin'; Mode = 'move'" in admin and "$named['MoveFrom']" in admin
     assert "Role = 'team'; Mode = 'new'" in team and "MoveFrom" not in team and "'admin'" not in team
     for text in (admin, team):

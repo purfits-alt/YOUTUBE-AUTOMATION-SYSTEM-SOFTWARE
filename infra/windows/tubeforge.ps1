@@ -557,7 +557,7 @@ function Invoke-Setup {
             & (Join-Path $VenvScripts 'tubeforge-admin.exe') init-admin-key
             # Only the owner's PC is an Admin PC (owner, 2026-12-27): a new Admin PC comes only from the
             # owner's backup and key file (install-tubeforge.ps1, "move"); team PCs use -Edition team.
-            if ($LASTEXITCODE -ne 0) { throw 'this PC cannot become an Admin PC (the reason is above). For a team member PC run: setup -Edition team' }
+            if ($LASTEXITCODE -ne 0) { throw 'this PC cannot become an Admin PC (the reason is above). For a team member PC run: setup -Edition team. For a new Admin PC with an Admin licence: install-new-admin-pc.ps1' }
             Write-Check 'Admin key' 'OK' 'signs PC licences for your team (in every backup)'
             Initialize-Owner
         }
@@ -713,6 +713,11 @@ function Initialize-Owner {
     $admin = Join-Path $VenvScripts 'tubeforge-admin.exe'
     & $admin has-owner
     if ($LASTEXITCODE -eq 0) { Write-Check 'Owner account' 'OK' 'exists'; return }
+    if ($env:TUBEFORGE_NEW_ADMIN -eq '1') {
+        # A new Admin PC (C3, D-18): the Admin account is made when the owner's Admin licence is pasted.
+        Write-Check 'Owner account' 'INFO' 'made when you paste the Admin licence from the owner (dashboard)'
+        return
+    }
     if ($env:TUBEFORGE_RESTORE_PENDING -eq '1') {
         # Moving from an old PC (install-tubeforge.ps1, "Move from my old PC"): the restore brings the
         # real account back, so no throwaway account is made here.
@@ -752,7 +757,10 @@ function Copy-Guides {
     # every setup and update (update runs setup), as two files: the Admin PC guide (C1, on the Admin PC
     # only) and the team member PC guide (C2). Plain text, so a double-click opens it in Notepad.
     $guides = [ordered]@{ 'TEAM_MEMBER_PC_GUIDE.md' = 'TubeForge - Team member PC guide (C2).txt' }
-    if ((Get-Edition) -ne 'team') { $guides['ADMIN_PC_GUIDE.md'] = 'TubeForge - Admin PC guide (C1).txt' }
+    if ((Get-Edition) -ne 'team') {
+        $guides['ADMIN_PC_GUIDE.md'] = 'TubeForge - Admin PC guide (C1).txt'
+        $guides['NEW_ADMIN_PC_GUIDE.md'] = 'TubeForge - New Admin PC guide (C3).txt'
+    }
     # The older single guide's copy now points to the two files (it is overwritten, not left stale).
     if (Test-Path -LiteralPath (Join-Path $Paths.Guides 'TubeForge - New PC setup guide.txt')) {
         $guides['NEW_PC_SETUP_GUIDE.md'] = 'TubeForge - New PC setup guide.txt'

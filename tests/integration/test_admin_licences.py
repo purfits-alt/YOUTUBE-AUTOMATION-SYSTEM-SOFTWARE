@@ -185,7 +185,10 @@ def test_an_admin_licence_opens_only_its_pc_while_it_lasts_and_only_from_the_own
 def test_the_owners_pc_needs_no_admin_licence(env: Env, db: Session, monkeypatch: pytest.MonkeyPatch) -> None:
     _owner_pinned(db, env, monkeypatch)
     with env.client() as client:
-        r = client.post("/api/v1/team/admin-activate", json={"licence": "TFA1.not-a.real-licence", "password": NEW_PASSWORD})
+        r = client.post(
+            "/api/v1/team/admin-activate",
+            json={"licence": "TFA1.not-a.real-licence", "password": NEW_PASSWORD},
+        )
         assert r.status_code == 409 and r.json()["code"] == "OWNERS_PC"
 
 
