@@ -9,6 +9,7 @@ import { Badge, Button, Card } from "../components/ui";
 import { t } from "../i18n";
 import { api, call, ProblemError } from "../lib/api/client";
 import type { components } from "../lib/api/schema";
+import { useFold } from "../components/Fold";
 
 type User = components["schemas"]["TeamMemberOut"];
 type Role = components["schemas"]["TeamMemberIn"]["role"];
@@ -217,6 +218,7 @@ function Licences({ user, onClose }: { user: User; onClose: (changed: boolean) =
   const [fresh, setFresh] = useState(true);
   const [changed, setChanged] = useState(false);
   const [list, setList] = useState(user.licences ?? []);
+  const fold = useFold(list);
   const make = async () => {
     setError(null);
     if (!/^[A-Za-z2-7]{20}$/.test(code.replace(/[\s-]/g, ""))) {
@@ -292,34 +294,39 @@ function Licences({ user, onClose }: { user: User; onClose: (changed: boolean) =
       <div className="space-y-3">
         <p className="text-sm text-muted">{t("licences.intro")}</p>
         {list.length > 0 && (
-          <ul className="divide-y divide-line text-sm" aria-label={t("licences.list")}>
-            {list.map((l) => (
-              <li key={l.id} className="flex flex-wrap items-center gap-2 py-1.5" data-testid="licence-row">
-                <span className="font-mono">{l.pc_code}</span>
-                <Badge tone={l.status === "ACTIVE" ? "ok" : "neutral"}>
-                  {t(`licences.status.${l.status}`)}
-                </Badge>
-                <span className="text-xs text-muted">{t("licences.until", { date: day(l.expires_at) })}</span>
-                <span className="text-xs text-muted" data-testid="licence-seen">
-                  {l.last_seen_at
-                    ? t("licences.seen", {
-                        when: new Date(l.last_seen_at).toLocaleString(),
-                        version: l.last_version ?? "?",
-                        channels: l.last_report?.channels ?? 0,
-                        projects: l.last_report?.projects ?? 0,
-                        uploads: l.last_report?.uploads_7d ?? 0,
-                      })
-                    : t("licences.neverSeen")}
-                </span>
-                <span className="ms-auto flex gap-2">
-                  {l.saved && <Button onClick={() => void showKey(l.id)}>{t("licences.show")}</Button>}
-                  {l.status === "ACTIVE" && (
-                    <Button onClick={() => void revoke(l.id)}>{t("licences.revoke")}</Button>
-                  )}
-                </span>
-              </li>
-            ))}
-          </ul>
+          <>
+            <ul className="divide-y divide-line text-sm" aria-label={t("licences.list")}>
+              {fold.shown.map((l) => (
+                <li key={l.id} className="flex flex-wrap items-center gap-2 py-1.5" data-testid="licence-row">
+                  <span className="font-mono">{l.pc_code}</span>
+                  <Badge tone={l.status === "ACTIVE" ? "ok" : "neutral"}>
+                    {t(`licences.status.${l.status}`)}
+                  </Badge>
+                  <span className="text-xs text-muted">
+                    {t("licences.until", { date: day(l.expires_at) })}
+                  </span>
+                  <span className="text-xs text-muted" data-testid="licence-seen">
+                    {l.last_seen_at
+                      ? t("licences.seen", {
+                          when: new Date(l.last_seen_at).toLocaleString(),
+                          version: l.last_version ?? "?",
+                          channels: l.last_report?.channels ?? 0,
+                          projects: l.last_report?.projects ?? 0,
+                          uploads: l.last_report?.uploads_7d ?? 0,
+                        })
+                      : t("licences.neverSeen")}
+                  </span>
+                  <span className="ms-auto flex gap-2">
+                    {l.saved && <Button onClick={() => void showKey(l.id)}>{t("licences.show")}</Button>}
+                    {l.status === "ACTIVE" && (
+                      <Button onClick={() => void revoke(l.id)}>{t("licences.revoke")}</Button>
+                    )}
+                  </span>
+                </li>
+              ))}
+            </ul>
+            {fold.toggle}
+          </>
         )}
         {issued ? (
           <div className="space-y-2 rounded-lg border border-line p-3" data-testid="licence-issued">
@@ -415,6 +422,7 @@ export function UsersCard() {
     }
   };
   const data = users.data;
+  const userFold = useFold(data?.items ?? []);
   return (
     <Card title={t("users.title")}>
       <div className="space-y-4" data-testid="users-card">
@@ -426,38 +434,41 @@ export function UsersCard() {
         )}
         {users.isError && <p role="alert">{problem(users.error)}</p>}
         {data && (
-          <ul className="divide-y divide-line" aria-label={t("users.title")}>
-            {data.items.map((u) => (
-              <li
-                key={u.id}
-                className="flex flex-wrap items-center gap-2 py-2"
-                data-testid={`user-${u.email}`}
-              >
-                <span className="min-w-48 flex-1">
-                  <span className="font-medium">{u.display_name}</span>{" "}
-                  <span className="text-sm text-muted">{u.email}</span>
-                  <span className="block text-xs text-muted">
-                    {u.admin
-                      ? t("users.allChannels")
-                      : u.channels.length
-                        ? u.channels.map((c) => c.name).join(", ")
-                        : t("users.noChannels")}
+          <>
+            <ul className="divide-y divide-line" aria-label={t("users.title")}>
+              {userFold.shown.map((u) => (
+                <li
+                  key={u.id}
+                  className="flex flex-wrap items-center gap-2 py-2"
+                  data-testid={`user-${u.email}`}
+                >
+                  <span className="min-w-48 flex-1">
+                    <span className="font-medium">{u.display_name}</span>{" "}
+                    <span className="text-sm text-muted">{u.email}</span>
+                    <span className="block text-xs text-muted">
+                      {u.admin
+                        ? t("users.allChannels")
+                        : u.channels.length
+                          ? u.channels.map((c) => c.name).join(", ")
+                          : t("users.noChannels")}
+                    </span>
                   </span>
-                </span>
-                <Badge tone={u.admin ? "info" : "neutral"}>
-                  {t(`users.roles.${u.role as Role | "OWNER"}`)}
-                </Badge>
-                {!u.two_step && <Badge tone="warn">{t("users.noTwoStep")}</Badge>}
-                {!u.admin && (
-                  <>
-                    <Button onClick={() => setEditing(u)}>{t("users.change")}</Button>
-                    <Button onClick={() => setLicensing(u)}>{t("licences.open")}</Button>
-                    <Button onClick={() => setRemoving(u)}>{t("users.remove")}</Button>
-                  </>
-                )}
-              </li>
-            ))}
-          </ul>
+                  <Badge tone={u.admin ? "info" : "neutral"}>
+                    {t(`users.roles.${u.role as Role | "OWNER"}`)}
+                  </Badge>
+                  {!u.two_step && <Badge tone="warn">{t("users.noTwoStep")}</Badge>}
+                  {!u.admin && (
+                    <>
+                      <Button onClick={() => setEditing(u)}>{t("users.change")}</Button>
+                      <Button onClick={() => setLicensing(u)}>{t("licences.open")}</Button>
+                      <Button onClick={() => setRemoving(u)}>{t("users.remove")}</Button>
+                    </>
+                  )}
+                </li>
+              ))}
+            </ul>
+            {userFold.toggle}
+          </>
         )}
         {data && <AddUser channels={data.channels} onDone={refresh} />}
         {editing && data && (

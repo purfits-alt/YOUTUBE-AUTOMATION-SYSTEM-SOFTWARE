@@ -8,6 +8,7 @@ import { Badge, Button, Card } from "../components/ui";
 import { t } from "../i18n";
 import { api, call, ProblemError } from "../lib/api/client";
 import type { components } from "../lib/api/schema";
+import { useFold } from "../components/Fold";
 
 type Issued = components["schemas"]["AdminIssuedOut"];
 
@@ -103,6 +104,7 @@ export function AdminLicencesCard() {
     }
   };
   const data = query.data;
+  const fold = useFold(data?.items ?? []);
   const err = form.formState.errors;
   return (
     <Card title={t("adminLicences.title")}>
@@ -132,32 +134,35 @@ export function AdminLicencesCard() {
             {data.items.length === 0 ? (
               <p className="text-sm text-muted">{t("adminLicences.none")}</p>
             ) : (
-              <ul className="divide-y divide-line text-sm" aria-label={t("adminLicences.list")}>
-                {data.items.map((l) => (
-                  <li
-                    key={l.id}
-                    className="flex flex-wrap items-center gap-2 py-1.5"
-                    data-testid="admin-licence-row"
-                  >
-                    <span className="min-w-48 flex-1">
-                      <span className="font-medium">{l.display_name}</span>{" "}
-                      <span className="text-muted">{l.email}</span>
-                      <span className="block font-mono text-xs text-muted">{l.pc_code}</span>
-                      {l.brand_name && <span className="block text-xs text-muted">{l.brand_name}</span>}
-                    </span>
-                    <Badge tone={l.status === "ACTIVE" ? "ok" : "neutral"}>
-                      {t(`adminLicences.status.${l.status as "ACTIVE" | "EXPIRED" | "REVOKED"}`)}
-                    </Badge>
-                    <span className="text-xs text-muted">
-                      {t("adminLicences.until", { date: day(l.expires_at) })}
-                    </span>
-                    <Button onClick={() => void showKey(l.id)}>{t("adminLicences.show")}</Button>
-                    {l.status === "ACTIVE" && (
-                      <Button onClick={() => void revoke(l.id)}>{t("adminLicences.revoke")}</Button>
-                    )}
-                  </li>
-                ))}
-              </ul>
+              <>
+                <ul className="divide-y divide-line text-sm" aria-label={t("adminLicences.list")}>
+                  {fold.shown.map((l) => (
+                    <li
+                      key={l.id}
+                      className="flex flex-wrap items-center gap-2 py-1.5"
+                      data-testid="admin-licence-row"
+                    >
+                      <span className="min-w-48 flex-1">
+                        <span className="font-medium">{l.display_name}</span>{" "}
+                        <span className="text-muted">{l.email}</span>
+                        <span className="block font-mono text-xs text-muted">{l.pc_code}</span>
+                        {l.brand_name && <span className="block text-xs text-muted">{l.brand_name}</span>}
+                      </span>
+                      <Badge tone={l.status === "ACTIVE" ? "ok" : "neutral"}>
+                        {t(`adminLicences.status.${l.status as "ACTIVE" | "EXPIRED" | "REVOKED"}`)}
+                      </Badge>
+                      <span className="text-xs text-muted">
+                        {t("adminLicences.until", { date: day(l.expires_at) })}
+                      </span>
+                      <Button onClick={() => void showKey(l.id)}>{t("adminLicences.show")}</Button>
+                      {l.status === "ACTIVE" && (
+                        <Button onClick={() => void revoke(l.id)}>{t("adminLicences.revoke")}</Button>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                {fold.toggle}
+              </>
             )}
             {issued ? (
               <div className="space-y-2 rounded-lg border border-line p-3" data-testid="admin-licence-issued">

@@ -3558,5 +3558,9 @@
     "how2": "Run tubeforge.ps1 hub-firewall once: it lets in only Tailscale, on port 8766.",
     "how3": "Press Turn the hub on here, then tubeforge.ps1 start (it starts the hub with TubeForge).",
     "how4": "Share your Tailscale network with each team member (Tailscale › Share or Invite users), then send them an invitation from the card above."
+  },
+  "fold": {
+    "more": "Show {n} more (all {total})",
+    "less": "Show fewer"
   }
 }

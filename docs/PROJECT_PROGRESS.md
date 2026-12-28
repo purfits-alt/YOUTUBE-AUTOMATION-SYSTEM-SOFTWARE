@@ -2769,3 +2769,9 @@ Free-tier check: introduces no paid dependency ✔.
 - **Owner's part:** a free Tailscale account (Personal plan); install it on this PC (`tubeforge.ps1 install-tailscale`), sign in, run `hub-firewall` once, turn the hub on in Settings › Team hub, `tubeforge.ps1 start`; share the Tailscale network with each team member.
 - Tests: `tests/unit/test_team_hub_protocol.py` (6 + parametrized), `tests/integration/test_team_hub.py` (3: the whole way with revoke, the 7-day lock and reopen, unsigned / stale / outside callers), `tests/unit/test_windows_script.py` (1 new), `tests/unit/test_route_permissions.py`, `src/pages/teamHub.test.tsx` (4).
 - Free-tier check: introduces no paid dependency ✔ (Tailscale Personal is free; no paid plan is ever chosen).
+
+### Long lists fold after 6 rows (2026-12-28, owner: "the backup history is not foldable … must be foldable after 5–7 entries")
+- One shared helper (`apps/web/src/components/Fold.tsx`): the first 6 rows, then "Show N more (all M)" and "Show fewer".
+- Applied to every table (`DataTable`) and to the backup history, sessions, users, PC licences, Admin licences, invitations, notification deliveries, the approval queue and the policy audit list.
+- Test: `src/pages/backups.test.tsx` (a 10-row history shows 6, then 10, then 6).
+- Free-tier check: introduces no paid dependency ✔.

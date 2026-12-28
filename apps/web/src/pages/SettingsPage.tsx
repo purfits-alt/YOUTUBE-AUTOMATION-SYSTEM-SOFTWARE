@@ -19,6 +19,7 @@ import { asProblem, LoadingSkeleton, PageTitle } from "./PageView";
 import { ExternalEditorsSettings } from "./content/ExternalEdit";
 import { MyVoice } from "./content/MyVoice";
 import { getPage } from "./registry";
+import { useFold } from "../components/Fold";
 
 const inputCls = "mt-1 w-full rounded-lg border border-line bg-bg px-3 py-2";
 const time = z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/, "Use HH:MM");
@@ -294,6 +295,7 @@ function Sessions() {
     queryKey: ["page", "settings", "sessions"],
     queryFn: () => call(() => api.GET("/api/v1/auth/sessions")),
   });
+  const fold = useFold(sessions.data ?? []);
   const revoke = async (id: string) => {
     await call(() =>
       api.DELETE("/api/v1/auth/sessions/{session_id}", { params: { path: { session_id: id } } }),
@@ -303,7 +305,7 @@ function Sessions() {
   return (
     <Card title={t("settingsPage.sessions")}>
       <ul className="divide-y divide-line">
-        {(sessions.data ?? []).map((s) => (
+        {fold.shown.map((s) => (
           <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
             <span className="min-w-0">
               <span className="block truncate font-medium">{s.user_agent ?? "—"}</span>
@@ -319,6 +321,7 @@ function Sessions() {
           </li>
         ))}
       </ul>
+      {fold.toggle}
     </Card>
   );
 }

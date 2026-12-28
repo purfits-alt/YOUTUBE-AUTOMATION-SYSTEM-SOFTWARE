@@ -10,6 +10,7 @@ import { api, call, idempotencyKey, type Schemas } from "../lib/api/client";
 import { inputCls, problemText } from "./channels/common";
 import { asProblem, LoadingSkeleton, PageTitle } from "./PageView";
 import { getPage } from "./registry";
+import { useFold } from "../components/Fold";
 
 type Detail = Schemas["ApprovalDetailOut"];
 type Privacy = Schemas["UploadChoicesIn"]["privacy_status"];
@@ -297,6 +298,7 @@ export function ApprovalsPage() {
     placeholderData: keepPreviousData,
   });
   const rows = list.data?.items ?? [];
+  const fold = useFold(rows);
   const selected = params.get("approval") ?? rows[0]?.id ?? null;
   const select = (id: string) => {
     const next = new URLSearchParams(params);
@@ -326,7 +328,7 @@ export function ApprovalsPage() {
         <div data-testid="state-success" className="grid gap-4 lg:grid-cols-[18rem_1fr]">
           <Card title={t("approvalsPage.queue", { n: list.data.pending })}>
             <ul className="space-y-1" data-testid="approval-queue">
-              {rows.map((r) => (
+              {fold.shown.map((r) => (
                 <li key={r.id}>
                   <button
                     type="button"
@@ -344,6 +346,7 @@ export function ApprovalsPage() {
                 </li>
               ))}
             </ul>
+            {fold.toggle}
           </Card>
           {selected ? <Review key={selected} id={selected} onDone={done} /> : <div />}
         </div>
