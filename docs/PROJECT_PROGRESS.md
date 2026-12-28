@@ -2775,3 +2775,9 @@ Free-tier check: introduces no paid dependency ✔.
 - Applied to every table (`DataTable`) and to the backup history, sessions, users, PC licences, Admin licences, invitations, notification deliveries, the approval queue and the policy audit list.
 - Test: `src/pages/backups.test.tsx` (a 10-row history shows 6, then 10, then 6).
 - Free-tier check: introduces no paid dependency ✔.
+
+### Animated 3D card icons (2026-12-28, owner: "a 3D animation card section for every internal section under Settings and in other places"; chose "Animated 3D icon")
+- `apps/web/src/components/Icon3D.tsx`: 20 own-drawn 3D-style icons (glossy tile, depth, shadow) with gentle motion; every titled card picks one from its title's words, so every Settings section and every other page's cards get one.
+- Motion stops for people who turn on *reduce motion* in Windows; icons are hidden from screen readers.
+- Test: `src/components/icon3d.test.tsx`. The Overview and Trending screenshot baselines are refreshed by CI.
+- Free-tier check: introduces no paid dependency ✔ (own artwork, no download).

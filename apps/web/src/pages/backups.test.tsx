@@ -17,7 +17,8 @@ function renderSettings() {
 describe("Settings › Backups (Phase 15 step A)", () => {
   it("a long backup history shows 6 rows, then folds (owner rule 2026-12-28)", async () => {
     const base = backupsMock();
-    const one = base.items[0]!;
+    const one = base.items[0];
+    if (!one) throw new Error("the backups mock has a row");
     const items = Array.from({ length: 10 }, (_, i) => ({
       ...one,
       id: `b-${i}`,

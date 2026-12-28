@@ -432,3 +432,80 @@ input[type="file"]:active::file-selector-button {
     animation: none;
   }
 }
+
+/* Animated 3D card icons (owner request 2026-12-28; components/Icon3D.tsx). Motion stops with
+   prefers-reduced-motion (rule above). */
+.tf-i3d {
+  perspective: 160px;
+  filter: drop-shadow(0 4px 6px rgb(15 18 34 / 0.22));
+}
+.dark .tf-i3d {
+  filter: drop-shadow(0 4px 8px rgb(0 0 0 / 0.55));
+}
+.tf-i3d-art {
+  transform-style: preserve-3d;
+  transform-origin: 50% 50%;
+}
+@keyframes tf-i3d-float {
+  0%,
+  100% {
+    transform: translateY(0) rotateX(8deg) rotateY(-10deg);
+  }
+  50% {
+    transform: translateY(-2px) rotateX(-6deg) rotateY(10deg);
+  }
+}
+@keyframes tf-i3d-turn {
+  0%,
+  100% {
+    transform: rotateY(-24deg);
+  }
+  50% {
+    transform: rotateY(24deg);
+  }
+}
+@keyframes tf-i3d-spin {
+  0%,
+  100% {
+    transform: rotateX(10deg) rotateZ(-8deg);
+  }
+  50% {
+    transform: rotateX(-10deg) rotateZ(8deg);
+  }
+}
+@keyframes tf-i3d-swing {
+  0%,
+  100% {
+    transform: rotateZ(-7deg) rotateY(-12deg);
+  }
+  50% {
+    transform: rotateZ(7deg) rotateY(12deg);
+  }
+}
+@keyframes tf-i3d-pop {
+  0%,
+  100% {
+    transform: scale(1) rotateY(-8deg);
+  }
+  50% {
+    transform: scale(1.07) rotateY(8deg);
+  }
+}
+.tf-i3d-float {
+  animation: tf-i3d-float 5s ease-in-out infinite;
+}
+.tf-i3d-turn {
+  animation: tf-i3d-turn 4.5s ease-in-out infinite;
+}
+.tf-i3d-spin {
+  animation: tf-i3d-spin 6s ease-in-out infinite;
+}
+.tf-i3d-swing {
+  animation: tf-i3d-swing 3.5s ease-in-out infinite;
+}
+.tf-i3d-pop {
+  animation: tf-i3d-pop 3s ease-in-out infinite;
+}
+.tf-card:hover .tf-i3d-art {
+  animation-duration: 1.6s;
+}
