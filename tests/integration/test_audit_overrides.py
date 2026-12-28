@@ -3,6 +3,7 @@ Copyright & Policy Center lists every report (BACKEND_SPECIFICATION §4.12)."""
 
 from __future__ import annotations
 
+import uuid
 from collections.abc import Iterator
 from pathlib import Path
 
@@ -138,6 +139,12 @@ def test_two_failed_checks_need_two_decisions_and_an_unchanged_package_is_not_as
         assert {r["audit_type"] for r in page["items"]} == {"CONTENT", "THUMBNAIL"}
         assert all(r["overridden"] and r["project_title"] for r in page["items"])
         assert page["summary"]["overrides_30d"] == 2 and page["summary"]["blocked"] == 0
+        # The Copyright & Policy Center follows the channel picked in the top bar (owner, 2026-12-28).
+        here = client.get("/api/v1/audits", params={"channel_id": str(project.channel_id)}, headers=h).json()
+        assert here["summary"]["overrides_30d"] == 2 and here["items"]
+        away = client.get("/api/v1/audits", params={"channel_id": str(uuid.uuid4())}, headers=h).json()
+        assert away["items"] == []
+        assert away["summary"] == {"blocked": 0, "warnings_30d": 0, "overrides_30d": 0}
         one = client.get("/api/v1/audits", params={"limit": 1}, headers=h).json()
         assert len(one["items"]) == 1 and one["next_cursor"]
         more = client.get("/api/v1/audits", params={"limit": 1, "cursor": one["next_cursor"]}, headers=h)

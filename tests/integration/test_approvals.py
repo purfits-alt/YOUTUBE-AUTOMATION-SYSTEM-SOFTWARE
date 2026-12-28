@@ -104,6 +104,12 @@ def test_the_owner_approves_exactly_the_package_that_passed(db: Session, env: En
         assert page["pending"] >= 1
         mine = [i for i in page["items"] if i["id"] == str(row.id)]
         assert mine and mine[0]["subject_label"] == "Publish to YouTube" and mine[0]["state"] == "PENDING"
+        # The Approval Center follows the channel picked in the top bar (owner, 2026-12-28).
+        here = client.get(f"/api/v1/approvals?channel_id={project.channel_id}", headers=h).json()
+        assert str(row.id) in [i["id"] for i in here["items"]] and here["pending"] >= 1
+        elsewhere = client.get(f"/api/v1/approvals?channel_id={uuid.uuid4()}", headers=h).json()
+        assert str(row.id) not in [i["id"] for i in elsewhere["items"]]
+        assert all(i["channel_id"] is None for i in elsewhere["items"])
         detail = client.get(f"/api/v1/approvals/{row.id}", headers=h).json()
         assert detail["can_decide"] and not detail["stale"] and detail["subject_sha256"] == row.subject_sha256
         assert {a["kind"] for a in detail["audits"]} == set(preupload.ALL)

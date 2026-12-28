@@ -116,18 +116,24 @@ def _row(db: Session, r: AuditReport, project: VideoProject | None, channel: Cha
     )  # fmt: skip
 
 
-def _summary(db: Session, now: datetime) -> AuditSummaryOut:
+def _summary(db: Session, now: datetime, channel_id: uuid.UUID | None = None) -> AuditSummaryOut:
+    """The three tiles; for one channel when the page follows the channel picker (owner, 2026-12-28)."""
     since = now - timedelta(days=30)
+    blocked = select(func.count()).where(VideoProject.state == "BLOCKED", VideoProject.deleted_at.is_(None))
+    warnings = select(func.count()).where(AuditReport.result == "WARNING", AuditReport.created_at >= since)
+    overridden = select(func.count()).where(AuditOverride.created_at >= since)
+    if channel_id:
+        blocked = blocked.where(VideoProject.channel_id == channel_id)
+        warnings = warnings.where(AuditReport.channel_id == channel_id)
+        overridden = overridden.where(
+            AuditOverride.audit_report_id.in_(
+                select(AuditReport.id).where(AuditReport.channel_id == channel_id)
+            )
+        )
     return AuditSummaryOut(
-        blocked=db.scalar(
-            select(func.count()).where(VideoProject.state == "BLOCKED", VideoProject.deleted_at.is_(None))
-        )
-        or 0,
-        warnings_30d=db.scalar(
-            select(func.count()).where(AuditReport.result == "WARNING", AuditReport.created_at >= since)
-        )
-        or 0,
-        overrides_30d=db.scalar(select(func.count()).where(AuditOverride.created_at >= since)) or 0,
+        blocked=db.scalar(blocked) or 0,
+        warnings_30d=db.scalar(warnings) or 0,
+        overrides_30d=db.scalar(overridden) or 0,
     )
 
 
@@ -166,7 +172,7 @@ def list_audits(
     return AuditPageOut(
         items=[_row(db, r, p, c) for r, p, c in rows],
         next_cursor=f"c{rows[-1][0].id.int}" if more and rows else None,
-        summary=_summary(db, datetime.now(UTC)),
+        summary=_summary(db, datetime.now(UTC), channel_id),
     )
 
 

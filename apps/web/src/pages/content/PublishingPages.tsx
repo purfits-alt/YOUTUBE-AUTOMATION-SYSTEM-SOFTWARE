@@ -10,6 +10,7 @@ import { api, call, idempotencyKey, type Schemas } from "../../lib/api/client";
 import { inputCls, problemText } from "../channels/common";
 import { asProblem, LoadingSkeleton, PageTitle } from "../PageView";
 import { getPage } from "../registry";
+import { ChannelScopeNote, usePickedChannel } from "../../components/ChannelScope";
 
 type Upload = Schemas["UploadJobOut"];
 type Row = Schemas["ScheduleRowOut"];
@@ -136,9 +137,13 @@ function UploadCard({ job, onChanged }: { job: Upload; onChanged: () => void }) 
 /** Page 20 — Upload Manager (Phase 12): every upload, its transfer, and the steps after it. */
 export function UploadsPage() {
   const qc = useQueryClient();
+  const { channelId } = usePickedChannel();
   const query = useQuery({
-    queryKey: ["uploads"],
-    queryFn: () => call(() => api.GET("/api/v1/uploads", { params: { query: {} } })),
+    queryKey: ["uploads", channelId],
+    queryFn: () =>
+      call(() =>
+        api.GET("/api/v1/uploads", { params: { query: channelId ? { channel_id: channelId } : {} } }),
+      ),
     refetchInterval: (q) =>
       (q.state.data?.items ?? []).some((u) => [...MOVING, ...AFTER].includes(u.state)) ? 4000 : false,
   });
@@ -147,6 +152,7 @@ export function UploadsPage() {
     <div className="space-y-4" data-testid="page-uploads">
       <PageTitle page={getPage("uploads")} />
       <p className="text-sm text-muted">{t("uploadsPage.hint")}</p>
+      <ChannelScopeNote />
       {query.isPending && <LoadingSkeleton />}
       {query.isError && (
         <ProblemDisplay problem={asProblem(query.error)} onRetry={() => void query.refetch()} />
@@ -207,15 +213,20 @@ function Reschedule({ row, onDone }: { row: Row; onDone: () => void }) {
 /** Page 21 — Publishing Scheduler (Phase 12 step C): scheduled, private and published videos. */
 export function SchedulePage() {
   const qc = useQueryClient();
+  const { channelId } = usePickedChannel();
   const query = useQuery({
-    queryKey: ["schedule"],
-    queryFn: () => call(() => api.GET("/api/v1/schedule", { params: { query: {} } })),
+    queryKey: ["schedule", channelId],
+    queryFn: () =>
+      call(() =>
+        api.GET("/api/v1/schedule", { params: { query: channelId ? { channel_id: channelId } : {} } }),
+      ),
   });
   const rows = query.data ?? [];
   return (
     <div className="space-y-4" data-testid="page-schedule">
       <PageTitle page={getPage("schedule")} />
       <p className="text-sm text-muted">{t("schedulePage.hint")}</p>
+      <ChannelScopeNote />
       {query.isPending && <LoadingSkeleton />}
       {query.isError && (
         <ProblemDisplay problem={asProblem(query.error)} onRetry={() => void query.refetch()} />

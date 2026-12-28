@@ -377,6 +377,37 @@ def test_idea_to_reviewed_script(db: Session, env: Env, gw: Gateway, model: Scri
     assert any("Last month I wasted" in p for p in pipe.recent_phrases(db, project.channel_id, other))
 
 
+def test_semi_automatic_moves_a_clean_brief_on_to_the_script(
+    db: Session, env: Env, gw: Gateway, model: ScriptedModel
+) -> None:
+    """Owner report 2026-12-28: work not forwarded. Semi-automatic: research approval is not an owner gate."""
+    from sqlalchemy import text
+
+    from tubeforge.db.models import Channel
+
+    project = approved_project(db, env)
+    db.get_one(Channel, project.channel_id).operating_mode = "SEMI_AUTOMATIC"
+    db.commit()
+    model.replies["A09_RESEARCH"] = a09_reply
+    model.replies["A10_FACT_CHECKING"] = a10_reply({"c4": "CONTRADICTED"})
+    with fetcher(["Budget", "Poisoned"]) as f:
+        research = pipe.run_research(db, gw, f, project.id, now=NOW)
+    db.refresh(project)
+    assert project.state == "RESEARCH_REVIEW"  # a contradicted claim waits for the owner
+    # A clean brief moves on by itself and the script job is queued.
+    for claim in research.brief.content["claims"]:
+        claim["verdict"] = "SUPPORTED"
+    pipe.auto_approve_research(db, project, research.brief, now=NOW)
+    db.commit()
+    db.refresh(project)
+    assert project.state == "SCRIPTING" and research.brief.status == "APPROVED"
+    queued = db.execute(
+        text("SELECT task_name FROM procrastinate_jobs WHERE args->>'project_id' = :i"),
+        {"i": str(project.id)},
+    ).scalars()
+    assert "content.script" in {str(t).split(":")[-1] for t in queued}
+
+
 def test_research_needs_two_sources_and_refusals_fail(
     db: Session, env: Env, gw: Gateway, model: ScriptedModel
 ) -> None:

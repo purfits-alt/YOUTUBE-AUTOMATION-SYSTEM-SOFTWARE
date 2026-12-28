@@ -260,6 +260,11 @@ def test_preview_review_approve_and_final_render(
     assert scheduled(env, final.id)[-1] == datetime(2026, 12, 5, 1, 0, tzinfo=UTC)
     out = client.get("/api/v1/renders?active=true", headers=h).json()
     assert [r["id"] for r in out] == [str(final.id)] and "start-now" in out[0]["allowed_commands"]
+    # Render Manager follows the channel picked in the top bar (owner, 2026-12-28).
+    mine = client.get(f"/api/v1/renders?active=true&channel_id={project.channel_id}", headers=h).json()
+    assert [r["id"] for r in mine] == [str(final.id)]
+    other = client.get(f"/api/v1/renders?channel_id={uuid.uuid4()}", headers=h).json()
+    assert other == []
     now_ = client.post(
         f"/api/v1/renders/{final.id}/commands/start-now", headers={**h, "Idempotency-Key": str(uuid.uuid4())}
     )
