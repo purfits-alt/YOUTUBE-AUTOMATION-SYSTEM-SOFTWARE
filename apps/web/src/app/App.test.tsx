@@ -128,7 +128,7 @@ describe("app shell", () => {
   });
 
   it("Settings saves with If-Match and shows the version conflict message", async () => {
-    renderAt("/settings");
+    renderAt("/settings#general");
     const form = await screen.findByTestId("settings-form");
     await waitFor(() => expect(within(form).getByLabelText(/Disk budget/)).toHaveValue(200));
     fireEvent.change(within(form).getByLabelText(/Disk budget/), { target: { value: "150" } });

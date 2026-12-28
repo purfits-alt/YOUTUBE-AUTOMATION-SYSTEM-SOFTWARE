@@ -154,6 +154,9 @@ function Bell() {
   );
 }
 
+/** Where a page puts its header menu of sections (owner request 2026-12-28). */
+export const PAGE_MENU_SLOT = "tf-page-menu";
+
 export function TopBar() {
   return (
     <header className="sticky top-0 z-30 border-b border-line bg-surface/80 backdrop-blur-md">
@@ -181,6 +184,8 @@ export function TopBar() {
           <ThemeSelect />
         </div>
       </div>
+      {/* The page header menu (components/SectionMenu.tsx) sits here, so it stays at the top. */}
+      <div id={PAGE_MENU_SLOT} className="border-t border-line px-3 py-1.5 empty:hidden sm:px-4" />
     </header>
   );
 }

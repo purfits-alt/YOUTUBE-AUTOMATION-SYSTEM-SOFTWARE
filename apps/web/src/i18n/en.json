@@ -3621,5 +3621,20 @@
     "pcValue": "{code} · last check-in {seen} · version {version}",
     "noPc": "No PC licence yet.",
     "earningsNote": "Estimated earnings in US dollars, as YouTube reports them, from the day TubeForge began reading them. Read with your own sign-in and the read-only earnings permission, on this PC only."
+  },
+  "settingsMenu": {
+    "label": "Settings sections",
+    "general": "General",
+    "security": "Sign-in & security",
+    "users": "Users and roles",
+    "teamChannels": "Team channels",
+    "myPortal": "Client portal",
+    "invitations": "Invitations",
+    "teamHub": "Team hub",
+    "adminLicences": "Admin licences",
+    "branding": "Branding",
+    "backups": "Backups",
+    "editors": "Video editors",
+    "myVoice": "My voice"
   }
 }

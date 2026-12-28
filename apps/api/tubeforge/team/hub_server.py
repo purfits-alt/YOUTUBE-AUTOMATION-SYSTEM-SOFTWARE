@@ -265,7 +265,7 @@ def channel_request(
             title=f"{name} sent a channel for approval",
             body=f"{name} sent the channel “{found.title}”. Open Settings › Users and roles › {name} › "
             "Client portal to approve it.",
-            dedup_key=f"team.channel:{found.id}:{when.date().isoformat()}", link="/settings#users",
+            dedup_key=f"team.channel:{found.id}:{when.date().isoformat()}", link="/settings#team-channels",
             entity_type="channel_request", entity_id=found.id, now=when,
         )  # fmt: skip
     return _answer(db, box, body, licence_id, row, when)

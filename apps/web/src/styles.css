@@ -442,6 +442,12 @@ input[type="file"]:active::file-selector-button {
 .dark .tf-i3d {
   filter: drop-shadow(0 4px 8px rgb(0 0 0 / 0.55));
 }
+/* The small icon of a page header menu item (components/SectionMenu.tsx). */
+.tf-i3d.tf-i3d-sm,
+.tf-i3d-sm .tf-i3d-art {
+  width: 1.5rem;
+  height: 1.5rem;
+}
 .tf-i3d-art {
   transform-style: preserve-3d;
   transform-origin: 50% 50%;

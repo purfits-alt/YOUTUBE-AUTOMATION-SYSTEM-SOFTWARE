@@ -811,7 +811,7 @@ describe("Scenes before any picture exists (owner report 2026-12-03)", () => {
 
 describe("My voice in Settings (owner request 2026-12-04)", () => {
   it("shows My voice on the Settings page, without opening a video project", async () => {
-    renderAt("/settings");
+    renderAt("/settings#my-voice");
     const section = await screen.findByTestId("settings-my-voice");
     expect(await within(section).findByTestId("my-voice")).toHaveTextContent("Record about 3 minutes");
     expect(section).toHaveTextContent("My voice (your own voice only)");
@@ -981,7 +981,7 @@ describe("Narration styles and My voice (Phase 8 step D)", () => {
   it("a half-finished recording can be deleted to start over", async () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     content.profiles = [{ ...voiceProfileMock(), samples: 2, sample_seconds: 70 }];
-    renderAt("/settings");
+    renderAt("/settings#my-voice");
     const profile = await screen.findByTestId("profile-vp-1");
     fireEvent.click(within(profile).getByRole("button", { name: "Delete and start over" }));
     await waitFor(() =>
@@ -997,7 +997,7 @@ describe("Narration styles and My voice (Phase 8 step D)", () => {
 describe("My voice: from recording to applying (owner report 2026-12-26)", () => {
   it("plays every recording and removes a sample you did not like", async () => {
     content.profiles = [voiceProfileMock()];
-    renderAt("/settings");
+    renderAt("/settings#my-voice");
     const list = await screen.findByTestId("my-recordings");
     const audio = list.querySelectorAll("audio");
     expect(audio).toHaveLength(2);
@@ -1018,7 +1018,7 @@ describe("My voice: from recording to applying (owner report 2026-12-26)", () =>
         problem: "The voice-clone tools are not installed on this PC.",
       },
     ];
-    renderAt("/settings");
+    renderAt("/settings#my-voice");
     const box = await screen.findByTestId("clone-not-installed");
     expect(box).toHaveTextContent("tubeforge.ps1 install-voice-clone");
     expect(screen.getByTestId("voice-problem")).toHaveTextContent("could not be checked");
@@ -1036,7 +1036,7 @@ describe("My voice: from recording to applying (owner report 2026-12-26)", () =>
       configurable: true,
       value: { getUserMedia: () => Promise.resolve({ getTracks: () => [] }) },
     });
-    renderAt("/settings");
+    renderAt("/settings#my-voice");
     fireEvent.click(await screen.findByRole("button", { name: "Record my consent" }));
     const box = await screen.findByTestId("consent-code");
     expect(box).toHaveTextContent("4 7 1 9 2 0 3 8");
@@ -1060,7 +1060,7 @@ describe("My voice: from recording to applying (owner report 2026-12-26)", () =>
         },
       },
     ];
-    renderAt("/settings");
+    renderAt("/settings#my-voice");
     const box = await screen.findByTestId("consent-remarks");
     expect(box).toHaveTextContent("Consent not accepted");
     expect(within(box).getByTestId("remark-code")).toHaveTextContent(
@@ -1080,7 +1080,7 @@ describe("My voice: from recording to applying (owner report 2026-12-26)", () =>
 
   it("a stuck check can be recorded again", async () => {
     content.profiles = [voiceProfileMock("VERIFYING")];
-    renderAt("/settings");
+    renderAt("/settings#my-voice");
     fireEvent.click(await screen.findByTestId("voice-consent-again"));
     await waitFor(() =>
       expect(content.narrationRequests).toContainEqual({
@@ -1366,7 +1366,7 @@ describe("Video Studio (real API, Phase 9 step D)", () => {
 
 describe("External editors (real API, Phase 9 step E, ADR-0021)", () => {
   it("is off until turned on in Settings", async () => {
-    renderAt("/settings");
+    renderAt("/settings#external-editors");
     const row = await screen.findByTestId("editor-kdenlive");
     const toggle = within(row).getByLabelText("Kdenlive");
     expect(toggle).not.toBeChecked();

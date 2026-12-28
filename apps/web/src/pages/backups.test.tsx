@@ -8,7 +8,7 @@ import { backupsMock, resetTestApi } from "../mocks/testApi";
 function renderSettings() {
   render(
     <App
-      router={createMemoryRouter(routes, { initialEntries: ["/settings"] })}
+      router={createMemoryRouter(routes, { initialEntries: ["/settings#backups"] })}
       queryClient={makeQueryClient()}
     />,
   );

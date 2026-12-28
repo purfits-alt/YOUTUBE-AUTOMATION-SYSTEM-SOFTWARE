@@ -2800,3 +2800,8 @@ From TEAM_ROLES_PLAN §5 (decision D2). Two PRs' worth of work in one branch: T5
 - **Honest limits:** YouTube's API cannot tell an Owner from a Manager (hence the tick). Earnings start from the day TubeForge began reading them (the first fetch backfills 28 days). A member PC without a hub licence cannot send a channel, so it cannot upload.
 - **Tests:** `tests/integration/test_client_portal.py` (send → notify → tick → approve → check-in → profile numbers and earnings → earnings refused on a member PC → remove → resend; connect-first and reject), `test_youtube_core.py` I-13, `test_analytics.py` earnings, `src/pages/clientPortal.test.tsx` (4).
 - **Docs:** ADR-0055 amendment, OAUTH_SECURITY scope row (D-8 changed 2026-12-26 in every doc that said "not requested"), BACKEND and FRONTEND spec rows, TEAM_ROLES_PLAN §5, ADMIN_PC_GUIDE PART D3, TEAM_MEMBER_PC_GUIDE STEP 7, BUILD_TRACKER T5 🟡.
+
+### Page header menus (owner request 2026-12-28)
+- **Ask:** every sidebar page shows its sections (cards) in a header menu in the sticky top bar, numbered, A to Z; each menu item opens only its own section. Settings first, for the owner's approval; then every other page.
+- **Built (Settings):** `components/SectionMenu.tsx` (menu in the top bar slot, `#id` addresses, old links kept), Settings split into 11 items (Admin) or Sign-in & security + Client portal (team member). The notification `team.channel_waiting` now links `/settings#team-channels`.
+- **Next, after "approved":** the same menu on every other page that has several sections (one page at a time, pages with tabs keep their tabs inside the matching item); visual baselines refreshed by CI.
