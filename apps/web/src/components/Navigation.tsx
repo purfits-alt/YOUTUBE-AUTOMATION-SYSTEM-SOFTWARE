@@ -6,7 +6,8 @@ import { useMe } from "../lib/useBackend";
 import { GROUP_ORDER, PAGES, navHref, getPage } from "../pages/registry";
 import type { GroupKey, PageDef } from "../pages/types";
 import { Dialog } from "./Dialog";
-import { Icon, LogoMark, type IconName } from "./icons";
+import { BrandLogo, BrandName } from "./Brand";
+import { Icon, type IconName } from "./icons";
 
 const GROUP_ICON: Record<GroupKey, IconName> = {
   home: "home",
@@ -136,9 +137,11 @@ export function Sidebar() {
         className="tf-sidebar sticky top-0 hidden h-screen w-68 shrink-0 overflow-y-auto p-3 lg:block"
       >
         <div className="mb-6 flex items-center gap-2.5 px-2 pt-1">
-          <LogoMark className="size-9" />
+          <BrandLogo className="size-9" />
           <div>
-            <p className="text-lg leading-tight font-bold text-white">{t("app.name")}</p>
+            <p className="text-lg leading-tight font-bold text-white">
+              <BrandName />
+            </p>
             <p className="text-[11px] text-nav-muted">{t("app.tagline")}</p>
           </div>
         </div>
@@ -149,7 +152,7 @@ export function Sidebar() {
         className="tf-sidebar sticky top-0 hidden h-screen w-16 shrink-0 overflow-y-auto p-2 sm:block lg:hidden"
       >
         <div className="mb-3 flex justify-center">
-          <LogoMark className="size-8" />
+          <BrandLogo className="size-8" />
         </div>
         <NavGroups rail onDark />
       </nav>

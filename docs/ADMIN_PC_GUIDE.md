@@ -221,6 +221,25 @@ D-4. Every licence is saved: "Show key" shows it again at any time. "Revoke" sto
 
 
 ---------------------------------------------------------------------------
+PART E - A new, separate Admin PC (white label or your second business)
+---------------------------------------------------------------------------
+Only YOUR PC makes Admin licences (owner decision D-18). A new Admin PC is empty and separate:
+its own channels, team, backups and free AI keys. You see nothing of it, and it sees nothing
+of yours.
+E-1. Send the new Admin the new Admin PC guide ("TubeForge - New Admin PC guide (C3).txt" in
+     your Guides folder). They install with install-new-admin-pc.ps1 and send you THEIR PC'S
+     CODE, their name and their Gmail. For your own second business, do this yourself on the
+     other PC with another Gmail.
+E-2. Settings & Integrations > Admin licences (new Admin PCs): their name, their Gmail, their
+     PC's code, an end date (30 days to 2 years) and, if you like, their name for TubeForge.
+     Press "Make the Admin licence" (TubeForge asks for your password).
+E-3. Copy it or download the .tfadmin file and send it to them (chat or USB stick).
+E-4. "Show licence" shows it again at any time. "Revoke" stops it. To renew, make a new one
+     before the end date (a new one for the same Gmail replaces the old one).
+E-5. Payment for a white-label licence (if any) happens outside TubeForge.
+
+
+---------------------------------------------------------------------------
 EVERY DAY / UPDATES
 ---------------------------------------------------------------------------
 Start:   double-click the TubeForge icon on the desktop.
@@ -248,5 +267,6 @@ IF SOMETHING GOES WRONG
     tubeforge.ps1 allow-restore-test  (then type the postgres password).
 - Forgot your TubeForge sign-in? Run  tubeforge.ps1 reset-password  and choose a new one.
 - "This is not the Admin PC": this copy does not hold the owner's Admin key. The owner moves the
-  Admin PC with PART C1 (backup folder + USB key file); a new user installs a TEAM MEMBER PC (the C2 guide).
+  Admin PC with PART C1 (backup folder + USB key file); a new user installs a TEAM MEMBER PC (the C2 guide);
+  a new, separate Admin pastes the Admin licence you made (PART E, the C3 guide).
 - Anything else: run  tubeforge.ps1 doctor  and send the red FAIL lines.

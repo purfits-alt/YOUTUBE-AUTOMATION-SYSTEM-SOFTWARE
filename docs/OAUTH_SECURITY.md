@@ -90,6 +90,12 @@ Enforced by a FastAPI dependency `require(permission, channel_id)` on every rout
   - `init-admin-key` makes no new key on a new PC, so an Admin PC comes only from the owner's backup, key file and passphrase;
   - `restore` is refused on a team member PC;
   - test suites and CI set `TUBEFORGE_CI_UNPINNED=1` for their throwaway keys.
+- **New Admin PCs (C3, owner decision D-18, Phase 15T T2c):**
+  - a separate Admin (white label or a second business) opens only with a `TFA1.` **Admin licence** signed by the owner's pinned key, for that PC's code, with an end date (always);
+  - activation (`POST /team/admin-activate`) makes that PC's **own** Admin key and Admin account; its team licences are signed by its own key, so C1 and C3 cannot open each other's PCs or read each other's data;
+  - only the owner's PC makes Admin licences: on a C3, `/admin-licences` answers 403 `ONLY_OWNER_PC` (D-18 c);
+  - Admin licences are saved sealed with the master key (`admin_licences.token_enc`, AAD `admin_licences:token_enc:<id>`) and shown again only after password re-entry (audit `admin_licence.key_shown`);
+  - a C3's own name and logo (D-18 a): PNG/JPEG/WebP only, checked by magic bytes, ≤ 48 KB, served with `nosniff`; SVG is refused (it can carry scripts).
 - **Honest limit (ADR-0055):** the repository is public, so this stops ordinary users, not a programmer who rebuilds TubeForge from source.
 - Tests: `tests/unit/test_team_licence.py`, `tests/integration/test_team_licences.py`.
 

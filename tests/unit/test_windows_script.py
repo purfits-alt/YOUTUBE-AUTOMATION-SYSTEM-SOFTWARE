@@ -125,7 +125,9 @@ def test_setup_puts_the_new_pc_guide_on_the_install_drive() -> None:
     assert "throw" not in guide
     # Owner request 2026-12-27: two separate guides; the Admin PC guide only on the Admin PC.
     assert "'TEAM_MEMBER_PC_GUIDE.md' = 'TubeForge - Team member PC guide (C2).txt'" in guide
-    assert "if ((Get-Edition) -ne 'team') { $guides['ADMIN_PC_GUIDE.md']" in guide
+    admin_only = guide.split("if ((Get-Edition) -ne 'team') {")[1].split("}")[0]
+    assert "$guides['ADMIN_PC_GUIDE.md'] = 'TubeForge - Admin PC guide (C1).txt'" in admin_only
+    assert "$guides['NEW_ADMIN_PC_GUIDE.md'] = 'TubeForge - New Admin PC guide (C3).txt'" in admin_only
     docs = SCRIPT.parents[2] / "docs"
     admin = (docs / "ADMIN_PC_GUIDE.md").read_text(encoding="utf-8")
     for step in (
@@ -148,6 +150,17 @@ def test_setup_puts_the_new_pc_guide_on_the_install_drive() -> None:
     ):
         assert step in team, step
     assert "move-out" not in team and "restore -File" not in team  # nothing of the Admin PC
+    new_admin = (docs / "NEW_ADMIN_PC_GUIDE.md").read_text(encoding="utf-8")
+    for step in (
+        "install-new-admin-pc.ps1",
+        "THIS PC'S CODE",
+        "Paste the Admin licence",
+        "$env:TUBEFORGE_NEW_ADMIN = '1'",
+        "Only the owner makes Admin licences",
+        "Settings > Name and logo",
+    ):
+        assert step in new_admin, step
+    assert "Settings & Integrations > Admin licences" in admin  # PART E on the owner's PC
 
 
 def test_db_local_only_checks_first_and_says_to_restart() -> None:

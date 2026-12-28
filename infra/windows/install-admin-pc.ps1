@@ -7,7 +7,7 @@
 .DESCRIPTION
   A small front door for install-tubeforge.ps1 (owner request 2026-12-27: separate installers and
   downloads for the Admin PC and for team member PCs). It never asks "Which PC is this?": this
-  file installs only one kind of PC. Only the owner's PC is an Admin PC (ADR-0055).
+  file installs only one kind of PC. Only the owner's PC makes Admin licences (ADR-0055, D-18).
 
 .EXAMPLE
   cd $env:USERPROFILE\Downloads

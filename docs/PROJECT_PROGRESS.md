@@ -89,7 +89,7 @@ P1 Foundation ─┬─ P2 Frontend shell
 | D-15 | Install location — **decided: `D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE`** (all program/data/DB/models on D:) | ✅ C3 |
 | D-14 | Stock media — **decided: manual import always; Pexels/Pixabay optional; paid APIs disabled, budget 0 (ADR-0020)** | ✅ C2 |
 | D-17 | Team edition AI keys — **decided (owner, 2026-12-27): every member uses their own free keys from their own Gmail, entered on their own PC; the Admin's keys are never shared; the Admin gives only the PC licence (Gmail + role + PC)** (ADR-0055 amendment) | ✅ |
-| D-18 | New Admin PCs (C3) — **decided (owner, 2026-12-27):** a separate, fresh Admin (a white-label customer or the owner's second business) opens only with an **Admin licence** the owner makes on C1 (name, Gmail, PC code, end date; saved, shown again); it then makes its own Admin key and is fully separate from C1. a) its own name and logo instead of "TubeForge"; b) every Admin licence has an end date (renewable); c) **only the owner, on C1, makes Admin licences**: a C3 Admin cannot; d) any payment happens outside TubeForge, with no paid service or billing (ADR-0055 amendment) | build in T2c |
+| D-18 | New Admin PCs (C3) — **decided (owner, 2026-12-27):** a separate, fresh Admin (a white-label customer or the owner's second business) opens only with an **Admin licence** the owner makes on C1 (name, Gmail, PC code, end date; saved, shown again); it then makes its own Admin key and is fully separate from C1. a) its own name and logo instead of "TubeForge"; b) every Admin licence has an end date (renewable); c) **only the owner, on C1, makes Admin licences**: a C3 Admin cannot; d) any payment happens outside TubeForge, with no paid service or billing (ADR-0055 amendment) | ✅ built in T2c (2026-12-27) |
 | D-16 | Optional external editors (Canva, CapCut, InShot, Filmora, any other) — **decided: built-in default + optional hand-off/re-import picker (ADR-0021)** | ✅ owner request, Step 0.5 |
 
 ---
@@ -2720,4 +2720,20 @@ Free-tier check: introduces no paid dependency ✔.
 - **Owner's part:** after updating, run `tubeforge.ps1 move-out -Out "E:\TubeForge move"` once more, so the USB stick has a backup that carries the Admin key (backups made before the T2 update do not).
 - **Honest limit:** the code is public; a programmer can remove the pin and run a separate copy with nothing of yours. Making the repository private is decided "later".
 - Tests: `tests/unit/test_admin_pin.py`, `tests/integration/test_team_licences.py`, `tests/unit/test_windows_installer.py`, `src/pages/users.test.tsx`.
+- Free-tier check: introduces no paid dependency ✔.
+
+### T2c — New Admin PCs (C3) by Admin licence, own name and logo (owner decision D-18, 2026-12-27)
+- **Plan:** an Admin licence made only on the owner's PC opens a separate, empty Admin PC (white label or a second business); a Settings card for it (owner asked: "make/build card for section in setting"); its own name and logo; a third installer and guide.
+- **Built:**
+  - **database (migration 0047):** `admin_licences` (owner's PC, sealed full text, always an end date), `installed_admin_licence` (the new PC), `system_settings.brand_name/brand_logo/brand_logo_type`;
+  - **Admin licences** (`tubeforge/team/admin_licence.py`): `TFA1.` text signed with the owner's pinned key; it opens a PC only if the owner signed it, for that PC's code, before its end date. Activation makes the PC's own Admin key and Admin account; a renewal keeps the password; a move needs a new Admin licence for the new PC's code;
+  - **only the owner's PC makes them** (D-18 c): a new Admin PC answers 403 `ONLY_OWNER_PC`;
+  - **Settings › Admin licences (new Admin PCs)** card: make (name, Gmail, PC code, 30 days–2 years, optional brand name), copy or download `.tfadmin`, show again (password first), revoke;
+  - **Settings › Name and logo** card: own name and logo instead of "TubeForge" in the sidebar, top bar and sign-in screens; team licences signed there carry them to the team member PCs;
+  - **locked screen:** a locked Admin-edition PC shows its PC code and takes the Admin licence;
+  - **installer and guide:** `infra/windows/install-new-admin-pc.ps1`, menu choice 3 in `install-tubeforge.ps1`, `docs/NEW_ADMIN_PC_GUIDE.md` (C3; copied to the Guides folder on every Admin PC), PART E in the Admin PC guide, index updated;
+  - `init-admin-key` and `restore` understand a new Admin PC (an update there does not stop; a restore on another PC asks for a new Admin licence).
+- **Owner's part:** none needed now. When you have a new Admin: send them the C3 guide, then make their Admin licence in Settings › Admin licences.
+- **Honest limit:** as for the rest of T2: the code is public; revocation reaches a PC only with the T4 check-in, so the end date is what stops it until then.
+- Tests: `tests/integration/test_admin_licences.py` (4), `tests/unit/test_route_permissions.py`, `tests/unit/test_windows_installer.py`, `tests/unit/test_windows_script.py`, `src/pages/users.test.tsx` (4 new).
 - Free-tier check: introduces no paid dependency ✔.

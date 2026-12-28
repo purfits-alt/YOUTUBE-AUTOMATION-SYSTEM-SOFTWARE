@@ -3,7 +3,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
-import { LogoMark } from "../components/icons";
+import { BrandLogo, BrandName } from "../components/Brand";
 import { Lottie } from "../components/Lottie";
 import { Button } from "../components/ui";
 import { t } from "../i18n";
@@ -26,9 +26,11 @@ function Frame({ children }: { children: ReactNode }) {
     <main className="tf-hero grid min-h-screen place-items-center bg-bg px-4 py-10">
       <div className="tf-card tf-rise w-full max-w-md rounded-2xl border border-line bg-surface p-7">
         <div className="mb-5 flex items-center gap-3">
-          <LogoMark className="size-10" />
+          <BrandLogo className="size-10" />
           <div>
-            <p className="text-xl font-bold">{t("app.name")}</p>
+            <p className="text-xl font-bold">
+              <BrandName />
+            </p>
             <p className="text-xs text-muted">{t("app.tagline")}</p>
           </div>
         </div>
@@ -171,14 +173,26 @@ type TeamStatus = components["schemas"]["TeamStatusOut"];
 
 const activateSchema = z
   .object({
-    licence: z.string().trim().min(10, t("activate.licenceRequired")).max(20000),
+    licence: z.string().trim().min(10, t("activate.licenceRequired")).max(200000),
     password: z.string().max(200),
     repeat: z.string().max(200),
   })
   .refine((v) => v.password === v.repeat, { message: t("activate.notSame"), path: ["repeat"] });
 
-/** A worker PC (Team edition, ADR-0055 T2) without a licence for this PC: show its code, take the licence. */
-function Activation({ status, onDone }: { status: TeamStatus; onDone: () => void }) {
+/**
+ * A locked PC: show its code and take the licence for it.
+ * - A worker PC (Team edition, ADR-0055 T2): the licence from its Admin.
+ * - A new Admin PC (C3, owner decision D-18): the Admin licence from the owner.
+ */
+function Activation({
+  status,
+  onDone,
+  admin = false,
+}: {
+  status: TeamStatus;
+  onDone: () => void;
+  admin?: boolean;
+}) {
   const [serverError, setServerError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const needsPassword = !status.has_account;
@@ -193,10 +207,11 @@ function Activation({ status, onDone }: { status: TeamStatus; onDone: () => void
       return;
     }
     try {
+      const body = { licence: v.licence, password: needsPassword ? v.password : null };
       await call(() =>
-        api.POST("/api/v1/team/activate", {
-          body: { licence: v.licence, password: needsPassword ? v.password : null },
-        }),
+        admin
+          ? api.POST("/api/v1/team/admin-activate", { body })
+          : api.POST("/api/v1/team/activate", { body }),
       );
       onDone();
     } catch (e) {
@@ -208,8 +223,20 @@ function Activation({ status, onDone }: { status: TeamStatus; onDone: () => void
   };
   return (
     <form onSubmit={(e) => void submit(e)} noValidate data-testid="activate-form">
-      <h1 className="text-2xl font-bold">{t("activate.title")}</h1>
-      <p className="mt-1 text-sm text-muted">{status.message ?? t("activate.intro")}</p>
+      {admin ? (
+        <>
+          <h1 className="text-2xl font-bold">{t("activate.notAdminTitle")}</h1>
+          <p role="alert" className="mt-3 text-sm">
+            {status.message}
+          </p>
+          <p className="mt-3 text-sm text-muted">{t("activate.notAdminHelp")}</p>
+        </>
+      ) : (
+        <>
+          <h1 className="text-2xl font-bold">{t("activate.title")}</h1>
+          <p className="mt-1 text-sm text-muted">{status.message ?? t("activate.intro")}</p>
+        </>
+      )}
       {status.pc_code && (
         <div className="mt-4 rounded-lg border border-line p-3">
           <p className="text-sm font-medium">{t("activate.pcCode")}</p>
@@ -224,10 +251,16 @@ function Activation({ status, onDone }: { status: TeamStatus; onDone: () => void
           >
             {copied ? t("activate.copied") : t("activate.copy")}
           </Button>
-          <p className="mt-2 text-xs text-muted">{t("activate.sendCode")}</p>
+          <p className="mt-2 text-xs text-muted">
+            {t(admin ? "activate.sendCodeOwner" : "activate.sendCode")}
+          </p>
         </div>
       )}
-      <Field id="activate-licence" label={t("activate.licence")} error={formState.errors.licence?.message}>
+      <Field
+        id="activate-licence"
+        label={t(admin ? "activate.adminLicence" : "activate.licence")}
+        error={formState.errors.licence?.message}
+      >
         <textarea
           id="activate-licence"
           rows={4}
@@ -237,11 +270,11 @@ function Activation({ status, onDone }: { status: TeamStatus; onDone: () => void
         />
       </Field>
       <label className="mt-2 block text-sm" htmlFor="activate-file">
-        {t("activate.orFile")}
+        {t(admin ? "activate.orAdminFile" : "activate.orFile")}
         <input
           id="activate-file"
           type="file"
-          accept=".tflicence,.txt"
+          accept={admin ? ".tfadmin,.txt" : ".tflicence,.txt"}
           className="mt-1 block text-sm"
           onChange={(e) => void readFile(e.target.files?.[0])}
         />
@@ -278,7 +311,7 @@ function Activation({ status, onDone }: { status: TeamStatus; onDone: () => void
         </p>
       )}
       <Button type="submit" variant="primary" className="mt-6 w-full" disabled={formState.isSubmitting}>
-        {t("activate.submit")}
+        {t(admin ? "activate.submitAdmin" : "activate.submit")}
       </Button>
     </form>
   );
@@ -303,11 +336,7 @@ export function AuthGate({ children }: { children: ReactNode }) {
           <Activation status={team.data} onDone={refresh} />
         ) : (
           <div data-testid="not-admin-pc">
-            <h1 className="text-2xl font-bold">{t("activate.notAdminTitle")}</h1>
-            <p role="alert" className="mt-3 text-sm">
-              {team.data.message}
-            </p>
-            <p className="mt-3 text-sm text-muted">{t("activate.notAdminHelp")}</p>
+            <Activation status={team.data} onDone={refresh} admin />
           </div>
         )}
       </Frame>

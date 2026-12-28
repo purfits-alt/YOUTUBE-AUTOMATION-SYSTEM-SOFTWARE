@@ -21,9 +21,11 @@ from sqlalchemy.orm import Session
 from tubeforge.auth import passwords
 from tubeforge.config import Settings
 from tubeforge.db.ids import uuid7
-from tubeforge.db.models import InstalledLicence, Role, User, UserRole
+from tubeforge.db.models import InstalledAdminLicence, InstalledLicence, Role, SystemSettings, User, UserRole
 from tubeforge.db.models import Session as SessionRow
-from tubeforge.team import machine
+from tubeforge.secrets import SecretBox
+from tubeforge.team import admin_licence, admin_pin, machine
+from tubeforge.team.admin_licence import AdminLicenceData
 from tubeforge.team.licence import LicenceData, LicenceError, check
 
 
@@ -36,6 +38,7 @@ class PcState:
     message: str | None = None
     licence: LicenceData | None = None
     user_id: uuid.UUID | None = None
+    admin_licence: AdminLicenceData | None = None  # a new Admin PC (C3) opened by the owner's licence
 
 
 def pc_code(settings: Settings) -> tuple[str | None, str | None]:
@@ -47,15 +50,7 @@ def pc_code(settings: Settings) -> tuple[str | None, str | None]:
 
 def state(db: Session, settings: Settings, now: datetime | None = None) -> PcState:
     if settings.edition != "team":
-        from tubeforge.team import admin_pin
-        from tubeforge.team.licence import admin_public_key
-
-        locked = admin_pin.problem(admin_public_key(db))
-        if locked:  # only the owner's PC is an Admin PC (owner, 2026-12-27)
-            return PcState(
-                edition=settings.edition, pc_code=None, licensed=False, code=locked[0], message=locked[1]
-            )
-        return PcState(edition=settings.edition, pc_code=None, licensed=True)
+        return _admin_state(db, settings, now)
     code, problem = pc_code(settings)
     if code is None:
         return PcState(
@@ -73,6 +68,128 @@ def state(db: Session, settings: Settings, now: datetime | None = None) -> PcSta
     except LicenceError as exc:
         return PcState("team", code, False, exc.code, exc.message)
     return PcState("team", code, True, licence=data, user_id=row.user_id)
+
+
+def _admin_state(db: Session, settings: Settings, now: datetime | None) -> PcState:
+    """Admin edition: the owner's PC (C1, pinned key), or a new Admin PC (C3) with a valid Admin licence."""
+    from tubeforge.team.licence import admin_public_key
+
+    edition = settings.edition
+    installed = db.get(InstalledAdminLicence, 1)
+    if installed is None:
+        locked = admin_pin.problem(admin_public_key(db))
+        if locked is None:
+            return PcState(edition=edition, pc_code=None, licensed=True)
+        # Locked: show this PC's code, so a new Admin can ask the owner for an Admin licence (D-18).
+        return PcState(edition, pc_code(settings)[0], False, locked[0], locked[1])
+    code, problem = pc_code(settings)
+    if code is None:
+        return PcState(
+            edition, None, False, "PC_CODE_UNKNOWN",
+            f"TubeForge could not read this PC's code ({problem}). Restart the PC and try again.",
+        )  # fmt: skip
+    try:
+        data = admin_licence.check(installed.token, this_pc=code, now=now)
+    except LicenceError as exc:
+        return PcState(edition, code, False, exc.code, exc.message)
+    if admin_public_key(db) is None:  # pragma: no cover - a damaged restore
+        return PcState(
+            edition,
+            code,
+            False,
+            "NO_ADMIN_KEY",
+            "This PC's Admin key is missing: paste the licence again.",
+        )
+    return PcState(edition, code, True, admin_licence=data)
+
+
+def is_owner_pc(db: Session) -> bool:
+    """Only the owner's Admin PC (C1) makes Admin licences; a new Admin PC (C3) never does (D-18 c)."""
+    from tubeforge.team.licence import admin_public_key
+
+    if db.get(InstalledAdminLicence, 1) is not None:
+        return False
+    return admin_pin.is_owner_key(admin_public_key(db))
+
+
+def activate_admin(
+    db: Session,
+    settings: Settings,
+    box: SecretBox,
+    token: str,
+    password: str | None,
+    now: datetime | None = None,
+) -> tuple[PcState, bool]:
+    """Open a new Admin PC (C3) with the owner's Admin licence. Returns the state and whether the
+    Admin account was made now (the first time; a renewal or a move keeps it and its password)."""
+    from tubeforge.team.licence import ensure_admin_key
+
+    if settings.edition == "team":
+        raise LicenceError(
+            "TEAM_EDITION", "This is a team member PC: paste the licence from your Admin instead."
+        )
+    if db.get(InstalledAdminLicence, 1) is None and _admin_state(db, settings, now).licensed:
+        # The owner's Admin PC (C1) is open with the pinned key: nothing to paste here.
+        raise LicenceError("OWNERS_PC", "This Admin PC is already open: it needs no Admin licence.")
+    code, problem = pc_code(settings)
+    if code is None:
+        raise LicenceError("PC_CODE_UNKNOWN", f"TubeForge could not read this PC's code ({problem}).")
+    data = admin_licence.check(token, this_pc=code, now=now)
+    installed = db.get(InstalledAdminLicence, 1)
+    if installed is not None and installed.email.lower() != data.email.lower():
+        raise LicenceError(
+            "ADMIN_LICENCE_OTHER_PERSON",
+            f"This Admin PC belongs to {installed.email}. This Admin licence is for someone else.",
+        )
+    when = now or datetime.now(UTC)
+    owners = list(
+        db.scalars(
+            select(User)
+            .join(UserRole, UserRole.user_id == User.id)
+            .join(Role, Role.id == UserRole.role_id)
+            .where(Role.name == "OWNER", User.deleted_at.is_(None))
+        )
+    )
+    made = not owners
+    if made:
+        if not password:
+            raise LicenceError(
+                "PASSWORD_NEEDED", "Choose your password for this PC (at least 12 characters)."
+            )
+        problems = passwords.password_problems(password, user_inputs=[data.email, data.display_name])
+        if problems:
+            raise LicenceError("PASSWORD_WEAK", " ".join(problems))
+        owner_role = db.scalar(select(Role.id).where(Role.name == "OWNER"))
+        if owner_role is None:  # pragma: no cover - migrations not run
+            raise LicenceError("NOT_READY", "Roles are missing: run setup again.")
+        user = db.scalar(select(User).where(User.email == data.email))
+        if user is None:
+            user = User(id=uuid7(), email=data.email, display_name=data.display_name, password_hash="")
+            db.add(user)
+        user.deleted_at = None
+        user.display_name = data.display_name
+        user.password_hash = passwords.hash_password(password)
+        db.flush()
+        db.add(UserRole(user_id=user.id, role_id=owner_role, channel_id=None))
+    elif not any(u.email.lower() == data.email.lower() for u in owners):
+        raise LicenceError(
+            "ADMIN_LICENCE_OTHER_PERSON",
+            "This PC already has an Admin account with another e-mail address. The Admin licence must "
+            "name that address.",
+        )
+    ensure_admin_key(db, box)  # this PC's own Admin key: signs the licences for its own team
+    if installed is None:
+        installed = InstalledAdminLicence(id=1, email=data.email)
+        db.add(installed)
+    installed.token = "".join(token.split())
+    installed.licence_id = data.licence_id
+    installed.email = data.email
+    installed.installed_at = when
+    system = db.get(SystemSettings, 1)
+    if system is not None and data.brand_name and not system.brand_name:
+        system.brand_name = data.brand_name
+    db.flush()
+    return PcState(settings.edition, code, True, admin_licence=data), made
 
 
 def _set_role(db: Session, user_id: uuid.UUID, role: str) -> None:

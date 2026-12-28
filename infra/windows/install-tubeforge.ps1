@@ -257,24 +257,27 @@ try {
     else { Write-Check "Free space on $drive" 'WARN' "$freeGb GB - 60 GB is recommended" }
 
     # ------------------------------------------------------------ who and how
-    if ($Role -notin @('', 'admin', 'team')) { Stop-Installer "-Role is admin or team (not '$Role')" }
+    if ($Role -notin @('', 'admin', 'team', 'newadmin')) { Stop-Installer "-Role is admin, team or newadmin (not '$Role')" }
     if ($Mode -notin @('', 'new', 'move')) { Stop-Installer "-Mode is new or move (not '$Mode')" }
     if (-not $Role) {
         # Owner decision 2026-12-27: new people get a team member PC; the only Admin choice is the
         # owner moving their own Admin PC (it needs the owner's backup and USB key file).
+        # D-18: a NEW, separate Admin PC (white label or a second business) opens with an Admin licence.
         $pick = Read-Choice 'Which PC is this?' @(
             'TEAM MEMBER PC - Editor, Author or Subscriber/Worker: opens with a licence from your Admin (guide PART D)',
-            'ADMIN PC (the owner only), moving from my OLD PC - needs my backup folder and USB key file (guide PART C1)')
-        $Role = @('team', 'admin')[$pick - 1]
-        $Mode = @('new', 'move')[$pick - 1]
+            'ADMIN PC (the owner only), moving from my OLD PC - needs my backup folder and USB key file (guide PART C1)',
+            'NEW ADMIN PC (white label or a second business) - opens with an Admin licence from the owner (C3 guide)')
+        $Role = @('team', 'admin', 'newadmin')[$pick - 1]
+        $Mode = @('new', 'move', 'new')[$pick - 1]
     }
-    if ($Role -eq 'team') { $Mode = 'new' }
+    if ($Role -in @('team', 'newadmin')) { $Mode = 'new' }
     if ($Role -eq 'admin' -and -not $Mode) { $Mode = 'move' }
     $script:Installing = @{
-        team = 'TEAM MEMBER PC (Editor / Author / Subscriber-Worker) - guide PART D'
-        new  = 'ADMIN PC, brand-new (works only with the owner''s Admin key) - guide PART C2'
-        move = 'ADMIN PC (owner), moving from the OLD backup PC - guide PART C1'
-    }[$(if ($Role -eq 'team') { 'team' } else { $Mode })]
+        team     = 'TEAM MEMBER PC (Editor / Author / Subscriber-Worker) - guide PART D'
+        newadmin = 'NEW ADMIN PC (white label or a second business) - opens with an Admin licence (C3 guide)'
+        new      = 'ADMIN PC, brand-new (works only with the owner''s Admin key) - guide PART C2'
+        move     = 'ADMIN PC (owner), moving from the OLD backup PC - guide PART C1'
+    }[$(if ($Role -in @('team', 'newadmin')) { $Role } else { $Mode })]
     Write-Host ''
     Write-Host "Installing: $script:Installing" -ForegroundColor Green
     $move = $null
@@ -310,10 +313,11 @@ try {
 
     Write-Step 'B3' 'Setup: Python, database, master key, voices, FFmpeg, AI model, pages (10-30 minutes)'
     if ($move) { $env:TUBEFORGE_RESTORE_PENDING = '1' }  # your account comes back with the restore
+    if ($Role -eq 'newadmin') { $env:TUBEFORGE_NEW_ADMIN = '1' }  # key and account come with the Admin licence
     $setupArgs = @{}
     if ($Role -eq 'team') { $setupArgs['Edition'] = 'team' }  # no Admin panel on this PC (ADR-0055)
     if ((Invoke-Manager 'setup' $setupArgs) -ne 0) { Stop-Installer 'setup did not finish (the reason is above).' }
-    Remove-Item Env:\TUBEFORGE_RESTORE_PENDING -ErrorAction SilentlyContinue
+    Remove-Item Env:\TUBEFORGE_RESTORE_PENDING, Env:\TUBEFORGE_NEW_ADMIN -ErrorAction SilentlyContinue
 
     if ($move) {
         Write-Step 'C1' 'Bring your old TubeForge back'
@@ -343,7 +347,7 @@ try {
 } finally {
     # Only what this installer set: a password the caller supplied (-NonInteractive) stays theirs.
     if ($script:SetPgPassword) { Remove-Item Env:\TUBEFORGE_PG_SUPERUSER_PASSWORD -ErrorAction SilentlyContinue }
-    Remove-Item Env:\PGPASSWORD, Env:\TUBEFORGE_RESTORE_PENDING -ErrorAction SilentlyContinue
+    Remove-Item Env:\PGPASSWORD, Env:\TUBEFORGE_RESTORE_PENDING, Env:\TUBEFORGE_NEW_ADMIN -ErrorAction SilentlyContinue
 }
 
 Write-Host ''
@@ -357,6 +361,12 @@ if ($Role -eq 'team') {
     Write-Host '2. Your Admin makes the licence for your Gmail and role and sends it to you.'
     Write-Host '3. Paste it in the dashboard (or choose the .tflicence file) and choose your password.'
     Write-Host '4. AI Agent Control Center > Providers: add your OWN free AI keys, made with your own Gmail.'
+} elseif ($Role -eq 'newadmin') {
+    Write-Host 'This is a NEW ADMIN PC. Open http://127.0.0.1:8765: it shows THIS PC''S CODE.'
+    Write-Host '1. Send that code to the owner (also: tubeforge.ps1 pc-code), with your name and Gmail.'
+    Write-Host '2. The owner makes your Admin licence and sends it to you (text or a .tfadmin file).'
+    Write-Host '3. Paste it in the dashboard and choose your password: you are the Admin of this PC.'
+    Write-Host '4. Settings > Name and logo, Channels > Add channel, your OWN free AI keys, Settings > Backups.'
 } elseif ($Mode -eq 'move') {
     Write-Host 'Sign in with your OLD e-mail and password. If a YouTube channel or Gmail says'
     Write-Host '"Reconnect required", press Reconnect once. Then Settings > Backups > Back up now.'
@@ -365,5 +375,6 @@ if ($Role -eq 'team') {
     Write-Host 'two-step sign-in, Channels > Add channel, a free Gemini key, Gmail alerts, Settings > Backups.'
 }
 if ($Role -eq 'team') { Write-Host "The guide: $InstallRoot\Guides\TubeForge - Team member PC guide (C2).txt" }
+elseif ($Role -eq 'newadmin') { Write-Host "The guide: $InstallRoot\Guides\TubeForge - New Admin PC guide (C3).txt" }
 else { Write-Host "The guide: $InstallRoot\Guides\TubeForge - Admin PC guide (C1).txt" }
 exit 0

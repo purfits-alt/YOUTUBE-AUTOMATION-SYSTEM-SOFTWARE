@@ -7,6 +7,7 @@ import {
   AUTHOR_ME,
   FOREIGN_ADMIN_PC,
   LOCKED_PC,
+  NEW_ADMIN_PC,
   resetTestApi,
   userRequests,
   usersMock,
@@ -99,10 +100,10 @@ describe("PC licences (Phase 15T step T2)", () => {
     const row = await within(card).findByTestId("user-aisha@example.com");
     fireEvent.click(within(row).getByRole("button", { name: "PC licences" }));
     const dialog = await screen.findByTestId("user-licences");
-    fireEvent.change(within(dialog).getByLabelText("Their PC's code"), { target: { value: "not a code" } });
+    fireEvent.change(within(dialog).getByLabelText(/Their PC's code/), { target: { value: "not a code" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Make the licence" }));
     expect(await within(dialog).findByText(/A PC code has 20 letters/)).toBeInTheDocument();
-    fireEvent.change(within(dialog).getByLabelText("Their PC's code"), {
+    fireEvent.change(within(dialog).getByLabelText(/Their PC's code/), {
       target: { value: "biwkm-m3yl3-4yaqj-7ihk2" },
     });
     fireEvent.change(within(dialog).getByLabelText("Ends"), { target: { value: "90" } });
@@ -128,7 +129,7 @@ describe("PC licences (Phase 15T step T2)", () => {
     expect(within(saved).getByLabelText(/The licence/)).toHaveValue("TFL1.saved.sample");
     expect(userRequests().at(-1)).toMatchObject({ kind: "key" });
     fireEvent.click(within(dialog).getByRole("button", { name: "Make a licence for another PC" }));
-    expect(within(dialog).getByLabelText("Their PC's code")).toBeInTheDocument();
+    expect(within(dialog).getByLabelText(/Their PC's code/)).toBeInTheDocument();
   });
 
   it("a worker PC without its licence shows its code and opens with the pasted licence", async () => {
@@ -167,5 +168,104 @@ describe("PC licences (Phase 15T step T2)", () => {
     expect(page).toHaveTextContent("its Admin key is 0000-1111-2222-3333");
     expect(page).toHaveTextContent("TEAM MEMBER PC");
     expect(screen.queryByTestId("login-form")).not.toBeInTheDocument();
+  });
+
+  it("a new Admin PC shows its code and opens with the owner's Admin licence (D-18)", async () => {
+    resetTestApi({ team: NEW_ADMIN_PC, signedIn: false });
+    renderAt("/");
+    const page = await screen.findByTestId("not-admin-pc");
+    expect(within(page).getByTestId("pc-code")).toHaveTextContent("QX7KM-M3YL3-4YAQJ-7IHK2");
+    expect(page).toHaveTextContent("send this code to the owner");
+    fireEvent.change(within(page).getByLabelText("Paste the Admin licence"), {
+      target: { value: ["TFA1", "sample", "signature"].join(".") },
+    });
+    fireEvent.change(within(page).getByLabelText(/Choose your password/), {
+      target: { value: "a long new admin pass" },
+    });
+    fireEvent.change(within(page).getByLabelText("The same password again"), {
+      target: { value: "a long new admin pass" },
+    });
+    fireEvent.click(within(page).getByRole("button", { name: "Open this Admin PC" }));
+    expect(await screen.findByTestId("login-form")).toBeInTheDocument();
+    expect(userRequests()).toContainEqual({
+      kind: "admin-activate",
+      body: { licence: "TFA1.sample.signature", password: "a long new admin pass" },
+    });
+  });
+});
+
+describe("Settings › Admin licences and Name and logo (Phase 15T T2c, D-18)", () => {
+  it("the owner makes an Admin licence for a new Admin PC, sees it again and revokes it", async () => {
+    resetTestApi();
+    renderAt("/settings");
+    const card = await screen.findByTestId("admin-licences-card");
+    expect(await within(card).findByText("No Admin licences yet.")).toBeInTheDocument();
+    fireEvent.change(within(card).getByLabelText(/^Their name$/), { target: { value: "Sara" } });
+    fireEvent.change(within(card).getByLabelText(/Their Gmail/), { target: { value: "sara@gmail.com" } });
+    fireEvent.change(within(card).getByLabelText(/Their PC's code/), { target: { value: "bad" } });
+    fireEvent.click(within(card).getByRole("button", { name: "Make the Admin licence" }));
+    expect(await within(card).findByText(/A PC code has 20 letters/)).toBeInTheDocument();
+    fireEvent.change(within(card).getByLabelText(/Their PC's code/), {
+      target: { value: "qx7km-m3yl3-4yaqj-7ihk2" },
+    });
+    fireEvent.change(within(card).getByLabelText(/Their name for TubeForge/), {
+      target: { value: "Sara Studio" },
+    });
+    fireEvent.click(within(card).getByRole("button", { name: "Make the Admin licence" }));
+    const issued = await within(card).findByTestId("admin-licence-issued");
+    expect(issued).toHaveTextContent("Admin licence made for sara@gmail.com (PC QX7KM-M3YL3-4YAQJ-7IHK2)");
+    expect(within(issued).getByLabelText(/The Admin licence/)).toHaveValue("TFA1.sample.signature");
+    expect(userRequests()).toContainEqual({
+      kind: "admin-licence",
+      body: {
+        display_name: "Sara",
+        email: "sara@gmail.com",
+        brand_name: "Sara Studio",
+        pc_code: "qx7km-m3yl3-4yaqj-7ihk2",
+        days: 365,
+      },
+    });
+    const row = await within(card).findByTestId("admin-licence-row");
+    expect(row).toHaveTextContent("Sara Studio");
+    fireEvent.click(within(row).getByRole("button", { name: "Show licence" }));
+    expect(await within(card).findByText(/Saved Admin licence for sara@gmail.com/)).toBeInTheDocument();
+    fireEvent.click(within(row).getByRole("button", { name: "Revoke" }));
+    expect(await within(card).findByText("Revoked")).toBeInTheDocument();
+  });
+
+  it("a new Admin PC cannot make Admin licences and shows its own licence", async () => {
+    resetTestApi({
+      adminLicences: {
+        owner_pc: false,
+        this_pc: {
+          email: "sara@gmail.com",
+          display_name: "Sara",
+          expires_at: "2027-12-27T09:00:00Z",
+          owner_key: "19F3-BF81-300C-2FE0",
+        },
+        items: [],
+      },
+    });
+    renderAt("/settings");
+    const card = await screen.findByTestId("admin-licences-card");
+    expect(await within(card).findByTestId("admin-licences-not-owner")).toHaveTextContent(
+      "Only the owner's Admin PC makes Admin licences",
+    );
+    expect(within(card).getByTestId("admin-licence-this-pc")).toHaveTextContent("19F3-BF81-300C-2FE0");
+    expect(within(card).queryByRole("button", { name: "Make the Admin licence" })).not.toBeInTheDocument();
+  });
+
+  it("an Admin PC sets its own name, shown instead of TubeForge", async () => {
+    resetTestApi();
+    renderAt("/settings");
+    const card = await screen.findByTestId("brand-card");
+    expect(within(card).getByLabelText(/Logo/)).toBeDisabled();
+    fireEvent.change(within(card).getByLabelText(/Name shown instead of TubeForge/), {
+      target: { value: "Sara Studio" },
+    });
+    fireEvent.click(within(card).getByRole("button", { name: "Save the name" }));
+    await waitFor(() => expect(within(card).getByLabelText(/Logo/)).toBeEnabled());
+    expect(userRequests()).toContainEqual({ kind: "brand", body: { name: "Sara Studio" } });
+    expect((await screen.findAllByText("Sara Studio")).length).toBeGreaterThan(1);
   });
 });

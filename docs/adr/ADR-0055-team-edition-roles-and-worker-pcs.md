@@ -90,7 +90,12 @@
   - c) **only the owner, on C1, makes Admin licences**: a C3 Admin cannot make Admin licences for other Admins;
   - d) any payment for a white-label licence happens outside TubeForge; TubeForge adds no paid service or billing.
 - **Before selling:** the third-party licences are checked for commercial use (`tools/check_licenses.py`).
-- **Build:** roadmap Phase 15T step T2c (BUILD_TRACKER).
+- **Build:** roadmap Phase 15T step T2c (BUILD_TRACKER). **Built 2026-12-27:**
+  - `TFA1.` Admin licences (`tubeforge/team/admin_licence.py`) and migration 0047;
+  - `POST /team/admin-activate`, `/admin-licences` (owner's PC only), `/brand`;
+  - the Settings cards *Admin licences (new Admin PCs)* and *Name and logo*;
+  - `install-new-admin-pc.ps1` and `docs/NEW_ADMIN_PC_GUIDE.md`.
+- **Amendment to the 2026-12-27 pin decision:** an Admin-edition PC opens with the owner's pinned key (C1) **or** with a valid Admin licence from that key (C3). Nothing else opens one.
 
 ## Free-tier status
 Tailscale Personal (free; paid plans never enabled), Gmail sending, YouTube Analytics read: free ✔. Introduces no paid dependency ✔.

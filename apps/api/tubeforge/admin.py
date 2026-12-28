@@ -104,15 +104,26 @@ def init_admin_key() -> int:
     """The Admin key that signs PC licences (ADR-0055, T2); made once, sealed with the master key."""
     if _team_edition():
         return 2
+    from tubeforge.db.models import InstalledAdminLicence
     from tubeforge.team import admin_pin, licence
 
     settings = get_settings()
     box = SecretBox(default_store(settings.env))
     with Session(get_engine(settings.database_url)) as db:
         present = licence.admin_public_key(db)
+        if db.get(InstalledAdminLicence, 1) is not None and present is not None:
+            # A new Admin PC (C3, D-18): its own key, opened by the owner's Admin licence.
+            print(f"Admin key present: {licence.fingerprint(present)} (an Admin PC opened by Admin licence)")
+            return 0
         if admin_pin.pinned():  # only the owner's PC is an Admin PC (owner, 2026-12-27)
             if present is None and os.environ.get("TUBEFORGE_RESTORE_PENDING") == "1":
                 print("Admin key: comes back with your backup and key file (the restore runs next).")
+                return 0
+            if present is None and os.environ.get("TUBEFORGE_NEW_ADMIN") == "1":
+                print(
+                    "Admin key: made when you paste the Admin licence from the owner "
+                    "(open the dashboard after setup; it shows this PC's code)."
+                )
                 return 0
             if (locked := admin_pin.problem(present)) is not None:
                 print(locked[1], file=sys.stderr)
