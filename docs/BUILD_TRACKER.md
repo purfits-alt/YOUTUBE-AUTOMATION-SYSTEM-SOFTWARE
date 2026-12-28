@@ -256,10 +256,10 @@ Each phase lists its steps and **your part** for that module.
 | T2c New Admin PCs (C3: white label or a second business), opened by an Admin licence made only on C1; own name and logo; end date | ✅ (2026-12-27, D-18): Settings › Admin licences and Name and logo cards, install-new-admin-pc.ps1, C3 guide |
 | T3 E-mail invitations and activation codes | ✅ (2026-12-28): Settings › Invitations: invite by Gmail, role and channels; one-time code (7 days); the e-mail is sent from your Gmail only when you press Send; the member's PC makes a reply code; paste it and the PC licence is made with no PC code typed; licences can be e-mailed too |
 | T4 Tailscale hub link: activate, check-in, revoke, daily report | 🟡 my part done 2026-12-28 (Team hub on the Tailscale address only, signed reply → your press → the PC fetches its licence, check-in every 6 h, revoke and 7-day lock, last seen + version + counts; `install-tailscale`, `hub-firewall`); your part: a free Tailscale account and a try with a second PC |
-| T5 Client portals: workers' own Gmail channels, you added as Owner, approve each channel; earnings in the admin panel | ⬜ |
+| T5 Client portals: workers' own Gmail channels, you added as Owner, approve each channel; earnings in the admin panel | 🟡 my part done 2026-12-28 (Send for approval through the hub; Approve = connected here with your sign-in + your Owner tick; uploads only when approved (I-13); Remove; Read earnings on the Admin PC only; person profile with numbers, earnings, PC and work); your part: test users, Owner invites, Read earnings |
 | T6 Admin and Team new-PC guides | 🟡 C1, C2 and C3 guides and installers done (2026-12-27); invitation steps in the team member and Admin guides (T3, 2026-12-28); the hub way in both guides (T4, 2026-12-28) |
 | T7 Full test on the test channel | ⬜ |
-| Your part: a free Tailscale account; workers add your Google account as Owner of their channels; their Gmail as test users of your Google client | ⬜ (when T4/T5 come) |
+| Your part: a free Tailscale account; workers add your Google account as Owner of their channels; their Gmail as test users of your Google client | ⬜ (T4 and T5 are built: ADMIN_PC_GUIDE PART D2 and D3) |
 
 ## Phase 16 — Launch & monitoring ⬜
 | Step | Status |

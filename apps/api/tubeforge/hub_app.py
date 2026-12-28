@@ -1,6 +1,6 @@
 """The Team hub: a small, separate server on the Admin PC for team member PCs (T4, ADR-0055).
 
-It is **not** the dashboard. It answers four routes and nothing else, and only:
+It is **not** the dashboard. It answers five routes and nothing else, and only:
 
 - on this PC's **Tailscale address** (``tubeforge-hub`` refuses to listen anywhere else), and
 - to callers whose own address is inside Tailscale (100.64.0.0/10 or fd7a:115c:a1e0::/48).
@@ -99,6 +99,8 @@ def create_hub_app(
                         out = hub_server.reply(db, body, now)
                     elif kind == "licence":
                         out = hub_server.licence(db, secrets, body, now)
+                    elif kind == "channel":
+                        out = hub_server.channel_request(db, secrets, body, now)
                     else:
                         out = hub_server.checkin(db, secrets, body, now)
                 except hub_server.RefusedError as exc:
@@ -110,6 +112,6 @@ def create_hub_app(
 
         return route
 
-    for kind in ("ping", "reply", "licence", "checkin"):
+    for kind in ("ping", "reply", "licence", "checkin", "channel"):
         app.add_api_route(f"/hub/v1/{kind}", handle(kind), methods=["POST"], include_in_schema=False)
     return app

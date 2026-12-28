@@ -146,7 +146,7 @@ P1 Foundation ─┬─ P2 Frontend shell
 | D-5 | TTS — **decided: owner voice > Kokoro > Piper (ADR-0008)** | ✅ C2 |
 | D-6 | Privacy-policy hosting — **proposed: GitHub Pages of this public repo (free); domain verification only needed if consent screen goes "In production" with sensitive scopes — detailed in Step 0.5** | C2/C4 |
 | D-7 | Dashboard network exposure — **decided: localhost only** | ✅ C0 |
-| D-8 | Monetary Analytics scope — **decided: not now** | ✅ C0 |
+| D-8 | Monetary Analytics scope — **decided: not now** (C0); **changed by the owner 2026-12-26** (TEAM_ROLES_PLAN §5): read-only, Admin PC only, opt-in per co-owned channel (Phase 15T T5) | ✅ C0 · ✅ 2026-12-26 |
 | D-9 | Media retention & backup — **decided: 30-day intermediates, daily DB+secrets backup** | ✅ C1 |
 | D-10 | Windows 10 EOL — **decided: accept risk with mitigations**; update: enrol in free consumer ESU (to Oct 2027) | ✅ C0 / C2 |
 | D-11 | Research data policy under YouTube Data Aggregation rule — **decided: conservative (ADR-0015)** | ✅ C2 |
@@ -1174,7 +1174,7 @@ As the owner, I want warnings when my channel looks templated or mass-produced s
 ### E10 — Analytics and improvement
 
 **US-10.1 Analytics** (Phase 13)
-- AC: Daily snapshots of views, watch time, average view duration, CTR (when available), subscribers gained/lost and traffic sources. Own-channel analytics may be kept long-term, but **authorization and video existence are re-checked at least every 30 days** (Developer Policies III.E.4). No monetary metrics in v1 (D-8).
+- AC: Daily snapshots of views, watch time, average view duration, CTR (when available), subscribers gained/lost and traffic sources. Own-channel analytics may be kept long-term, but **authorization and video existence are re-checked at least every 30 days** (Developer Policies III.E.4). Estimated earnings only on the Admin PC, for co-owned channels whose owner pressed Read earnings (D-8 changed 2026-12-26; Phase 15T T5).
 
 **US-10.2 Growth suggestions** (Phase 13)
 - AC: Suggestions (e.g. better hooks, topics, upload times) each cite the data behind them. **None is applied without owner approval.**
@@ -2156,7 +2156,7 @@ sequenceDiagram
 - `youtube.upload` for uploads.
 - `youtube.force-ssl` only when captions, comment moderation or metadata updates are enabled.
 - `yt-analytics.readonly` for analytics.
-- No monetary scope (D-8).
+- Monetary scope only on the Admin PC, opt-in per co-owned channel (D-8 changed 2026-12-26; Phase 15T T5).
 
 ## 9. Upload flow
 
@@ -4571,7 +4571,7 @@ Installed-app flow with a **loopback redirect** (`http://127.0.0.1:8765/oauth/ca
 | Read own channel and video status (`channels.list mine`, `videos.list`) | `https://www.googleapis.com/auth/youtube.readonly` | Connect (always) |
 | Captions upload, metadata updates (`videos.update`), playlists, comment actions | `https://www.googleapis.com/auth/youtube.force-ssl` | Only when the owner enables captions upload / playlist / comment moderation (incremental consent) |
 | Analytics | `https://www.googleapis.com/auth/yt-analytics.readonly` | When Analytics is enabled (Phase 13) |
-| Monetary analytics | `yt-analytics-monetary.readonly` | **Not requested** (D-8) |
+| Monetary analytics (estimated earnings) | `https://www.googleapis.com/auth/yt-analytics-monetary.readonly` | **Admin PC only, opt-in per channel** (D-8 changed by the owner 2026-12-26, built in Phase 15T T5): asked with incremental consent only when the owner presses **Read earnings** for a channel they co-own (Users and roles › person › Client portal); refused on a team member PC (`EARNINGS_ADMIN_ONLY`) |
 
 > ✅ **Verified 2026-11-08 from the official method pages:** `videos.insert` and `thumbnails.set` accept `youtube.upload`. `captions.insert` needs `youtube.force-ssl` (or `youtubepartner`). `videos.update` and `playlistItems.insert` need `youtube` or `youtube.force-ssl`. So a channel that uses captions, playlists or post-upload metadata edits needs `youtube.force-ssl`. TubeForge asks for it with incremental consent the first time one of those features is enabled. `videos.list` and `channels.list` work with `youtube.readonly`.
 

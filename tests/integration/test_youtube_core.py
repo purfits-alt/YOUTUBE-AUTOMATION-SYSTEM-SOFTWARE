@@ -21,6 +21,7 @@ from tubeforge.db.models import (
     AuditLog,
     Channel,
     ChannelPublishingRules,
+    InstalledLicence,
     KillSwitch,
     MediaAsset,
     Notification,
@@ -31,6 +32,7 @@ from tubeforge.db.models import (
     SecurityEvent,
     SystemSettings,
     UploadJob,
+    User,
     VideoProject,
 )
 from tubeforge.youtube import quota
@@ -176,6 +178,22 @@ def test_i3_token_health(db: Session, intent: UploadIntent) -> None:
 
 def test_i3_connected_channel_takes_test_uploads_only(db: Session, intent: UploadIntent) -> None:
     assert refused(db, replace(intent, is_test=False)) == "REFUSED_CHANNEL_STATE"
+
+
+def test_i13_team_member_pc_uploads_only_approved_portal_channels(db: Session, intent: UploadIntent) -> None:
+    """Phase 15T T5: on a team member PC (it holds a licence) a channel uploads only once the Admin
+    approved it in the client portal; an Admin PC (no licence) is not affected."""
+    channel = db.get_one(Channel, intent.channel_id)
+    db.add(InstalledLicence(
+        id=1, token="t", licence_id=uuid7(), user_id=db.scalars(select(User.id)).first(),
+        admin_public_key=b"k" * 32,
+    ))  # fmt: skip
+    db.flush()
+    for status in (None, "PENDING", "REJECTED", "REMOVED"):
+        channel.portal_status = status
+        assert refused(db, intent) == "REFUSED_PORTAL"
+    channel.portal_status = "APPROVED"
+    preflight(db, intent, now=NOW)
 
 
 def test_i4_non_test_upload_needs_audits(db: Session, intent: UploadIntent) -> None:

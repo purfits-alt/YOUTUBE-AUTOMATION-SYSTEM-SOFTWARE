@@ -136,6 +136,23 @@ CREATE TABLE hub_join (
   licence text NULL
 );
 
+CREATE TABLE channel_requests (
+  id uuid PRIMARY KEY,
+  user_id uuid NOT NULL,
+  licence_id uuid NOT NULL,
+  youtube_channel_id text NOT NULL,
+  title text NOT NULL,
+  handle text NULL,
+  status text NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING','APPROVED','REJECTED','REMOVED')),
+  owner_confirmed boolean NOT NULL DEFAULT false,
+  channel_id uuid NULL,
+  requested_at timestamptz NOT NULL DEFAULT now(),
+  decided_at timestamptz NULL,
+  decided_by uuid NULL,
+  note text NULL,
+  UNIQUE (user_id, youtube_channel_id)
+);
+
 CREATE TABLE admin_licences (
   id uuid PRIMARY KEY,
   email text NOT NULL,
@@ -275,6 +292,9 @@ CREATE TABLE channels (
   privacy_policy_url text NULL,
   resume_to_state text NULL,
   sound_style jsonb NULL,
+  portal_status text NULL,
+  portal_sent_at timestamptz NULL,
+  portal_problem text NULL,
   version int NOT NULL DEFAULT 1,
   created_at timestamptz NOT NULL DEFAULT now(),
   updated_at timestamptz NOT NULL DEFAULT now(),
@@ -1400,6 +1420,7 @@ CREATE UNIQUE INDEX user_roles_unique ON user_roles (user_id, role_id, COALESCE(
 CREATE INDEX ON sessions (user_id) WHERE revoked_at IS NULL;
 CREATE INDEX ON user_channels (channel_id);
 CREATE INDEX ON licences (user_id) WHERE revoked_at IS NULL;
+CREATE INDEX channel_requests_status ON channel_requests (status);
 CREATE INDEX ON admin_licences (email);
 CREATE INDEX ON invitations (user_id);
 CREATE INDEX ON user_recovery_codes (user_id) WHERE used_at IS NULL;
@@ -1453,6 +1474,10 @@ ALTER TABLE licences ADD FOREIGN KEY (user_id) REFERENCES users;
 ALTER TABLE licences ADD FOREIGN KEY (issued_by) REFERENCES users;
 ALTER TABLE licences ADD FOREIGN KEY (revoked_by) REFERENCES users;
 ALTER TABLE installed_licence ADD FOREIGN KEY (user_id) REFERENCES users;
+ALTER TABLE channel_requests ADD FOREIGN KEY (user_id) REFERENCES users;
+ALTER TABLE channel_requests ADD FOREIGN KEY (licence_id) REFERENCES licences;
+ALTER TABLE channel_requests ADD FOREIGN KEY (channel_id) REFERENCES channels;
+ALTER TABLE channel_requests ADD FOREIGN KEY (decided_by) REFERENCES users;
 ALTER TABLE admin_licences ADD FOREIGN KEY (issued_by) REFERENCES users;
 ALTER TABLE admin_licences ADD FOREIGN KEY (revoked_by) REFERENCES users;
 ALTER TABLE invitations ADD FOREIGN KEY (user_id) REFERENCES users;

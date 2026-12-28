@@ -36,10 +36,13 @@ GOOGLE: dict[int | str, dict[str, Any]] = {
     409: problem_doc(
         "NO_OAUTH_CLIENT / CHANNEL_STATE / IDENTITY_MISMATCH / IDENTITY_IN_USE / OAUTH_NEEDS_REAUTH"
     ),
+    403: problem_doc("EARNINGS_ADMIN_ONLY: earnings are read only on the Admin PC (T5)"),
     422: problem_doc("IDEMPOTENCY_MISMATCH / UNKNOWN_FEATURE / INVALID_CLIENT_ID"),
     502: problem_doc("GOOGLE_ERROR: Google did not answer as expected (try again)"),
 }
-Feature = Literal["upload", "readonly", "captions", "playlists", "metadata", "comments", "analytics"]
+Feature = Literal[
+    "upload", "readonly", "captions", "playlists", "metadata", "comments", "analytics", "earnings"
+]
 CLIENT_ID_PATTERN = r"^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$"
 
 
@@ -220,6 +223,11 @@ def delete_client(client_id: uuid.UUID, request: Request, db: Db, p: OAuthManage
 def _start(
     request: Request, db: Session, p: Principal, channel_id: uuid.UUID, features: list[str], body: Any
 ) -> Any:
+    if "earnings" in features and request.app.state.settings.edition != "admin":
+        raise ProblemError(
+            403, "EARNINGS_ADMIN_ONLY", "Earnings are read on the Admin PC",
+            "Only your Admin's PC reads earnings, with the Admin's own YouTube sign-in.",
+        )  # fmt: skip
     idem = Idempotency(db, request, p.user.id, body)
     if (replayed := idem.replay()) is not None:
         return replayed

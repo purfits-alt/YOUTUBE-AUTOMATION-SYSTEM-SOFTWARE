@@ -76,6 +76,12 @@ def has_permission(db: Session, channel_id: uuid.UUID) -> bool:
     return conn is not None and oauth.ANALYTICS in (conn.scopes or [])
 
 
+def has_earnings(db: Session, channel_id: uuid.UUID) -> bool:
+    """T5: the owner allowed the read-only *monetary* permission for this channel (Admin PC only)."""
+    conn = oauth.current_connection(db, channel_id)
+    return conn is not None and oauth.MONETARY in (conn.scopes or [])
+
+
 def window(db: Session, channel_id: uuid.UUID, now: datetime) -> tuple[date, date]:
     """Days to fetch: from 28 days back (first time) or the last stored day minus 3, to yesterday
     in Pacific time (Analytics days run midnight to midnight PT)."""
@@ -174,6 +180,9 @@ def _fetch_days(
         day = date.fromisoformat(str(values.pop("day")))
         days[day] = {k: _num(v) for k, v in values.items()} | {"trafficSources": {}}
 
+    if has_earnings(db, channel.id):
+        out.calls += _fetch_earnings(youtube, ctx, span, days)
+
     names, rows = _query(
         youtube, ctx,
         {**span, "dimensions": "day,insightTrafficSourceType", "metrics": "views", "sort": "day"},
@@ -215,6 +224,27 @@ def _fetch_days(
         )  # fmt: skip
     db.flush()
     out.channel_days, out.video_rows = len(days), len(videos)
+
+
+def _fetch_earnings(
+    youtube: SafeYouTubeClient, ctx: CallContext, span: dict[str, str], days: dict[date, dict[str, Any]]
+) -> int:
+    """T5: estimated earnings per day (only for channels in the YouTube Partner Program). A channel
+    that is not monetised answers 403 or no rows; its days then carry no ``estimatedRevenue``."""
+    try:
+        names, rows = _query(
+            youtube, ctx, {**span, "dimensions": "day", "metrics": "estimatedRevenue", "sort": "day"}
+        )
+    except YouTubeApiError as exc:
+        if exc.status in (400, 403):
+            return 1
+        raise
+    for row in rows:
+        values = dict(zip(names, row, strict=False))
+        day = date.fromisoformat(str(values["day"]))
+        one = days.setdefault(day, {"trafficSources": {}})
+        one["estimatedRevenue"] = _num(values.get("estimatedRevenue"))
+    return 1
 
 
 def retention_due(db: Session, channel_id: uuid.UUID, now: datetime) -> list[tuple[str, date]]:

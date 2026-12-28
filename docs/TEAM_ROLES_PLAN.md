@@ -130,6 +130,7 @@ It never receives videos, scripts or secrets.
    - estimated earnings by day, month and lifetime, plus the total per user;
    - their PC, last check-in and version.
 7. **If a worker won't add you as Owner:** the channel is not approved, and it cannot upload through TubeForge.
+8. **Built in T5 (2026-12-28):** Settings › Client portal (member), Settings › Channels from team members and Users and roles › *person* › Client portal (Admin). YouTube's API cannot tell an Owner from a Manager, so Approve also asks for the owner's tick "I am an Owner of this channel". Earnings are YouTube's estimates in US dollars, from the day TubeForge began reading them.
 
 **Google sign-in for workers:**
 - Workers sign in through the same Google OAuth client as yours. While that client is in *Testing* mode, add each worker's Gmail as a **test user** in your Google Cloud project (up to 100). Testing-mode sign-ins expire after 7 days, as now.

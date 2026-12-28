@@ -164,6 +164,9 @@ interface State {
   adminLicences: Schemas["AdminLicencesOut"];
   invitations: Schemas["InvitationsOut"];
   teamHub: Schemas["HubSettingsOut"];
+  /** Phase 15T T5: this member PC's client portal, and the Admin's channel requests. */
+  myPortal: Schemas["MyPortalOut"];
+  portalRequests: Schemas["PortalChannelOut"][];
   controls: Controls;
   reauthUntil: number;
   settings: SettingsOut;
@@ -348,6 +351,8 @@ function initial(): State {
       port: 8766,
       message: "The Team hub is off (Settings › Team hub). Nothing to start.",
     },
+    myPortal: { linked: true, channels: [] },
+    portalRequests: [],
     controls: {
       emergency_stop: { active: false, reason: null, since: null, by: null },
       publishing_kill_switch: false,
@@ -981,6 +986,75 @@ export const testApiHandlers: HttpHandler[] = [
       },
     };
     return HttpResponse.json(state.team);
+  }),
+  // Phase 15T T5: client portals.
+  http.get("/api/v1/team/portal", () => HttpResponse.json(state.myPortal)),
+  http.post("/api/v1/team/portal/:id/send", ({ params }) => {
+    state.userRequests.push({ kind: "portal-send", id: params.id });
+    state.myPortal = {
+      ...state.myPortal,
+      channels: state.myPortal.channels.map((c) =>
+        c.id === params.id ? { ...c, status: "PENDING", sent_at: "2026-12-28T10:00:00Z", problem: null } : c,
+      ),
+    };
+    return HttpResponse.json(state.myPortal);
+  }),
+  http.get("/api/v1/team/channel-requests", () =>
+    HttpResponse.json({
+      items: state.portalRequests,
+      pending: state.portalRequests.filter((r) => r.status === "PENDING").length,
+    }),
+  ),
+  http.get("/api/v1/users/:id/portal", ({ params }) => {
+    const mine = state.portalRequests.filter((r) => r.user_id === params.id);
+    const live = mine.filter((r) => r.status === "APPROVED");
+    return HttpResponse.json({
+      user_id: params.id,
+      display_name: mine[0]?.user_name ?? "Member",
+      channels: mine,
+      earnings_month: live.reduce((a, r) => a + (r.earnings_month ?? 0), 0),
+      earnings_lifetime: live.reduce((a, r) => a + (r.earnings_lifetime ?? 0), 0),
+      views_28d: live.reduce((a, r) => a + (r.views_28d ?? 0), 0),
+      pc: {
+        pc_code: "ABCD-EFGH-IJKL-MNOP-QRST",
+        status: "ACTIVE",
+        last_seen_at: "2026-12-28T09:00:00Z",
+        last_version: "1.0.0",
+      },
+    });
+  }),
+  http.post("/api/v1/team/channel-requests/:id/:action", async ({ params, request }) => {
+    const row = state.portalRequests.find((r) => r.id === params.id);
+    if (!row)
+      return HttpResponse.json({ code: "NOT_FOUND", title: "Not found", status: 404 }, { status: 404 });
+    if (params.action === "approve") {
+      const body = (await request.json()) as { owner_confirmed: boolean };
+      if (!row.connected_here) {
+        return HttpResponse.json(
+          {
+            code: "CONNECT_FIRST",
+            title: "Connect the channel on this PC first",
+            status: 409,
+            detail: `Open Channels › Add channel, sign in with your own Google account and pick “${row.title}”.`,
+          },
+          { status: 409 },
+        );
+      }
+      if (!body.owner_confirmed) {
+        return HttpResponse.json(
+          { code: "OWNER_TICK", title: "Confirm you are an Owner", status: 422 },
+          { status: 422 },
+        );
+      }
+    }
+    const status = { approve: "APPROVED", reject: "REJECTED", remove: "REMOVED" }[String(params.action)] as
+      "APPROVED" | "REJECTED" | "REMOVED";
+    Object.assign(row, {
+      status,
+      decided_at: "2026-12-28T10:00:00Z",
+      owner_confirmed: params.action === "approve",
+    });
+    return HttpResponse.json(row);
   }),
   http.post("/api/v1/team/hub-check", () => {
     state.userRequests.push({ kind: "hub-check" });

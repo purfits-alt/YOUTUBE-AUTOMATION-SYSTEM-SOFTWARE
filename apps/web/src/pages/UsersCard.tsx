@@ -10,6 +10,7 @@ import { t } from "../i18n";
 import { api, call, ProblemError } from "../lib/api/client";
 import type { components } from "../lib/api/schema";
 import { useFold } from "../components/Fold";
+import { PersonPortal } from "./ClientPortal";
 
 type User = components["schemas"]["TeamMemberOut"];
 type Role = components["schemas"]["TeamMemberIn"]["role"];
@@ -204,6 +205,11 @@ function EditUser({
 type Issued = components["schemas"]["IssuedOut"];
 const DAYS = [0, 30, 90, 365] as const;
 
+/** A count from the PC's report (T5 adds a nested per-channel map, so values are typed loosely). */
+function count(v: unknown): number {
+  return typeof v === "number" ? v : 0;
+}
+
 function day(iso: string | null | undefined): string {
   return iso ? new Date(iso).toLocaleDateString() : t("licences.noEnd");
 }
@@ -310,9 +316,9 @@ function Licences({ user, onClose }: { user: User; onClose: (changed: boolean) =
                       ? t("licences.seen", {
                           when: new Date(l.last_seen_at).toLocaleString(),
                           version: l.last_version ?? "?",
-                          channels: l.last_report?.channels ?? 0,
-                          projects: l.last_report?.projects ?? 0,
-                          uploads: l.last_report?.uploads_7d ?? 0,
+                          channels: count(l.last_report?.channels),
+                          projects: count(l.last_report?.projects),
+                          uploads: count(l.last_report?.uploads_7d),
                         })
                       : t("licences.neverSeen")}
                   </span>
@@ -410,6 +416,7 @@ export function UsersCard() {
   const [editing, setEditing] = useState<User | null>(null);
   const [removing, setRemoving] = useState<User | null>(null);
   const [licensing, setLicensing] = useState<User | null>(null);
+  const [portal, setPortal] = useState<User | null>(null);
   const refresh = () => void qc.invalidateQueries({ queryKey: ["users"] });
   const remove = async (u: User) => {
     try {
@@ -461,6 +468,7 @@ export function UsersCard() {
                     <>
                       <Button onClick={() => setEditing(u)}>{t("users.change")}</Button>
                       <Button onClick={() => setLicensing(u)}>{t("licences.open")}</Button>
+                      <Button onClick={() => setPortal(u)}>{t("portal.open")}</Button>
                       <Button onClick={() => setRemoving(u)}>{t("users.remove")}</Button>
                     </>
                   )}
@@ -489,6 +497,9 @@ export function UsersCard() {
               if (changed) refresh();
             }}
           />
+        )}
+        {portal && (
+          <PersonPortal userId={portal.id} name={portal.display_name} onClose={() => setPortal(null)} />
         )}
         {removing && (
           <Dialog

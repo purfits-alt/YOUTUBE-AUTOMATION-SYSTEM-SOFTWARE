@@ -153,7 +153,7 @@ def test_the_hub_way_reply_press_fetch_checkin_then_revoke(env: Env, pc: str, hu
         users = admin.get("/api/v1/users", headers=h).json()["items"]
         lic_out = next(u for u in users if u["email"] == MEMBER)["licences"][0]
         assert lic_out["last_seen_at"] is not None and lic_out["last_version"]
-        assert set(lic_out["last_report"]) == {"channels", "projects", "uploads_7d"}
+        assert {"channels", "projects", "uploads_7d", "videos_made"} <= set(lic_out["last_report"])
 
         # A revoke reaches the PC at its next check-in and locks it; its work stays.
         _reauth(admin, h)

@@ -26,6 +26,7 @@ from tubeforge.db.models import (
     ApprovalRequest,
     Channel,
     ChannelPublishingRules,
+    InstalledLicence,
     KillSwitch,
     OAuthConnection,
     QuotaReservation,
@@ -177,6 +178,12 @@ def preflight(
     if channel is None or channel.deleted_at is not None or channel.state not in UPLOADABLE_STATES:
         state = channel.state if channel else "MISSING"
         raise refuse("REFUSED_CHANNEL_STATE", f"The channel is {state}; it must be connected.")
+    # I-13 (Phase 15T T5): on a team member PC only a channel the Admin approved in the client portal
+    if db.get(InstalledLicence, 1) is not None and channel.portal_status != "APPROVED":
+        raise refuse(
+            "REFUSED_PORTAL",
+            "Your Admin has not approved this channel yet. Send it in Settings › Client portal.",
+        )
     if channel.state == "CONNECTED" and not intent.is_test:
         raise refuse("REFUSED_CHANNEL_STATE", "A newly connected channel can only receive test uploads.")
     connection = db.scalar(

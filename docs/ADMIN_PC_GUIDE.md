@@ -270,6 +270,36 @@ The hub is off until you turn it on, and the dashboard itself stays on this PC o
 
 
 ---------------------------------------------------------------------------
+PART D3 - Team members' channels and earnings (client portals)
+---------------------------------------------------------------------------
+Team members make their channels in their OWN Google account. You become an Owner of each
+one, approve it here, and only then can it upload from their PC. Earnings are read here,
+on your PC, with your own sign-in.
+
+Once:
+D3-1. Google Cloud console > your TubeForge project > OAuth consent screen > Test users:
+      add each member's Gmail (up to 100). Their YouTube sign-in works only after this.
+
+For each channel a member makes:
+D3-2. The member invites YOUR Google account in YouTube > Settings > Permissions, role Owner.
+      Accept the invitation from your Gmail.
+D3-3. The member presses "Send for approval" (their Settings > Client portal). You get a
+      notification, and it shows in Settings & Integrations > Channels from team members.
+D3-4. On THIS PC: Channels > Add channel, sign in with YOUR Google account and pick that
+      channel in Google's list. The row then shows "Connected on this PC".
+D3-5. In YouTube > Settings > Permissions, check that you are an Owner (not only a Manager).
+      Tick "I am an Owner of this channel" and press Approve. Their PC learns it within 6
+      hours (or at once when they press Check now).
+D3-6. Earnings: on the approved channel press "Read earnings" and allow it in Google's page
+      (read only). Earnings exist only for channels in the YouTube Partner Program.
+D3-7. Users and roles > the person > Client portal shows their channels, views, watch time,
+      subscribers, estimated earnings (last day, this month, so far), their total, their PC
+      and the videos they made, approved and published.
+D3-8. "Remove" stops the channel uploading at their next check-in. To take away their
+      access in YouTube itself, use YouTube > Settings > Permissions.
+
+
+---------------------------------------------------------------------------
 PART E - A new, separate Admin PC (white label or your second business)
 ---------------------------------------------------------------------------
 Only YOUR PC makes Admin licences (owner decision D-18). A new Admin PC is empty and separate:

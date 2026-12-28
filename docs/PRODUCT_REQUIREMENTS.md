@@ -293,7 +293,7 @@ As the owner, I want warnings when my channel looks templated or mass-produced s
 ### E10 — Analytics and improvement
 
 **US-10.1 Analytics** (Phase 13)
-- AC: Daily snapshots of views, watch time, average view duration, CTR (when available), subscribers gained/lost and traffic sources. Own-channel analytics may be kept long-term, but **authorization and video existence are re-checked at least every 30 days** (Developer Policies III.E.4). No monetary metrics in v1 (D-8).
+- AC: Daily snapshots of views, watch time, average view duration, CTR (when available), subscribers gained/lost and traffic sources. Own-channel analytics may be kept long-term, but **authorization and video existence are re-checked at least every 30 days** (Developer Policies III.E.4). Estimated earnings only on the Admin PC, for co-owned channels whose owner pressed Read earnings (D-8 changed 2026-12-26; Phase 15T T5).
 
 **US-10.2 Growth suggestions** (Phase 13)
 - AC: Suggestions (e.g. better hooks, topics, upload times) each cite the data behind them. **None is applied without owner approval.**
