@@ -2781,3 +2781,18 @@ Free-tier check: introduces no paid dependency ✔.
 - Motion stops for people who turn on *reduce motion* in Windows; icons are hidden from screen readers.
 - Test: `src/components/icon3d.test.tsx`. The Overview and Trending screenshot baselines are refreshed by CI.
 - Free-tier check: introduces no paid dependency ✔ (own artwork, no download).
+
+### T5 — Client portals and earnings (plan, 2026-12-28, owner: "move to T5"; waiting for "Approve T5 plan")
+From TEAM_ROLES_PLAN §5 (decision D2). Two PRs' worth of work in one branch: T5a backend, T5b web and docs.
+- **Worker PC — client portal (Settings › Client portal):** the member connects their own Gmail channel (the existing Connect flow), then presses **Send for approval**. The request goes to the Admin PC through the hub (new signed route `/hub/v1/channel-request`). Until approved, the channel can prepare videos but **every upload is refused** (new guard `CHANNEL_NOT_APPROVED`, team edition only).
+- **Admin PC — Users › *person* › Client portal:** pending, approved and removed channels; a notification when one waits.
+  - **Approve** needs the channel connected on the Admin PC with the owner's own YouTube sign-in (choose that channel in Google's account picker). That proves the owner's account can manage it.
+  - Honest limit: YouTube's API cannot tell Owner from Manager, so Approve also asks the owner to tick "I am an Owner of this channel" (checked in YouTube › Settings › Permissions).
+  - **Reject** and **Remove** (a removed channel stops uploading at the member's next check-in).
+- **Back to the worker:** the signed check-in answer carries the approved channel list, so approval and removal reach the member's PC within 6 hours (or at once with "Check now").
+- **Earnings (Admin PC only):** a new optional permission, *YouTube Analytics monetary read-only* (`yt-analytics-monetary.readonly`), asked only when the owner ticks "Read earnings" while connecting a co-owned channel. The daily analytics job then adds estimated revenue for those channels. Earnings exist only for channels in the YouTube Partner Program; others show "not monetised".
+- **Person's profile (Users › *person*):** client portal channels with status, views, watch time and subscribers; estimated earnings for today, this month and lifetime, plus the person's total; their PC, last check-in and version; work numbers from the member's report (videos made, approved, published per channel).
+- **Data:** migration 0050: a `channel_requests` table (member, channel, status PENDING/APPROVED/REJECTED/REMOVED, owner tick, who and when) and `channels.portal_status` on member PCs.
+- **Docs:** ADR-0055 amendment (the monetary permission, opt-in, Admin PC only), OAUTH_SECURITY scope table, both PC guides (the member adds the owner as Owner; the owner adds the member's Gmail as a test user), BUILD_TRACKER T5.
+- **Free-tier check:** YouTube Analytics API is free within its quota; introduces no paid dependency ✔.
+- **Owner's part (when T5 is merged):** add each member's Gmail as a test user of your Google client; each member invites your Google account as **Owner** in YouTube; on the Admin PC connect each channel with your own sign-in and tick "Read earnings".
