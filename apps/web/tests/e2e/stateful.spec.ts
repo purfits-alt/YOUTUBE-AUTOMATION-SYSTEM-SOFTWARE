@@ -72,6 +72,7 @@ test("Audit & Security Center lists the actions and verifies the chain", async (
   await page.getByTestId("verify-chain").click();
   await expect(page.getByTestId("chain-result")).toContainText("rows intact");
   // Security posture: the reports appear once A30/A31 have run; Run checks now queues them.
+  await page.getByTestId("section-tab-posture").click();
   await expect(page.getByTestId("posture")).toBeVisible();
   await page.getByTestId("posture-run").click();
   await expect(page.getByText(/Checks started/)).toBeVisible();
@@ -158,6 +159,7 @@ test("Agent Control Center and Cost & Usage on the real backend", async ({ page 
   await form.getByLabel("gemini API key (write-only)").fill("e2e-fake-key-not-real");
   await form.getByRole("button", { name: "Save key" }).click();
   await expect(page.getByTestId("key-set-gemini")).toBeVisible();
+  await page.getByTestId("section-tab-paid").click();
   const paid = page.getByTestId("paid-gemini:gemini-3.1-pro-preview");
   await paid.getByRole("checkbox").check();
   await paid.getByRole("button", { name: "Step 1: confirm" }).click();

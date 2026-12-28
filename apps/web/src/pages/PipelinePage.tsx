@@ -374,7 +374,7 @@ export function PipelinePage() {
           {/* Owner request 2026-12-28: each part of the pipeline opens from the header menu. */}
           <SectionMenu
             label={t("pipeline.menu")}
-            home="videos"
+            home="stations"
             sections={[
               ...(cards.length > 0
                 ? [
