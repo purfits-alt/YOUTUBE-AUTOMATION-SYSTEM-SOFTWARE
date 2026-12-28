@@ -16,16 +16,10 @@ export function UserMenu() {
   };
   return (
     <div className="flex items-center gap-2">
-      <span
-        className="hidden text-sm font-bold text-muted xl:inline"
-        title={t("user.signedInAs", { name })}
-        data-testid="user-name"
-      >
-        {name}
-      </span>
       <button
         type="button"
         data-testid="sign-out"
+        title={t("user.signedInAs", { name })}
         onClick={() => void signOut()}
         className="tf-btn-3d inline-flex min-h-9 items-center gap-1.5 rounded-lg border border-line bg-surface px-2.5 text-sm hover:bg-surface-2"
       >
