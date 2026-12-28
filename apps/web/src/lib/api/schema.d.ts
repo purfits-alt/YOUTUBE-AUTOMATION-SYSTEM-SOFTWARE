@@ -35237,6 +35237,8 @@ export interface operations {
             query?: {
                 /** @description Only renders still running or waiting. */
                 active?: boolean;
+                /** @description Only this channel's renders (picked in the top bar). */
+                channel_id?: string | null;
             };
             header?: never;
             path?: never;

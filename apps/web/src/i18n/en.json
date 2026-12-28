@@ -1680,7 +1680,8 @@
     },
     "menu": "Pipeline sections",
     "menuChannels": "Channels",
-    "menuStations": "Stations"
+    "menuStations": "Stations",
+    "noVideos": "No videos for this channel yet."
   },
   "channelArt": {
     "title": "Channel art",
@@ -3652,5 +3653,11 @@
     "backups": "Backups",
     "editors": "Video editors",
     "myVoice": "My voice"
+  },
+  "channelScope": {
+    "showing": "Showing {name} only. Pick another channel in the channel picker at the top."
+  },
+  "groupMenu": {
+    "label": "{group} pages"
   }
 }

@@ -748,8 +748,26 @@ def run_research(
         entity_type="video_project",
         entity_id=project.id,
     )
+    if channel.operating_mode == "SEMI_AUTOMATIC" and not contradicted and not unbacked:
+        auto_approve_research(db, project, brief, now=now)
     db.commit()
     return ResearchResult(brief, dropped)
+
+
+def auto_approve_research(
+    db: Session, project: VideoProject, brief: ResearchBrief, *, now: datetime | None = None
+) -> None:
+    """Semi-automatic mode: a clean brief moves on to the script by itself (WORKFLOW_STATE_MACHINE rule 6,
+    the research gate is unmarked). A brief with contradicted claims or an unbacked promise waits for you."""
+    from tubeforge.queue import defer_in_transaction
+
+    engine.transition(
+        db, MACHINES["video_project"], project.id, "approve_research", actor=ORCH,
+        payload={"claims": brief_facts(brief)}, idempotency_key=f"research-auto:{brief.id}",
+        reason="Semi-automatic mode: the brief has no contradicted claims.", now=now,
+    )  # fmt: skip
+    brief.status = "APPROVED"
+    defer_in_transaction(db, "content.script", queue="agents", args={"project_id": str(project.id)})
 
 
 # ------------------------------------------------------------------------------------- script

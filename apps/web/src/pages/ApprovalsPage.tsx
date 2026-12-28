@@ -11,6 +11,8 @@ import { inputCls, problemText } from "./channels/common";
 import { asProblem, LoadingSkeleton, PageTitle } from "./PageView";
 import { getPage } from "./registry";
 import { useFold } from "../components/Fold";
+import { ChannelScopeNote, usePickedChannel } from "../components/ChannelScope";
+import { GroupMenu } from "../components/GroupMenu";
 
 type Detail = Schemas["ApprovalDetailOut"];
 type Privacy = Schemas["UploadChoicesIn"]["privacy_status"];
@@ -289,11 +291,20 @@ export function ApprovalsPage() {
   const qc = useQueryClient();
   const [params, setParams] = useSearchParams();
   const [all, setAll] = useState(false);
+  const { channelId } = usePickedChannel();
   const list = useQuery({
-    queryKey: ["approvals", "list", all],
+    queryKey: ["approvals", "list", all, channelId],
     queryFn: () =>
       call(() =>
-        api.GET("/api/v1/approvals", { params: { query: { limit: 50, state: all ? "ALL" : "PENDING" } } }),
+        api.GET("/api/v1/approvals", {
+          params: {
+            query: {
+              limit: 50,
+              state: all ? "ALL" : "PENDING",
+              ...(channelId ? { channel_id: channelId } : {}),
+            },
+          },
+        }),
       ),
     placeholderData: keepPreviousData,
   });
@@ -315,12 +326,14 @@ export function ApprovalsPage() {
 
   return (
     <div className="space-y-4" data-testid="page-approvals">
+      <GroupMenu page={page} />
       <PageTitle page={page}>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} />
           {t("approvalsPage.showDecided")}
         </label>
       </PageTitle>
+      <ChannelScopeNote />
       {list.isPending && <LoadingSkeleton />}
       {list.isError && <ProblemDisplay problem={asProblem(list.error)} onRetry={() => void list.refetch()} />}
       {empty && <StateCard message={t("pages.approvals.empty")} />}

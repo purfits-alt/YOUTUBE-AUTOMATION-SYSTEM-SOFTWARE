@@ -14,6 +14,7 @@ import { OtherChannelNote, ProjectProblem, ProjectSwitcher, useRememberProject }
 import { StepGuide } from "./StepGuide";
 import { ExternalEditPanel } from "./ExternalEdit";
 import { ACTIVE, RenderCard } from "./RenderCard";
+import { GroupMenu } from "../../components/GroupMenu";
 
 const TRANSITIONS = ["cut", "fade", "dissolve", "wipeleft", "slideleft"] as const;
 const MOTIONS = ["none", "zoom_in", "zoom_out", "pan_left", "pan_right"] as const;
@@ -320,6 +321,7 @@ export function StudioPage() {
   const latestProxy = list.find((r) => r.kind === "PROXY");
   return (
     <div className="space-y-4" data-testid="page-studio">
+      <GroupMenu page={getPage("studio")} projectId={id} />
       <PageTitle page={getPage("studio")} />
       <ProjectSwitcher id={id} page="studio" />
       <StepGuide id={id} />

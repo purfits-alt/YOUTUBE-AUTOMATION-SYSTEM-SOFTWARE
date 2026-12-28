@@ -24,6 +24,7 @@ import { AmbienceSection } from "./AmbienceSection";
 import { MusicSection } from "./MusicSection";
 import { SoundStudio, SoundStyleCard } from "./SoundStudio";
 import { goToMyVoice, MyVoice, useVoiceProfiles, voiceNextStep } from "./MyVoice";
+import { GroupMenu } from "../../components/GroupMenu";
 
 type Command = "retry-voice" | "finish-narration" | "redo-voice";
 
@@ -449,6 +450,7 @@ export function VoicePage() {
   const projectChannel = useRememberProject(id, Boolean(data));
   return (
     <div className="space-y-4" data-testid="page-voice">
+      <GroupMenu page={getPage("voice")} projectId={id} />
       <PageTitle page={getPage("voice")} />
       <ProjectSwitcher id={id} page="voice" />
       <StepGuide id={id} />

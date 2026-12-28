@@ -12,6 +12,7 @@ import { asProblem, LoadingSkeleton, PageTitle } from "./PageView";
 import { getPage } from "./registry";
 import { useFold } from "../components/Fold";
 import { SectionMenu } from "../components/SectionMenu";
+import { ChannelScopeNote, usePickedChannel } from "../components/ChannelScope";
 
 type Kind = Schemas["AuditRowOut"]["audit_type"];
 type Result = Schemas["AuditRowOut"]["result"];
@@ -160,8 +161,9 @@ export function PolicyPage() {
   const [result, setResult] = useState<Result | "">("");
   const [kind, setKind] = useState<Kind | "">("");
   const selected = params.get("report");
+  const { channelId } = usePickedChannel();
   const list = useInfiniteQuery({
-    queryKey: ["policy", "list", result, kind],
+    queryKey: ["policy", "list", result, kind, channelId],
     queryFn: ({ pageParam }) =>
       call(() =>
         api.GET("/api/v1/audits", {
@@ -171,6 +173,7 @@ export function PolicyPage() {
               ...(pageParam ? { cursor: pageParam } : {}),
               ...(result ? { result } : {}),
               ...(kind ? { audit_type: kind } : {}),
+              ...(channelId ? { channel_id: channelId } : {}),
             },
           },
         }),
@@ -194,6 +197,7 @@ export function PolicyPage() {
   return (
     <div className="space-y-4" data-testid="page-policy">
       <PageTitle page={page} />
+      <ChannelScopeNote />
       {list.isPending && <LoadingSkeleton />}
       {list.isError && <ProblemDisplay problem={asProblem(list.error)} onRetry={() => void list.refetch()} />}
       {empty && <StateCard message={t("pages.policy.empty")} />}

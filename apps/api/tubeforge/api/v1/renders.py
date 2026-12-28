@@ -206,6 +206,9 @@ def list_renders(
     db: Db,
     p: View,
     active: Annotated[bool, Query(description="Only renders still running or waiting.")] = False,
+    channel_id: Annotated[
+        uuid.UUID | None, Query(description="Only this channel's renders (picked in the top bar).")
+    ] = None,
 ) -> list[RenderOut]:
     stmt = (
         select(RenderJob)
@@ -215,6 +218,8 @@ def list_renders(
     )
     if active:
         stmt = stmt.where(RenderJob.state.in_(rendering.ACTIVE))
+    if channel_id is not None:
+        stmt = stmt.where(RenderJob.channel_id == channel_id)
     return [render_out(db, r) for r in db.scalars(stmt)]
 
 

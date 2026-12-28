@@ -10,6 +10,7 @@ import { problemText } from "./channels/common";
 import { useSelectedChannel } from "../lib/channel";
 import { asProblem, LoadingSkeleton, PageTitle } from "./PageView";
 import { getPage } from "./registry";
+import { GroupMenu } from "../components/GroupMenu";
 
 function size(bytes: number): string {
   return bytes >= 1024 * 1024
@@ -73,6 +74,7 @@ export function AssetsPage() {
   const items = assets.data?.items ?? [];
   return (
     <div className="space-y-4" data-testid="page-assets">
+      <GroupMenu page={getPage("assets")} />
       <PageTitle page={getPage("assets")} />
       <p className="text-sm text-muted">{t("assetsPage.hint")}</p>
       {assets.isPending && <LoadingSkeleton />}

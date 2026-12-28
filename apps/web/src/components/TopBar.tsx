@@ -92,6 +92,29 @@ function ChannelSwitcher() {
   );
 }
 
+function ChannelRow() {
+  const channels = useChannels().data?.items ?? [];
+  return (
+    <div
+      data-testid="channel-row"
+      className="flex flex-wrap items-center gap-3 border-t border-line px-3 py-1.5 sm:px-4"
+    >
+      <span className="text-sm font-bold">{t("topbar.channel")}</span>
+      <ChannelSwitcher />
+      {channels.length > 0 && (
+        <Link
+          to="/channels"
+          data-testid="add-channel"
+          className="tf-btn-3d inline-flex min-h-9 items-center gap-1 rounded-lg border border-line bg-surface px-3 text-sm font-semibold hover:bg-surface-2"
+        >
+          <span aria-hidden="true">+</span>
+          {t("topbar.addChannel")}
+        </Link>
+      )}
+    </div>
+  );
+}
+
 function QuotaMeter() {
   const shell = useShell();
   const quota = useQuota();
@@ -167,9 +190,6 @@ export function TopBar() {
         <EmergencyStop />
         <GlobalSearch />
         <div className="ms-auto flex items-center gap-2">
-          <div className="hidden sm:block">
-            <ChannelSwitcher />
-          </div>
           <QuotaMeter />
           <Bell />
           <div className="hidden sm:block">
@@ -179,11 +199,13 @@ export function TopBar() {
         </div>
       </div>
       <div className="flex flex-wrap items-center gap-2 border-t border-line px-3 py-1.5 sm:hidden">
-        <ChannelSwitcher />
         <div className="ms-auto">
           <ThemeSelect />
         </div>
       </div>
+      {/* Owner request 2026-12-28: the channel picker and "Add a channel" have their own row, above the
+          page header menu, so every page shows which channel it works on. */}
+      <ChannelRow />
       {/* The page header menu (components/SectionMenu.tsx) sits here, so it stays at the top. */}
       <div id={PAGE_MENU_SLOT} className="border-t border-line px-3 py-1.5 empty:hidden sm:px-4" />
     </header>

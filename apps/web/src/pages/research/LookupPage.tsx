@@ -9,6 +9,7 @@ import { api, call, idempotencyKey, type LookupItem, type LookupOut } from "../.
 import { inputCls, problemText } from "../channels/common";
 import { asProblem, LoadingSkeleton, PageTitle } from "../PageView";
 import { getPage } from "../registry";
+import { GroupMenu } from "../../components/GroupMenu";
 
 type Kind = LookupOut["kind"];
 const num = (n: number | null | undefined) => (n == null ? "—" : n.toLocaleString());
@@ -108,6 +109,7 @@ export function LookupPage() {
   const list = recent.data ?? [];
   return (
     <div className="space-y-4" data-testid="page-lookup">
+      <GroupMenu page={page} />
       <PageTitle page={page} />
       <p
         data-testid="policy-banner"

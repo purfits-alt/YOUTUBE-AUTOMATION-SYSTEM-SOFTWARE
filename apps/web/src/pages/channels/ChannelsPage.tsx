@@ -17,6 +17,7 @@ import { useChannels } from "../../lib/useBackend";
 import { asProblem, LoadingSkeleton, PageTitle } from "../PageView";
 import { getPage } from "../registry";
 import { inputCls, problemText, StateBadge, TokenBadge } from "./common";
+import { GroupMenu } from "../../components/GroupMenu";
 
 const LANGUAGES = ["en", "es", "fr", "de", "ur"] as const;
 const schema = z.object({
@@ -186,6 +187,7 @@ export function ChannelsPage() {
   const uploads = items.reduce((n, c) => n + c.successful_private_test_uploads, 0);
   return (
     <div className="space-y-4" data-testid="page-channels">
+      <GroupMenu page={page} />
       <PageTitle page={page}>
         <Button variant="primary" onClick={() => setAdding(true)}>
           {t("actions.addChannel")}

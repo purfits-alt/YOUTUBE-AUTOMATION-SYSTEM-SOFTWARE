@@ -6,7 +6,12 @@ expects a job has exactly one live job.
    same job runs again, exactly once, and keeps its lock.
 2. **Lost jobs** — an entity in a job-expecting state with no waiting or running job gets one
    (``queueing_lock`` prevents duplicates).
-3. **Missing packaging steps** (owner rule 2026-12-14, "no stage skip, no step missing") — a video
+3. **Stuck video stations** (owner report 2026-12-28, "work not forwarded to the next stage") — a video
+   at research, script, storyboard, visuals, voice or assembly whose job was lost or stopped mid-run
+   (e.g. the PC or TubeForge was stopped or updated) gets its job again; a job that finished without
+   moving the video on runs once more. A job that stopped with a reason (FAILED, WAITING) is left for
+   the owner (Retry on the Pipeline page). Stalled station jobs are handed back like upload jobs.
+4. **Missing packaging steps** (owner rule 2026-12-14, "no stage skip, no step missing") — a video
    at PACKAGING whose thumbnails, title & description or captions job never ran for its current final
    video (or was lost mid-run) gets that job again. A job that stopped with a reason (FAILED,
    WAITING) is left for the owner, who sees it on the Pipeline page and starts it again.
@@ -30,6 +35,7 @@ from tubeforge.db.models import (
     ChannelArt,
     ChannelStrategy,
     JobProgress,
+    RenderJob,
     UploadJob,
     VideoProject,
     WorkflowTransition,
@@ -85,6 +91,24 @@ PACKAGING_JOBS: tuple[tuple[str, str], ...] = (
 #: Give the job queued with the transition time to be picked up before calling it lost.
 PACKAGING_GRACE = timedelta(minutes=5)
 
+#: The job each video station runs (same as ``api.v1.projects.JOB_FOR_STATE``; a test keeps them equal).
+STATION_JOBS: dict[str, tuple[str, str]] = {
+    "RESEARCHING": ("content.research", QUEUE_AGENTS),
+    "SCRIPTING": ("content.script", QUEUE_AGENTS),
+    "STORYBOARDING": ("content.storyboard", QUEUE_AGENTS),
+    "ASSET_GENERATION": ("content.visuals", QUEUE_HEAVY),
+    "VOICEOVER": ("content.narration", QUEUE_HEAVY),
+    "ASSEMBLY": ("content.assemble", QUEUE_HEAVY),
+}
+#: A render still working (``tubeforge_agents.rendering.ACTIVE``, plus its quality check).
+RENDER_ACTIVE = (
+    "QUEUED", "WAITING_RESOURCES", "RUNNING", "SEGMENT_DONE", "CONCATENATING", "RETRYING", "QC_CHECK",
+)  # fmt: skip
+#: Stations where a finished job means the owner's turn (Use this narration), not a lost hand-over.
+OWNER_NEXT = {"VOICEOVER"}
+#: How often a station job may finish without moving the video on before it is left for the owner.
+STATION_DONE_RUNS = 2
+
 
 @dataclass
 class ReconcileResult:
@@ -92,6 +116,7 @@ class ReconcileResult:
     enqueued: list[str] = field(default_factory=list)
     packaging: list[str] = field(default_factory=list)  # "task:project_id" queued again
     channel_art: list[str] = field(default_factory=list)  # channel ids whose logo/banner were queued
+    stations: list[str] = field(default_factory=list)  # "task:project_id" of stuck videos queued again
     skipped_emergency_stop: bool = False
 
 
@@ -161,6 +186,56 @@ def _missing_packaging(db: Session, now: datetime) -> list[str]:
     return queued
 
 
+def _stuck_stations(db: Session, now: datetime) -> list[str]:
+    """Queue again the station job of a video that waits at a station with no job running."""
+    queued: list[str] = []
+    projects = db.scalars(
+        select(VideoProject).where(VideoProject.state.in_(STATION_JOBS), VideoProject.deleted_at.is_(None))
+    )
+    for project in projects:
+        task, queue = STATION_JOBS[project.state]
+        pid = str(project.id)
+        since = db.scalar(
+            select(func.max(WorkflowTransition.occurred_at)).where(
+                WorkflowTransition.entity_type == "video_project",
+                WorkflowTransition.entity_id == project.id,
+                WorkflowTransition.to_state == project.state,
+            )
+        )
+        if since is None or now - since < PACKAGING_GRACE or _live(db, task, "project_id", pid):
+            continue
+        runs = list(
+            db.scalars(
+                select(JobProgress.status)
+                .where(
+                    JobProgress.project_id == project.id,
+                    JobProgress.kind == task,
+                    JobProgress.queued_at >= since,
+                )
+                .order_by(JobProgress.queued_at.desc())
+            )
+        )
+        last = runs[0] if runs else None
+        if last in ("FAILED", "WAITING"):  # stopped with a reason the owner sees (Retry on the Pipeline)
+            continue
+        if last == "DONE" and (runs.count("DONE") >= STATION_DONE_RUNS or project.state in OWNER_NEXT):
+            continue  # the owner's turn, or finished twice without moving on (the reason is on the page)
+        if project.state == "ASSEMBLY" and db.scalar(
+            select(RenderJob.id)
+            .where(RenderJob.project_id == project.id, RenderJob.state.in_(RENDER_ACTIVE))
+            .limit(1)
+        ):
+            continue  # the cut's preview is being made; it moves the video on when it passes
+        # None: never queued · QUEUED / RUNNING with no live job: lost or stopped mid-run · DONE once:
+        # finished without moving the video on (e.g. stopped right before the hand-over).
+        job = defer_in_transaction(
+            db, task, queue=queue, args={"project_id": pid}, queueing_lock=f"station:{task}:{pid}"
+        )
+        if job is not None:
+            queued.append(f"{task}:{pid}")
+    return queued
+
+
 def _missing_channel_art(db: Session, now: datetime) -> list[str]:
     """Queue logo and banner for a channel whose approved blueprint has none yet (owner request 2026-12-14).
 
@@ -206,7 +281,7 @@ def reconcile(db: Session, *, now: datetime | None = None) -> ReconcileResult:
     if emergency_stop_active(db):
         result.skipped_emergency_stop = True
         return result
-    tasks = [task_name(e.task) for e in EXPECTATIONS]
+    tasks = [task_name(e.task) for e in EXPECTATIONS] + [task_name(t) for t, _ in STATION_JOBS.values()]
     for job_id in _stalled_jobs(db, tasks, now):
         db.execute(text("SELECT procrastinate_retry_job_v2(:id, now(), NULL, NULL, NULL)"), {"id": job_id})
         result.retried_stalled.append(job_id)
@@ -228,7 +303,8 @@ def reconcile(db: Session, *, now: datetime | None = None) -> ReconcileResult:
                 result.enqueued.append(eid)
     result.packaging = _missing_packaging(db, now)
     result.channel_art = _missing_channel_art(db, now)
-    if result.retried_stalled or result.enqueued or result.packaging or result.channel_art:
+    result.stations = _stuck_stations(db, now)
+    if result.retried_stalled or result.enqueued or result.packaging or result.channel_art or result.stations:
         record(
             db,
             actor=SYSTEM,
@@ -240,6 +316,7 @@ def reconcile(db: Session, *, now: datetime | None = None) -> ReconcileResult:
                 "enqueued": result.enqueued,
                 "packaging": result.packaging,
                 "channel_art": result.channel_art,
+                "stations": result.stations,
             },
         )
     db.flush()

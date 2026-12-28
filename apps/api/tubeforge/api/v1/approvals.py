@@ -21,7 +21,7 @@ from typing import Annotated, Any, Literal
 
 from fastapi import APIRouter, Depends, Query, Request
 from pydantic import BaseModel, Field, model_validator
-from sqlalchemy import select
+from sqlalchemy import or_, select
 
 from tubeforge.api.deps import Db, Principal, require, require_recent_reauth
 from tubeforge.api.errors import ProblemError, not_found, problem_doc
@@ -184,15 +184,19 @@ def list_approvals(
         stmt = stmt.where(ApprovalRequest.state == state)
     if subject_type:
         stmt = stmt.where(ApprovalRequest.subject_type == subject_type)
+    # The channel picked in the top bar (owner, 2026-12-28): its approvals, plus those that belong to
+    # no channel yet (e.g. a blueprint before its channel exists), which the owner must still see.
+    in_channel = or_(ApprovalRequest.channel_id == channel_id, ApprovalRequest.channel_id.is_(None))
     if channel_id:
-        stmt = stmt.where(ApprovalRequest.channel_id == channel_id)
+        stmt = stmt.where(in_channel)
     after = uuid_cursor(cursor)
     if after is not None:
         stmt = stmt.where(ApprovalRequest.id < after)
     rows = list(db.scalars(stmt))
     more = len(rows) > n
     rows = rows[:n]
-    pending = len(db.scalars(select(ApprovalRequest.id).where(ApprovalRequest.state == "PENDING")).all())
+    waiting = select(ApprovalRequest.id).where(ApprovalRequest.state == "PENDING")
+    pending = len(db.scalars(waiting.where(in_channel) if channel_id else waiting).all())
     return ApprovalPageOut(
         items=[_row_out(db, r) for r in rows],
         next_cursor=f"c{rows[-1].id.int}" if more and rows else None,

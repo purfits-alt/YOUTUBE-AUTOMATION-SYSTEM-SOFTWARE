@@ -994,6 +994,42 @@ def test_reconciler_queues_a_packaging_step_that_never_ran_and_leaves_a_stopped_
     assert _packaging_jobs(db, project.id) == [task_name("content.thumbnails")]
 
 
+def test_reconciler_restarts_a_stuck_station_job(db: Session, env: Env) -> None:
+    """Owner report 2026-12-28: a video stayed at its station after TubeForge was stopped mid-job."""
+    w = world(db, env)
+    project = _project(w, "SCRIPT_REVIEW")
+    engine.transition(db, PROJECT, project.id, "request_changes", actor=w.actor("OWNER"))
+    assert project.state == "SCRIPTING"
+    db.execute(text("DELETE FROM procrastinate_jobs WHERE args->>'project_id' = :i"), {"i": str(project.id)})
+    # Inside the grace period nothing happens; the job queued with the move may still be starting.
+    assert reconciler.reconcile(db, now=datetime.now(UTC)).stations == []
+    later = datetime.now(UTC) + timedelta(minutes=10)
+    # The script job was running when the worker stopped: its row still says RUNNING, no job is left.
+    db.add(JobProgress(kind="content.script", entity_type="video_project", entity_id=project.id,
+                       project_id=project.id, status="RUNNING", stage="Write", queued_at=later))  # fmt: skip
+    db.flush()
+    res = reconciler.reconcile(db, now=later)
+    assert res.stations == [f"content.script:{project.id}"]
+    assert reconciler.reconcile(db, now=later).stations == []  # queued once
+    assert _packaging_jobs(db, project.id) == [task_name("content.script")]
+    # A job that stopped with a reason is left for the owner (Retry on the Pipeline page).
+    db.execute(text("DELETE FROM procrastinate_jobs WHERE args->>'project_id' = :i"), {"i": str(project.id)})
+    db.add(JobProgress(kind="content.script", entity_type="video_project", entity_id=project.id,
+                       project_id=project.id, status="FAILED", stage="Stopped",
+                       queued_at=later + timedelta(minutes=1)))  # fmt: skip
+    db.flush()
+    assert reconciler.reconcile(db, now=later + timedelta(minutes=2)).stations == []
+
+
+def test_station_jobs_match_the_project_commands() -> None:
+    from tubeforge.api.v1.projects import JOB_FOR_STATE
+
+    assert reconciler.STATION_JOBS == JOB_FOR_STATE
+    from tubeforge_agents.rendering import ACTIVE
+
+    assert set(reconciler.RENDER_ACTIVE) == ACTIVE | {"QC_CHECK"}
+
+
 # ------------------------------------------------------------------------------------- property tests
 @settings(max_examples=60, deadline=None, suppress_health_check=list(HealthCheck))
 @given(

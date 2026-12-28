@@ -41,6 +41,7 @@ export function HeaderMenu({
   onOpen,
   label,
   idBase,
+  links = false,
 }: {
   items: readonly MenuItem[];
   active: string;
@@ -48,6 +49,8 @@ export function HeaderMenu({
   label: string;
   /** Tab ids are `${idBase}-tab-${id}`; the panel is `${idBase}-panel`. */
   idBase: string;
+  /** Items open other pages (GroupMenu): plain buttons with `aria-current`, not tabs of a panel. */
+  links?: boolean;
 }) {
   const items = [...given].sort((a, b) => a.label.localeCompare(b.label));
   const refs = useRef<Record<string, HTMLButtonElement | null>>({});
@@ -73,7 +76,11 @@ export function HeaderMenu({
   };
   const menu = (
     <nav className="mx-auto w-full max-w-[1440px]" data-testid="page-menu" aria-label={label}>
-      <div role="tablist" aria-label={label} className="flex flex-wrap gap-1">
+      <div
+        role={links ? undefined : "tablist"}
+        aria-label={links ? undefined : label}
+        className="flex flex-wrap gap-1"
+      >
         {items.map((s, i) => {
           const on = s.id === active;
           return (
@@ -84,13 +91,14 @@ export function HeaderMenu({
               }}
               id={`${idBase}-tab-${s.id}`}
               type="button"
-              role="tab"
-              aria-selected={on}
-              aria-controls={`${idBase}-panel`}
-              tabIndex={on ? 0 : -1}
+              role={links ? undefined : "tab"}
+              aria-selected={links ? undefined : on}
+              aria-current={links && on ? "page" : undefined}
+              aria-controls={links ? undefined : `${idBase}-panel`}
+              tabIndex={links || on ? 0 : -1}
               data-testid={`section-tab-${s.id}`}
               onClick={() => onOpen(s.id)}
-              onKeyDown={(e) => onKey(e, i)}
+              onKeyDown={links ? undefined : (e) => onKey(e, i)}
               style={{ animationDelay: `${String(i * 45)}ms` }}
               className={`tf-menu-item group flex items-center gap-2 rounded-xl px-3 py-1.5 text-sm font-bold transition ${
                 on ? "tf-btn-3d tf-btn-accent bg-accent text-accent-fg" : "text-fg hover:bg-surface-2"
