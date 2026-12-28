@@ -24,69 +24,72 @@ export interface PageSection {
  * the one that opens when the address names none.
  * Keyboard: the WAI-ARIA tabs pattern (arrow keys, Home, End).
  */
-export function SectionMenu({
-  sections: given,
-  label,
-  home,
-  testId = "section-menu",
-}: {
-  sections: readonly PageSection[];
+export interface MenuItem {
+  id: string;
   label: string;
-  home?: string;
-  testId?: string;
-}) {
-  const sections = [...given].sort((a, b) => a.label.localeCompare(b.label));
-  const base = useId();
-  const location = useLocation();
-  const navigate = useNavigate();
-  const refs = useRef<Record<string, HTMLButtonElement | null>>({});
-  const [slot, setSlot] = useState<HTMLElement | null>(null);
-  useEffect(() => setSlot(document.getElementById(PAGE_MENU_SLOT)), []);
-  const hash = decodeURIComponent(location.hash.replace(/^#/, ""));
-  const active =
-    sections.find((s) => s.id === hash || s.aliases?.includes(hash)) ??
-    sections.find((s) => s.id === home) ??
-    sections[0];
-  if (!active) return null;
+  icon: IconKind;
+}
 
-  const open = (id: string) => {
-    if (id === active.id) return;
-    void navigate({ pathname: location.pathname, search: location.search, hash: id }, { replace: true });
-  };
+/**
+ * The menu bar itself, placed inside the sticky top bar (a portal into its slot). Used by
+ * SectionMenu (sections by `#id`) and by Tabs with `header` (pages that already had tabs).
+ * Items are shown A to Z.
+ */
+export function HeaderMenu({
+  items: given,
+  active,
+  onOpen,
+  label,
+  idBase,
+}: {
+  items: readonly MenuItem[];
+  active: string;
+  onOpen: (id: string) => void;
+  label: string;
+  /** Tab ids are `${idBase}-tab-${id}`; the panel is `${idBase}-panel`. */
+  idBase: string;
+}) {
+  const items = [...given].sort((a, b) => a.label.localeCompare(b.label));
+  const refs = useRef<Record<string, HTMLButtonElement | null>>({});
+  // undefined = not looked yet. The menu waits for the look, so it is drawn once, in its place
+  // (drawing it inline first and then moving it would swap the buttons under a click).
+  const [slot, setSlot] = useState<HTMLElement | null | undefined>(() =>
+    typeof document === "undefined" ? undefined : (document.getElementById(PAGE_MENU_SLOT) ?? undefined),
+  );
+  useEffect(() => setSlot(document.getElementById(PAGE_MENU_SLOT)), []);
   const move = (i: number) => {
-    const next = sections[(i + sections.length) % sections.length];
+    const next = items[(i + items.length) % items.length];
     if (!next) return;
-    open(next.id);
+    onOpen(next.id);
     refs.current[next.id]?.focus();
   };
   const onKey = (e: KeyboardEvent<HTMLButtonElement>, i: number) => {
     if (e.key === "ArrowRight") move(i + 1);
     else if (e.key === "ArrowLeft") move(i - 1);
     else if (e.key === "Home") move(0);
-    else if (e.key === "End") move(sections.length - 1);
+    else if (e.key === "End") move(items.length - 1);
     else return;
     e.preventDefault();
   };
-
   const menu = (
     <nav className="mx-auto w-full max-w-[1440px]" data-testid="page-menu" aria-label={label}>
       <div role="tablist" aria-label={label} className="flex flex-wrap gap-1">
-        {sections.map((s, i) => {
-          const on = s.id === active.id;
+        {items.map((s, i) => {
+          const on = s.id === active;
           return (
             <button
               key={s.id}
               ref={(el) => {
                 refs.current[s.id] = el;
               }}
-              id={`${base}-tab-${s.id}`}
+              id={`${idBase}-tab-${s.id}`}
               type="button"
               role="tab"
               aria-selected={on}
-              aria-controls={`${base}-panel`}
+              aria-controls={`${idBase}-panel`}
               tabIndex={on ? 0 : -1}
               data-testid={`section-tab-${s.id}`}
-              onClick={() => open(s.id)}
+              onClick={() => onOpen(s.id)}
               onKeyDown={(e) => onKey(e, i)}
               style={{ animationDelay: `${String(i * 45)}ms` }}
               className={`tf-menu-item group flex items-center gap-2 rounded-xl px-3 py-1.5 text-sm font-bold transition ${
@@ -101,10 +104,51 @@ export function SectionMenu({
       </div>
     </nav>
   );
+  if (slot === undefined) return null;
+  return slot ? createPortal(menu, slot) : menu;
+}
 
+/** The address part after `#`, decoded. */
+export function useHashId(): string {
+  return decodeURIComponent(useLocation().hash.replace(/^#/, ""));
+}
+
+/** Opens `#id` in place (no new history entry). */
+export function useOpenHash(): (id: string) => void {
+  const location = useLocation();
+  const navigate = useNavigate();
+  return (id: string) =>
+    void navigate({ pathname: location.pathname, search: location.search, hash: id }, { replace: true });
+}
+
+export function SectionMenu({
+  sections,
+  label,
+  home,
+  testId = "section-menu",
+}: {
+  sections: readonly PageSection[];
+  label: string;
+  home?: string;
+  testId?: string;
+}) {
+  const base = useId();
+  const hash = useHashId();
+  const openHash = useOpenHash();
+  const active =
+    sections.find((s) => s.id === hash || s.aliases?.includes(hash)) ??
+    sections.find((s) => s.id === home) ??
+    [...sections].sort((a, b) => a.label.localeCompare(b.label))[0];
+  if (!active) return null;
   return (
     <div className="space-y-4" data-testid={testId}>
-      {slot ? createPortal(menu, slot) : menu}
+      <HeaderMenu
+        items={sections}
+        active={active.id}
+        onOpen={(id) => id !== active.id && openHash(id)}
+        label={label}
+        idBase={base}
+      />
       <section
         role="tabpanel"
         id={`${base}-panel`}

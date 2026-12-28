@@ -20,9 +20,12 @@ describe("Analytics Dashboard (real API, Phase 13 B)", () => {
     expect(ok).toHaveTextContent("Views");
     expect(ok).toHaveTextContent("Engaged views");
     expect(ok).toHaveTextContent(/\+\d+%/); // change against the previous 28 days
+    fireEvent.click(screen.getByTestId("section-tab-sources"));
     expect(
-      within(screen.getByTestId("traffic-sources")).getByText(/YouTube search · 41%/),
+      within(await screen.findByTestId("traffic-sources")).getByText(/YouTube search · 41%/),
     ).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("section-tab-top-videos"));
+    await screen.findByTestId("section-top-videos");
     expect(ok).toHaveTextContent("How a calm morning routine changes your focus");
     expect(ok).toHaveTextContent("Video vid00000002 (not made in TubeForge)");
     expect(screen.getByTestId("no-ctr")).toHaveTextContent(

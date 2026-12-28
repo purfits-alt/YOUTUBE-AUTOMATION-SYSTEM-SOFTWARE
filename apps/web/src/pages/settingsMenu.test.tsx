@@ -55,3 +55,34 @@ describe("Settings header menu (owner request 2026-12-28)", () => {
     expect(screen.queryByTestId("settings-form")).toBeNull();
   });
 });
+
+describe("Header menus on the other pages (owner request 2026-12-28)", () => {
+  const sorted = (xs: string[]) => [...xs].sort((a, b) => a.localeCompare(b));
+
+  it.each([
+    ["/agents", ["Agents", "Recent runs"]],
+    ["/security", ["Audit log", "Security events", "Security posture"]],
+    ["/notifications", ["Channels", "Deliveries", "Inbox", "What goes where"]],
+  ])("%s lists its sections A to Z in the top bar", async (path, expected) => {
+    resetTestApi();
+    renderAt(path);
+    const menu = await screen.findByTestId("page-menu");
+    expect(menu.closest("header")).not.toBeNull();
+    const names = within(menu)
+      .getAllByRole("tab")
+      .map((tab) => tab.textContent ?? "");
+    expect(names).toEqual(sorted(names));
+    for (const name of expected) expect(names.join("|").toLowerCase()).toContain(name.toLowerCase());
+  });
+
+  it("a page that had tabs keeps the open tab in the address", async () => {
+    resetTestApi();
+    const router = createMemoryRouter(routes, { initialEntries: ["/notifications?tab=deliveries"] });
+    render(<App router={router} queryClient={makeQueryClient()} />);
+    const menu = await screen.findByTestId("page-menu");
+    expect(within(menu).getByTestId("section-tab-deliveries")).toHaveAttribute("aria-selected", "true");
+    fireEvent.click(within(menu).getByTestId("section-tab-events"));
+    expect(router.state.location.search).toBe("?tab=events");
+    expect(within(menu).getByTestId("section-tab-events")).toHaveAttribute("aria-selected", "true");
+  });
+});

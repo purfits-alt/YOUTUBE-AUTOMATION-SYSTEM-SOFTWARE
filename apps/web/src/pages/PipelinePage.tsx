@@ -11,6 +11,7 @@ import { useSelectedChannel } from "../lib/channel";
 import { inputCls, StateBadge } from "./channels/common";
 import { asProblem, LoadingSkeleton, PageTitle } from "./PageView";
 import { getPage } from "./registry";
+import { SectionMenu } from "../components/SectionMenu";
 
 type PipelineOut = components["schemas"]["PipelineOut"];
 type ChannelCard = components["schemas"]["ChannelCardOut"];
@@ -370,42 +371,83 @@ export function PipelinePage() {
       )}
       {data && (
         <div className="space-y-4" data-testid={data.projects.length > 0 ? "state-success" : undefined}>
-          {cards.length > 0 && <ChannelCards cards={cards} selected={channelId} onPick={setChannelId} />}
-          <StateBoard stations={data.stations} channel={picked?.name} />
-          {data.projects.length === 0 ? (
-            <StateCard
-              message={t("pages.pipeline.empty")}
-              actionLabel={t("pages.pipeline.emptyAction")}
-              onAction={() => void navigate(channelId ? `/channels/${channelId}/ideas` : "/channels")}
-            />
-          ) : (
-            <Card title={t("pipeline.videos")}>
-              <ul className="divide-y divide-line" data-testid="pipeline-projects">
-                {data.projects.map((item) => (
-                  <ProjectRow key={item.id} item={item} stations={data.stations} />
-                ))}
-              </ul>
-            </Card>
-          )}
-          {data.jobs.length > 0 && (
-            <Card title={t("pipeline.otherWork")}>
-              <p className="mb-2 text-xs text-muted">{t("pipeline.otherHint")}</p>
-              <ul className="space-y-3" data-testid="pipeline-jobs">
-                {data.jobs.map((job) => (
-                  <li key={job.id} className="flex flex-wrap items-end justify-between gap-2">
-                    <div className="min-w-0 flex-1">
-                      <JobProgress job={job} />
-                    </div>
-                    {job.link && (
-                      <Link className="text-sm text-accent underline" to={job.link}>
-                        {t("pipeline.open")}
-                      </Link>
+          {/* Owner request 2026-12-28: each part of the pipeline opens from the header menu. */}
+          <SectionMenu
+            label={t("pipeline.menu")}
+            home="videos"
+            sections={[
+              ...(cards.length > 0
+                ? [
+                    {
+                      id: "channels",
+                      label: t("pipeline.menuChannels"),
+                      icon: "users" as const,
+                      content: <ChannelCards cards={cards} selected={channelId} onPick={setChannelId} />,
+                    },
+                  ]
+                : []),
+              {
+                id: "stations",
+                label: t("pipeline.menuStations"),
+                icon: "chart",
+                content: <StateBoard stations={data.stations} channel={picked?.name} />,
+              },
+              {
+                id: "videos",
+                label: t("pipeline.videos"),
+                icon: "video",
+                content: (
+                  <>
+                    {data.projects.length === 0 ? (
+                      <StateCard
+                        message={t("pages.pipeline.empty")}
+                        actionLabel={t("pages.pipeline.emptyAction")}
+                        onAction={() =>
+                          void navigate(channelId ? `/channels/${channelId}/ideas` : "/channels")
+                        }
+                      />
+                    ) : (
+                      <Card title={t("pipeline.videos")}>
+                        <ul className="divide-y divide-line" data-testid="pipeline-projects">
+                          {data.projects.map((item) => (
+                            <ProjectRow key={item.id} item={item} stations={data.stations} />
+                          ))}
+                        </ul>
+                      </Card>
                     )}
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          )}
+                  </>
+                ),
+              },
+              ...(data.jobs.length > 0
+                ? [
+                    {
+                      id: "other-work",
+                      label: t("pipeline.otherWork"),
+                      icon: "clock" as const,
+                      content: (
+                        <Card title={t("pipeline.otherWork")}>
+                          <p className="mb-2 text-xs text-muted">{t("pipeline.otherHint")}</p>
+                          <ul className="space-y-3" data-testid="pipeline-jobs">
+                            {data.jobs.map((job) => (
+                              <li key={job.id} className="flex flex-wrap items-end justify-between gap-2">
+                                <div className="min-w-0 flex-1">
+                                  <JobProgress job={job} />
+                                </div>
+                                {job.link && (
+                                  <Link className="text-sm text-accent underline" to={job.link}>
+                                    {t("pipeline.open")}
+                                  </Link>
+                                )}
+                              </li>
+                            ))}
+                          </ul>
+                        </Card>
+                      ),
+                    },
+                  ]
+                : []),
+            ]}
+          />
         </div>
       )}
     </div>

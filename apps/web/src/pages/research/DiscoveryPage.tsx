@@ -538,6 +538,7 @@ export function DiscoveryPage() {
         onChange={setTab}
         label={t("buildTab.tabs")}
         labelOf={(name) => t(`buildTab.tab.${name}`)}
+        header={{ iconOf: (x) => (({ run: "search", build: "gear" }) as const)[x] }}
         testId="discovery-tabs"
       >
         {tab === "build" && <BuildPanel />}

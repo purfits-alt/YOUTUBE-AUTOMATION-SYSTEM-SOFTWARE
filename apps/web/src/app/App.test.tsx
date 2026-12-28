@@ -149,7 +149,7 @@ describe("app shell", () => {
   });
 
   it("Security shows the posture checks and runs them on request", async () => {
-    renderAt("/security");
+    renderAt("/security#posture");
     const checks = await screen.findByTestId("posture-checks");
     expect(checks).toHaveTextContent("Two-factor sign-in");
     expect(checks).toHaveTextContent("What to do: Turn on Extended Security Updates");

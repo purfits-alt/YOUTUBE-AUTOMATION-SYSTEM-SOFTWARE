@@ -198,6 +198,7 @@ export function GrowthPage() {
           onChange={setTab}
           label={t("growth.tabs")}
           labelOf={(x) => t(`growth.tab.${x}`)}
+          header={{ hash: false, iconOf: (x) => (({ suggestions: "chart", comments: "mail" }) as const)[x] }}
         >
           {tab === "comments" ? (
             <CommentsTab channelId={channelId} />

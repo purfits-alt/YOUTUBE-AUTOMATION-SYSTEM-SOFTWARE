@@ -11,6 +11,7 @@ import { useControls, useQuota } from "../../lib/useBackend";
 import { inputCls, problemText } from "../channels/common";
 import { asProblem, LoadingSkeleton, PageTitle } from "../PageView";
 import { getPage } from "../registry";
+import { SectionMenu } from "../../components/SectionMenu";
 
 const TIER_TONE: Record<ProviderOut["tier"], Tone> = { L: "ok", F: "info", P: "warn" };
 const money = (minor: number) =>
@@ -460,69 +461,98 @@ export function UsagePage() {
       )}
       {list.length > 0 && (
         <div data-testid="state-success" className="space-y-4">
-          {families.map((fam) => {
-            const models = free.filter((p) => p.family === fam);
-            const first = models[0];
-            return (
-              <Card key={fam} title={t(`usagePage.family.${fam}`)}>
-                <div className="space-y-4">
-                  <p className="text-sm text-muted">{t(`usagePage.familyHint.${fam}`)}</p>
-                  {first?.needs_key &&
-                    first.available &&
-                    (first.has_key ? (
-                      <p className="text-sm" data-testid={`key-set-${fam}`}>
-                        <Badge tone="ok">{t("usagePage.keySet")}</Badge>{" "}
-                        <button
-                          type="button"
-                          className="text-accent tf-btn-3d tf-btn-soft rounded-md px-2 py-0.5"
-                          onClick={() =>
-                            void call(() =>
-                              api.DELETE("/api/v1/providers/{code}/credentials", {
-                                params: { path: { code: first.code } },
-                              }),
-                            ).then(refresh)
-                          }
-                        >
-                          {t("usagePage.removeKey")}
-                        </button>
-                      </p>
-                    ) : (
-                      first && <KeyForm provider={first} onSaved={refresh} />
-                    ))}
-                  <ul className="space-y-3">
-                    {models.map((p) => (
-                      <ModelRow key={p.code} p={p} usage={usage.data ?? []} onChanged={refresh} />
-                    ))}
-                  </ul>
-                </div>
-              </Card>
-            );
-          })}
-          {paidList.length > 0 && (
-            <Card title={t("usagePage.paidTitle")}>
-              <p className="mb-3 text-sm text-muted">{t("usagePage.paidHint")}</p>
-              <ul className="space-y-3">
-                {paidList.map((p) => (
-                  <PaidCard key={p.code} p={p} onChanged={refresh} />
-                ))}
-              </ul>
-            </Card>
-          )}
-          <Card title={t("usagePage.youtube")}>
-            <div className="space-y-3">
-              {(quota.data ?? []).flatMap((q) =>
-                q.buckets.map((b) => (
-                  <Meter
-                    key={`${q.gcp_project}-${b.bucket}`}
-                    label={`${b.bucket} · ${q.gcp_project} · ${t("usagePage.resets", { at: b.resets_at_pkt })}`}
-                    value={b.used + b.held}
-                    max={b.usable}
-                  />
-                )),
-              )}
-            </div>
-          </Card>
-          <Budgets />
+          {/* Owner request 2026-12-28: each provider family, paid providers, YouTube quota and budgets open
+              from the header menu. */}
+          <SectionMenu
+            label={t("usagePage.menu")}
+            home={families[0] ? `family-${families[0]}` : "youtube"}
+            sections={[
+              ...families.map((fam) => {
+                const models = free.filter((p) => p.family === fam);
+                const first = models[0];
+                return {
+                  id: `family-${fam}`,
+                  label: t(`usagePage.family.${fam}`),
+                  icon: "spark" as const,
+                  content: (
+                    <Card title={t(`usagePage.family.${fam}`)}>
+                      <div className="space-y-4">
+                        <p className="text-sm text-muted">{t(`usagePage.familyHint.${fam}`)}</p>
+                        {first?.needs_key &&
+                          first.available &&
+                          (first.has_key ? (
+                            <p className="text-sm" data-testid={`key-set-${fam}`}>
+                              <Badge tone="ok">{t("usagePage.keySet")}</Badge>{" "}
+                              <button
+                                type="button"
+                                className="text-accent tf-btn-3d tf-btn-soft rounded-md px-2 py-0.5"
+                                onClick={() =>
+                                  void call(() =>
+                                    api.DELETE("/api/v1/providers/{code}/credentials", {
+                                      params: { path: { code: first.code } },
+                                    }),
+                                  ).then(refresh)
+                                }
+                              >
+                                {t("usagePage.removeKey")}
+                              </button>
+                            </p>
+                          ) : (
+                            first && <KeyForm provider={first} onSaved={refresh} />
+                          ))}
+                        <ul className="space-y-3">
+                          {models.map((p) => (
+                            <ModelRow key={p.code} p={p} usage={usage.data ?? []} onChanged={refresh} />
+                          ))}
+                        </ul>
+                      </div>
+                    </Card>
+                  ),
+                };
+              }),
+              ...(paidList.length > 0
+                ? [
+                    {
+                      id: "paid",
+                      label: t("usagePage.paidTitle"),
+                      icon: "coin" as const,
+                      content: (
+                        <Card title={t("usagePage.paidTitle")}>
+                          <p className="mb-3 text-sm text-muted">{t("usagePage.paidHint")}</p>
+                          <ul className="space-y-3">
+                            {paidList.map((p) => (
+                              <PaidCard key={p.code} p={p} onChanged={refresh} />
+                            ))}
+                          </ul>
+                        </Card>
+                      ),
+                    },
+                  ]
+                : []),
+              {
+                id: "youtube",
+                label: t("usagePage.youtube"),
+                icon: "video",
+                content: (
+                  <Card title={t("usagePage.youtube")}>
+                    <div className="space-y-3">
+                      {(quota.data ?? []).flatMap((q) =>
+                        q.buckets.map((b) => (
+                          <Meter
+                            key={`${q.gcp_project}-${b.bucket}`}
+                            label={`${b.bucket} · ${q.gcp_project} · ${t("usagePage.resets", { at: b.resets_at_pkt })}`}
+                            value={b.used + b.held}
+                            max={b.usable}
+                          />
+                        )),
+                      )}
+                    </div>
+                  </Card>
+                ),
+              },
+              { id: "budgets", label: t("usagePage.menuBudgets"), icon: "coin", content: <Budgets /> },
+            ]}
+          />
         </div>
       )}
     </div>

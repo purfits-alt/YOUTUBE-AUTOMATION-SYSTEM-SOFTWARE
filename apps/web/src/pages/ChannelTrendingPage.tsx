@@ -338,6 +338,7 @@ export function ChannelTrendingPage() {
         onChange={setTab}
         label={t("trending.tabs")}
         labelOf={(n) => t(`trending.${n}`)}
+        header={{ iconOf: (x) => (({ outliers: "chart", replicate: "spark", ideas: "search" }) as const)[x] }}
       >
         {tab === "outliers" && (
           <Outliers

@@ -12,6 +12,7 @@ import {
   userRequests,
   usersMock,
 } from "../mocks/testApi";
+import { brandLabel } from "../components/Brand";
 
 function renderAt(path: string) {
   render(
@@ -255,18 +256,25 @@ describe("Settings › Admin licences and Name and logo (Phase 15T T2c, D-18)", 
     expect(within(card).queryByRole("button", { name: "Make the Admin licence" })).not.toBeInTheDocument();
   });
 
-  it("an Admin PC sets its own name, shown instead of TubeForge", async () => {
+  it('an Admin PC sets its own name, shown as "<name> TubeForge"', async () => {
     resetTestApi();
     renderAt("/settings#branding");
     const card = await screen.findByTestId("brand-card");
     expect(within(card).getByLabelText(/Logo/)).toBeDisabled();
-    fireEvent.change(within(card).getByLabelText(/Name shown instead of TubeForge/), {
+    fireEvent.change(within(card).getByLabelText(/Your name/), {
       target: { value: "Sara Studio" },
     });
     fireEvent.click(within(card).getByRole("button", { name: "Save the name" }));
     await waitFor(() => expect(within(card).getByLabelText(/Logo/)).toBeEnabled());
     expect(userRequests()).toContainEqual({ kind: "brand", body: { name: "Sara Studio" } });
-    expect((await screen.findAllByText("Sara Studio")).length).toBeGreaterThan(1);
+    expect((await screen.findAllByText("Sara Studio TubeForge")).length).toBeGreaterThan(1);
+  });
+
+  it("a brand that already says TubeForge is shown once", () => {
+    expect(brandLabel("SEMRS")).toBe("SEMRS TubeForge");
+    expect(brandLabel("SEMRS TubeForge")).toBe("SEMRS TubeForge");
+    expect(brandLabel("  ")).toBe("TubeForge");
+    expect(brandLabel(null)).toBe("TubeForge");
   });
 });
 

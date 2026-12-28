@@ -14,9 +14,20 @@ export function useBrand() {
   return brand.data;
 }
 
+/**
+ * The name shown for the app: the PC's brand followed by "TubeForge" (owner, 2026-12-28:
+ * "SEMRS TubeForge"). A brand that already says TubeForge is shown as it is.
+ */
+export function brandLabel(name: string | null | undefined): string {
+  const app = t("app.name");
+  const own = (name ?? "").trim();
+  if (!own) return app;
+  return own.toLowerCase().includes(app.toLowerCase()) ? own : `${own} ${app}`;
+}
+
 export function BrandName() {
   const brand = useBrand();
-  return <>{brand?.name || t("app.name")}</>;
+  return <>{brandLabel(brand?.name)}</>;
 }
 
 export function BrandLogo({ className = "size-8" }: { className?: string }) {

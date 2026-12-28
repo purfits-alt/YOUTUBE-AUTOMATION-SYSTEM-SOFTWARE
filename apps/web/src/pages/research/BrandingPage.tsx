@@ -12,6 +12,7 @@ import { asProblem, LoadingSkeleton, PageTitle } from "../PageView";
 import { getPage } from "../registry";
 import { ChannelArtPanel } from "../channels/ChannelArt";
 import { ScoreFooter } from "./common";
+import { SectionMenu } from "../../components/SectionMenu";
 
 interface Idea {
   title: string;
@@ -332,183 +333,252 @@ export function BrandingPage() {
               {t("brandingPage.noProblems")}
             </p>
           )}
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Card title={t("brandingPage.names")}>
-              <ul className="space-y-1 text-sm" data-testid="name-ideas">
-                {b.name_ideas.map((n) => (
-                  <li key={n.name}>
-                    <span className="font-medium">{n.name}</span>{" "}
-                    <span className="text-muted">— {n.reason}</span>
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-2 text-xs text-muted">{b.name_ideas[0]?.availability_note}</p>
-            </Card>
-            <Card title={t("brandingPage.identity")}>
-              <p className="text-sm">{t("brandingPage.tone", { words: b.brand.tone.join(", ") })}</p>
-              <ul className="mt-2 flex flex-wrap gap-2" aria-label={t("brandingPage.palette")}>
-                {b.brand.palette.map((c) => (
-                  <li key={c.hex} className="flex items-center gap-1 text-xs">
-                    <span
-                      aria-hidden="true"
-                      className="inline-block size-5 rounded border border-line"
-                      style={{ background: c.hex }}
-                    />
-                    {c.hex} · {c.role}
-                  </li>
-                ))}
-              </ul>
-              <p
-                className="mt-2 inline-block rounded px-2 py-1 text-sm font-semibold"
-                style={{ color: b.brand.contrast_pair.text, background: b.brand.contrast_pair.background }}
-              >
-                {t("brandingPage.contrast", { ratio: b.brand.contrast_pair.ratio })}
-              </p>
-              <p className="mt-2 text-sm">
-                {t("brandingPage.fonts")}:{" "}
-                {b.brand.fonts.map((f) => `${f.family} (${f.use}, ${f.licence})`).join(" · ")}
-              </p>
-              <p className="mt-2 text-xs text-muted">{b.brand.logo_brief}</p>
-              <p className="mt-1 text-xs text-muted">{b.brand.banner_brief}</p>
-            </Card>
-          </div>
-          {s.channel_id ? (
-            <ChannelArtPanel channelId={s.channel_id} />
-          ) : (
-            <Card title={t("channelArt.title")}>
-              <p className="text-sm text-muted" data-testid="channel-art-later">
-                {t("channelArt.noBlueprint")}
-              </p>
-            </Card>
-          )}
-          <Card title={t("brandingPage.description")}>
-            <label htmlFor="bp-description" className="sr-only">
-              {t("brandingPage.description")}
-            </label>
-            <textarea
-              id="bp-description"
-              className={`${inputCls} min-h-24`}
-              readOnly={!editable}
-              value={b.description}
-              onChange={(e) => setDraft({ ...b, description: e.target.value })}
-            />
-            <label htmlFor="bp-positioning" className="mt-3 block text-sm font-medium">
-              {t("brandingPage.positioning")}
-            </label>
-            <textarea
-              id="bp-positioning"
-              className={`${inputCls} min-h-20`}
-              readOnly={!editable}
-              value={b.positioning}
-              onChange={(e) => setDraft({ ...b, positioning: e.target.value })}
-            />
-            <p className="mt-2 text-sm">
-              <span className="font-medium">{t("brandingPage.audience")}:</span>{" "}
-              {b.target_audience.description}
-            </p>
-          </Card>
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Card title={t("brandingPage.pillars")}>
-              <ul className="list-disc pl-5 text-sm">
-                {b.pillars.map((p) => (
-                  <li key={p.name}>
-                    <span className="font-medium">{p.name}</span> — {p.description}
-                  </li>
-                ))}
-              </ul>
-            </Card>
-            <Card title={t("brandingPage.formats")}>
-              <ul className="list-disc pl-5 text-sm">
-                {b.formats.map((f) => (
-                  <li key={f.name}>
-                    <span className="font-medium">{f.name}</span> ({f.format}) — {f.owner_role}
-                  </li>
-                ))}
-              </ul>
-            </Card>
-          </div>
-          <Card title={t("brandingPage.ideas", { n: b.ideas.length })}>
-            <div
-              className="max-h-96 overflow-auto"
-              tabIndex={0}
-              role="region"
-              aria-label={t("brandingPage.ideas", { n: b.ideas.length })}
-            >
-              <table className="w-full text-sm" data-testid="ideas-table">
-                <thead className="text-left text-muted">
-                  <tr>
-                    <th className="py-1 pr-2">#</th>
-                    <th className="py-1 pr-2">{t("brandingPage.idea")}</th>
-                    <th className="py-1 pr-2">{t("brandingPage.format")}</th>
-                    <th className="py-1">{t("brandingPage.pillar")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {b.ideas.map((idea, n) => (
-                    <tr key={n} className="border-t border-line">
-                      <td className="py-1 pr-2 text-muted">{n + 1}</td>
-                      <td className="py-1 pr-2">
-                        {editable ? (
-                          <input
-                            aria-label={t("brandingPage.ideaTitle", { n: n + 1 })}
-                            className="w-full rounded border border-line bg-bg px-2 py-1"
-                            value={idea.title}
-                            onChange={(e) =>
-                              setDraft({
-                                ...b,
-                                ideas: b.ideas.map((x, i) => (i === n ? { ...x, title: e.target.value } : x)),
-                              })
-                            }
+          <SectionMenu
+            label={t("brandingPage.menu")}
+            home="names"
+            sections={[
+              {
+                id: "names",
+                label: t("brandingPage.names"),
+                icon: "spark",
+                content: (
+                  <Card title={t("brandingPage.names")}>
+                    <ul className="space-y-1 text-sm" data-testid="name-ideas">
+                      {b.name_ideas.map((n) => (
+                        <li key={n.name}>
+                          <span className="font-medium">{n.name}</span>{" "}
+                          <span className="text-muted">— {n.reason}</span>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="mt-2 text-xs text-muted">{b.name_ideas[0]?.availability_note}</p>
+                  </Card>
+                ),
+              },
+              {
+                id: "identity",
+                label: t("brandingPage.identity"),
+                icon: "palette",
+                content: (
+                  <Card title={t("brandingPage.identity")}>
+                    <p className="text-sm">{t("brandingPage.tone", { words: b.brand.tone.join(", ") })}</p>
+                    <ul className="mt-2 flex flex-wrap gap-2" aria-label={t("brandingPage.palette")}>
+                      {b.brand.palette.map((c) => (
+                        <li key={c.hex} className="flex items-center gap-1 text-xs">
+                          <span
+                            aria-hidden="true"
+                            className="inline-block size-5 rounded border border-line"
+                            style={{ background: c.hex }}
                           />
-                        ) : (
-                          idea.title
-                        )}
-                      </td>
-                      <td className="py-1 pr-2">{idea.format}</td>
-                      <td className="py-1">{idea.pillar}</td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Card>
-          <div className="grid gap-4 lg:grid-cols-2">
-            <Card title={t("brandingPage.calendar")}>
-              <ol
-                className="max-h-64 space-y-1 overflow-auto text-sm"
-                data-testid="calendar"
-                tabIndex={0}
-                aria-label={t("brandingPage.calendar")}
-              >
-                {[...b.calendar_30d]
-                  .sort((x, y) => x.day - y.day)
-                  .map((e) => (
-                    <li key={`${String(e.day)}-${String(e.idea_ref)}`}>
-                      {t("brandingPage.day", { d: e.day })}: {e.format} — {b.ideas[e.idea_ref]?.title ?? "?"}
-                    </li>
-                  ))}
-              </ol>
-            </Card>
-            <Card title={t("brandingPage.risks")}>
-              <ul className="space-y-2 text-sm">
-                {b.risks.map((r) => (
-                  <li key={r.risk}>
-                    <Badge tone={r.severity === "HIGH" ? "danger" : r.severity === "MEDIUM" ? "warn" : "ok"}>
-                      {t(`levels.${r.severity}`)}
-                    </Badge>{" "}
-                    {r.risk}
-                    <p className="text-xs text-muted">{r.mitigation}</p>
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-3 text-sm font-medium">{t("brandingPage.growth")}</p>
-              <ul className="list-disc pl-5 text-sm">
-                {b.growth_strategy.map((g) => (
-                  <li key={g}>{g}</li>
-                ))}
-              </ul>
-            </Card>
-          </div>
+                          {c.hex} · {c.role}
+                        </li>
+                      ))}
+                    </ul>
+                    <p
+                      className="mt-2 inline-block rounded px-2 py-1 text-sm font-semibold"
+                      style={{
+                        color: b.brand.contrast_pair.text,
+                        background: b.brand.contrast_pair.background,
+                      }}
+                    >
+                      {t("brandingPage.contrast", { ratio: b.brand.contrast_pair.ratio })}
+                    </p>
+                    <p className="mt-2 text-sm">
+                      {t("brandingPage.fonts")}:{" "}
+                      {b.brand.fonts.map((f) => `${f.family} (${f.use}, ${f.licence})`).join(" · ")}
+                    </p>
+                    <p className="mt-2 text-xs text-muted">{b.brand.logo_brief}</p>
+                    <p className="mt-1 text-xs text-muted">{b.brand.banner_brief}</p>
+                  </Card>
+                ),
+              },
+              {
+                id: "channel-art",
+                label: t("channelArt.title"),
+                icon: "palette",
+                content: s.channel_id ? (
+                  <ChannelArtPanel channelId={s.channel_id} />
+                ) : (
+                  <Card title={t("channelArt.title")}>
+                    <p className="text-sm text-muted" data-testid="channel-art-later">
+                      {t("channelArt.noBlueprint")}
+                    </p>
+                  </Card>
+                ),
+              },
+              {
+                id: "description",
+                label: t("brandingPage.description"),
+                icon: "mail",
+                content: (
+                  <Card title={t("brandingPage.description")}>
+                    <label htmlFor="bp-description" className="sr-only">
+                      {t("brandingPage.description")}
+                    </label>
+                    <textarea
+                      id="bp-description"
+                      className={`${inputCls} min-h-24`}
+                      readOnly={!editable}
+                      value={b.description}
+                      onChange={(e) => setDraft({ ...b, description: e.target.value })}
+                    />
+                    <label htmlFor="bp-positioning" className="mt-3 block text-sm font-medium">
+                      {t("brandingPage.positioning")}
+                    </label>
+                    <textarea
+                      id="bp-positioning"
+                      className={`${inputCls} min-h-20`}
+                      readOnly={!editable}
+                      value={b.positioning}
+                      onChange={(e) => setDraft({ ...b, positioning: e.target.value })}
+                    />
+                    <p className="mt-2 text-sm">
+                      <span className="font-medium">{t("brandingPage.audience")}:</span>{" "}
+                      {b.target_audience.description}
+                    </p>
+                  </Card>
+                ),
+              },
+              {
+                id: "pillars",
+                label: t("brandingPage.pillars"),
+                icon: "chart",
+                content: (
+                  <Card title={t("brandingPage.pillars")}>
+                    <ul className="list-disc pl-5 text-sm">
+                      {b.pillars.map((p) => (
+                        <li key={p.name}>
+                          <span className="font-medium">{p.name}</span> — {p.description}
+                        </li>
+                      ))}
+                    </ul>
+                  </Card>
+                ),
+              },
+              {
+                id: "formats",
+                label: t("brandingPage.formats"),
+                icon: "video",
+                content: (
+                  <Card title={t("brandingPage.formats")}>
+                    <ul className="list-disc pl-5 text-sm">
+                      {b.formats.map((f) => (
+                        <li key={f.name}>
+                          <span className="font-medium">{f.name}</span> ({f.format}) — {f.owner_role}
+                        </li>
+                      ))}
+                    </ul>
+                  </Card>
+                ),
+              },
+              {
+                id: "ideas",
+                label: t("brandingPage.ideasMenu"),
+                icon: "spark",
+                content: (
+                  <Card title={t("brandingPage.ideas", { n: b.ideas.length })}>
+                    <div
+                      className="max-h-96 overflow-auto"
+                      tabIndex={0}
+                      role="region"
+                      aria-label={t("brandingPage.ideas", { n: b.ideas.length })}
+                    >
+                      <table className="w-full text-sm" data-testid="ideas-table">
+                        <thead className="text-left text-muted">
+                          <tr>
+                            <th className="py-1 pr-2">#</th>
+                            <th className="py-1 pr-2">{t("brandingPage.idea")}</th>
+                            <th className="py-1 pr-2">{t("brandingPage.format")}</th>
+                            <th className="py-1">{t("brandingPage.pillar")}</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {b.ideas.map((idea, n) => (
+                            <tr key={n} className="border-t border-line">
+                              <td className="py-1 pr-2 text-muted">{n + 1}</td>
+                              <td className="py-1 pr-2">
+                                {editable ? (
+                                  <input
+                                    aria-label={t("brandingPage.ideaTitle", { n: n + 1 })}
+                                    className="w-full rounded border border-line bg-bg px-2 py-1"
+                                    value={idea.title}
+                                    onChange={(e) =>
+                                      setDraft({
+                                        ...b,
+                                        ideas: b.ideas.map((x, i) =>
+                                          i === n ? { ...x, title: e.target.value } : x,
+                                        ),
+                                      })
+                                    }
+                                  />
+                                ) : (
+                                  idea.title
+                                )}
+                              </td>
+                              <td className="py-1 pr-2">{idea.format}</td>
+                              <td className="py-1">{idea.pillar}</td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </Card>
+                ),
+              },
+              {
+                id: "calendar",
+                label: t("brandingPage.calendar"),
+                icon: "calendar",
+                content: (
+                  <Card title={t("brandingPage.calendar")}>
+                    <ol
+                      className="max-h-64 space-y-1 overflow-auto text-sm"
+                      data-testid="calendar"
+                      tabIndex={0}
+                      aria-label={t("brandingPage.calendar")}
+                    >
+                      {[...b.calendar_30d]
+                        .sort((x, y) => x.day - y.day)
+                        .map((e) => (
+                          <li key={`${String(e.day)}-${String(e.idea_ref)}`}>
+                            {t("brandingPage.day", { d: e.day })}: {e.format} —{" "}
+                            {b.ideas[e.idea_ref]?.title ?? "?"}
+                          </li>
+                        ))}
+                    </ol>
+                  </Card>
+                ),
+              },
+              {
+                id: "risks",
+                label: t("brandingPage.risks"),
+                icon: "shield",
+                content: (
+                  <Card title={t("brandingPage.risks")}>
+                    <ul className="space-y-2 text-sm">
+                      {b.risks.map((r) => (
+                        <li key={r.risk}>
+                          <Badge
+                            tone={r.severity === "HIGH" ? "danger" : r.severity === "MEDIUM" ? "warn" : "ok"}
+                          >
+                            {t(`levels.${r.severity}`)}
+                          </Badge>{" "}
+                          {r.risk}
+                          <p className="text-xs text-muted">{r.mitigation}</p>
+                        </li>
+                      ))}
+                    </ul>
+                    <p className="mt-3 text-sm font-medium">{t("brandingPage.growth")}</p>
+                    <ul className="list-disc pl-5 text-sm">
+                      {b.growth_strategy.map((g) => (
+                        <li key={g}>{g}</li>
+                      ))}
+                    </ul>
+                  </Card>
+                ),
+              },
+            ]}
+          />
           <ScoreFooter text={b.footer} />
           <ApproveDialog
             open={approving}
