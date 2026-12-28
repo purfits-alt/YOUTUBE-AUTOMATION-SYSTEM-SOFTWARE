@@ -530,6 +530,7 @@ html:not(.dark) .tf-topbar > div + div {
 html:not(.dark) .tf-topbar a[data-testid="channel-switcher"],
 html:not(.dark) .tf-topbar [data-testid="quota-meter"],
 html:not(.dark) .tf-topbar [data-testid="quota-meter"] .text-muted,
+html:not(.dark) .tf-topbar [data-testid="user-name"],
 html:not(.dark) .tf-topbar > div > span.font-bold {
   color: #fff;
 }

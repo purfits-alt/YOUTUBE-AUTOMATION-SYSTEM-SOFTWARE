@@ -16,7 +16,11 @@ export function UserMenu() {
   };
   return (
     <div className="flex items-center gap-2">
-      <span className="hidden text-sm text-muted 2xl:inline" title={t("user.signedInAs", { name })}>
+      <span
+        className="hidden text-sm font-bold text-muted xl:inline"
+        title={t("user.signedInAs", { name })}
+        data-testid="user-name"
+      >
         {name}
       </span>
       <button
