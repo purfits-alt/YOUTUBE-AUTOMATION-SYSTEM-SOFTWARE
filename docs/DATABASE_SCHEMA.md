@@ -101,6 +101,16 @@ CREATE TABLE hub_join (                               -- Phase 15T T4: on a team
   status text NOT NULL DEFAULT 'WAITING', problem text NULL, licence text NULL
 );
 
+CREATE TABLE channel_requests (                       -- Phase 15T T5: on the Admin PC, a team member's channel sent for approval through the hub (client portal); APPROVED needs the channel connected here with the owner's own YouTube sign-in and the owner's "I am an Owner" tick (migration 0050)
+  id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES users, licence_id uuid NOT NULL REFERENCES licences,
+  youtube_channel_id text NOT NULL, title text NOT NULL, handle text NULL,
+  status text NOT NULL DEFAULT 'PENDING' CHECK (status IN ('PENDING','APPROVED','REJECTED','REMOVED')),
+  owner_confirmed boolean NOT NULL DEFAULT false, channel_id uuid NULL REFERENCES channels,
+  requested_at timestamptz NOT NULL DEFAULT now(), decided_at timestamptz NULL, decided_by uuid NULL REFERENCES users,
+  note text NULL, UNIQUE (user_id, youtube_channel_id)
+);
+CREATE INDEX channel_requests_status ON channel_requests (status);
+
 CREATE TABLE admin_licences (                         -- Phase 15T T2c (D-18): on the owner's Admin PC (C1), an Admin licence for a new, separate Admin PC (C3: white label or a second business); always an end date; the full text sealed with the master key (migration 0047)
   id uuid PRIMARY KEY, email text NOT NULL, display_name text NOT NULL, brand_name text NULL,
   machine_id text NOT NULL, issued_by uuid NULL REFERENCES users, issued_at timestamptz NOT NULL DEFAULT now(),
@@ -204,6 +214,8 @@ CREATE TABLE channels (                               -- (SD)
   privacy_policy_url text NULL,
   resume_to_state text NULL,
   sound_style jsonb NULL,                             -- Phase 15S (0043): {mood, ambience: [sound ids], scene_sounds: bool}; NULL = chosen from the blueprint
+  portal_status text NULL,                           -- Phase 15T T5 (0050), team member PC only: NOT_SENT, PENDING, APPROVED, REJECTED or REMOVED; only APPROVED can upload there (I-13)
+  portal_sent_at timestamptz NULL, portal_problem text NULL,
   version int NOT NULL DEFAULT 1, created_at, updated_at, deleted_at
 );
 

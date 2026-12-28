@@ -29,7 +29,7 @@ import binascii
 import re
 import uuid
 from datetime import UTC, datetime, timedelta
-from typing import Annotated
+from typing import Annotated, Any
 
 from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel, Field
@@ -131,8 +131,10 @@ class LicenceOut(BaseModel):
         default=None, description="T4: the PC's last check-in with the hub."
     )
     last_version: str | None = None
-    last_report: dict[str, int] | None = Field(
-        default=None, description="Counts only: channels, projects, uploads_7d."
+    last_report: dict[str, Any] | None = Field(
+        default=None,
+        description="Counts only: channels, projects, uploads_7d, videos_made/approved/published and "
+        "(T5) per_channel {YouTube channel id: {made, approved, published}}.",
     )
 
 

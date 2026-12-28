@@ -36,7 +36,7 @@ def test_every_documented_table_is_generated() -> None:
     schema, _ = gen_schema_sql.build()
     assert set(gen_schema_sql.table_names(schema)) == documented
     assert (
-        len(documented) == 95
+        len(documented) == 96
     )  # + job_progress, channel_art, recording_tokens, video_retention, gmail_clients, gmail_accounts,
     # user_channels, admin_licences, installed_admin_licence
 

@@ -47,6 +47,7 @@ from tubeforge.api.v1 import notify_settings as notify_settings_v1
 from tubeforge.api.v1 import oauth as oauth_v1
 from tubeforge.api.v1 import packaging as packaging_v1
 from tubeforge.api.v1 import pipeline as pipeline_v1
+from tubeforge.api.v1 import portal as portal_v1
 from tubeforge.api.v1 import projects as projects_v1
 from tubeforge.api.v1 import providers as providers_v1
 from tubeforge.api.v1 import renders as renders_v1
@@ -245,6 +246,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(users_v1.router, prefix="/api/v1")
     app.include_router(team_v1.router, prefix="/api/v1")
     app.include_router(invitations_v1.router, prefix="/api/v1")
+    app.include_router(portal_v1.router, prefix="/api/v1")
     app.include_router(events_v1.router, prefix="/api/v1")
     app.include_router(channels_v1.router, prefix="/api/v1")
     app.include_router(oauth_v1.router, prefix="/api/v1")

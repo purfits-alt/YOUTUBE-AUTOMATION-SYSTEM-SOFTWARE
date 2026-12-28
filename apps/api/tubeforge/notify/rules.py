@@ -88,6 +88,7 @@ CATALOGUE: tuple[EventInfo, ...] = (
     EventInfo("notify.signin_needed", "Security", "Alert channel needs sign-in again", "CRITICAL"),
     EventInfo("backup.failed", "Security", "Backup or restore test failed", "WARNING"),
     EventInfo("team.reply_waiting", "Approvals", "Team member waiting for their licence", "INFO"),
+    EventInfo("team.channel_waiting", "Approvals", "Team member's channel waiting for approval", "INFO"),
 )
 EVENTS: dict[str, EventInfo] = {e.event_type: e for e in CATALOGUE}
 
@@ -96,6 +97,7 @@ IMMEDIATE_INFO = frozenset(
     {
         "approval.requested",
         "team.reply_waiting",
+        "team.channel_waiting",
         "script.ready",
         "render.ready",
         "upload.completed",

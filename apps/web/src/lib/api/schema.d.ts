@@ -4358,6 +4358,78 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/team/channel-requests": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Requests */
+        get: operations["list_requests_api_v1_team_channel_requests_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team/channel-requests/{request_id}/approve": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve */
+        post: operations["approve_api_v1_team_channel_requests__request_id__approve_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team/channel-requests/{request_id}/reject": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reject */
+        post: operations["reject_api_v1_team_channel_requests__request_id__reject_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team/channel-requests/{request_id}/remove": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Remove
+         * @description The channel stops uploading from the member's PC at its next check-in. In YouTube itself, the
+         *     owner can also remove the member's access (YouTube › Settings › Permissions).
+         */
+        post: operations["remove_api_v1_team_channel_requests__request_id__remove_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/team/hub": {
         parameters: {
             query?: never;
@@ -4413,6 +4485,40 @@ export interface paths {
          * @description Send this PC's reply to the Admin's hub; the licence comes back once the Admin presses Make.
          */
         post: operations["hub_join_api_v1_team_hub_join_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team/portal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** My Portal */
+        get: operations["my_portal_api_v1_team_portal_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/team/portal/{channel_id}/send": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Send Channel */
+        post: operations["send_channel_api_v1_team_portal__channel_id__send_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -4687,6 +4793,23 @@ export interface paths {
          * @description Sign a licence for this person on one PC (password re-entry first).
          */
         post: operations["issue_licence_api_v1_users__user_id__licences_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/users/{user_id}/portal": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Person Portal */
+        get: operations["person_portal_api_v1_users__user_id__portal_get"];
+        put?: never;
+        post?: never;
         delete?: never;
         options?: never;
         head?: never;
@@ -5498,22 +5621,6 @@ export interface components {
             subject_type: string;
             /** Title */
             title: string;
-        };
-        /** ApproveIn */
-        ApproveIn: {
-            /**
-             * Channel Id
-             * @description Attach the blueprint to this existing channel instead of creating one.
-             */
-            channel_id?: string | null;
-            /** Channel Name */
-            channel_name?: string | null;
-            /**
-             * Is Test Channel
-             * @description Start as the test channel (private uploads only).
-             * @default true
-             */
-            is_test_channel: boolean;
         };
         /** ArtOut */
         ArtOut: {
@@ -7221,7 +7328,7 @@ export interface components {
         /** FeaturesIn */
         FeaturesIn: {
             /** Features */
-            features: ("upload" | "readonly" | "captions" | "playlists" | "metadata" | "comments" | "analytics")[];
+            features: ("upload" | "readonly" | "captions" | "playlists" | "metadata" | "comments" | "analytics" | "earnings")[];
         };
         /** FieldError */
         FieldError: {
@@ -8050,10 +8157,10 @@ export interface components {
             issued_at: string;
             /**
              * Last Report
-             * @description Counts only: channels, projects, uploads_7d.
+             * @description Counts only: channels, projects, uploads_7d, videos_made/approved/published and (T5) per_channel {YouTube channel id: {made, approved, published}}.
              */
             last_report?: {
-                [key: string]: number;
+                [key: string]: unknown;
             } | null;
             /**
              * Last Seen At
@@ -8319,6 +8426,44 @@ export interface components {
             id: string;
             /** Label */
             label: string;
+        };
+        /** MyChannelOut */
+        MyChannelOut: {
+            /**
+             * Can Upload
+             * @description Only an APPROVED channel uploads from a team member PC.
+             */
+            can_upload: boolean;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Name */
+            name: string;
+            /** Problem */
+            problem: string | null;
+            /** Sent At */
+            sent_at: string | null;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "NOT_SENT" | "PENDING" | "APPROVED" | "REJECTED" | "REMOVED";
+            /** Youtube Channel Id */
+            youtube_channel_id: string | null;
+            /** Youtube Handle */
+            youtube_handle: string | null;
+        };
+        /** MyPortalOut */
+        MyPortalOut: {
+            /** Channels */
+            channels: components["schemas"]["MyChannelOut"][];
+            /**
+             * Linked
+             * @description This PC has a licence from the Admin's hub, so it can send.
+             */
+            linked: boolean;
         };
         /** NarrationOut */
         NarrationOut: {
@@ -9194,6 +9339,36 @@ export interface components {
             /** New */
             new: string;
         };
+        /** PcOut */
+        PcOut: {
+            /** Last Seen At */
+            last_seen_at: string | null;
+            /** Last Version */
+            last_version: string | null;
+            /** Pc Code */
+            pc_code: string;
+            /** Status */
+            status: string;
+        };
+        /** PersonPortalOut */
+        PersonPortalOut: {
+            /** Channels */
+            channels: components["schemas"]["PortalChannelOut"][];
+            /** Display Name */
+            display_name: string;
+            /** Earnings Lifetime */
+            earnings_lifetime: number;
+            /** Earnings Month */
+            earnings_month: number;
+            pc: components["schemas"]["PcOut"] | null;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** Views 28D */
+            views_28d: number;
+        };
         /** PipelineOut */
         PipelineOut: {
             /**
@@ -9279,6 +9454,84 @@ export interface components {
             privacy_status: string;
             /** Title */
             title: string;
+        };
+        /** PortalChannelOut */
+        PortalChannelOut: {
+            /**
+             * Channel Id
+             * @description The Admin PC's channel row, once connected.
+             */
+            channel_id: string | null;
+            /**
+             * Connected Here
+             * @description Connected on this Admin PC with the owner's own YouTube sign-in (needed to approve).
+             */
+            connected_here: boolean;
+            /** Decided At */
+            decided_at: string | null;
+            /**
+             * Earnings Allowed
+             * @description The owner allowed the read-only earnings permission.
+             */
+            earnings_allowed: boolean;
+            /**
+             * Earnings Last Day
+             * @description Estimated earnings (USD) on the last day YouTube has.
+             */
+            earnings_last_day: number | null;
+            /** Earnings Last Day Date */
+            earnings_last_day_date: string | null;
+            /**
+             * Earnings Lifetime
+             * @description Estimated earnings (USD) since TubeForge began reading.
+             */
+            earnings_lifetime: number | null;
+            /**
+             * Earnings Month
+             * @description Estimated earnings (USD) this calendar month.
+             */
+            earnings_month: number | null;
+            /** Handle */
+            handle: string | null;
+            /**
+             * Id
+             * Format: uuid
+             */
+            id: string;
+            /** Owner Confirmed */
+            owner_confirmed: boolean;
+            /**
+             * Requested At
+             * Format: date-time
+             */
+            requested_at: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "PENDING" | "APPROVED" | "REJECTED" | "REMOVED";
+            /**
+             * Subscribers 28D
+             * @description Gained minus lost in the last 28 days.
+             */
+            subscribers_28d: number | null;
+            /** Title */
+            title: string;
+            /**
+             * User Id
+             * Format: uuid
+             */
+            user_id: string;
+            /** User Name */
+            user_name: string;
+            /** Views 28D */
+            views_28d: number | null;
+            /** Watch Minutes 28D */
+            watch_minutes_28d: number | null;
+            /** @description From the member PC's report: videos made, approved and published. */
+            work: components["schemas"]["WorkOut"];
+            /** Youtube Channel Id */
+            youtube_channel_id: string;
         };
         /** PostureCheckOut */
         PostureCheckOut: {
@@ -10086,6 +10339,13 @@ export interface components {
             /** Weight Profile Id */
             weight_profile_id: string | null;
         };
+        /** RequestsOut */
+        RequestsOut: {
+            /** Items */
+            items: components["schemas"]["PortalChannelOut"][];
+            /** Pending */
+            pending: number;
+        };
         /** RescheduleIn */
         RescheduleIn: {
             /**
@@ -10707,7 +10967,7 @@ export interface components {
              */
             channel_id: string;
             /** Features */
-            features?: ("upload" | "readonly" | "captions" | "playlists" | "metadata" | "comments" | "analytics")[];
+            features?: ("upload" | "readonly" | "captions" | "playlists" | "metadata" | "comments" | "analytics" | "earnings")[];
         };
         /**
          * StationBoardOut
@@ -12257,6 +12517,24 @@ export interface components {
             /** Youtube Video Id */
             youtube_video_id: string;
         };
+        /** WorkOut */
+        WorkOut: {
+            /**
+             * Approved
+             * @default 0
+             */
+            approved: number;
+            /**
+             * Made
+             * @default 0
+             */
+            made: number;
+            /**
+             * Published
+             * @default 0
+             */
+            published: number;
+        };
         /**
          * YouTubeSetupOut
          * @description What the owner types into YouTube when creating the channel (onboarding step 2).
@@ -12347,6 +12625,22 @@ export interface components {
              */
             status: "QUEUED";
         };
+        /** ApproveIn */
+        tubeforge__api__v1__niches__ApproveIn: {
+            /**
+             * Channel Id
+             * @description Attach the blueprint to this existing channel instead of creating one.
+             */
+            channel_id?: string | null;
+            /** Channel Name */
+            channel_name?: string | null;
+            /**
+             * Is Test Channel
+             * @description Start as the test channel (private uploads only).
+             * @default true
+             */
+            is_test_channel: boolean;
+        };
         /** QueuedOut */
         tubeforge__api__v1__niches__QueuedOut: {
             /** Job Id */
@@ -12362,6 +12656,14 @@ export interface components {
         tubeforge__api__v1__notifications__DeletedOut: {
             /** Deleted */
             deleted: number;
+        };
+        /** ApproveIn */
+        tubeforge__api__v1__portal__ApproveIn: {
+            /**
+             * Owner Confirmed
+             * @description The owner checked YouTube › Settings › Permissions: they are an Owner.
+             */
+            owner_confirmed: boolean;
         };
         /** CommandIn */
         tubeforge__api__v1__projects__CommandIn: {
@@ -19676,7 +19978,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED */
+            /** @description EARNINGS_ADMIN_ONLY: earnings are read only on the Admin PC (T5) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -19869,7 +20171,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED */
+            /** @description EARNINGS_ADMIN_ONLY: earnings are read only on the Admin PC (T5) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -19975,7 +20277,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED */
+            /** @description EARNINGS_ADMIN_ONLY: earnings are read only on the Admin PC (T5) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -28164,7 +28466,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED */
+            /** @description EARNINGS_ADMIN_ONLY: earnings are read only on the Admin PC (T5) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -28264,7 +28566,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED */
+            /** @description EARNINGS_ADMIN_ONLY: earnings are read only on the Admin PC (T5) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -28368,7 +28670,7 @@ export interface operations {
                     "application/problem+json": components["schemas"]["Problem"];
                 };
             };
-            /** @description FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED */
+            /** @description EARNINGS_ADMIN_ONLY: earnings are read only on the Admin PC (T5) */
             403: {
                 headers: {
                     [name: string]: unknown;
@@ -37246,7 +37548,7 @@ export interface operations {
         };
         requestBody?: {
             content: {
-                "application/json": components["schemas"]["ApproveIn"] | null;
+                "application/json": components["schemas"]["tubeforge__api__v1__niches__ApproveIn"] | null;
             };
         };
         responses: {
@@ -38798,6 +39100,377 @@ export interface operations {
             };
         };
     };
+    list_requests_api_v1_team_channel_requests_get: {
+        parameters: {
+            query?: {
+                status?: ("PENDING" | "APPROVED" | "REJECTED" | "REMOVED") | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RequestsOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR (field errors in errors[]) or a bad header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description State conflict (e.g. IDEMPOTENCY_IN_PROGRESS) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description NOT_READY (master key or database missing) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    approve_api_v1_team_channel_requests__request_id__approve_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["tubeforge__api__v1__portal__ApproveIn"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalChannelOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR (field errors in errors[]) or a bad header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description TEAM_EDITION / CONNECT_FIRST / NOT_PENDING / NOT_APPROVED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description OWNER_TICK: tick 'I am an Owner of this channel' first */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_READY (master key or database missing) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    reject_api_v1_team_channel_requests__request_id__reject_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalChannelOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR (field errors in errors[]) or a bad header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description TEAM_EDITION / CONNECT_FIRST / NOT_PENDING / NOT_APPROVED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description OWNER_TICK: tick 'I am an Owner of this channel' first */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_READY (master key or database missing) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    remove_api_v1_team_channel_requests__request_id__remove_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                request_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalChannelOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR (field errors in errors[]) or a bad header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description TEAM_EDITION / CONNECT_FIRST / NOT_PENDING / NOT_APPROVED */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description OWNER_TICK: tick 'I am an Owner of this channel' first */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_READY (master key or database missing) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
     get_hub_api_v1_team_hub_get: {
         parameters: {
             query?: never;
@@ -39130,6 +39803,187 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description NOT_READY (master key or database missing) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    my_portal_api_v1_team_portal_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyPortalOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR (field errors in errors[]) or a bad header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description State conflict (e.g. IDEMPOTENCY_IN_PROGRESS) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_READY (master key or database missing) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    send_channel_api_v1_team_portal__channel_id__send_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                channel_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MyPortalOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR (field errors in errors[]) or a bad header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description State conflict (e.g. IDEMPOTENCY_IN_PROGRESS) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description NO_HUB / NOT_CONNECTED / HUB_UNREACHABLE / …: the hub did not take it */
+            502: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
                 };
             };
             /** @description NOT_READY (master key or database missing) */
@@ -40577,6 +41431,97 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["IssuedOut"];
+                };
+            };
+            /** @description VALIDATION_ERROR (field errors in errors[]) or a bad header */
+            400: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description UNAUTHENTICATED / MFA_REQUIRED / BAD_CREDENTIALS */
+            401: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description FORBIDDEN / CSRF_FAILED / REAUTH_REQUIRED / ORIGIN_REJECTED */
+            403: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description NOT_FOUND */
+            404: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description State conflict (e.g. IDEMPOTENCY_IN_PROGRESS) */
+            409: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+            /** @description NOT_READY (master key or database missing) */
+            503: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Problem"];
+                    "application/problem+json": components["schemas"]["Problem"];
+                };
+            };
+        };
+    };
+    person_portal_api_v1_users__user_id__portal_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                user_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PersonPortalOut"];
                 };
             };
             /** @description VALIDATION_ERROR (field errors in errors[]) or a bad header */

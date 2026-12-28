@@ -11,7 +11,7 @@ from typing import Any
 import httpx
 import pytest
 from fastapi.testclient import TestClient
-from sqlalchemy import create_engine, func, select, text
+from sqlalchemy import create_engine, delete, func, select, text
 from sqlalchemy.orm import Session
 
 from tests.integration import test_approvals as appr
@@ -43,6 +43,7 @@ class FakeAnalytics:
     params: list[dict[str, str]] = field(default_factory=list)
     refuse_engaged: bool = False
     last_day: date | None = None  # the API leaves out days that are not ready yet
+    refuse_revenue: bool = False  # a channel outside the YouTube Partner Program (T5)
 
     def __call__(self, req: httpx.Request) -> httpx.Response:
         if req.url.host != "youtubeanalytics.googleapis.com":
@@ -55,6 +56,10 @@ class FakeAnalytics:
                 400, json={"error": {"code": 400, "errors": [{"reason": "badRequest"}],
                                      "message": "The query is not supported."}},
             )  # fmt: skip
+        if self.refuse_revenue and "estimatedRevenue" in metrics:
+            return httpx.Response(
+                403, json={"error": {"code": 403, "errors": [{"reason": "forbidden"}], "message": "No"}}
+            )
         start, end = date.fromisoformat(p["startDate"]), date.fromisoformat(p["endDate"])
         if self.last_day is not None:
             end = min(end, self.last_day)
@@ -67,7 +72,8 @@ class FakeAnalytics:
         def values(n: int) -> list[Any]:
             base = {"views": 100 + n, "engagedViews": 90 + n, "estimatedMinutesWatched": 300.0,
                     "averageViewDuration": 180, "subscribersGained": 3, "subscribersLost": 1, "likes": 9,
-                    "comments": 2, "shares": 1, "averageViewPercentage": 42.5}  # fmt: skip
+                    "comments": 2, "shares": 1, "averageViewPercentage": 42.5,
+                    "estimatedRevenue": 1.5}  # fmt: skip
             return [base[m] for m in metrics]
 
         rows: list[list[Any]] = []
@@ -195,6 +201,29 @@ def test_days_not_ready_are_left_out_and_engaged_views_fall_back(world: World) -
     assert "engagedViews" not in _rows(w, video=False)[0].metrics
     # Each refused query is asked again once without engagedViews (2 calls), traffic sources once.
     assert one.calls == 2 + 1 + 2 * 26
+
+
+def test_earnings_only_with_the_earnings_permission_and_for_partner_channels(world: World) -> None:
+    """T5: estimated earnings are asked for only when the owner allowed the read-only monetary
+    permission; a channel outside the Partner Program answers 403 and simply has none."""
+    w = world
+    [plain] = w.fetch().channels
+    assert plain.calls == 30 and "estimatedRevenue" not in _rows(w, video=False)[0].metrics
+    assert not any("estimatedRevenue" in p["metrics"] for p in w.yt.params)
+
+    w.db.execute(delete(AnalyticsSnapshot))
+    w.db.commit()
+    _scopes(w.db, w.channel, (oauth.UPLOAD, oauth.READONLY, oauth.ANALYTICS, oauth.MONETARY))
+    w.yt.refuse_revenue = True
+    [refused] = w.fetch().channels
+    assert refused.calls == 31 and "estimatedRevenue" not in _rows(w, video=False)[0].metrics
+
+    w.db.execute(delete(AnalyticsSnapshot))
+    w.db.commit()
+    w.yt.refuse_revenue = False
+    [paid] = w.fetch().channels
+    days = _rows(w, video=False)
+    assert paid.calls == 31 and len(days) == 28 and all(d.metrics["estimatedRevenue"] == 1.5 for d in days)
 
 
 def test_no_permission_emergency_stop_and_kill_switch(world: World) -> None:

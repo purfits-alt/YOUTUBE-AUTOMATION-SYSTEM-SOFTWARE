@@ -50,6 +50,7 @@ UPLOAD = _S + "youtube.upload"
 READONLY = _S + "youtube.readonly"
 FORCE_SSL = _S + "youtube.force-ssl"
 ANALYTICS = _S + "yt-analytics.readonly"
+MONETARY = _S + "yt-analytics-monetary.readonly"  # T5: estimated earnings, Admin PC only, opt-in
 BASE_SCOPES = (UPLOAD, READONLY)
 # Least privilege (§4.3): extra scopes only when the owner turns the feature on.
 FEATURE_SCOPES: dict[str, str] = {
@@ -60,6 +61,7 @@ FEATURE_SCOPES: dict[str, str] = {
     "metadata": FORCE_SSL,
     "comments": FORCE_SSL,
     "analytics": ANALYTICS,
+    "earnings": MONETARY,
 }
 CLIENT_ID_RE = re.compile(r"^[0-9]+-[a-z0-9]+\.apps\.googleusercontent\.com$")
 STATE_TTL = timedelta(minutes=10)

@@ -215,6 +215,25 @@ class TeamPcKey(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
 
 
+class ChannelRequest(Base):
+    """Phase 15T T5 (Admin PC): a team member's channel sent for approval through the hub."""
+
+    __tablename__ = "channel_requests"
+    id: Mapped[uuid.UUID] = _id()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    licence_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("licences.id"))
+    youtube_channel_id: Mapped[str] = mapped_column(Text)
+    title: Mapped[str] = mapped_column(Text)
+    handle: Mapped[str | None] = mapped_column(Text)
+    status: Mapped[str] = mapped_column(Text, default="PENDING")
+    owner_confirmed: Mapped[bool] = mapped_column(Boolean, default=False)
+    channel_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("channels.id"))
+    requested_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
+    decided_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    decided_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    note: Mapped[str | None] = mapped_column(Text)
+
+
 class HubJoin(Base):
     """Phase 15T T4: on a team member PC, an invitation sent to the Admin's hub, waiting for the licence."""
 
@@ -343,6 +362,10 @@ class Channel(Base):
     resume_to_state: Mapped[str | None] = mapped_column(Text)
     # {mood, ambience: [sound ids], scene_sounds} (Phase 15S, 0043); None = chosen from the blueprint
     sound_style: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
+    # T5 (member PC): where the channel stands in the client portal; only APPROVED uploads there.
+    portal_status: Mapped[str | None] = mapped_column(Text)
+    portal_sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    portal_problem: Mapped[str | None] = mapped_column(Text)
     version: Mapped[int] = mapped_column(Integer, default=1)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
@@ -1388,6 +1411,7 @@ __all__ = [
     "Channel",
     "ChannelArt",
     "ChannelPublishingRules",
+    "ChannelRequest",
     "CostBudget",
     "DataDeletionTask",
     "GatewayCache",
