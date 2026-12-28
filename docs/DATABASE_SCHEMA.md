@@ -95,6 +95,15 @@ CREATE TABLE admin_licences (                         -- Phase 15T T2c (D-18): o
 );
 CREATE INDEX ON admin_licences (email);
 
+CREATE TABLE invitations (                            -- Phase 15T T3: on an Admin PC, a one-time invitation code for one team member, valid 7 days; the code sealed with the master key, its SHA-256 to find it from the member PC's reply code; accepting signs the PC licence (migration 0048)
+  id uuid PRIMARY KEY, user_id uuid NOT NULL REFERENCES users,
+  code_hash text NOT NULL UNIQUE, code_enc bytea NOT NULL, key_id text NOT NULL,
+  licence_days int NULL, created_by uuid NULL REFERENCES users, created_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL, sent_at timestamptz NULL, accepted_at timestamptz NULL, pc_name text NULL,
+  licence_id uuid NULL REFERENCES licences, cancelled_at timestamptz NULL, cancelled_by uuid NULL REFERENCES users
+);
+CREATE INDEX ON invitations (user_id);
+
 CREATE TABLE installed_admin_licence (                -- Phase 15T T2c: on a new Admin PC (C3), the Admin licence that opens it, single row id = 1
   id smallint PRIMARY KEY CHECK (id = 1), token text NOT NULL, licence_id uuid NOT NULL,
   email text NOT NULL, installed_at timestamptz NOT NULL DEFAULT now()

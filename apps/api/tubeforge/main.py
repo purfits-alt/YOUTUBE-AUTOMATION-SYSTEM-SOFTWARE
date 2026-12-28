@@ -38,6 +38,7 @@ from tubeforge.api.v1 import events as events_v1
 from tubeforge.api.v1 import external_edits as external_edits_v1
 from tubeforge.api.v1 import growth as growth_v1
 from tubeforge.api.v1 import ideas as ideas_v1
+from tubeforge.api.v1 import invitations as invitations_v1
 from tubeforge.api.v1 import lookups as lookups_v1
 from tubeforge.api.v1 import music as music_v1
 from tubeforge.api.v1 import niches as niches_v1
@@ -240,6 +241,7 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.include_router(backups_v1.router, prefix="/api/v1")
     app.include_router(users_v1.router, prefix="/api/v1")
     app.include_router(team_v1.router, prefix="/api/v1")
+    app.include_router(invitations_v1.router, prefix="/api/v1")
     app.include_router(events_v1.router, prefix="/api/v1")
     app.include_router(channels_v1.router, prefix="/api/v1")
     app.include_router(oauth_v1.router, prefix="/api/v1")

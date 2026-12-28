@@ -122,6 +122,24 @@ CREATE TABLE admin_licences (
   key_id text NOT NULL
 );
 
+CREATE TABLE invitations (
+  id uuid PRIMARY KEY,
+  user_id uuid NOT NULL,
+  code_hash text NOT NULL UNIQUE,
+  code_enc bytea NOT NULL,
+  key_id text NOT NULL,
+  licence_days int NULL,
+  created_by uuid NULL,
+  created_at timestamptz NOT NULL DEFAULT now(),
+  expires_at timestamptz NOT NULL,
+  sent_at timestamptz NULL,
+  accepted_at timestamptz NULL,
+  pc_name text NULL,
+  licence_id uuid NULL,
+  cancelled_at timestamptz NULL,
+  cancelled_by uuid NULL
+);
+
 CREATE TABLE installed_admin_licence (
   id smallint PRIMARY KEY CHECK (id = 1),
   token text NOT NULL,
@@ -1349,6 +1367,7 @@ CREATE INDEX ON sessions (user_id) WHERE revoked_at IS NULL;
 CREATE INDEX ON user_channels (channel_id);
 CREATE INDEX ON licences (user_id) WHERE revoked_at IS NULL;
 CREATE INDEX ON admin_licences (email);
+CREATE INDEX ON invitations (user_id);
 CREATE INDEX ON user_recovery_codes (user_id) WHERE used_at IS NULL;
 CREATE INDEX ON audit_log (entity_type, entity_id, occurred_at DESC);
 CREATE INDEX ON audit_log (channel_id, occurred_at DESC);
@@ -1402,6 +1421,10 @@ ALTER TABLE licences ADD FOREIGN KEY (revoked_by) REFERENCES users;
 ALTER TABLE installed_licence ADD FOREIGN KEY (user_id) REFERENCES users;
 ALTER TABLE admin_licences ADD FOREIGN KEY (issued_by) REFERENCES users;
 ALTER TABLE admin_licences ADD FOREIGN KEY (revoked_by) REFERENCES users;
+ALTER TABLE invitations ADD FOREIGN KEY (user_id) REFERENCES users;
+ALTER TABLE invitations ADD FOREIGN KEY (created_by) REFERENCES users;
+ALTER TABLE invitations ADD FOREIGN KEY (licence_id) REFERENCES licences;
+ALTER TABLE invitations ADD FOREIGN KEY (cancelled_by) REFERENCES users;
 ALTER TABLE user_recovery_codes ADD FOREIGN KEY (user_id) REFERENCES users;
 ALTER TABLE system_settings ADD FOREIGN KEY (emergency_stop_by) REFERENCES users;
 ALTER TABLE kill_switches ADD FOREIGN KEY (set_by) REFERENCES users;
