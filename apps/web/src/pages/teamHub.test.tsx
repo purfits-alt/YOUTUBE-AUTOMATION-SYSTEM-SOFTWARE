@@ -37,7 +37,7 @@ const REPLIED: Invitation = {
 describe("Team hub over Tailscale (Phase 15T step T4)", () => {
   it("the Admin sees Tailscale and turns the hub on", async () => {
     resetTestApi();
-    renderAt("/settings");
+    renderAt("/settings#team-hub");
     const card = await screen.findByTestId("team-hub-card");
     expect(await within(card).findByTestId("hub-tailscale")).toHaveTextContent("100.101.102.103");
     fireEvent.click(within(card).getByRole("button", { name: "Turn the hub on" }));
@@ -56,7 +56,7 @@ describe("Team hub over Tailscale (Phase 15T step T4)", () => {
         message: "Tailscale is not running.",
       },
     });
-    renderAt("/settings");
+    renderAt("/settings#team-hub");
     const card = await screen.findByTestId("team-hub-card");
     expect(await within(card).findByTestId("hub-tailscale")).toHaveTextContent("not running");
     expect(within(card).getByRole("button", { name: "Turn the hub on" })).toBeDisabled();
@@ -64,7 +64,7 @@ describe("Team hub over Tailscale (Phase 15T step T4)", () => {
 
   it("a reply through the hub waits for the Admin's press: Make their licence", async () => {
     resetTestApi({ invitations: { items: [REPLIED], sender: "owner@gmail.com", sender_problem: null } });
-    renderAt("/settings");
+    renderAt("/settings#invitations");
     const card = await screen.findByTestId("invitations-card");
     const row = await within(card).findByTestId("invite-row");
     expect(row).toHaveTextContent("Waiting for you");

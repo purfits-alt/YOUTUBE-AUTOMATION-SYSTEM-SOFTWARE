@@ -17,11 +17,16 @@ describe("Agent Control Center (real API)", () => {
     const row = await screen.findByTestId("agent-T00_HELLO");
     expect(row).toHaveTextContent("Hello test agent");
     expect(row).toHaveTextContent("gemini-3.5-flash-lite → qwen2.5:1.5b");
+    fireEvent.click(screen.getByTestId("section-tab-runs"));
     expect(await screen.findByTestId("runs-empty")).toBeInTheDocument();
-    fireEvent.click(within(row).getByRole("button", { name: "Test run" }));
+    fireEvent.click(screen.getByTestId("section-tab-agents"));
+    fireEvent.click(
+      within(await screen.findByTestId("agent-T00_HELLO")).getByRole("button", { name: "Test run" }),
+    );
     const dialog = await screen.findByTestId("agent-run-dialog");
     fireEvent.change(within(dialog).getByLabelText("Name to greet"), { target: { value: "Ayesha" } });
     fireEvent.click(within(dialog).getByRole("button", { name: "Run" }));
+    fireEvent.click(screen.getByTestId("section-tab-runs"));
     const table = await screen.findByTestId("runs-table");
     expect(table).toHaveTextContent("Done");
     fireEvent.click(within(table).getAllByRole("button")[0] as HTMLElement);
@@ -101,7 +106,8 @@ describe("Cost & Usage Manager (real API)", () => {
       "50",
     );
     expect(model).toHaveTextContent("Placeholder limits");
-    const paid = screen.getByTestId("paid-gemini:gemini-3.1-pro-preview");
+    fireEvent.click(screen.getByTestId("section-tab-paid"));
+    const paid = await screen.findByTestId("paid-gemini:gemini-3.1-pro-preview");
     const step1 = within(paid).getByRole("button", { name: "Step 1: confirm" });
     expect(step1).toBeDisabled();
     fireEvent.click(within(paid).getByRole("checkbox"));

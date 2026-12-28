@@ -381,7 +381,7 @@ describe("Script Studio while researching", () => {
 
 describe("Pipeline (ADR-0031)", () => {
   it("shows every station, the live job with its %, and what comes next", async () => {
-    renderAt("/pipeline");
+    renderAt("/pipeline#stations");
     const board = await screen.findByTestId("stations");
     const research = within(board).getByTestId("station-research");
     expect(within(research).getByTestId("box-inbox")).toHaveTextContent("from Approved idea");
@@ -408,7 +408,8 @@ describe("Pipeline (ADR-0031)", () => {
     expect(within(board).getByTestId("station-upload")).toHaveTextContent("TubeForge");
     expect(within(board).getByTestId("station-analytics")).toHaveTextContent("Phase 13");
 
-    const working = screen.getByTestId("pipeline-p-102");
+    fireEvent.click(screen.getByTestId("section-tab-videos"));
+    const working = await screen.findByTestId("pipeline-p-102");
     expect(working).toHaveAttribute("data-activity", "WORKING");
     const bar = within(working).getByRole("progressbar");
     expect(bar).toHaveAttribute("aria-valuenow", "35");
@@ -420,12 +421,13 @@ describe("Pipeline (ADR-0031)", () => {
     const waiting = screen.getByTestId("pipeline-p-101");
     expect(waiting).toHaveAttribute("data-activity", "YOUR_TURN");
     expect(within(waiting).getByTestId("next")).toHaveTextContent("Storyboard (starts by itself)");
-    expect(screen.getByTestId("pipeline-jobs")).toHaveTextContent("New ideas");
+    fireEvent.click(screen.getByTestId("section-tab-other-work"));
+    expect(await screen.findByTestId("pipeline-jobs")).toHaveTextContent("New ideas");
   });
 
   it("has a card per channel with its state, and the page follows the picked channel", async () => {
     resetTestApi({ channels: [testChannel(), testChannel({ id: "ch-2", name: "Urdu Kahaniyan" })] });
-    renderAt("/pipeline");
+    renderAt("/pipeline#channels");
     const cards = await screen.findByTestId("channel-cards");
     const calm = within(cards).getByTestId("channel-card-ch-1");
     expect(calm).toHaveAttribute("aria-pressed", "true");
@@ -437,17 +439,22 @@ describe("Pipeline (ADR-0031)", () => {
     const urdu = within(cards).getByTestId("channel-card-ch-2");
     expect(urdu).toHaveTextContent("Setting up");
     expect(urdu).toHaveTextContent("0 videos on the line");
-    expect(screen.getByRole("heading", { name: "State board — Calm Science" })).toBeInTheDocument();
-    expect(screen.getByTestId("pipeline-projects").children).toHaveLength(2);
+    fireEvent.click(screen.getByTestId("section-tab-stations"));
+    expect(await screen.findByRole("heading", { name: "State board — Calm Science" })).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("section-tab-videos"));
+    expect((await screen.findByTestId("pipeline-projects")).children).toHaveLength(2);
 
     // Picking the other channel (here or in the top bar) switches the whole page.
     fireEvent.change(screen.getByLabelText("Channel", { selector: "#pipeline-channel" }), {
       target: { value: "ch-2" },
     });
-    expect(await screen.findByRole("heading", { name: "State board — Urdu Kahaniyan" })).toBeInTheDocument();
     expect(await screen.findByText(/No videos are in production yet/)).toBeInTheDocument();
+    fireEvent.click(screen.getByTestId("section-tab-stations"));
+    expect(await screen.findByRole("heading", { name: "State board — Urdu Kahaniyan" })).toBeInTheDocument();
     expect(screen.queryByTestId("pipeline-projects")).not.toBeInTheDocument();
-    fireEvent.click(within(screen.getByTestId("channel-cards")).getByTestId("channel-card-ch-1"));
+    fireEvent.click(screen.getByTestId("section-tab-channels"));
+    fireEvent.click(within(await screen.findByTestId("channel-cards")).getByTestId("channel-card-ch-1"));
+    fireEvent.click(screen.getByTestId("section-tab-stations"));
     expect(await screen.findByRole("heading", { name: "State board — Calm Science" })).toBeInTheDocument();
   });
 
@@ -477,7 +484,7 @@ describe("Pipeline (ADR-0031)", () => {
 
 describe("Channel art (Phase 8 step A)", () => {
   it("draws logos and banners, picks one of each, and makes the watermark from the owner's logo", async () => {
-    renderAt("/strategies/st-9");
+    renderAt("/strategies/st-9#channel-art");
     const panel = await screen.findByTestId("channel-art");
     fireEvent.change(await within(panel).findByLabelText("Banner tagline (optional)"), {
       target: { value: "Science, calmly" },
@@ -539,7 +546,7 @@ describe("Channel art (Phase 8 step A)", () => {
     content.stockReady = true;
     content.bannerDesigns = [];
     content.artUploads = [];
-    renderAt("/strategies/st-9");
+    renderAt("/strategies/st-9#channel-art");
     const designer = await screen.findByTestId("banner-designer");
     fireEvent.change(await within(designer).findByLabelText("Search free photos"), {
       target: { value: "desert night" },
@@ -811,7 +818,7 @@ describe("Scenes before any picture exists (owner report 2026-12-03)", () => {
 
 describe("My voice in Settings (owner request 2026-12-04)", () => {
   it("shows My voice on the Settings page, without opening a video project", async () => {
-    renderAt("/settings");
+    renderAt("/settings#my-voice");
     const section = await screen.findByTestId("settings-my-voice");
     expect(await within(section).findByTestId("my-voice")).toHaveTextContent("Record about 3 minutes");
     expect(section).toHaveTextContent("My voice (your own voice only)");
@@ -981,7 +988,7 @@ describe("Narration styles and My voice (Phase 8 step D)", () => {
   it("a half-finished recording can be deleted to start over", async () => {
     const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
     content.profiles = [{ ...voiceProfileMock(), samples: 2, sample_seconds: 70 }];
-    renderAt("/settings");
+    renderAt("/settings#my-voice");
     const profile = await screen.findByTestId("profile-vp-1");
     fireEvent.click(within(profile).getByRole("button", { name: "Delete and start over" }));
     await waitFor(() =>
@@ -997,7 +1004,7 @@ describe("Narration styles and My voice (Phase 8 step D)", () => {
 describe("My voice: from recording to applying (owner report 2026-12-26)", () => {
   it("plays every recording and removes a sample you did not like", async () => {
     content.profiles = [voiceProfileMock()];
-    renderAt("/settings");
+    renderAt("/settings#my-voice");
     const list = await screen.findByTestId("my-recordings");
     const audio = list.querySelectorAll("audio");
     expect(audio).toHaveLength(2);
@@ -1018,7 +1025,7 @@ describe("My voice: from recording to applying (owner report 2026-12-26)", () =>
         problem: "The voice-clone tools are not installed on this PC.",
       },
     ];
-    renderAt("/settings");
+    renderAt("/settings#my-voice");
     const box = await screen.findByTestId("clone-not-installed");
     expect(box).toHaveTextContent("tubeforge.ps1 install-voice-clone");
     expect(screen.getByTestId("voice-problem")).toHaveTextContent("could not be checked");
@@ -1036,7 +1043,7 @@ describe("My voice: from recording to applying (owner report 2026-12-26)", () =>
       configurable: true,
       value: { getUserMedia: () => Promise.resolve({ getTracks: () => [] }) },
     });
-    renderAt("/settings");
+    renderAt("/settings#my-voice");
     fireEvent.click(await screen.findByRole("button", { name: "Record my consent" }));
     const box = await screen.findByTestId("consent-code");
     expect(box).toHaveTextContent("4 7 1 9 2 0 3 8");
@@ -1060,7 +1067,7 @@ describe("My voice: from recording to applying (owner report 2026-12-26)", () =>
         },
       },
     ];
-    renderAt("/settings");
+    renderAt("/settings#my-voice");
     const box = await screen.findByTestId("consent-remarks");
     expect(box).toHaveTextContent("Consent not accepted");
     expect(within(box).getByTestId("remark-code")).toHaveTextContent(
@@ -1080,7 +1087,7 @@ describe("My voice: from recording to applying (owner report 2026-12-26)", () =>
 
   it("a stuck check can be recorded again", async () => {
     content.profiles = [voiceProfileMock("VERIFYING")];
-    renderAt("/settings");
+    renderAt("/settings#my-voice");
     fireEvent.click(await screen.findByTestId("voice-consent-again"));
     await waitFor(() =>
       expect(content.narrationRequests).toContainEqual({
@@ -1366,7 +1373,7 @@ describe("Video Studio (real API, Phase 9 step D)", () => {
 
 describe("External editors (real API, Phase 9 step E, ADR-0021)", () => {
   it("is off until turned on in Settings", async () => {
-    renderAt("/settings");
+    renderAt("/settings#external-editors");
     const row = await screen.findByTestId("editor-kdenlive");
     const toggle = within(row).getByLabelText("Kdenlive");
     expect(toggle).not.toBeChecked();
@@ -1709,14 +1716,16 @@ describe("Copyright & Policy Center (real API, Phase 11 step C)", () => {
     const summary = await screen.findByTestId("policy-summary");
     expect(summary).toHaveTextContent("1Videos blocked now");
     expect(screen.getByTestId("audit-row-COPYRIGHT")).toHaveTextContent("Failed");
-    expect(screen.getAllByRole("link", { name: /monetisation policies/ })[0]).toHaveAttribute(
+    fireEvent.click(screen.getByTestId("section-tab-sources"));
+    expect((await screen.findAllByRole("link", { name: /monetisation policies/ }))[0]).toHaveAttribute(
       "href",
       "https://support.google.com/youtube/answer/1311392",
     );
 
     // A must-fix check explains why it cannot be accepted.
+    fireEvent.click(screen.getByTestId("section-tab-reports"));
     fireEvent.click(
-      within(screen.getByTestId("audit-row-COPYRIGHT")).getByRole("button", { name: "Details" }),
+      within(await screen.findByTestId("audit-row-COPYRIGHT")).getByRole("button", { name: "Details" }),
     );
     await waitFor(() => expect(router.state.location.search).toBe("?report=ar-copyright"));
     const copyright = await screen.findByTestId("report-detail");

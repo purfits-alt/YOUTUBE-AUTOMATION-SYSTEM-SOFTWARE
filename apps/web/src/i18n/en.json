@@ -147,7 +147,8 @@
     "usageRing": "Free-tier peak",
     "usageSub": "Gemini · resets 05:00 PKT",
     "funnel": "Production pipeline",
-    "kpis": "Key figures"
+    "kpis": "Key figures",
+    "menu": "Overview sections"
   },
   "notFound": {
     "title": "Page not found",
@@ -593,7 +594,9 @@
       "WARN": "Look at this",
       "FAIL": "Fix this",
       "INFO": "Info"
-    }
+    },
+    "menu": "Audit & Security sections",
+    "postureMenu": "Security posture"
   },
   "settingsPage": {
     "general": "General",
@@ -913,7 +916,9 @@
     },
     "noRuns": "No agent runs yet. Start a test run of the hello agent above.",
     "useDefault": "Use default list",
-    "useDefaultHint": "TubeForge's list for this agent: all {n} free models, best first, your PC last. Save to apply."
+    "useDefaultHint": "TubeForge's list for this agent: all {n} free models, best first, your PC last. Save to apply.",
+    "menu": "AI Agent sections",
+    "menuRuns": "Recent runs"
   },
   "usagePage": {
     "banner": "This month: {spent} spent · {count} paid providers enabled",
@@ -997,7 +1002,10 @@
     "switchedOff": "Kill switch on: {reason}. TubeForge does not use this model until you clear it.",
     "clearSwitch": "Clear kill switch",
     "switchCleared": "Kill switch cleared. Switch the model on if it is off.",
-    "notConfigured": "Not configured: cannot be switched on"
+    "notConfigured": "Not configured: cannot be switched on",
+    "menu": "Cost & Usage sections",
+    "menuBudgets": "Budgets",
+    "menuFree": "Free providers"
   },
   "levels": {
     "LOW": "Low",
@@ -1195,7 +1203,9 @@
     "ownerName": "Your chosen name: {name}",
     "attachHint": "The blueprint goes to this channel. Its name and YouTube connection stay as they are; its earlier blueprint is replaced.",
     "approveAttach": "Approve for this channel",
-    "attached": "Blueprint approved for “{name}”."
+    "attached": "Blueprint approved for “{name}”.",
+    "menu": "Blueprint sections",
+    "ideasMenu": "Ideas"
   },
   "indexPages": {
     "blueprints": "Your blueprints",
@@ -1667,7 +1677,10 @@
       "attention": "need attention",
       "nextPhase": "next phase",
       "published": "published"
-    }
+    },
+    "menu": "Pipeline sections",
+    "menuChannels": "Channels",
+    "menuStations": "Stations"
   },
   "channelArt": {
     "title": "Channel art",
@@ -2709,7 +2722,8 @@
       "monetisation": "YouTube channel monetisation policies (reused and inauthentic content)",
       "synthetic": "Disclosing altered or synthetic content",
       "developer": "YouTube API Services Developer Policies"
-    }
+    },
+    "menu": "Copyright & Policy sections"
   },
   "approvalsPage": {
     "yes": "Yes",
@@ -3025,7 +3039,8 @@
     "permissionStep3": "Come back here: the first numbers appear after the next fetch (or press Refresh analytics).",
     "allow": "Allow analytics",
     "refreshQueued": "Fetching the latest numbers from YouTube. This takes a minute.",
-    "refreshWaiting": "A fetch for this channel is already waiting."
+    "refreshWaiting": "A fetch for this channel is already waiting.",
+    "menu": "Analytics sections"
   },
   "comments": {
     "howItWorks": "Once a day the Comment Assistant (A28) reads new comments on your channel and suggests a reply, holding a comment for review, or removing spam. Nothing happens on YouTube until you approve that one comment. Comments are kept here for 30 days.",
@@ -3474,8 +3489,8 @@
   },
   "brand": {
     "title": "Name and logo",
-    "intro": "Your own name and logo, shown instead of \"TubeForge\" in the dashboard. Team member PCs get them with their next licence from you.",
-    "name": "Name shown instead of TubeForge",
+    "intro": "Your own name and logo, shown before \"TubeForge\" in the dashboard (for example \"SEMRS TubeForge\"). Team member PCs get them with their next licence from you.",
+    "name": "Your name (shown as \"<name> TubeForge\")",
     "save": "Save the name",
     "saved": "Saved.",
     "default": "Empty: TubeForge.",
@@ -3538,7 +3553,8 @@
     "licenceTitle": "Licence for {name}",
     "licenceText": "The licence (send all of it)",
     "copyLicence": "Copy the licence",
-    "download": "Download {file}"
+    "download": "Download {file}",
+    "brandHelp": "Shown on their Admin PC and their team member PCs before \"TubeForge\" (for example \"Studio TubeForge\"). They can change it and add a logo there."
   },
   "hub": {
     "title": "Team hub (Tailscale)",
@@ -3621,5 +3637,20 @@
     "pcValue": "{code} · last check-in {seen} · version {version}",
     "noPc": "No PC licence yet.",
     "earningsNote": "Estimated earnings in US dollars, as YouTube reports them, from the day TubeForge began reading them. Read with your own sign-in and the read-only earnings permission, on this PC only."
+  },
+  "settingsMenu": {
+    "label": "Settings sections",
+    "general": "General",
+    "security": "Sign-in & security",
+    "users": "Users and roles",
+    "teamChannels": "Team channels",
+    "myPortal": "Client portal",
+    "invitations": "Invitations",
+    "teamHub": "Team hub",
+    "adminLicences": "Admin licences",
+    "branding": "Branding",
+    "backups": "Backups",
+    "editors": "Video editors",
+    "myVoice": "My voice"
   }
 }

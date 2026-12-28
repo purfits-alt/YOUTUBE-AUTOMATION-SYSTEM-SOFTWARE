@@ -147,9 +147,14 @@ def test_every_dashboard_list_answers_quickly_with_a_busy_database(env: Env) -> 
     timings: list[tuple[float, str, int]] = []
     for page in PAGES:
         client.get(page, headers=headers)  # warm: the first call loads code, not data
-        began = time.perf_counter()
-        response = client.get(page, headers=headers)
-        took = time.perf_counter() - began
+        # Best of two timed calls: GitHub's Windows runners now and then stall one request for
+        # about a second, on a different page each time (approvals, then assets; 2026-12-28).
+        # A page whose query is slow is slow both times, so it still fails.
+        took = float("inf")
+        for _ in range(2):
+            began = time.perf_counter()
+            response = client.get(page, headers=headers)
+            took = min(took, time.perf_counter() - began)
         timings.append((took, page, response.status_code))
         assert response.status_code < 500, (page, response.text[:300])
         if took >= LIMIT_S:

@@ -12,6 +12,7 @@ import { useControls } from "../../lib/useBackend";
 import { inputCls, problemText } from "../channels/common";
 import { asProblem, LoadingSkeleton, PageTitle } from "../PageView";
 import { getPage } from "../registry";
+import { SectionMenu } from "../../components/SectionMenu";
 
 const RUN_TONE: Record<AgentRunOut["status"], Tone> = {
   RUNNING: "info",
@@ -415,66 +416,88 @@ export function AgentsPage() {
               icon="clock"
             />
           </div>
-          <Card title={t("agentsPage.agents")}>
-            <div className="overflow-x-auto" tabIndex={0} role="region" aria-label={t("agentsPage.agents")}>
-              <table className="w-full text-sm" data-testid="agents-table">
-                <thead>
-                  <tr className="text-left text-xs text-muted">
-                    <th className="py-2 pe-3 font-medium">{t("columns.agent")}</th>
-                    <th className="py-2 pe-3 font-medium">{t("columns.status")}</th>
-                    <th className="py-2 pe-3 font-medium">{t("agentsPage.chain")}</th>
-                    <th className="py-2 pe-3 font-medium">{t("agentsPage.callsPerDay")}</th>
-                    <th className="py-2 pe-3 font-medium">{t("agentsPage.runs24h")}</th>
-                    <th className="py-2 pe-3 font-medium">
-                      <span className="sr-only">{t("agentsPage.actions")}</span>
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {list.map((a) => (
-                    <tr
-                      key={a.agent_code}
-                      className="border-t border-line align-top"
-                      data-testid={`agent-${a.agent_code}`}
+          <SectionMenu
+            label={t("agentsPage.menu")}
+            home="agents"
+            sections={[
+              {
+                id: "agents",
+                label: t("agentsPage.agents"),
+                icon: "spark",
+                content: (
+                  <Card title={t("agentsPage.agents")}>
+                    <div
+                      className="overflow-x-auto"
+                      tabIndex={0}
+                      role="region"
+                      aria-label={t("agentsPage.agents")}
                     >
-                      <td className="py-2 pe-3">
-                        <span className="font-medium">{a.name}</span>
-                        <span className="block text-xs text-muted">
-                          {a.agent_code} · {t(`agentsPage.kind.${a.kind}`)}
-                          {a.is_auditor ? ` · ${t("agentsPage.auditor")}` : ""}
-                        </span>
-                      </td>
-                      <td className="py-2 pe-3">
-                        <AgentStatus a={a} />
-                      </td>
-                      <td className="py-2 pe-3 text-xs">
-                        {a.provider_chain.length ? a.provider_chain.map(short).join(" → ") : "—"}
-                      </td>
-                      <td className="py-2 pe-3 tabular-nums">{a.limits.calls_per_day ?? "—"}</td>
-                      <td className="py-2 pe-3 tabular-nums">
-                        {a.stats_24h.runs}
-                        {a.stats_24h.success_pct !== null ? ` · ${String(a.stats_24h.success_pct)}%` : ""}
-                      </td>
-                      <td className="py-2">
-                        <div className="flex flex-wrap justify-end gap-1">
-                          {a.runnable && (
-                            <Button variant="primary" onClick={() => setTestRun(a)}>
-                              {t("agentsPage.testRun")}
-                            </Button>
-                          )}
-                          <Button onClick={() => setConfig(a)}>{t("agentsPage.configureShort")}</Button>
-                          <Button onClick={() => void pause(a)}>
-                            {a.paused ? t("actions.resume") : t("actions.pauseAgent")}
-                          </Button>
-                        </div>
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          </Card>
-          <RecentRuns />
+                      <table className="w-full text-sm" data-testid="agents-table">
+                        <thead>
+                          <tr className="text-left text-xs text-muted">
+                            <th className="py-2 pe-3 font-medium">{t("columns.agent")}</th>
+                            <th className="py-2 pe-3 font-medium">{t("columns.status")}</th>
+                            <th className="py-2 pe-3 font-medium">{t("agentsPage.chain")}</th>
+                            <th className="py-2 pe-3 font-medium">{t("agentsPage.callsPerDay")}</th>
+                            <th className="py-2 pe-3 font-medium">{t("agentsPage.runs24h")}</th>
+                            <th className="py-2 pe-3 font-medium">
+                              <span className="sr-only">{t("agentsPage.actions")}</span>
+                            </th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {list.map((a) => (
+                            <tr
+                              key={a.agent_code}
+                              className="border-t border-line align-top"
+                              data-testid={`agent-${a.agent_code}`}
+                            >
+                              <td className="py-2 pe-3">
+                                <span className="font-medium">{a.name}</span>
+                                <span className="block text-xs text-muted">
+                                  {a.agent_code} · {t(`agentsPage.kind.${a.kind}`)}
+                                  {a.is_auditor ? ` · ${t("agentsPage.auditor")}` : ""}
+                                </span>
+                              </td>
+                              <td className="py-2 pe-3">
+                                <AgentStatus a={a} />
+                              </td>
+                              <td className="py-2 pe-3 text-xs">
+                                {a.provider_chain.length ? a.provider_chain.map(short).join(" → ") : "—"}
+                              </td>
+                              <td className="py-2 pe-3 tabular-nums">{a.limits.calls_per_day ?? "—"}</td>
+                              <td className="py-2 pe-3 tabular-nums">
+                                {a.stats_24h.runs}
+                                {a.stats_24h.success_pct !== null
+                                  ? ` · ${String(a.stats_24h.success_pct)}%`
+                                  : ""}
+                              </td>
+                              <td className="py-2">
+                                <div className="flex flex-wrap justify-end gap-1">
+                                  {a.runnable && (
+                                    <Button variant="primary" onClick={() => setTestRun(a)}>
+                                      {t("agentsPage.testRun")}
+                                    </Button>
+                                  )}
+                                  <Button onClick={() => setConfig(a)}>
+                                    {t("agentsPage.configureShort")}
+                                  </Button>
+                                  <Button onClick={() => void pause(a)}>
+                                    {a.paused ? t("actions.resume") : t("actions.pauseAgent")}
+                                  </Button>
+                                </div>
+                              </td>
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+                  </Card>
+                ),
+              },
+              { id: "runs", label: t("agentsPage.menuRuns"), icon: "clock", content: <RecentRuns /> },
+            ]}
+          />
         </div>
       )}
       {config && <ConfigDialog agent={config} onClose={() => setConfig(null)} />}

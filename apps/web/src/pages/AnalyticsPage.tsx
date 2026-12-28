@@ -14,6 +14,7 @@ import { api, call, idempotencyKey, type Schemas } from "../lib/api/client";
 import { useSelectedChannel } from "../lib/channel";
 import { useChannels } from "../lib/useBackend";
 import { asProblem, LoadingSkeleton, PageTitle, SafetyNote } from "./PageView";
+import { SectionMenu } from "../components/SectionMenu";
 import { getPage } from "./registry";
 
 type AnalyticsOut = Schemas["AnalyticsOut"];
@@ -135,58 +136,82 @@ function Dashboard({ data }: { data: AnalyticsOut }) {
       </p>
       <Tiles data={data} />
       <p className="rounded-lg bg-info-soft px-3 py-2 text-sm text-info-text">{t("analytics.viewsNote")}</p>
-      <div className="grid gap-4 lg:grid-cols-3">
-        <div className="lg:col-span-2">
-          <Card title={t("analytics.dailyViews")}>
-            <AreaChart
-              label={t("analytics.dailyViews")}
-              data={data.daily.map((d) => ({ date: d.date, views: d.views }))}
-            />
-          </Card>
-        </div>
-        <Card title={t("analytics.sources")}>
-          {data.traffic_sources.length === 0 ? (
-            <p className="text-sm text-muted">{t("analytics.noSources")}</p>
-          ) : (
-            <div className="space-y-3" data-testid="traffic-sources">
-              {data.traffic_sources.map((s) => (
-                <Meter
-                  key={s.source}
-                  label={`${hasKey(`analytics.source.${s.source}`) ? t(`analytics.source.${s.source}`) : s.source} · ${String(s.share_pct)}%`}
-                  value={s.views}
-                  max={data.totals.views ?? 0}
+      {/* Owner request 2026-12-28: the totals stay on top; each card opens from the header menu. */}
+      <SectionMenu
+        label={t("analytics.menu")}
+        home="daily"
+        sections={[
+          {
+            id: "daily",
+            label: t("analytics.dailyViews"),
+            icon: "chart",
+            content: (
+              <Card title={t("analytics.dailyViews")}>
+                <AreaChart
+                  label={t("analytics.dailyViews")}
+                  data={data.daily.map((d) => ({ date: d.date, views: d.views }))}
                 />
-              ))}
-            </div>
-          )}
-        </Card>
-      </div>
-      <Card title={t("analytics.topVideos")}>
-        {data.top_videos.length === 0 ? (
-          <p className="text-sm text-muted">{t("analytics.noVideos")}</p>
-        ) : (
-          <DataTable
-            caption={t("analytics.topVideos")}
-            columns={[
-              { key: "title", label: t("columns.title") },
-              { key: "views", label: t("columns.views") },
-              { key: "engagedViews", label: t("columns.engagedViews") },
-              { key: "watchTime", label: t("columns.watchTime") },
-              { key: "avd", label: t("columns.avd") },
-              { key: "viewed", label: t("analytics.viewedPct") },
-            ]}
-            rows={data.top_videos.map((v) => ({
-              id: v.youtube_video_id,
-              title: v.title ?? t("analytics.madeElsewhere", { id: v.youtube_video_id }),
-              views: num(v.views),
-              engagedViews: v.engaged_views === null ? "—" : num(v.engaged_views),
-              watchTime: (v.watch_minutes / 60).toFixed(1),
-              avd: duration(v.average_view_duration_s),
-              viewed: v.average_view_pct === null ? "—" : `${v.average_view_pct.toFixed(0)}%`,
-            }))}
-          />
-        )}
-      </Card>
+              </Card>
+            ),
+          },
+          {
+            id: "sources",
+            label: t("analytics.sources"),
+            icon: "globe",
+            content: (
+              <Card title={t("analytics.sources")}>
+                {data.traffic_sources.length === 0 ? (
+                  <p className="text-sm text-muted">{t("analytics.noSources")}</p>
+                ) : (
+                  <div className="space-y-3" data-testid="traffic-sources">
+                    {data.traffic_sources.map((s) => (
+                      <Meter
+                        key={s.source}
+                        label={`${hasKey(`analytics.source.${s.source}`) ? t(`analytics.source.${s.source}`) : s.source} · ${String(s.share_pct)}%`}
+                        value={s.views}
+                        max={data.totals.views ?? 0}
+                      />
+                    ))}
+                  </div>
+                )}
+              </Card>
+            ),
+          },
+          {
+            id: "top-videos",
+            label: t("analytics.topVideos"),
+            icon: "video",
+            content: (
+              <Card title={t("analytics.topVideos")}>
+                {data.top_videos.length === 0 ? (
+                  <p className="text-sm text-muted">{t("analytics.noVideos")}</p>
+                ) : (
+                  <DataTable
+                    caption={t("analytics.topVideos")}
+                    columns={[
+                      { key: "title", label: t("columns.title") },
+                      { key: "views", label: t("columns.views") },
+                      { key: "engagedViews", label: t("columns.engagedViews") },
+                      { key: "watchTime", label: t("columns.watchTime") },
+                      { key: "avd", label: t("columns.avd") },
+                      { key: "viewed", label: t("analytics.viewedPct") },
+                    ]}
+                    rows={data.top_videos.map((v) => ({
+                      id: v.youtube_video_id,
+                      title: v.title ?? t("analytics.madeElsewhere", { id: v.youtube_video_id }),
+                      views: num(v.views),
+                      engagedViews: v.engaged_views === null ? "—" : num(v.engaged_views),
+                      watchTime: (v.watch_minutes / 60).toFixed(1),
+                      avd: duration(v.average_view_duration_s),
+                      viewed: v.average_view_pct === null ? "—" : `${v.average_view_pct.toFixed(0)}%`,
+                    }))}
+                  />
+                )}
+              </Card>
+            ),
+          },
+        ]}
+      />
       <p className="text-xs text-muted" data-testid="no-ctr">
         {t("analytics.noCtr")}
       </p>

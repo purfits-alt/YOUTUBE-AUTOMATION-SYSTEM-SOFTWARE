@@ -143,10 +143,15 @@ describe("Channel Branding Studio (real API)", () => {
   it("edits a draft, proposes and approves it, which creates the channel", async () => {
     const router = renderAt("/strategies/st-9");
     expect(await screen.findByTestId("blueprint-ok")).toBeInTheDocument();
-    expect(within(screen.getByTestId("ideas-table")).getByLabelText("Title of idea 50")).toHaveValue(
+    fireEvent.click(screen.getByTestId("section-tab-ideas"));
+    expect(within(await screen.findByTestId("ideas-table")).getByLabelText("Title of idea 50")).toHaveValue(
       "Idea number 50",
     );
-    fireEvent.change(screen.getByLabelText("Channel description"), { target: { value: "My own budgets." } });
+    // The idea edits stay while another section opens (the draft lives in the page).
+    fireEvent.click(screen.getByTestId("section-tab-description"));
+    fireEvent.change(await screen.findByLabelText("Channel description", { selector: "textarea" }), {
+      target: { value: "My own budgets." },
+    });
     fireEvent.click(screen.getByRole("button", { name: "Save draft" }));
     await waitFor(() => expect(research.strategy.etag).toBe("e2"));
     expect((research.strategy.blueprint as { description: string }).description).toBe("My own budgets.");

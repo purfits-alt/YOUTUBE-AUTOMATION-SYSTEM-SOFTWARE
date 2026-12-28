@@ -122,6 +122,10 @@ export function NotificationsPage() {
         onChange={setTab}
         label={t("notifyCenter.tabs")}
         labelOf={(x) => t(`notifyCenter.tab.${x}`)}
+        header={{
+          iconOf: (x) =>
+            (({ inbox: "bell", channels: "mail", events: "spark", deliveries: "check" }) as const)[x],
+        }}
       >
         {tab === "channels" && <NotifyChannelsTab />}
         {tab === "events" && <NotifyEventsTab />}

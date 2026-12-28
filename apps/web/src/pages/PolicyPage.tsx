@@ -11,6 +11,7 @@ import { inputCls, problemText } from "./channels/common";
 import { asProblem, LoadingSkeleton, PageTitle } from "./PageView";
 import { getPage } from "./registry";
 import { useFold } from "../components/Fold";
+import { SectionMenu } from "../components/SectionMenu";
 
 type Kind = Schemas["AuditRowOut"]["audit_type"];
 type Result = Schemas["AuditRowOut"]["result"];
@@ -215,102 +216,129 @@ export function PolicyPage() {
             </div>
           )}
           {selected && <ReportDetail reportId={selected} onClose={() => open(null)} />}
-          <Card title={t("policyPage.reports")}>
-            <div className="mb-3 flex flex-wrap gap-3 text-sm">
-              <label className="flex items-center gap-2">
-                {t("policyPage.filterResult")}
-                <select
-                  className={inputCls}
-                  value={result}
-                  onChange={(e) => setResult(e.target.value as Result | "")}
-                >
-                  <option value="">{t("policyPage.all")}</option>
-                  {RESULTS.map((r) => (
-                    <option key={r} value={r}>
-                      {t(`packaging.result.${r}`)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-              <label className="flex items-center gap-2">
-                {t("policyPage.filterKind")}
-                <select
-                  className={inputCls}
-                  value={kind}
-                  onChange={(e) => setKind(e.target.value as Kind | "")}
-                >
-                  <option value="">{t("policyPage.all")}</option>
-                  {KINDS.map((k) => (
-                    <option key={k} value={k}>
-                      {t(`packaging.audit.${k}`)}
-                    </option>
-                  ))}
-                </select>
-              </label>
-            </div>
-            {rows.length === 0 ? (
-              <p className="text-sm text-muted">{t("policyPage.noMatch")}</p>
-            ) : (
-              <div className="overflow-x-auto">
-                <table className="w-full text-sm">
-                  <caption className="sr-only">{t("policyPage.reports")}</caption>
-                  <thead>
-                    <tr className="text-left text-xs text-muted">
-                      <th className="py-1 pe-3">{t("columns.project")}</th>
-                      <th className="py-1 pe-3">{t("columns.channel")}</th>
-                      <th className="py-1 pe-3">{t("columns.auditType")}</th>
-                      <th className="py-1 pe-3">{t("columns.result")}</th>
-                      <th className="py-1 pe-3">{t("columns.score")}</th>
-                      <th className="py-1 pe-3">{t("columns.date")}</th>
-                      <th className="py-1">
-                        <span className="sr-only">{t("policyPage.details")}</span>
-                      </th>
-                    </tr>
-                  </thead>
-                  <tbody className="divide-y divide-line">
-                    {fold.shown.map((r) => (
-                      <tr key={r.id} data-testid={`audit-row-${r.audit_type}`}>
-                        <td className="py-2 pe-3">{r.project_title}</td>
-                        <td className="py-2 pe-3">{r.channel_name}</td>
-                        <td className="py-2 pe-3">{t(`packaging.audit.${r.audit_type}`)}</td>
-                        <td className="py-2 pe-3">
-                          <Badge tone={r.overridden ? "neutral" : TONE[r.result]}>
-                            {r.overridden ? t("packaging.accepted") : t(`packaging.result.${r.result}`)}
-                          </Badge>
-                        </td>
-                        <td className="py-2 pe-3">{Math.round(r.score)}</td>
-                        <td className="py-2 pe-3">{fmt(r.created_at)}</td>
-                        <td className="py-2">
-                          <Button onClick={() => open(r.id)}>{t("policyPage.details")}</Button>
-                        </td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-                {fold.toggle}
-              </div>
-            )}
-            {list.hasNextPage && (
-              <Button
-                className="mt-3"
-                onClick={() => void list.fetchNextPage()}
-                disabled={list.isFetchingNextPage}
-              >
-                {t("security.loadMore")}
-              </Button>
-            )}
-          </Card>
-          <Card title={t("policyPage.sources")}>
-            <ul className="list-disc space-y-1 ps-5 text-sm">
-              {SOURCES.map(([key, href]) => (
-                <li key={key}>
-                  <a className="text-accent underline" href={href} target="_blank" rel="noreferrer noopener">
-                    {t(`policyPage.source.${key}`)}
-                  </a>
-                </li>
-              ))}
-            </ul>
-          </Card>
+          <SectionMenu
+            label={t("policyPage.menu")}
+            home="reports"
+            sections={[
+              {
+                id: "reports",
+                label: t("policyPage.reports"),
+                icon: "shield",
+                content: (
+                  <Card title={t("policyPage.reports")}>
+                    <div className="mb-3 flex flex-wrap gap-3 text-sm">
+                      <label className="flex items-center gap-2">
+                        {t("policyPage.filterResult")}
+                        <select
+                          className={inputCls}
+                          value={result}
+                          onChange={(e) => setResult(e.target.value as Result | "")}
+                        >
+                          <option value="">{t("policyPage.all")}</option>
+                          {RESULTS.map((r) => (
+                            <option key={r} value={r}>
+                              {t(`packaging.result.${r}`)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                      <label className="flex items-center gap-2">
+                        {t("policyPage.filterKind")}
+                        <select
+                          className={inputCls}
+                          value={kind}
+                          onChange={(e) => setKind(e.target.value as Kind | "")}
+                        >
+                          <option value="">{t("policyPage.all")}</option>
+                          {KINDS.map((k) => (
+                            <option key={k} value={k}>
+                              {t(`packaging.audit.${k}`)}
+                            </option>
+                          ))}
+                        </select>
+                      </label>
+                    </div>
+                    {rows.length === 0 ? (
+                      <p className="text-sm text-muted">{t("policyPage.noMatch")}</p>
+                    ) : (
+                      <div className="overflow-x-auto">
+                        <table className="w-full text-sm">
+                          <caption className="sr-only">{t("policyPage.reports")}</caption>
+                          <thead>
+                            <tr className="text-left text-xs text-muted">
+                              <th className="py-1 pe-3">{t("columns.project")}</th>
+                              <th className="py-1 pe-3">{t("columns.channel")}</th>
+                              <th className="py-1 pe-3">{t("columns.auditType")}</th>
+                              <th className="py-1 pe-3">{t("columns.result")}</th>
+                              <th className="py-1 pe-3">{t("columns.score")}</th>
+                              <th className="py-1 pe-3">{t("columns.date")}</th>
+                              <th className="py-1">
+                                <span className="sr-only">{t("policyPage.details")}</span>
+                              </th>
+                            </tr>
+                          </thead>
+                          <tbody className="divide-y divide-line">
+                            {fold.shown.map((r) => (
+                              <tr key={r.id} data-testid={`audit-row-${r.audit_type}`}>
+                                <td className="py-2 pe-3">{r.project_title}</td>
+                                <td className="py-2 pe-3">{r.channel_name}</td>
+                                <td className="py-2 pe-3">{t(`packaging.audit.${r.audit_type}`)}</td>
+                                <td className="py-2 pe-3">
+                                  <Badge tone={r.overridden ? "neutral" : TONE[r.result]}>
+                                    {r.overridden
+                                      ? t("packaging.accepted")
+                                      : t(`packaging.result.${r.result}`)}
+                                  </Badge>
+                                </td>
+                                <td className="py-2 pe-3">{Math.round(r.score)}</td>
+                                <td className="py-2 pe-3">{fmt(r.created_at)}</td>
+                                <td className="py-2">
+                                  <Button onClick={() => open(r.id)}>{t("policyPage.details")}</Button>
+                                </td>
+                              </tr>
+                            ))}
+                          </tbody>
+                        </table>
+                        {fold.toggle}
+                      </div>
+                    )}
+                    {list.hasNextPage && (
+                      <Button
+                        className="mt-3"
+                        onClick={() => void list.fetchNextPage()}
+                        disabled={list.isFetchingNextPage}
+                      >
+                        {t("security.loadMore")}
+                      </Button>
+                    )}
+                  </Card>
+                ),
+              },
+              {
+                id: "sources",
+                label: t("policyPage.sources"),
+                icon: "globe",
+                content: (
+                  <Card title={t("policyPage.sources")}>
+                    <ul className="list-disc space-y-1 ps-5 text-sm">
+                      {SOURCES.map(([key, href]) => (
+                        <li key={key}>
+                          <a
+                            className="text-accent underline"
+                            href={href}
+                            target="_blank"
+                            rel="noreferrer noopener"
+                          >
+                            {t(`policyPage.source.${key}`)}
+                          </a>
+                        </li>
+                      ))}
+                    </ul>
+                  </Card>
+                ),
+              },
+            ]}
+          />
         </div>
       )}
     </div>

@@ -41,7 +41,7 @@ const WAITING: PortalChannel = {
 describe("Client portals and earnings (Phase 15T step T5)", () => {
   it("the Admin approves a member's channel only with the Owner tick", async () => {
     resetTestApi({ portalRequests: [{ ...WAITING }] });
-    renderAt("/settings");
+    renderAt("/settings#team-channels");
     const card = await screen.findByTestId("portal-queue");
     expect(await within(card).findByTestId("portal-pending")).toHaveTextContent("1 waiting for approval");
     const approve = within(card).getByRole("button", { name: "Approve" });
@@ -56,7 +56,7 @@ describe("Client portals and earnings (Phase 15T step T5)", () => {
 
   it("a channel not connected on the Admin PC cannot be approved yet", async () => {
     resetTestApi({ portalRequests: [{ ...WAITING, connected_here: false }] });
-    renderAt("/settings");
+    renderAt("/settings#team-channels");
     const card = await screen.findByTestId("portal-queue");
     expect(await within(card).findByText("Not connected on this PC")).toBeInTheDocument();
     expect(within(card).getByText(/First connect “Nature Facts” on this PC/)).toBeInTheDocument();
@@ -78,7 +78,7 @@ describe("Client portals and earnings (Phase 15T step T5)", () => {
       admin: false,
     });
     resetTestApi({ users, portalRequests: [{ ...WAITING, status: "APPROVED", owner_confirmed: true }] });
-    renderAt("/settings");
+    renderAt("/settings#users");
     const row = await screen.findByTestId("user-bilal@gmail.com");
     fireEvent.click(within(row).getByRole("button", { name: "Client portal" }));
     const dialog = await screen.findByTestId("person-portal");
@@ -108,7 +108,7 @@ describe("Client portals and earnings (Phase 15T step T5)", () => {
         ],
       },
     });
-    renderAt("/settings");
+    renderAt("/settings#my-portal");
     const card = await screen.findByTestId("my-portal");
     expect(await within(card).findByText("Not approved yet: no uploads from this PC.")).toBeInTheDocument();
     fireEvent.click(within(card).getByRole("button", { name: "Send for approval" }));

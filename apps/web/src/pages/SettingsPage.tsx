@@ -21,6 +21,7 @@ import { ExternalEditorsSettings } from "./content/ExternalEdit";
 import { MyVoice } from "./content/MyVoice";
 import { getPage } from "./registry";
 import { useFold } from "../components/Fold";
+import { SectionMenu, type PageSection } from "../components/SectionMenu";
 
 const inputCls = "mt-1 w-full rounded-lg border border-line bg-bg px-3 py-2";
 const time = z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/, "Use HH:MM");
@@ -350,22 +351,97 @@ function MySettings() {
   const page = getPage("settings");
   const me = useMe().data;
   const edition = useEdition();
+  const sections: PageSection[] = [
+    { id: "security", label: t("settingsMenu.security"), icon: "shield", content: <SecuritySection /> },
+  ];
+  if (edition === "team" && me?.permissions.includes("channel.manage")) {
+    sections.push({
+      id: "my-portal",
+      label: t("settingsMenu.myPortal"),
+      icon: "video",
+      content: <MyPortalCard />,
+    });
+  }
   return (
     <div className="space-y-4" data-testid="page-settings">
       <PageTitle page={page} />
       <p className="text-muted">{t("users.mySettings")}</p>
-      <div data-testid="state-success" className="grid gap-4 xl:grid-cols-2">
-        <TwoFactor />
-        <ChangePassword />
-        <Sessions />
-        {edition === "team" && me?.permissions.includes("channel.manage") && (
-          <div className="xl:col-span-2">
-            <MyPortalCard />
-          </div>
-        )}
+      <div data-testid="state-success">
+        <SectionMenu sections={sections} label={t("settingsMenu.label")} home="security" />
       </div>
     </div>
   );
+}
+
+/** Two-step sign-in, password and sessions: one header menu item. */
+function SecuritySection() {
+  return (
+    <div className="grid gap-4 xl:grid-cols-2">
+      <TwoFactor />
+      <ChangePassword />
+      <div className="xl:col-span-2">
+        <Sessions />
+      </div>
+    </div>
+  );
+}
+
+/**
+ * The Admin's Settings: one header menu item per section (owner request 2026-12-28); each item
+ * opens only its own section. Old links (`/settings#users`, `#backups`, ...) open their item.
+ */
+function adminSections(data: SettingsOut, edition: "admin" | "team" | undefined): PageSection[] {
+  return [
+    {
+      id: "general",
+      label: t("settingsMenu.general"),
+      icon: "gear",
+      content: <GeneralSettings data={data} />,
+    },
+    { id: "security", label: t("settingsMenu.security"), icon: "shield", content: <SecuritySection /> },
+    { id: "users", label: t("settingsMenu.users"), icon: "users", content: <UsersCard /> },
+    // Phase 15T T5: members' channels (Admin PC) or this PC's own client portal (team member PC).
+    edition === "team"
+      ? { id: "my-portal", label: t("settingsMenu.myPortal"), icon: "video", content: <MyPortalCard /> }
+      : {
+          id: "team-channels",
+          label: t("settingsMenu.teamChannels"),
+          icon: "video",
+          aliases: ["portal"],
+          content: <PortalQueueCard />,
+        },
+    // Phase 15T T3: invite team member PCs by e-mail.
+    { id: "invitations", label: t("settingsMenu.invitations"), icon: "mail", content: <InvitationsCard /> },
+    // Phase 15T T4: team member PCs fetch licences and check in over Tailscale.
+    { id: "team-hub", label: t("settingsMenu.teamHub"), icon: "globe", content: <TeamHubCard /> },
+    // Phase 15T T2c (owner decision D-18): new Admin PCs, and this PC's own name and logo.
+    {
+      id: "admin-licences",
+      label: t("settingsMenu.adminLicences"),
+      icon: "key",
+      content: <AdminLicencesCard />,
+    },
+    { id: "branding", label: t("settingsMenu.branding"), icon: "palette", content: <BrandCard /> },
+    { id: "backups", label: t("settingsMenu.backups"), icon: "disk", content: <BackupsCard /> },
+    {
+      id: "external-editors",
+      label: t("settingsMenu.editors"),
+      icon: "folder",
+      content: <ExternalEditorsSettings />,
+    },
+    // Owner request 2026-12-04: My voice also here, without opening a video project.
+    {
+      id: "my-voice",
+      label: t("settingsMenu.myVoice"),
+      icon: "mic",
+      content: (
+        <div className="space-y-2" data-testid="settings-my-voice">
+          <MyVoice />
+          <p className="text-sm text-muted">{t("settingsPage.myVoiceUse")}</p>
+        </div>
+      ),
+    },
+  ];
 }
 
 function AdminSettings() {
@@ -383,42 +459,12 @@ function AdminSettings() {
         <ProblemDisplay problem={asProblem(query.error)} onRetry={() => void query.refetch()} />
       )}
       {query.data && (
-        <div data-testid="state-success" className="grid gap-4 xl:grid-cols-2">
-          <GeneralSettings data={query.data} />
-          <TwoFactor />
-          <ChangePassword />
-          <Sessions />
-          {/* Phase 15T T5: members' channels (Admin PC) or this PC's own client portal (team member PC). */}
-          <div className="xl:col-span-2">{edition === "team" ? <MyPortalCard /> : <PortalQueueCard />}</div>
-          <div className="xl:col-span-2">
-            <UsersCard />
-          </div>
-          {/* Phase 15T T3: invite team member PCs by e-mail. */}
-          <div className="xl:col-span-2">
-            <InvitationsCard />
-          </div>
-          {/* Phase 15T T4: team member PCs fetch licences and check in over Tailscale. */}
-          <div className="xl:col-span-2">
-            <TeamHubCard />
-          </div>
-          {/* Phase 15T T2c (owner decision D-18): new Admin PCs, and this PC's own name and logo. */}
-          <div className="xl:col-span-2">
-            <AdminLicencesCard />
-          </div>
-          <div className="xl:col-span-2">
-            <BrandCard />
-          </div>
-          <div className="xl:col-span-2">
-            <BackupsCard />
-          </div>
-          <div className="xl:col-span-2">
-            <ExternalEditorsSettings />
-          </div>
-          {/* Owner request 2026-12-04: My voice also here, without opening a video project. */}
-          <div id="my-voice" className="space-y-2 xl:col-span-2" data-testid="settings-my-voice">
-            <MyVoice />
-            <p className="text-sm text-muted">{t("settingsPage.myVoiceUse")}</p>
-          </div>
+        <div data-testid="state-success">
+          <SectionMenu
+            sections={adminSections(query.data, edition)}
+            label={t("settingsMenu.label")}
+            home="general"
+          />
         </div>
       )}
     </div>

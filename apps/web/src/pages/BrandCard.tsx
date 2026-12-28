@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import { BrandLogo, useBrand } from "../components/Brand";
+import { BrandLogo, brandLabel, useBrand } from "../components/Brand";
 import { useToast } from "../components/Toasts";
 import { Button, Card } from "../components/ui";
 import { t } from "../i18n";
@@ -98,7 +98,7 @@ export function BrandCard() {
         <div className="flex items-center gap-3 rounded-lg border border-line p-3">
           <span className="text-xs text-muted">{t("brand.preview")}</span>
           <BrandLogo className="size-10" />
-          <span className="font-bold">{brand?.name || t("app.name")}</span>
+          <span className="font-bold">{brandLabel(brand?.name)}</span>
           {brand?.has_logo && (
             <Button className="ms-auto" onClick={() => void removeLogo()}>
               {t("brand.remove")}
