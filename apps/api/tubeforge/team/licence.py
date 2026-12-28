@@ -66,6 +66,7 @@ class LicenceData:
     expires_at: datetime | None
     admin_public_key: bytes
     brand: Brand | None = None  # the Admin's own name and logo (a new Admin PC, D-18 a)
+    hub: str | None = None  # T4: the Admin's hub on Tailscale ("100.x.y.z:8766"); daily check-ins go there
 
     @property
     def admin_fingerprint(self) -> str:
@@ -140,6 +141,7 @@ def sign(
     issued_at: datetime,
     expires_at: datetime | None,
     brand: Brand | None = None,
+    hub: str | None = None,
 ) -> str:
     if role not in TEAM_ROLES:
         raise ValueError(f"not a team role: {role}")
@@ -162,6 +164,8 @@ def sign(
             "logo": _b64(brand.logo) if brand.logo else None,
             "type": brand.logo_type if brand.logo else None,
         }
+    if hub:
+        payload["hub"] = hub
     body = _b64(json.dumps(payload, separators=(",", ":"), sort_keys=True).encode("utf-8"))
     signature = key.sign((PREFIX + body).encode("ascii"))
     return f"{PREFIX}{body}.{_b64(signature)}"
@@ -203,6 +207,7 @@ def read(token: str) -> LicenceData:
             expires_at=datetime.fromisoformat(str(raw["expires"])) if raw.get("expires") else None,
             admin_public_key=public,
             brand=_brand(raw.get("brand")),
+            hub=str(raw["hub"]) if raw.get("hub") else None,
         )
     except (InvalidSignature, ValueError, KeyError, TypeError) as exc:
         raise LicenceError(

@@ -2753,3 +2753,31 @@ Free-tier check: introduces no paid dependency ✔.
 - **Not yet (T4):** the reply code and the licence still travel by e-mail or message; T4 (Tailscale) carries them by itself and adds the check-in that makes revocation reach the PC.
 - Tests: `tests/unit/test_invite_codes.py` (4), `tests/integration/test_invitations.py` (3), `tests/unit/test_route_permissions.py`, `src/pages/users.test.tsx` (3 new).
 - Free-tier check: introduces no paid dependency ✔ (Gmail API sending is free).
+
+### T4 — Team hub over Tailscale (2026-12-28, owner: "Approve T4 plan")
+- **Plan (approved):** a separate small hub on the Admin PC, only on its Tailscale address (port 8766, never the dashboard; ADR-0055 amendment); a reply through the hub waits for the Admin's press, then the member PC fetches its licence; signed check-ins (ACTIVE / REVOKED / EXPIRED, signed with the Admin key); REVOKED and 7 days offline lock the PC (only licences that name a hub); counts only; Settings › Team hub card; last seen and version in PC licences; `install-tailscale`, a firewall command, `start` runs the hub.
+- **Built:**
+  - **database (migration 0049):** hub on/off and address; licences gain the PC key, last seen, version and counts; invitations gain the hub reply; on a member PC its own key (`team_pc_key`) and the waiting join (`hub_join`); `installed_licence` gains the hub, check-in times, the last problem and revoked;
+  - **protocol** (`tubeforge/team/hub.py`): Tailscale-only addresses (100.64.0.0/10, fd7a:115c:a1e0::/48, `*.ts.net` names that resolve inside them), Ed25519 signatures over every field, ±15-minute times, `tailscale ip -4` (argv list) to find this PC's address, a client with no proxy and small answers;
+  - **hub** (`tubeforge/hub_app.py`, `team/hub_server.py`, `tubeforge-hub`): four routes, Tailscale callers only, 64 KB bodies, 60 a minute; refuses to listen anywhere but this PC's Tailscale address; off unless turned on;
+  - **member PC** (`team/hub_member.py`): "Send my reply" (code + hub address), the licence fetch, the check-in at activation and every 6 hours (job `team.hub`, every 10 minutes), the lock rules in `team/pc.py`;
+  - **API:** `GET/PUT /team/hub` (Admin, password again to change), `POST /invitations/{id}/approve` ("Make their licence"), public on a locked member PC `POST /team/hub-join` and `/team/hub-check`; licences show last seen, version and counts; invitations show REPLIED; a "Team member waiting for their licence" notification;
+  - **web:** Settings › Team hub card; Invitations "Waiting for you" + Make their licence; PC licences "Last check-in …"; the member lock screen: hub address + Send my reply, the waiting panel with Check now, the licence filled in when it arrives, and Check now on a 7-day or revoked lock;
+  - **Windows:** `tubeforge.ps1 install-tailscale` (winget, asks Y/N), `hub-firewall` (Tailscale adapter and addresses only, port 8766), `start`/`status`/`stop` handle the hub (Admin PC only; it says why when it is off);
+  - **invitation e-mail:** with the hub on, it carries the hub address and the Tailscale step (the reply-code way stays as a fallback);
+  - **guides:** Admin PC guide PART D2 (Team hub), team member guide STEP 3 (the hub way first) and STEP 6 (check-in and the 7-day lock).
+- **Owner's part:** a free Tailscale account (Personal plan); install it on this PC (`tubeforge.ps1 install-tailscale`), sign in, run `hub-firewall` once, turn the hub on in Settings › Team hub, `tubeforge.ps1 start`; share the Tailscale network with each team member.
+- Tests: `tests/unit/test_team_hub_protocol.py` (6 + parametrized), `tests/integration/test_team_hub.py` (3: the whole way with revoke, the 7-day lock and reopen, unsigned / stale / outside callers), `tests/unit/test_windows_script.py` (1 new), `tests/unit/test_route_permissions.py`, `src/pages/teamHub.test.tsx` (4).
+- Free-tier check: introduces no paid dependency ✔ (Tailscale Personal is free; no paid plan is ever chosen).
+
+### Long lists fold after 6 rows (2026-12-28, owner: "the backup history is not foldable … must be foldable after 5–7 entries")
+- One shared helper (`apps/web/src/components/Fold.tsx`): the first 6 rows, then "Show N more (all M)" and "Show fewer".
+- Applied to every table (`DataTable`) and to the backup history, sessions, users, PC licences, Admin licences, invitations, notification deliveries, the approval queue and the policy audit list.
+- Test: `src/pages/backups.test.tsx` (a 10-row history shows 6, then 10, then 6).
+- Free-tier check: introduces no paid dependency ✔.
+
+### Animated 3D card icons (2026-12-28, owner: "a 3D animation card section for every internal section under Settings and in other places"; chose "Animated 3D icon")
+- `apps/web/src/components/Icon3D.tsx`: 20 own-drawn 3D-style icons (glossy tile, depth, shadow) with gentle motion; every titled card picks one from its title's words, so every Settings section and every other page's cards get one.
+- Motion stops for people who turn on *reduce motion* in Windows; icons are hidden from screen readers.
+- Test: `src/components/icon3d.test.tsx`. The Overview and Trending screenshot baselines are refreshed by CI.
+- Free-tier check: introduces no paid dependency ✔ (own artwork, no download).

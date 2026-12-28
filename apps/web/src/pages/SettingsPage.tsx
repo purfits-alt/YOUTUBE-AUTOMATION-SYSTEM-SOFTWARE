@@ -8,6 +8,7 @@ import { BackupsCard } from "./BackupsCard";
 import { AdminLicencesCard } from "./AdminLicencesCard";
 import { BrandCard } from "./BrandCard";
 import { InvitationsCard } from "./InvitationsCard";
+import { TeamHubCard } from "./TeamHubCard";
 import { UsersCard } from "./UsersCard";
 import { useToast } from "../components/Toasts";
 import { Badge, Button, Card } from "../components/ui";
@@ -18,6 +19,7 @@ import { asProblem, LoadingSkeleton, PageTitle } from "./PageView";
 import { ExternalEditorsSettings } from "./content/ExternalEdit";
 import { MyVoice } from "./content/MyVoice";
 import { getPage } from "./registry";
+import { useFold } from "../components/Fold";
 
 const inputCls = "mt-1 w-full rounded-lg border border-line bg-bg px-3 py-2";
 const time = z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/, "Use HH:MM");
@@ -293,6 +295,7 @@ function Sessions() {
     queryKey: ["page", "settings", "sessions"],
     queryFn: () => call(() => api.GET("/api/v1/auth/sessions")),
   });
+  const fold = useFold(sessions.data ?? []);
   const revoke = async (id: string) => {
     await call(() =>
       api.DELETE("/api/v1/auth/sessions/{session_id}", { params: { path: { session_id: id } } }),
@@ -302,7 +305,7 @@ function Sessions() {
   return (
     <Card title={t("settingsPage.sessions")}>
       <ul className="divide-y divide-line">
-        {(sessions.data ?? []).map((s) => (
+        {fold.shown.map((s) => (
           <li key={s.id} className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm">
             <span className="min-w-0">
               <span className="block truncate font-medium">{s.user_agent ?? "—"}</span>
@@ -318,6 +321,7 @@ function Sessions() {
           </li>
         ))}
       </ul>
+      {fold.toggle}
     </Card>
   );
 }
@@ -370,6 +374,10 @@ function AdminSettings() {
           {/* Phase 15T T3: invite team member PCs by e-mail. */}
           <div className="xl:col-span-2">
             <InvitationsCard />
+          </div>
+          {/* Phase 15T T4: team member PCs fetch licences and check in over Tailscale. */}
+          <div className="xl:col-span-2">
+            <TeamHubCard />
           </div>
           {/* Phase 15T T2c (owner decision D-18): new Admin PCs, and this PC's own name and logo. */}
           <div className="xl:col-span-2">

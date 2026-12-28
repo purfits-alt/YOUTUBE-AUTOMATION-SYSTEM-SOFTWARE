@@ -3369,6 +3369,8 @@
     "noEnd": "no end date",
     "days": "after {n} days",
     "until": "ends: {date}",
+    "seen": "Last check-in {when} · version {version} · {channels} channels, {projects} projects, {uploads} uploads this week",
+    "neverSeen": "No check-in yet (only licences made with the Team hub on check in)",
     "make": "Make the licence",
     "made": "Licence made for PC {code}.",
     "text": "The licence (send all of it)",
@@ -3418,7 +3420,20 @@
     "replyCode": "Your reply code (send all of it)",
     "copyReply": "Copy the reply code",
     "replyHelp": "Send it back to your Admin (reply to the invitation e-mail or by message). They send you the licence: paste it below.",
-    "pcCodeNoInvite": "No invitation code? This PC's code"
+    "pcCodeNoInvite": "No invitation code? This PC's code",
+    "hubAddress": "Your Admin's hub address (from the e-mail, only if it has one)",
+    "sendReply": "Send my reply",
+    "hubOr": "If the e-mail gives a hub address, type it and press Send my reply: your licence then comes by itself. Otherwise press Make my reply code and send the code back.",
+    "waitingTitle": "Your reply reached your Admin",
+    "waitingHelp": "Your Admin now presses Make their licence. This PC asks every 10 minutes; press Check now to ask at once.",
+    "readyTitle": "Your licence arrived",
+    "readyHelp": "It is filled in below. Choose your password and press Open this PC.",
+    "joinEnded": "The invitation can no longer be used",
+    "checkNow": "Check now",
+    "checking": "Checking…",
+    "lastAsked": "Last asked: {when}",
+    "hubLink": "Your Admin's hub: {address}",
+    "hubProblem": "Last try: {problem}"
   },
   "adminLicences": {
     "title": "Admin licences (new Admin PCs)",
@@ -3493,10 +3508,14 @@
     "onPc": "Licence made for {name} (PC {code})",
     "status": {
       "INVITED": "Invited",
+      "REPLIED": "Waiting for you",
       "ACCEPTED": "Licence made",
       "EXPIRED": "Ended",
       "CANCELLED": "Cancelled"
     },
+    "replied": "Their PC ({name}, {code}) answered through the hub on {date}",
+    "approve": "Make their licence",
+    "approved": "Licence made for {name}. Their PC fetches it by itself within 10 minutes.",
     "show": "Show the e-mail",
     "cancel": "Cancel",
     "cancelled": "Invitation cancelled.",
@@ -3520,5 +3539,28 @@
     "licenceText": "The licence (send all of it)",
     "copyLicence": "Copy the licence",
     "download": "Download {file}"
+  },
+  "hub": {
+    "title": "Team hub (Tailscale)",
+    "intro": "Team member PCs reach this PC over your own private Tailscale network to fetch their licence and check in each day. A PC whose licence you revoke locks at its next check-in; a PC that cannot reach you for 7 days locks until it can. Nothing is opened to the internet, and only counts are sent (version, channels, projects, uploads), never videos, scripts or keys.",
+    "on": "On",
+    "off": "Off",
+    "detected": "Tailscale is running here: {ip}",
+    "noTailscale": "Tailscale is not running on this PC. Install it and sign in first (step 1 below).",
+    "address": "Team PCs use this hub address:",
+    "turnOn": "Turn the hub on",
+    "turnOff": "Turn the hub off",
+    "turnedOn": "Team hub on. New invitation e-mails carry its address; restart TubeForge (tubeforge.ps1 start) to start it.",
+    "turnedOff": "Team hub off. It stops at the next restart; team PCs keep working until their 7 days pass.",
+    "lookAgain": "Look again",
+    "howTitle": "How to set it up (free)",
+    "how1": "On this PC, in PowerShell: tubeforge.ps1 install-tailscale, then sign in with your free Tailscale account (Personal plan, never a paid one).",
+    "how2": "Run tubeforge.ps1 hub-firewall once: it lets in only Tailscale, on port 8766.",
+    "how3": "Press Turn the hub on here, then tubeforge.ps1 start (it starts the hub with TubeForge).",
+    "how4": "Share your Tailscale network with each team member (Tailscale › Share or Invite users), then send them an invitation from the card above."
+  },
+  "fold": {
+    "more": "Show {n} more (all {total})",
+    "less": "Show fewer"
   }
 }

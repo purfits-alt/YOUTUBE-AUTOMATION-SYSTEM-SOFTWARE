@@ -78,13 +78,27 @@ CREATE TABLE licences (                               -- Phase 15T T2: a licence
   machine_id text NOT NULL, role text NOT NULL CHECK (role IN ('EDITOR','AUTHOR','SUBSCRIBER')),
   channels jsonb NOT NULL DEFAULT '[]', issued_by uuid NULL REFERENCES users, issued_at timestamptz NOT NULL DEFAULT now(),
   expires_at timestamptz NULL, revoked_at timestamptz NULL, revoked_by uuid NULL REFERENCES users,
-  token_enc bytea NULL, key_id text NULL               -- the full licence text, sealed with the master key (owner can show it again; migration 0046)
+  token_enc bytea NULL, key_id text NULL,              -- the full licence text, sealed with the master key (owner can show it again; migration 0046)
+  pc_public_key bytea NULL, last_seen_at timestamptz NULL, last_version text NULL, last_report jsonb NULL  -- Phase 15T T4: the member PC's check-in key and its last check-in (migration 0049)
 );
 CREATE INDEX ON licences (user_id) WHERE revoked_at IS NULL;
 
 CREATE TABLE installed_licence (                      -- Phase 15T T2: a worker PC's licence (Team edition), single row id = 1; admin_public_key is pinned at the first activation
   id smallint PRIMARY KEY CHECK (id = 1), token text NOT NULL, licence_id uuid NOT NULL,
-  user_id uuid NOT NULL REFERENCES users, admin_public_key bytea NOT NULL, installed_at timestamptz NOT NULL DEFAULT now()
+  user_id uuid NOT NULL REFERENCES users, admin_public_key bytea NOT NULL, installed_at timestamptz NOT NULL DEFAULT now(),
+  hub text NULL, last_checkin_at timestamptz NULL, last_ok_at timestamptz NULL,  -- Phase 15T T4: the Admin's hub (Tailscale) and the check-ins
+  checkin_problem text NULL, revoked_at timestamptz NULL
+);
+
+CREATE TABLE team_pc_key (                            -- Phase 15T T4: on a team member PC, its own Ed25519 key for signed check-ins; private half sealed with the master key; single row id = 1 (migration 0049)
+  id smallint PRIMARY KEY CHECK (id = 1), public_key bytea NOT NULL, private_key_enc bytea NOT NULL,
+  key_id text NOT NULL, created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE hub_join (                               -- Phase 15T T4: on a team member PC, an invitation sent to the Admin's hub, waiting for the licence; single row id = 1
+  id smallint PRIMARY KEY CHECK (id = 1), hub text NOT NULL, code_enc bytea NOT NULL, key_id text NOT NULL,
+  sent_at timestamptz NOT NULL DEFAULT now(), last_poll_at timestamptz NULL,
+  status text NOT NULL DEFAULT 'WAITING', problem text NULL, licence text NULL
 );
 
 CREATE TABLE admin_licences (                         -- Phase 15T T2c (D-18): on the owner's Admin PC (C1), an Admin licence for a new, separate Admin PC (C3: white label or a second business); always an end date; the full text sealed with the master key (migration 0047)
@@ -100,7 +114,8 @@ CREATE TABLE invitations (                            -- Phase 15T T3: on an Adm
   code_hash text NOT NULL UNIQUE, code_enc bytea NOT NULL, key_id text NOT NULL,
   licence_days int NULL, created_by uuid NULL REFERENCES users, created_at timestamptz NOT NULL DEFAULT now(),
   expires_at timestamptz NOT NULL, sent_at timestamptz NULL, accepted_at timestamptz NULL, pc_name text NULL,
-  licence_id uuid NULL REFERENCES licences, cancelled_at timestamptz NULL, cancelled_by uuid NULL REFERENCES users
+  licence_id uuid NULL REFERENCES licences, cancelled_at timestamptz NULL, cancelled_by uuid NULL REFERENCES users,
+  reply_at timestamptz NULL, reply_pc_code text NULL, reply_pc_key bytea NULL  -- Phase 15T T4: a reply that came through the hub, waiting for the Admin's press
 );
 CREATE INDEX ON invitations (user_id);
 
@@ -124,7 +139,8 @@ CREATE TABLE system_settings (                        -- single row, id = 1
   quiet_hours_start time NOT NULL DEFAULT '23:00', quiet_hours_end time NOT NULL DEFAULT '08:00',
   owner_timezone text NOT NULL DEFAULT 'Asia/Karachi',
   disk_budget_gb int NOT NULL DEFAULT 200,
-  brand_name text NULL, brand_logo bytea NULL, brand_logo_type text NULL,  -- Phase 15T T2c (D-18 a): the name and logo shown instead of "TubeForge" (PNG/JPEG/WebP ≤ 64 KB)
+  brand_name text NULL, brand_logo bytea NULL, brand_logo_type text NULL,
+  hub_enabled boolean NOT NULL DEFAULT false, hub_address text NULL,  -- Phase 15T T4: the Team hub answers on this Tailscale address only (port 8766)  -- Phase 15T T2c (D-18 a): the name and logo shown instead of "TubeForge" (PNG/JPEG/WebP ≤ 64 KB)
   settings jsonb NOT NULL DEFAULT '{}',              -- validated by schema system_settings.json
   version int NOT NULL DEFAULT 1, updated_at
 );

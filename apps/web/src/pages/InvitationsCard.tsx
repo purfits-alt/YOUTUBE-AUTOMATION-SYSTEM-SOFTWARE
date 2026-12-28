@@ -9,6 +9,7 @@ import { Badge, Button, Card } from "../components/ui";
 import { t } from "../i18n";
 import { api, call, ProblemError } from "../lib/api/client";
 import type { components } from "../lib/api/schema";
+import { useFold } from "../components/Fold";
 
 type Invitation = components["schemas"]["InvitationOut"];
 type Mail = components["schemas"]["EmailPreview"];
@@ -343,7 +344,21 @@ export function InvitationsCard() {
       toast(problem(e), "danger");
     }
   };
+  const approve = async (inv: Invitation) => {
+    try {
+      const out = await call(() =>
+        api.POST("/api/v1/invitations/{invitation_id}/approve", {
+          params: { path: { invitation_id: inv.id } },
+        }),
+      );
+      toast(t("invites.approved", { name: inv.display_name }));
+      open({ kind: "licence", name: out.invitation.display_name, issued: out.issued, mail: out.email });
+    } catch (e) {
+      toast(problem(e), "danger");
+    }
+  };
   const data = list.data;
+  const fold = useFold(data?.items ?? []);
   return (
     <Card title={t("invites.title")}>
       <div className="space-y-4" data-testid="invitations-card">
@@ -367,44 +382,71 @@ export function InvitationsCard() {
             {data.items.length === 0 ? (
               <p className="text-sm text-muted">{t("invites.none")}</p>
             ) : (
-              <ul className="divide-y divide-line" aria-label={t("invites.list")}>
-                {data.items.map((inv) => (
-                  <li
-                    key={inv.id}
-                    className="flex flex-wrap items-center gap-2 py-2"
-                    data-testid="invite-row"
-                  >
-                    <span className="min-w-48 flex-1">
-                      <span className="font-medium">{inv.display_name}</span>{" "}
-                      <span className="text-sm text-muted">{inv.email}</span>
-                      <span className="block text-xs text-muted">
-                        {t(`users.roles.${inv.role as (typeof ROLES)[number]}`)} ·{" "}
-                        {t("invites.code", { hint: inv.code_hint })} ·{" "}
-                        {inv.status === "ACCEPTED"
-                          ? t("invites.onPc", { name: inv.pc_name ?? "PC", code: inv.pc_code ?? "" })
-                          : inv.status === "INVITED"
-                            ? `${t("invites.until", { date: date(inv.expires_at) })} · ${
-                                inv.sent_at
-                                  ? t("invites.sentAt", { date: date(inv.sent_at) })
-                                  : t("invites.notSent")
-                              }`
-                            : ""}
-                      </span>
-                    </span>
-                    <Badge
-                      tone={inv.status === "ACCEPTED" ? "ok" : inv.status === "INVITED" ? "info" : "neutral"}
+              <>
+                <ul className="divide-y divide-line" aria-label={t("invites.list")}>
+                  {fold.shown.map((inv) => (
+                    <li
+                      key={inv.id}
+                      className="flex flex-wrap items-center gap-2 py-2"
+                      data-testid="invite-row"
                     >
-                      {t(`invites.status.${inv.status as "INVITED" | "ACCEPTED" | "EXPIRED" | "CANCELLED"}`)}
-                    </Badge>
-                    {inv.status === "INVITED" && (
-                      <>
-                        <Button onClick={() => void show(inv)}>{t("invites.show")}</Button>
-                        <Button onClick={() => void cancel(inv)}>{t("invites.cancel")}</Button>
-                      </>
-                    )}
-                  </li>
-                ))}
-              </ul>
+                      <span className="min-w-48 flex-1">
+                        <span className="font-medium">{inv.display_name}</span>{" "}
+                        <span className="text-sm text-muted">{inv.email}</span>
+                        <span className="block text-xs text-muted">
+                          {t(`users.roles.${inv.role as (typeof ROLES)[number]}`)} ·{" "}
+                          {t("invites.code", { hint: inv.code_hint })} ·{" "}
+                          {inv.status === "ACCEPTED"
+                            ? t("invites.onPc", { name: inv.pc_name ?? "PC", code: inv.pc_code ?? "" })
+                            : inv.status === "REPLIED"
+                              ? t("invites.replied", {
+                                  name: inv.pc_name ?? "PC",
+                                  code: inv.pc_code ?? "",
+                                  date: date(inv.reply_at ?? inv.created_at),
+                                })
+                              : inv.status === "INVITED"
+                                ? `${t("invites.until", { date: date(inv.expires_at) })} · ${
+                                    inv.sent_at
+                                      ? t("invites.sentAt", { date: date(inv.sent_at) })
+                                      : t("invites.notSent")
+                                  }`
+                                : ""}
+                        </span>
+                      </span>
+                      <Badge
+                        tone={
+                          inv.status === "ACCEPTED"
+                            ? "ok"
+                            : inv.status === "REPLIED"
+                              ? "warn"
+                              : inv.status === "INVITED"
+                                ? "info"
+                                : "neutral"
+                        }
+                      >
+                        {t(
+                          `invites.status.${inv.status as "INVITED" | "REPLIED" | "ACCEPTED" | "EXPIRED" | "CANCELLED"}`,
+                        )}
+                      </Badge>
+                      {inv.status === "REPLIED" && (
+                        <>
+                          <Button variant="primary" onClick={() => void approve(inv)}>
+                            {t("invites.approve")}
+                          </Button>
+                          <Button onClick={() => void cancel(inv)}>{t("invites.cancel")}</Button>
+                        </>
+                      )}
+                      {inv.status === "INVITED" && (
+                        <>
+                          <Button onClick={() => void show(inv)}>{t("invites.show")}</Button>
+                          <Button onClick={() => void cancel(inv)}>{t("invites.cancel")}</Button>
+                        </>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+                {fold.toggle}
+              </>
             )}
           </div>
         )}

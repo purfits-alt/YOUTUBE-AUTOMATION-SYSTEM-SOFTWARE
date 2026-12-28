@@ -228,6 +228,9 @@ def create_app(settings: Settings | None = None) -> FastAPI:
     app.state.session_factory = sessionmaker(bind=get_engine(settings.database_url), expire_on_commit=False)
     box = SecretBox(default_store(settings.env))
     app.state.secret_box = box
+    from tubeforge.team.hub import detect_tailscale_ip
+
+    app.state.tailscale_ip = detect_tailscale_ip  # T4: tests replace it
     try:
         app.state.cookie_key = box.derive_key("session-cookie")
     except (MasterKeyMissingError, SecretsError) as exc:

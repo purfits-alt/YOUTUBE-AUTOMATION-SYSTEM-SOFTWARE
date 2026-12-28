@@ -1,4 +1,5 @@
 import type { ButtonHTMLAttributes, ReactNode } from "react";
+import { Icon3D, iconFor, type IconKind } from "./Icon3D";
 
 type Variant = "primary" | "secondary" | "danger" | "ghost";
 
@@ -70,13 +71,17 @@ export function Card({
   actions,
   className = "",
   testId,
+  icon,
 }: {
   title?: string;
   children: ReactNode;
   actions?: ReactNode;
   className?: string;
   testId?: string;
+  /** The animated 3D icon by the title (chosen from the title's words unless given; false = none). */
+  icon?: IconKind | false;
 }) {
+  const kind = icon === false || !title ? null : (icon ?? iconFor(title));
   return (
     <section
       className={`tf-card tf-rise rounded-xl border border-line bg-surface p-5 ${className}`}
@@ -84,7 +89,12 @@ export function Card({
     >
       {(title ?? actions) && (
         <div className="mb-3 flex items-center justify-between gap-2">
-          {title && <h2 className="text-base font-semibold">{title}</h2>}
+          {title && (
+            <h2 className="flex items-center gap-2.5 text-base font-semibold">
+              {kind && <Icon3D kind={kind} />}
+              {title}
+            </h2>
+          )}
           {actions}
         </div>
       )}

@@ -3,7 +3,7 @@ import { createMemoryRouter } from "react-router";
 import { describe, expect, it, vi } from "vitest";
 import { App, makeQueryClient } from "../app/App";
 import { routes } from "../app/routes";
-import { resetTestApi } from "../mocks/testApi";
+import { backupsMock, resetTestApi } from "../mocks/testApi";
 
 function renderSettings() {
   render(
@@ -15,6 +15,27 @@ function renderSettings() {
 }
 
 describe("Settings › Backups (Phase 15 step A)", () => {
+  it("a long backup history shows 6 rows, then folds (owner rule 2026-12-28)", async () => {
+    const base = backupsMock();
+    const one = base.items[0];
+    if (!one) throw new Error("the backups mock has a row");
+    const items = Array.from({ length: 10 }, (_, i) => ({
+      ...one,
+      id: `b-${i}`,
+      file_name: `db-daily-${i}.dump`,
+    }));
+    resetTestApi({ backups: { ...base, items } });
+    renderSettings();
+    const card = await screen.findByTestId("settings-backups");
+    await waitFor(() => expect(within(card).getAllByTestId("backup-row")).toHaveLength(6));
+    const more = within(card).getByRole("button", { name: "Show 4 more (all 10)" });
+    expect(more).toHaveAttribute("aria-expanded", "false");
+    fireEvent.click(more);
+    expect(within(card).getAllByTestId("backup-row")).toHaveLength(10);
+    fireEvent.click(within(card).getByRole("button", { name: "Show fewer" }));
+    expect(within(card).getAllByTestId("backup-row")).toHaveLength(6);
+  });
+
   it("shows the last backup, the next one, and backs up now", async () => {
     resetTestApi();
     renderSettings();

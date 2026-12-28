@@ -1,6 +1,6 @@
 import { zodResolver } from "@hookform/resolvers/zod";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { useForm } from "react-hook-form";
 import { z } from "zod";
 import { BrandLogo, BrandName } from "../components/Brand";
@@ -185,8 +185,10 @@ const activateSchema = z
  * - A new Admin PC (C3, owner decision D-18): the Admin licence from the owner.
  */
 /** Phase 15T T3: on a team member PC, the invitation code becomes the reply code for the Admin. */
-function InvitationReply() {
+function InvitationReply({ onSent }: { onSent: () => void }) {
   const [code, setCode] = useState("");
+  const [address, setAddress] = useState("");
+  const [sending, setSending] = useState(false);
   const [reply, setReply] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
@@ -198,6 +200,18 @@ function InvitationReply() {
       setCopied(false);
     } catch (e) {
       setError(message(e));
+    }
+  };
+  const send = async () => {
+    setError(null);
+    setSending(true);
+    try {
+      await call(() => api.POST("/api/v1/team/hub-join", { body: { code, hub: address } }));
+      onSent();
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setSending(false);
     }
   };
   return (
@@ -215,9 +229,30 @@ function InvitationReply() {
           onChange={(e) => setCode(e.target.value)}
         />
       </label>
-      <Button className="mt-2" onClick={() => void make()} disabled={code.trim().length < 10}>
-        {t("activate.makeReply")}
-      </Button>
+      <label className="mt-2 block text-sm" htmlFor="invite-hub">
+        {t("activate.hubAddress")}
+        <input
+          id="invite-hub"
+          className={`${inputCls} font-mono`}
+          placeholder="100.101.102.103"
+          spellCheck={false}
+          value={address}
+          onChange={(e) => setAddress(e.target.value)}
+        />
+      </label>
+      <p className="mt-1 text-xs text-muted">{t("activate.hubOr")}</p>
+      <div className="mt-2 flex flex-wrap gap-2">
+        <Button
+          variant="primary"
+          onClick={() => void send()}
+          disabled={code.trim().length < 10 || address.trim().length < 7 || sending}
+        >
+          {t("activate.sendReply")}
+        </Button>
+        <Button onClick={() => void make()} disabled={code.trim().length < 10}>
+          {t("activate.makeReply")}
+        </Button>
+      </div>
       {error && (
         <p role="alert" className="mt-2 text-sm text-danger-text">
           {error}
@@ -249,6 +284,63 @@ function InvitationReply() {
   );
 }
 
+/** T4: the link to the Admin's hub — waiting for the licence, or the check-in that keeps this PC open. */
+function HubPanel({ status, onDone }: { status: TeamStatus; onDone: () => void }) {
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const hub = status.hub;
+  if (!hub) return null;
+  const join = hub.join;
+  const check = async () => {
+    setError(null);
+    setBusy(true);
+    try {
+      await call(() => api.POST("/api/v1/team/hub-check"));
+      onDone();
+    } catch (e) {
+      setError(message(e));
+    } finally {
+      setBusy(false);
+    }
+  };
+  const asked = join?.last_poll_at ?? hub.last_checkin_at;
+  const problem = join ? join.problem : hub.problem;
+  const title = join
+    ? join.status === "WAITING"
+      ? t("activate.waitingTitle")
+      : join.status === "READY"
+        ? t("activate.readyTitle")
+        : t("activate.joinEnded")
+    : t("activate.hubLink", { address: hub.address ?? "" });
+  return (
+    <div className="mt-4 rounded-lg border border-line p-3" data-testid="hub-panel" aria-live="polite">
+      <p className="text-sm font-medium">{title}</p>
+      {join?.status === "WAITING" && <p className="mt-1 text-xs text-muted">{t("activate.waitingHelp")}</p>}
+      {join?.status === "READY" && <p className="mt-1 text-xs text-muted">{t("activate.readyHelp")}</p>}
+      {asked && (
+        <p className="mt-1 text-xs text-muted">
+          {t("activate.lastAsked", { when: new Date(asked).toLocaleString() })}
+        </p>
+      )}
+      {problem && (
+        <p role="alert" className="mt-1 text-sm text-danger-text" data-testid="hub-problem">
+          {t("activate.hubProblem", { problem })}
+        </p>
+      )}
+      {error && (
+        <p role="alert" className="mt-1 text-sm text-danger-text">
+          {error}
+        </p>
+      )}
+      {join?.status !== "READY" && (
+        <Button className="mt-2" onClick={() => void check()} disabled={busy}>
+          {busy ? t("activate.checking") : t("activate.checkNow")}
+        </Button>
+      )}
+    </div>
+  );
+}
+
 function Activation({
   status,
   onDone,
@@ -261,10 +353,14 @@ function Activation({
   const [serverError, setServerError] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const needsPassword = !status.has_account;
+  const arrived = status.hub?.join?.status === "READY" ? (status.hub.join.licence ?? "") : "";
   const { register, handleSubmit, formState, setValue, setError } = useForm<z.infer<typeof activateSchema>>({
     resolver: zodResolver(activateSchema),
-    defaultValues: { licence: "", password: "", repeat: "" },
+    defaultValues: { licence: arrived, password: "", repeat: "" },
   });
+  useEffect(() => {
+    if (arrived) setValue("licence", arrived, { shouldValidate: true });
+  }, [arrived, setValue]);
   const submit = handleSubmit(async (v) => {
     setServerError(null);
     if (needsPassword && v.password.length < 12) {
@@ -302,7 +398,10 @@ function Activation({
           <p className="mt-1 text-sm text-muted">{status.message ?? t("activate.intro")}</p>
         </>
       )}
-      {!admin && <InvitationReply />}
+      {!admin && <HubPanel status={status} onDone={onDone} />}
+      {!admin && !status.hub?.address && status.hub?.join?.status !== "WAITING" && (
+        <InvitationReply onSent={onDone} />
+      )}
       {status.pc_code && (
         <div className="mt-4 rounded-lg border border-line p-3">
           <p className="text-sm font-medium">{t(admin ? "activate.pcCode" : "activate.pcCodeNoInvite")}</p>
@@ -388,6 +487,8 @@ export function AuthGate({ children }: { children: ReactNode }) {
     queryKey: ["team-status"],
     queryFn: () => call(() => api.GET("/api/v1/team/status")),
     staleTime: 60_000,
+    // T4: while a licence is on its way from the Admin's hub, look again every minute.
+    refetchInterval: (q) => (q.state.data?.hub?.join?.status === "WAITING" ? 60_000 : false),
   });
   const locked = team.data !== undefined && !team.data.licensed;
   const me = useMe({ enabled: !locked && !team.isPending });

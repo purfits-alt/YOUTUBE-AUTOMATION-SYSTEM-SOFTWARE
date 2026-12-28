@@ -8,6 +8,7 @@ import { useToast } from "../components/Toasts";
 import { Badge, Button, Card } from "../components/ui";
 import { t } from "../i18n";
 import { api, type BackupOut, type BackupsOut, call, type FoundOut, ProblemError } from "../lib/api/client";
+import { useFold } from "../components/Fold";
 
 const inputCls = "mt-1 w-full rounded-lg border border-line bg-bg px-3 py-2";
 const KEY = ["page", "settings", "backups"] as const;
@@ -422,6 +423,7 @@ export function BackupsCard() {
   };
   const data = query.data;
   const rows = data?.items.filter((r) => r.kind === "DB") ?? [];
+  const fold = useFold(rows);
   return (
     <Card title={t("backupsCard.title")}>
       <div id="backups" className="space-y-3" data-testid="settings-backups">
@@ -444,10 +446,11 @@ export function BackupsCard() {
             </Button>
             <Fold title={t("backupsCard.listTitle")} testId="backup-list" open count={rows.length}>
               <ul className="divide-y divide-line">
-                {rows.map((r) => (
+                {fold.shown.map((r) => (
                   <BackupRow key={r.id} row={r} onTest={test} onDelete={setDeleting} />
                 ))}
               </ul>
+              {fold.toggle}
             </Fold>
             <FoundFiles found={data.found} onAdd={addFound} />
             <KeepNewest data={data} />

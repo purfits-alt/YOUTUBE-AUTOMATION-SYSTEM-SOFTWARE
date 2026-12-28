@@ -163,6 +163,7 @@ interface State {
   brand: Schemas["BrandOut"];
   adminLicences: Schemas["AdminLicencesOut"];
   invitations: Schemas["InvitationsOut"];
+  teamHub: Schemas["HubSettingsOut"];
   controls: Controls;
   reauthUntil: number;
   settings: SettingsOut;
@@ -340,6 +341,13 @@ function initial(): State {
     brand: { name: null, has_logo: false, logo_type: null, editable: true },
     adminLicences: { owner_pc: true, this_pc: null, items: [] },
     invitations: { items: [], sender: "owner@gmail.com", sender_problem: null },
+    teamHub: {
+      enabled: false,
+      address: null,
+      detected: "100.101.102.103",
+      port: 8766,
+      message: "The Team hub is off (Settings › Team hub). Nothing to start.",
+    },
     controls: {
       emergency_stop: { active: false, reason: null, since: null, by: null },
       publishing_kill_switch: false,
@@ -896,6 +904,102 @@ export const testApiHandlers: HttpHandler[] = [
       email: { to: first.email, subject: "[TubeForge] Your licence", text: "Paste the licence below." },
     };
     return HttpResponse.json(out);
+  }),
+  http.post("/api/v1/invitations/:id/approve", ({ params }) => {
+    state.userRequests.push({ kind: "invite-approve", id: params.id });
+    const found = state.invitations.items.find((i) => i.id === params.id);
+    if (!found || found.status !== "REPLIED")
+      return problem(409, "NO_REPLY", "No answer yet", "Their PC has not answered through the hub yet.");
+    const invitation: Schemas["InvitationOut"] = { ...found, status: "ACCEPTED", licence_id: "l-hub" };
+    state.invitations = {
+      ...state.invitations,
+      items: state.invitations.items.map((i) => (i.id === found.id ? invitation : i)),
+    };
+    const issued: Schemas["IssuedOut"] = {
+      licence: {
+        id: "l-hub",
+        pc_code: found.pc_code ?? "",
+        role: found.role,
+        channels: [],
+        issued_at: "2026-12-28T09:10:00Z",
+        expires_at: null,
+        revoked_at: null,
+        status: "ACTIVE",
+        saved: true,
+      },
+      token: ["TFL1", "hub", "sample"].join("."),
+      file_name: "bilal.tflicence",
+    };
+    return HttpResponse.json({
+      invitation,
+      issued,
+      email: { to: found.email, subject: "[TubeForge] Your licence", text: "Paste the licence below." },
+    } satisfies Schemas["AcceptedOut"]);
+  }),
+  http.get("/api/v1/team/hub", () => HttpResponse.json(state.teamHub)),
+  http.put("/api/v1/team/hub", async ({ request }) => {
+    const body = (await request.json()) as Schemas["HubSettingsIn"];
+    state.userRequests.push({ kind: "hub-set", body });
+    const on = body.enabled && state.teamHub.detected !== null;
+    state.teamHub = {
+      ...state.teamHub,
+      enabled: on,
+      address: on ? `${state.teamHub.detected}:8766` : state.teamHub.address,
+      message: on
+        ? `The Team hub listens on ${state.teamHub.detected}:8766 (Tailscale only).`
+        : "The Team hub is off (Settings › Team hub). Nothing to start.",
+    };
+    return HttpResponse.json(state.teamHub);
+  }),
+  http.post("/api/v1/team/hub-join", async ({ request }) => {
+    const body = (await request.json()) as Schemas["HubJoinIn"];
+    state.userRequests.push({ kind: "hub-join", body });
+    if (!body.hub.trim().startsWith("100.")) {
+      return problem(
+        422,
+        "HUB_ADDRESS_INVALID",
+        "Not a Tailscale address",
+        "A hub address is this Admin PC's Tailscale address: 100.x.y.z, or a name ending in .ts.net.",
+      );
+    }
+    state.team = {
+      ...state.team,
+      hub: {
+        address: null,
+        last_checkin_at: null,
+        last_ok_at: null,
+        problem: null,
+        locks_at: null,
+        join: {
+          hub: `${body.hub.trim()}:8766`,
+          status: "WAITING",
+          sent_at: "2026-12-28T09:00:00Z",
+          last_poll_at: null,
+          problem: null,
+          licence: null,
+        },
+      },
+    };
+    return HttpResponse.json(state.team);
+  }),
+  http.post("/api/v1/team/hub-check", () => {
+    state.userRequests.push({ kind: "hub-check" });
+    const join = state.team.hub?.join;
+    if (state.team.hub && join && join.status === "WAITING") {
+      state.team = {
+        ...state.team,
+        hub: {
+          ...state.team.hub,
+          join: {
+            ...join,
+            status: "READY",
+            licence: ["TFL1", "hub", "sample"].join("."),
+            last_poll_at: join.sent_at,
+          },
+        },
+      };
+    }
+    return HttpResponse.json(state.team);
   }),
   http.post("/api/v1/licences/:id/send", ({ params }) => {
     state.userRequests.push({ kind: "licence-send", id: params.id });

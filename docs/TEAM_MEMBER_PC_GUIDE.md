@@ -50,9 +50,21 @@ By hand instead (only if the installer tells you to): PART A and PART B at the e
 
 
 ---------------------------------------------------------------------------
-STEP 3. Send your REPLY CODE to your Admin
+STEP 3. Send your reply to your Admin
 ---------------------------------------------------------------------------
 Open http://127.0.0.1:8765. It says "Open this PC with your licence".
+
+If the invitation e-mail gives a HUB ADDRESS (like 100.101.102.103:8766), the easy way:
+1. In PowerShell (in the infra\windows folder):
+     powershell -ExecutionPolicy Bypass -File .\tubeforge.ps1 install-tailscale
+   Type Y. Open Tailscale (Start menu) and sign in with the Tailscale invitation your Admin
+   sent you. It is free.
+2. On the TubeForge page, type the invitation code and the hub address, and press
+   "Send my reply". It says "Your reply reached your Admin".
+3. Your Admin presses "Make their licence". This PC fetches it by itself within 10 minutes
+   (or press "Check now"). It says "Your licence arrived" and fills it in: go to STEP 4.
+
+Without a hub address (or if Tailscale is not possible):
 1. Under "I have an invitation code", type the code from the invitation e-mail
    (like TFI-ABCD-EFGH-JKMN-PQRS) and press "Make my reply code".
 2. Press "Copy the reply code" and send it to your Admin (reply to the invitation e-mail,
@@ -80,6 +92,15 @@ STEP 5. Add your OWN free AI keys
    or Groq). Never use a paid plan and never turn on billing.
 2. In TubeForge: AI Agent Control Center > Providers: paste your key and save it.
 
+---------------------------------------------------------------------------
+STEP 6. (Licences from a Team hub) keep Tailscale on
+---------------------------------------------------------------------------
+A licence made with your Admin's Team hub checks in by itself every few hours. Keep
+Tailscale on and signed in. If this PC cannot reach your Admin's PC for 7 days, it locks
+until it can: turn Tailscale on, make sure your Admin's TubeForge is running, then press
+"Check now" on the TubeForge page. If your Admin revokes your licence, this PC locks at its
+next check-in; your work stays on it. Only counts are sent (version, channels, projects,
+uploads), never your videos, scripts, passwords or keys.
 
 ---------------------------------------------------------------------------
 EVERY DAY / UPDATES
@@ -98,6 +119,9 @@ Stop:    powershell -ExecutionPolicy Bypass -File .\tubeforge.ps1 stop
 IF SOMETHING GOES WRONG
 ---------------------------------------------------------------------------
 - "This PC has no licence yet": do STEP 3 and STEP 4.
+- "has not reached your Admin's PC for 7 days": turn Tailscale on and sign in, ask your Admin
+  to start TubeForge, then press "Check now" (STEP 6).
+- "is not an address inside your Tailscale network": Tailscale is off or signed out here.
 - "Check the invitation code": type it again (letters O and 0, I and 1 count the same).
   Codes work for 7 days, once: an ended code needs a new invitation from your Admin.
 - "This licence is for another PC": the licence was made for a different PC code. Send THIS

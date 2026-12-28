@@ -95,7 +95,11 @@ CREATE TABLE licences (
   revoked_at timestamptz NULL,
   revoked_by uuid NULL,
   token_enc bytea NULL,
-  key_id text NULL
+  key_id text NULL,
+  pc_public_key bytea NULL,
+  last_seen_at timestamptz NULL,
+  last_version text NULL,
+  last_report jsonb NULL
 );
 
 CREATE TABLE installed_licence (
@@ -104,7 +108,32 @@ CREATE TABLE installed_licence (
   licence_id uuid NOT NULL,
   user_id uuid NOT NULL,
   admin_public_key bytea NOT NULL,
-  installed_at timestamptz NOT NULL DEFAULT now()
+  installed_at timestamptz NOT NULL DEFAULT now(),
+  hub text NULL,
+  last_checkin_at timestamptz NULL,
+  last_ok_at timestamptz NULL,
+  checkin_problem text NULL,
+  revoked_at timestamptz NULL
+);
+
+CREATE TABLE team_pc_key (
+  id smallint PRIMARY KEY CHECK (id = 1),
+  public_key bytea NOT NULL,
+  private_key_enc bytea NOT NULL,
+  key_id text NOT NULL,
+  created_at timestamptz NOT NULL DEFAULT now()
+);
+
+CREATE TABLE hub_join (
+  id smallint PRIMARY KEY CHECK (id = 1),
+  hub text NOT NULL,
+  code_enc bytea NOT NULL,
+  key_id text NOT NULL,
+  sent_at timestamptz NOT NULL DEFAULT now(),
+  last_poll_at timestamptz NULL,
+  status text NOT NULL DEFAULT 'WAITING',
+  problem text NULL,
+  licence text NULL
 );
 
 CREATE TABLE admin_licences (
@@ -137,7 +166,10 @@ CREATE TABLE invitations (
   pc_name text NULL,
   licence_id uuid NULL,
   cancelled_at timestamptz NULL,
-  cancelled_by uuid NULL
+  cancelled_by uuid NULL,
+  reply_at timestamptz NULL,
+  reply_pc_code text NULL,
+  reply_pc_key bytea NULL
 );
 
 CREATE TABLE installed_admin_licence (
@@ -172,6 +204,8 @@ CREATE TABLE system_settings (
   brand_name text NULL,
   brand_logo bytea NULL,
   brand_logo_type text NULL,
+  hub_enabled boolean NOT NULL DEFAULT false,
+  hub_address text NULL,
   settings jsonb NOT NULL DEFAULT '{}',
   version int NOT NULL DEFAULT 1,
   updated_at timestamptz NOT NULL DEFAULT now()

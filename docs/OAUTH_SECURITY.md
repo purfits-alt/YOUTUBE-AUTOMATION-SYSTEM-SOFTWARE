@@ -100,6 +100,13 @@ Enforced by a FastAPI dependency `require(permission, channel_id)` on every rout
   - a one-time `TFI-` code per person (80 random bits, valid 7 days, single use), sealed with the master key (`invitations.code_enc`, AAD `invitations:code_enc:<id>`) and looked up by SHA-256; never listed, shown again only after password re-entry (audit `invitation.code_shown`);
   - the reply code (`TFR1.`) carries the invitation code, the PC code and a cleaned PC name; it opens nothing by itself and is used up when accepted; accepting needs the Admin's password re-entry;
   - e-mails to the person go only on the Admin's press, from the Admin's working Gmail sender (`gmail.send` only); each send or failure is logged.
+- **Team hub (Phase 15T T4, ADR-0055 amendment) — the one listener off 127.0.0.1:**
+  - a separate server (`tubeforge-hub`) on the Admin PC only, bound only to this PC's Tailscale address (100.64.0.0/10 or fd7a:115c:a1e0::/48), port 8766; it refuses to bind anywhere else and is off until the owner turns it on (password again); the dashboard and API stay on 127.0.0.1;
+  - four routes only, Tailscale callers only, bodies ≤ 64 KB, 60 requests a minute per caller; Windows Firewall rule on the Tailscale adapter only (`tubeforge.ps1 hub-firewall`);
+  - every message is signed by the member PC's own Ed25519 key (sealed with the master key, purpose `team.pc_key`) with a time ±15 minutes; the key is learnt from the invitation reply or at the first check-in (trust on first use); check-in answers are signed with the Admin key and echo the PC's time (no replay);
+  - a reply never makes a licence by itself: the Admin presses Make their licence; the licence is handed only to the PC whose key answered;
+  - the member PC talks only to Tailscale addresses (names must resolve inside Tailscale), with no proxy and small answers; REVOKED locks at once, 7 days without a good check-in lock until the next one;
+  - only counts travel (version, channels, projects, uploads in 7 days); no videos, scripts, passwords, tokens or AI keys (D-17).
 - **Honest limit (ADR-0055):** the repository is public, so this stops ordinary users, not a programmer who rebuilds TubeForge from source.
 - Tests: `tests/unit/test_team_licence.py`, `tests/integration/test_team_licences.py`.
 

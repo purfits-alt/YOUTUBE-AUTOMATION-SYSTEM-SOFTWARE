@@ -104,6 +104,15 @@
 - The licence can be e-mailed on a press as well. No invitation, reply code or e-mail carries an AI provider key (D-17).
 - Until T4 (the Tailscale link) the codes travel by e-mail or a message app; T4 makes the reply and the licence travel by themselves.
 
+**Amendment 2026-12-28 (Phase 15T T4, owner: "Approve T4 plan"): the Team hub over Tailscale — one listener off 127.0.0.1.**
+- **The exception:** everything in TubeForge listens on 127.0.0.1 only (config validator). The Team hub is the one exception: a **separate, small server** (`tubeforge-hub`, `tubeforge/hub_app.py`) on the **Admin PC only**, that listens **only on this PC's Tailscale address** (100.64.0.0/10 or fd7a:115c:a1e0::/48, port 8766). It refuses to start anywhere else, and it is off until the owner turns it on in Settings › Team hub (with the password again). The dashboard and the API stay on 127.0.0.1:8765.
+- **What it serves:** four routes (`/hub/v1/ping|reply|licence|checkin`), no dashboard, no API docs, bodies ≤ 64 KB, 60 requests a minute per caller, and only callers whose own address is inside Tailscale. Windows Firewall: `tubeforge.ps1 hub-firewall` opens port 8766 only on the Tailscale adapter, only from Tailscale addresses.
+- **Signed both ways:** each member PC has its own Ed25519 key (`team_pc_key`, sealed with the master key) and signs every message with a time (±15 minutes). The Admin learns the key from the PC's reply to an invitation, or at the first check-in of a licence made by PC code (trust on first use). The hub answers check-ins **signed with the Admin key** and repeats the PC's time, so a recorded "ACTIVE" answer cannot be played back.
+- **Your press stays:** a reply through the hub waits in Settings › Invitations as "Waiting for you"; nothing is signed until the Admin presses **Make their licence**. The member PC then fetches the licence itself (every 10 minutes, or "Check now") and installs it with its own password.
+- **Check-in and lock:** a licence made while the hub is on names the hub address. Such a PC checks in at least every 6 hours. **REVOKED** locks it at once; **7 days without a good check-in** locks it until the next good one (its work stays on it). Licences without a hub address (made by hand, or before T4) work as before.
+- **What travels:** the licence id, the PC code, the TubeForge version and three counts (channels, projects, uploads in 7 days). No videos, scripts, passwords, tokens or AI keys (D-17). Earnings come in T5.
+- **Free:** Tailscale Personal (free). TubeForge installs it with winget only after the owner says Y, and never a paid plan.
+
 ## Free-tier status
 Tailscale Personal (free; paid plans never enabled), Gmail sending, YouTube Analytics read: free ✔. Introduces no paid dependency ✔.
 

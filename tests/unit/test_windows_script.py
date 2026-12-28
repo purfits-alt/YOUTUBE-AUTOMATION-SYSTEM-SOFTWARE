@@ -245,3 +245,17 @@ def test_setup_can_make_a_worker_pc_and_prints_its_code() -> None:
     team, admin = setup.split("if ((Get-Edition) -eq 'team') {")[1].split("} else {", 1)
     assert "pc-code" in team and "Initialize-Owner" not in team
     assert "init-admin-key" in admin.split("Initialize-Owner")[0]
+
+
+def test_the_team_hub_is_tailscale_only_and_optional() -> None:
+    """T4 (ADR-0055): the firewall rule lets in Tailscale only, on port 8766; the dashboard stays local."""
+    text = SCRIPT.read_text(encoding="utf-8")
+    assert "'install-tailscale', 'hub-firewall')]" in text
+    assert "winget.exe install --id Tailscale.Tailscale -e" in text and "[Y/N]" in text
+    rule = text.split("function Invoke-HubFirewall")[1].split("\nfunction ")[0]
+    assert "-InterfaceAlias 'Tailscale'" in rule and "100.64.0.0/10" in rule and "fd7a:115c:a1e0::/48" in rule
+    assert "-LocalPort $HubPort" in rule and "8765" not in rule.split("-LocalPort")[1]
+    assert "$HubPort = 8766" in text
+    assert "Name = 'hub';          Exe = 'tubeforge-hub.exe'" in text and "Optional = $true" in text
+    start = text.split("function Invoke-Start")[1].split("\nfunction ")[0]
+    assert "(Get-Edition) -ne 'admin') { continue }" in start  # a team PC never runs the hub

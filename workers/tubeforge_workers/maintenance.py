@@ -53,6 +53,9 @@ COMMENTS_CRON = "50 11 * * *"  # Phase 13 D: daily 16:50 PKT, only channels with
 NOTIFY_CRON = "* * * * *"  # Phase 14: send due Telegram / e-mail / SEMRS messages and digests
 SEMRS_SUMMARY_CRON = "5 4 * * *"  # Phase 14: 09:05 PKT, yesterday's numbers to cs.semrs.com (ADR-0051)
 TREND_SCAN_CRON = "0 1 * * *"  # 06:00 PKT (UTC+5), CHANNEL_DISCOVERY_SPEC §5
+TEAM_HUB_CRON = (
+    "*/10 * * * *"  # Phase 15T T4: a team member PC fetches a waiting licence / checks in with the hub
+)
 BACKUP_CRON = "0 22 * * *"  # Phase 15 A: 03:00 PKT, database backup (DEPLOYMENT_GUIDE §7, ADR-0054)
 
 log = get_logger("tubeforge.jobs")
@@ -1217,6 +1220,20 @@ def backup_db(label: str = "DAILY") -> dict[str, Any]:
 
 def daily_backup(timestamp: int) -> dict[str, Any]:
     return backup_db("DAILY")
+
+
+def team_hub(timestamp: int) -> dict[str, Any]:
+    """team.hub (T4): on a team member PC, fetch a waiting licence and check in with the Admin's hub."""
+    from tubeforge.team import hub_member
+
+    settings = get_settings()
+    if settings.edition != "team":
+        return {"skipped": "admin edition"}
+    with Session(get_engine(settings.database_url), expire_on_commit=False) as db:
+        result = hub_member.periodic(db, SecretBox(default_store(settings.env)), settings)
+        db.commit()
+    log.info("team.hub", result=repr(result))
+    return result
 
 
 def backup_restore_test(backup_id: str, source: str = "main") -> dict[str, Any]:

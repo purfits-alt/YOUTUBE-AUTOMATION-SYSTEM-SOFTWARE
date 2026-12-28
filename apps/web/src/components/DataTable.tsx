@@ -8,6 +8,7 @@ import {
 } from "@tanstack/react-table";
 import { useMemo, useState } from "react";
 import type { Row } from "../lib/api/client";
+import { useFold } from "./Fold";
 import { Badge, toneFor } from "./ui";
 
 export interface Column {
@@ -100,6 +101,7 @@ export function DataTable({
     getCoreRowModel: getCoreRowModel(),
     getSortedRowModel: getSortedRowModel(),
   });
+  const fold = useFold(table.getRowModel().rows);
 
   return (
     <div className="tf-card tf-rise overflow-x-auto rounded-xl border border-line bg-surface">
@@ -134,7 +136,7 @@ export function DataTable({
           ))}
         </thead>
         <tbody>
-          {table.getRowModel().rows.map((row) => (
+          {fold.shown.map((row) => (
             <tr key={row.id} className="border-t border-line transition-colors hover:bg-surface-2/60">
               {row.getVisibleCells().map((cell) => (
                 <td key={cell.id} className="px-4 py-2.5 align-middle">
@@ -145,6 +147,7 @@ export function DataTable({
           ))}
         </tbody>
       </table>
+      {fold.toggle && <div className="border-t border-line px-4 pb-2">{fold.toggle}</div>}
     </div>
   );
 }

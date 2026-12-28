@@ -21,6 +21,7 @@ import {
 } from "../lib/api/client";
 import { inputCls, problemText } from "./channels/common";
 import { asProblem, LoadingSkeleton } from "./PageView";
+import { useFold } from "../components/Fold";
 
 type ChannelName = NotifyChannelOut["channel"];
 const KEY = ["notify", "settings"] as const;
@@ -972,6 +973,7 @@ export function NotifyDeliveriesTab() {
     queryFn: () =>
       call(() => api.GET("/api/v1/notification-deliveries", { params: { query: { limit: 50 } } })),
   });
+  const fold = useFold(q.data?.items ?? []);
   if (q.isPending) return <LoadingSkeleton />;
   if (q.isError) return <ProblemDisplay problem={asProblem(q.error)} onRetry={() => void q.refetch()} />;
   if (q.data.items.length === 0)
@@ -996,7 +998,7 @@ export function NotifyDeliveriesTab() {
             </tr>
           </thead>
           <tbody>
-            {q.data.items.map((d) => (
+            {fold.shown.map((d) => (
               <tr key={d.id} className="border-t border-line" data-testid="notify-delivery-row">
                 <td className="py-2 pe-3 whitespace-nowrap">
                   <time dateTime={d.sent_at ?? d.created_at}>
@@ -1018,6 +1020,7 @@ export function NotifyDeliveriesTab() {
             ))}
           </tbody>
         </table>
+        {fold.toggle}
       </div>
     </Card>
   );

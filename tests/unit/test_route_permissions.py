@@ -65,6 +65,8 @@ def test_only_login_is_public(settings: Settings) -> None:
         "/api/v1/auth/login",
         "/api/v1/team/status",
         "/api/v1/team/activate",
+        "/api/v1/team/hub-join",  # T4: a locked team PC sends its reply to the Admin's hub
+        "/api/v1/team/hub-check",  # T4: a locked team PC checks in / fetches its licence
         "/api/v1/team/admin-activate",
         "/api/v1/brand",
         "/api/v1/brand/logo",

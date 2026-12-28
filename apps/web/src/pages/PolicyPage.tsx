@@ -10,6 +10,7 @@ import { api, call, idempotencyKey, type Schemas } from "../lib/api/client";
 import { inputCls, problemText } from "./channels/common";
 import { asProblem, LoadingSkeleton, PageTitle } from "./PageView";
 import { getPage } from "./registry";
+import { useFold } from "../components/Fold";
 
 type Kind = Schemas["AuditRowOut"]["audit_type"];
 type Result = Schemas["AuditRowOut"]["result"];
@@ -178,6 +179,7 @@ export function PolicyPage() {
     placeholderData: keepPreviousData,
   });
   const rows = list.data?.pages.flatMap((p) => p.items) ?? [];
+  const fold = useFold(rows);
   const summary = list.data?.pages[0]?.summary;
   const filtered = result !== "" || kind !== "";
   const empty = list.data !== undefined && rows.length === 0 && !filtered;
@@ -266,7 +268,7 @@ export function PolicyPage() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-line">
-                    {rows.map((r) => (
+                    {fold.shown.map((r) => (
                       <tr key={r.id} data-testid={`audit-row-${r.audit_type}`}>
                         <td className="py-2 pe-3">{r.project_title}</td>
                         <td className="py-2 pe-3">{r.channel_name}</td>
@@ -285,6 +287,7 @@ export function PolicyPage() {
                     ))}
                   </tbody>
                 </table>
+                {fold.toggle}
               </div>
             )}
             {list.hasNextPage && (

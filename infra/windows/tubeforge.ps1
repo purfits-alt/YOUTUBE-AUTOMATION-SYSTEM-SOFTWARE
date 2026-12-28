@@ -22,6 +22,8 @@
     repair-db - the dashboard says "backend is not responding": start the database / make it answer 127.0.0.1 again
     move-out -Out <folder> - moving to a new PC: a tested backup, the key file and your media into one folder (USB stick)
     pc-code - this PC's code: a worker sends it to the Admin for a licence (Team edition, ADR-0055)
+    install-tailscale - install Tailscale (free) so team member PCs can reach this PC privately (asks Y/N; T4)
+    hub-firewall - once, on the Admin PC: let in only Tailscale, port 8766, for the Team hub (asks to allow)
 
   Editions (ADR-0055): setup -Edition admin (the default; the owner's PC) or setup -Edition team (a worker PC:
   no Admin account; it opens only with a licence for this PC, pasted in the dashboard). The choice is kept in
@@ -39,7 +41,7 @@ param(
     [Parameter(Position = 0)]
     [ValidateSet('doctor', 'setup', 'start', 'stop', 'status', 'update', 'reset-password', 'benchmark',
         'backup', 'export-key', 'restore-test', 'restore', 'allow-restore-test', 'db-local-only',
-        'install-voice-clone', 'move-out', 'repair-db', 'pc-code')]
+        'install-voice-clone', 'move-out', 'repair-db', 'pc-code', 'install-tailscale', 'hub-firewall')]
     [string]$Command = 'status',
 
     # backup / restore (Phase 15 step A, ADR-0054): the .dump file, the key file, where to save a key file.
@@ -99,8 +101,12 @@ $VenvScripts = Join-Path $AppDir '.venv\Scripts'
 $Processes = @(
     @{ Name = 'api';          Exe = 'tubeforge-api.exe';    Args = @() },
     @{ Name = 'worker-light'; Exe = 'tubeforge-worker.exe'; Args = @('--queues', 'light') },
-    @{ Name = 'worker-heavy'; Exe = 'tubeforge-worker.exe'; Args = @('--queues', 'heavy') }
+    @{ Name = 'worker-heavy'; Exe = 'tubeforge-worker.exe'; Args = @('--queues', 'heavy') },
+    # T4 (ADR-0055): the Team hub, Admin PC only. It listens on this PC's Tailscale address only and
+    # stops at once (and says why) when the hub is off in Settings or Tailscale is not running.
+    @{ Name = 'hub';          Exe = 'tubeforge-hub.exe';    Args = @(); Optional = $true }
 )
+$HubPort = 8766
 
 function Write-Check([string]$Name, [string]$Level, [string]$Detail) {
     $color = @{ OK = 'Green'; WARN = 'Yellow'; FAIL = 'Red'; INFO = 'Cyan' }[$Level]
@@ -814,7 +820,18 @@ function Get-RunningProcess([string]$Name) {
 # whole tree, not just the launcher pid we recorded.
 # Only processes TubeForge itself starts (venv launchers, Python, uv). Anything else is never
 # counted or stopped, even if Windows reused a process ID.
-$TreeProcessNames = @('python.exe', 'pythonw.exe', 'uv.exe', 'tubeforge-api.exe', 'tubeforge-worker.exe', 'tubeforge-db.exe')
+$TreeProcessNames = @('python.exe', 'pythonw.exe', 'uv.exe', 'tubeforge-api.exe', 'tubeforge-worker.exe', 'tubeforge-db.exe', 'tubeforge-hub.exe')
+
+function Test-Optional($p) { return ($p.ContainsKey('Optional') -and $p.Optional) }
+
+function Read-HubReason {
+    # tubeforge-hub prints one line: why it is off, or where it listens.
+    $log = Join-Path $Paths.Logs 'hub.log'
+    if (-not (Test-Path -LiteralPath $log)) { return 'off' }
+    $line = @(Get-Content -LiteralPath $log -ErrorAction SilentlyContinue | Where-Object { $_ -match 'Team hub|Tailscale|Admin PC' } | Select-Object -First 1)
+    if ($line.Count -gt 0) { return [string]$line[0] }
+    return 'off'
+}
 
 function Get-ProcessTreeIds([int]$RootId) {
     $all = @(Get-CimInstance Win32_Process -Property ProcessId, ParentProcessId, CreationDate, Name)
@@ -855,8 +872,10 @@ function Invoke-Start {
     # Without its database TubeForge only shows "backend is not responding": repair that first.
     if (-not (Test-DatabasePort)) { Invoke-RepairDb | Out-Null }
     foreach ($p in $Processes) {
+        if ((Test-Optional $p) -and (Get-Edition) -ne 'admin') { continue }
         if (Get-RunningProcess $p.Name) { Write-Check $p.Name 'OK' 'already running'; continue }
         $exe = Join-Path $VenvScripts $p.Exe
+        if ((Test-Optional $p) -and -not (Test-Path -LiteralPath $exe)) { continue }
         if (-not (Test-Path -LiteralPath $exe)) { throw "$exe not found - run 'tubeforge.ps1 setup' first" }
         $startArgs = @{
             FilePath               = $exe
@@ -876,6 +895,14 @@ function Invoke-Start {
             # while a video renders; with nothing else running, a render is as fast as before.
             try { $proc.PriorityClass = [Diagnostics.ProcessPriorityClass]::BelowNormal; $note = ', below-normal priority' }
             catch { $note = '' }
+        }
+        if (Test-Optional $p) {
+            Start-Sleep -Seconds 3
+            if ($proc.HasExited) {
+                Remove-Item -LiteralPath (Get-PidFile $p.Name) -ErrorAction SilentlyContinue
+                Write-Check 'Team hub' 'INFO' (Read-HubReason)
+                continue
+            }
         }
         Write-Check $p.Name 'OK' "started (pid $($proc.Id)$note)"
     }
@@ -993,6 +1020,8 @@ function Invoke-Status {
             $mb = Get-ProcessTreeMemoryMB $proc.Id
             $totalMb += $mb
             Write-Check $p.Name 'OK' "running (pid $($proc.Id), $mb MB incl. child processes)"
+        } elseif (Test-Optional $p) {
+            if ((Get-Edition) -eq 'admin') { Write-Check 'Team hub' 'INFO' (Read-HubReason) }
         } else { Write-Check $p.Name 'WARN' 'not running'; $allUp = $false }
     }
     if (Test-DatabasePort) { Write-Check 'Database' 'OK' 'answers on 127.0.0.1:5432' }
@@ -1006,6 +1035,52 @@ function Invoke-Status {
         $allUp = $false
     }
     if ($allUp) { return 0 } else { return 1 }
+}
+
+function Invoke-InstallTailscale {
+    # T4 (ADR-0055): Tailscale's free Personal plan joins the Admin PC and team member PCs in a private
+    # network. Never a paid plan. TubeForge only installs it; you sign in yourself.
+    $ts = Get-Command tailscale.exe -ErrorAction SilentlyContinue
+    if (-not $ts -and (Test-Path -LiteralPath 'C:\Program Files\Tailscale\tailscale.exe')) { $ts = 'C:\Program Files\Tailscale\tailscale.exe' }
+    if ($ts) {
+        Write-Check 'Tailscale' 'OK' 'already installed'
+    } else {
+        if (-not $NonInteractive) {
+            $answer = Read-Host 'Install Tailscale (free, about 30 MB) with winget now? [Y/N]'
+            if ($answer -notmatch '^[Yy]') { Write-Check 'Tailscale' 'INFO' 'not installed (you said no)'; return 0 }
+        }
+        if (-not (Get-Command winget.exe -ErrorAction SilentlyContinue)) {
+            Write-Check 'Tailscale' 'FAIL' 'winget is missing: install "App Installer" from the Microsoft Store, then try again'
+            return 1
+        }
+        & winget.exe install --id Tailscale.Tailscale -e --accept-package-agreements --accept-source-agreements | Out-Host
+        if ($LASTEXITCODE -ne 0) { Write-Check 'Tailscale' 'FAIL' 'winget could not install it; see the lines above'; return 1 }
+        Write-Check 'Tailscale' 'OK' 'installed'
+    }
+    Write-Host 'Next: open Tailscale from the Start menu (or the icon next to the clock) and sign in with your free account.'
+    if ((Get-Edition) -eq 'admin') {
+        Write-Host 'Then run: tubeforge.ps1 hub-firewall, and in the dashboard Settings > Team hub press "Turn the hub on".'
+    } else {
+        Write-Host "Then sign in with the Tailscale account your Admin shared with you, and type your Admin's hub address on the TubeForge screen."
+    }
+    return 0
+}
+
+function Invoke-HubFirewall {
+    # T4: Windows Firewall lets in port 8766 only from Tailscale addresses (100.64.0.0/10 and
+    # fd7a:115c:a1e0::/48), only on the Tailscale network adapter. The dashboard (8765) stays closed.
+    if ((Get-Edition) -ne 'admin') { Write-Check 'Hub firewall' 'INFO' 'only the Admin PC runs the Team hub'; return 0 }
+    $rule = 'TubeForge Team hub (Tailscale only)'
+    $cmd = "Remove-NetFirewallRule -DisplayName '$rule' -ErrorAction SilentlyContinue; " +
+        "New-NetFirewallRule -DisplayName '$rule' -Direction Inbound -Action Allow -Protocol TCP -LocalPort $HubPort " +
+        "-InterfaceAlias 'Tailscale' -RemoteAddress @('100.64.0.0/10','fd7a:115c:a1e0::/48') -Profile Any | Out-Null"
+    Write-Host 'Windows asks you to allow this change (administrator rights).'
+    if (Invoke-Elevated $cmd) {
+        Write-Check 'Hub firewall' 'OK' "port $HubPort open to Tailscale only"
+        return 0
+    }
+    Write-Check 'Hub firewall' 'FAIL' 'not changed (was the Windows question answered with Yes? Is Tailscale installed?)'
+    return 1
 }
 
 function Invoke-InstallVoiceClone {
@@ -1124,4 +1199,6 @@ switch ($Command) {
     'move-out' { exit (Invoke-MoveOut) }
     'repair-db' { exit (Invoke-RepairDb) }
     'pc-code' { exit (Invoke-PcCode) }
+    'install-tailscale' { exit (Invoke-InstallTailscale) }
+    'hub-firewall' { exit (Invoke-HubFirewall) }
 }

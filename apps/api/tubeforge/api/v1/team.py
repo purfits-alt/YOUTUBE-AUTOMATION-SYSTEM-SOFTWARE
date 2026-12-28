@@ -43,6 +43,7 @@ from tubeforge.db.ids import uuid7
 from tubeforge.db.models import (
     AdminLicence,
     Channel,
+    HubJoin,
     InstalledLicence,
     Licence,
     Role,
@@ -53,9 +54,10 @@ from tubeforge.db.models import (
 )
 from tubeforge.secrets import SecretBox, aad
 from tubeforge.team import admin_licence as alic
+from tubeforge.team import hub_member, machine
 from tubeforge.team import licence as lic
-from tubeforge.team import machine
 from tubeforge.team import pc as worker_pc
+from tubeforge.team.hub import HubError
 
 router = APIRouter(tags=["team"])
 EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
@@ -89,6 +91,25 @@ class TeamStatusOut(BaseModel):
     admin_licence: AdminLicenceSummary | None = Field(
         default=None, description="A new Admin PC (C3): the owner's Admin licence that opens it."
     )
+    hub: HubLinkOut | None = Field(default=None, description="T4: this team PC's link to the Admin's hub.")
+
+
+class HubJoinOut(BaseModel):
+    hub: str
+    status: str = Field(description="WAITING, READY, CANCELLED, EXPIRED or REVOKED")
+    sent_at: datetime
+    last_poll_at: datetime | None
+    problem: str | None
+    licence: str | None = Field(description="READY: the licence, to install with a password.")
+
+
+class HubLinkOut(BaseModel):
+    address: str | None = Field(description="The hub the licence names (none: a licence made by hand).")
+    last_checkin_at: datetime | None
+    last_ok_at: datetime | None
+    problem: str | None
+    locks_at: datetime | None = Field(description="Without a good check-in, the PC locks at this time.")
+    join: HubJoinOut | None
 
 
 class ActivateIn(BaseModel):
@@ -106,6 +127,13 @@ class LicenceOut(BaseModel):
     revoked_at: datetime | None
     status: str = Field(description="ACTIVE, EXPIRED or REVOKED")
     saved: bool = Field(default=False, description="The full key is saved here and can be shown again.")
+    last_seen_at: datetime | None = Field(
+        default=None, description="T4: the PC's last check-in with the hub."
+    )
+    last_version: str | None = None
+    last_report: dict[str, int] | None = Field(
+        default=None, description="Counts only: channels, projects, uploads_7d."
+    )
 
 
 class IssuedOut(BaseModel):
@@ -119,6 +147,35 @@ class IssuedOut(BaseModel):
 class LicenceIn(BaseModel):
     pc_code: str = Field(min_length=20, max_length=40)
     days: int | None = Field(default=None, ge=1, le=3650, description="Empty: no end date.")
+
+
+TeamStatusOut.model_rebuild()
+
+
+def _hub_link(db: Db) -> HubLinkOut | None:
+    from tubeforge.team.hub import OFFLINE_LOCK
+
+    row, joining = db.get(InstalledLicence, 1), db.get(HubJoin, 1)
+    if (row is None or not row.hub) and joining is None:
+        return None
+    join = (
+        HubJoinOut(
+            hub=joining.hub, status=joining.status, sent_at=joining.sent_at,
+            last_poll_at=joining.last_poll_at,
+            problem=joining.problem, licence=joining.licence if joining.status == "READY" else None,
+        )
+        if joining
+        else None
+    )  # fmt: skip
+    if row is None or not row.hub:
+        return HubLinkOut(
+            address=None, last_checkin_at=None, last_ok_at=None, problem=None, locks_at=None, join=join
+        )
+    last = max(row.last_ok_at or row.installed_at, row.installed_at)
+    return HubLinkOut(
+        address=row.hub, last_checkin_at=row.last_checkin_at, last_ok_at=row.last_ok_at,
+        problem=row.checkin_problem, locks_at=None if row.revoked_at else last + OFFLINE_LOCK, join=join,
+    )  # fmt: skip
 
 
 def _status(db: Db, request: Request) -> TeamStatusOut:
@@ -151,6 +208,7 @@ def _status(db: Db, request: Request) -> TeamStatusOut:
     return TeamStatusOut(
         edition=found.edition, licensed=found.licensed, pc_code=found.pc_code, code=found.code,
         message=found.message, licence=summary, has_account=has_account, admin_licence=admin,
+        hub=_hub_link(db) if found.edition == "team" else None,
     )  # fmt: skip
 
 
@@ -174,8 +232,128 @@ def activate(body: ActivateIn, request: Request, db: Db) -> TeamStatusOut:
         details={"email": found.licence.email, "role": found.licence.role, "new_account": made},
         ip=client_ip(request), request_id=request_id(request),
     )  # fmt: skip
+    joining = db.get(HubJoin, 1)
+    if joining is not None:  # the licence from the hub is installed: the waiting step is over
+        db.delete(joining)
+    db.commit()
+    if found.licence.hub:  # tell the Admin's hub at once (a failure here is retried by the 10-minute job)
+        hub_member.checkin(db, request.app.state.secret_box, request.app.state.settings)
+        db.commit()
+    return _status(db, request)
+
+
+# ------------------------------------------------------------------- a team PC and the Admin's hub
+class HubJoinIn(BaseModel):
+    code: str = Field(min_length=16, max_length=40, description="The invitation code from the e-mail.")
+    hub: str = Field(min_length=7, max_length=200, description="The Admin PC's Tailscale address.")
+
+
+def _team_pc_only(request: Request) -> None:
+    if request.app.state.settings.edition != "team":
+        raise ProblemError(409, "ADMIN_EDITION", "Team member PCs only", "This is an Admin PC.")
+
+
+def _hub_problem(exc: Exception) -> ProblemError:
+    from tubeforge.team.invite import InviteError
+
+    if isinstance(exc, InviteError):
+        return ProblemError(422, exc.code, "Check the invitation code", exc.message)
+    assert isinstance(exc, HubError)
+    status = 422 if exc.code in ("HUB_ADDRESS_INVALID", "HUB_NOT_TAILSCALE") else 502
+    return ProblemError(status, exc.code, "The Admin's hub did not take it", exc.message)
+
+
+@router.post("/team/hub-join", response_model=TeamStatusOut, dependencies=[Depends(public)])
+def hub_join(body: HubJoinIn, request: Request, db: Db) -> TeamStatusOut:
+    """Send this PC's reply to the Admin's hub; the licence comes back once the Admin presses Make."""
+    from tubeforge.team.invite import InviteError
+
+    _team_pc_only(request)
+    try:
+        hub_member.join(db, request.app.state.secret_box, request.app.state.settings, body.code, body.hub)
+    except (InviteError, HubError) as exc:
+        db.rollback()
+        raise _hub_problem(exc) from exc
     db.commit()
     return _status(db, request)
+
+
+@router.post("/team/hub-check", response_model=TeamStatusOut, dependencies=[Depends(public)])
+def hub_check(request: Request, db: Db) -> TeamStatusOut:
+    """Check now: ask the hub for a waiting licence, and check in (a PC locked for 7 days opens again)."""
+    _team_pc_only(request)
+    box, settings = request.app.state.secret_box, request.app.state.settings
+    hub_member.poll_join(db, box)
+    hub_member.checkin(db, box, settings)
+    db.commit()
+    return _status(db, request)
+
+
+class HubSettingsOut(BaseModel):
+    enabled: bool
+    address: str | None = Field(description="The address team PCs use (this PC's Tailscale address).")
+    detected: str | None = Field(description="This PC's Tailscale address right now (tailscale ip -4).")
+    port: int
+    message: str
+
+
+class HubSettingsIn(BaseModel):
+    enabled: bool
+    address: str | None = Field(
+        default=None, max_length=200, description="Empty: the detected Tailscale address."
+    )
+
+
+def _hub_settings(db: Db, request: Request) -> HubSettingsOut:
+    from tubeforge import cli
+    from tubeforge.team import hub
+
+    system = _system(db)
+    detected = request.app.state.tailscale_ip()
+    _ip, message = cli.hub_bind_address(system.hub_enabled, system.hub_address, detected)
+    return HubSettingsOut(
+        enabled=system.hub_enabled,
+        address=system.hub_address,
+        detected=detected,
+        port=hub.PORT,
+        message=message,
+    )
+
+
+@router.get("/team/hub", response_model=HubSettingsOut)
+def get_hub(request: Request, db: Db, p: Manage) -> HubSettingsOut:
+    admin_pc_only(request)
+    return _hub_settings(db, request)
+
+
+@router.put("/team/hub", response_model=HubSettingsOut)
+def set_hub(body: HubSettingsIn, request: Request, db: Db, p: Manage) -> HubSettingsOut:
+    """Turn the Team hub on or off. It answers on this PC's Tailscale address only (ADR-0055 T4)."""
+    from tubeforge.team import hub
+
+    admin_pc_only(request)
+    require_recent_reauth(p)
+    system = _system(db)
+    address = system.hub_address
+    if body.enabled:
+        wanted = (body.address or "").strip() or request.app.state.tailscale_ip()
+        if not wanted:
+            raise ProblemError(
+                409, "NO_TAILSCALE", "Tailscale is not running on this PC",
+                "Install Tailscale and sign in (tubeforge.ps1 install-tailscale), then try again.",
+            )  # fmt: skip
+        try:
+            address = hub.normalise(wanted)
+        except HubError as exc:
+            raise ProblemError(422, exc.code, "Not a Tailscale address", exc.message) from exc
+    system.hub_enabled, system.hub_address = body.enabled, address
+    record(
+        db, actor=p.actor, action="team.hub_changed", entity_type="system_settings", entity_id="1",
+        details={"enabled": body.enabled, "address": address},
+        ip=client_ip(request), request_id=request_id(request),
+    )  # fmt: skip
+    db.commit()
+    return _hub_settings(db, request)
 
 
 @router.post("/team/admin-activate", response_model=TeamStatusOut, dependencies=[Depends(public)])
@@ -344,7 +522,8 @@ def licence_out(row: Licence, now: datetime | None = None) -> LicenceOut:
     return LicenceOut(
         id=row.id, pc_code=machine.pretty(row.machine_id), role=row.role, channels=row.channels,
         issued_at=row.issued_at, expires_at=row.expires_at, revoked_at=row.revoked_at, status=status,
-        saved=row.token_enc is not None,
+        saved=row.token_enc is not None, last_seen_at=row.last_seen_at, last_version=row.last_version,
+        last_report=row.last_report,
     )  # fmt: skip
 
 
@@ -391,7 +570,7 @@ def issue_licence(user_id: uuid.UUID, body: LicenceIn, request: Request, db: Db,
 
 def sign_licence(
     db: Db, request: Request, p: Principal, user: User, role: str, pc_code: str, days: int | None,
-    *, via: str | None = None,
+    *, via: str | None = None, pc_key: bytes | None = None,
 ) -> IssuedOut:  # fmt: skip
     """Sign, save (sealed) and log a licence for this person on one PC; earlier ones are revoked."""
     now = datetime.now(UTC)
@@ -412,13 +591,16 @@ def sign_licence(
     row = Licence(
         id=uuid7(), user_id=user.id, machine_id=machine.normalise(pc_code), role=role, channels=channels,
         issued_by=p.user.id, issued_at=now, expires_at=now + timedelta(days=days) if days else None,
+        pc_public_key=pc_key,
     )  # fmt: skip
     db.add(row)
     db.flush()
+    system = db.get(SystemSettings, 1)
+    hub_address = system.hub_address if system and system.hub_enabled else None
     token = lic.sign(
         db, request.app.state.secret_box, licence_id=row.id, email=user.email, display_name=user.display_name,
         role=role, channels=channels, machine_id=row.machine_id, issued_at=now, expires_at=row.expires_at,
-        brand=current_brand(db, request),
+        brand=current_brand(db, request), hub=hub_address,
     )  # fmt: skip
     secrets: SecretBox = request.app.state.secret_box
     sealed = secrets.seal(
