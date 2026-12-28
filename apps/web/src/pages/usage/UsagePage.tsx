@@ -465,51 +465,55 @@ export function UsagePage() {
               from the header menu. */}
           <SectionMenu
             label={t("usagePage.menu")}
-            home={families[0] ? `family-${families[0]}` : "youtube"}
+            home="free"
             sections={[
-              ...families.map((fam) => {
-                const models = free.filter((p) => p.family === fam);
-                const first = models[0];
-                return {
-                  id: `family-${fam}`,
-                  label: t(`usagePage.family.${fam}`),
-                  icon: "spark" as const,
-                  content: (
-                    <Card title={t(`usagePage.family.${fam}`)}>
-                      <div className="space-y-4">
-                        <p className="text-sm text-muted">{t(`usagePage.familyHint.${fam}`)}</p>
-                        {first?.needs_key &&
-                          first.available &&
-                          (first.has_key ? (
-                            <p className="text-sm" data-testid={`key-set-${fam}`}>
-                              <Badge tone="ok">{t("usagePage.keySet")}</Badge>{" "}
-                              <button
-                                type="button"
-                                className="text-accent tf-btn-3d tf-btn-soft rounded-md px-2 py-0.5"
-                                onClick={() =>
-                                  void call(() =>
-                                    api.DELETE("/api/v1/providers/{code}/credentials", {
-                                      params: { path: { code: first.code } },
-                                    }),
-                                  ).then(refresh)
-                                }
-                              >
-                                {t("usagePage.removeKey")}
-                              </button>
-                            </p>
-                          ) : (
-                            first && <KeyForm provider={first} onSaved={refresh} />
-                          ))}
-                        <ul className="space-y-3">
-                          {models.map((p) => (
-                            <ModelRow key={p.code} p={p} usage={usage.data ?? []} onChanged={refresh} />
-                          ))}
-                        </ul>
-                      </div>
-                    </Card>
-                  ),
-                };
-              }),
+              {
+                id: "free",
+                label: t("usagePage.menuFree"),
+                icon: "spark",
+                content: (
+                  <>
+                    {families.map((fam) => {
+                      const models = free.filter((p) => p.family === fam);
+                      const first = models[0];
+                      return (
+                        <Card key={fam} title={t(`usagePage.family.${fam}`)}>
+                          <div className="space-y-4">
+                            <p className="text-sm text-muted">{t(`usagePage.familyHint.${fam}`)}</p>
+                            {first?.needs_key &&
+                              first.available &&
+                              (first.has_key ? (
+                                <p className="text-sm" data-testid={`key-set-${fam}`}>
+                                  <Badge tone="ok">{t("usagePage.keySet")}</Badge>{" "}
+                                  <button
+                                    type="button"
+                                    className="text-accent tf-btn-3d tf-btn-soft rounded-md px-2 py-0.5"
+                                    onClick={() =>
+                                      void call(() =>
+                                        api.DELETE("/api/v1/providers/{code}/credentials", {
+                                          params: { path: { code: first.code } },
+                                        }),
+                                      ).then(refresh)
+                                    }
+                                  >
+                                    {t("usagePage.removeKey")}
+                                  </button>
+                                </p>
+                              ) : (
+                                first && <KeyForm provider={first} onSaved={refresh} />
+                              ))}
+                            <ul className="space-y-3">
+                              {models.map((p) => (
+                                <ModelRow key={p.code} p={p} usage={usage.data ?? []} onChanged={refresh} />
+                              ))}
+                            </ul>
+                          </div>
+                        </Card>
+                      );
+                    })}
+                  </>
+                ),
+              },
               ...(paidList.length > 0
                 ? [
                     {

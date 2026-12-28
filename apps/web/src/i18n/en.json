@@ -1004,7 +1004,8 @@
     "switchCleared": "Kill switch cleared. Switch the model on if it is off.",
     "notConfigured": "Not configured: cannot be switched on",
     "menu": "Cost & Usage sections",
-    "menuBudgets": "Budgets"
+    "menuBudgets": "Budgets",
+    "menuFree": "Free providers"
   },
   "levels": {
     "LOW": "Low",
