@@ -2802,6 +2802,7 @@ From TEAM_ROLES_PLAN §5 (decision D2). Two PRs' worth of work in one branch: T5
 - **Docs:** ADR-0055 amendment, OAUTH_SECURITY scope row (D-8 changed 2026-12-26 in every doc that said "not requested"), BACKEND and FRONTEND spec rows, TEAM_ROLES_PLAN §5, ADMIN_PC_GUIDE PART D3, TEAM_MEMBER_PC_GUIDE STEP 7, BUILD_TRACKER T5 🟡.
 
 ### Page header menus (owner request 2026-12-28)
-- **Ask:** every sidebar page shows its sections (cards) in a header menu in the sticky top bar, numbered, A to Z; each menu item opens only its own section. Settings first, for the owner's approval; then every other page.
+- **Ask:** every sidebar page shows its sections (cards) in a header menu in the sticky top bar, A to Z, bold, no numbers (owner, 2026-12-28); each menu item opens only its own section. Settings first, for the owner's approval; then every other page.
 - **Built (Settings):** `components/SectionMenu.tsx` (menu in the top bar slot, `#id` addresses, old links kept), Settings split into 11 items (Admin) or Sign-in & security + Client portal (team member). The notification `team.channel_waiting` now links `/settings#team-channels`.
+- **Top bar colour:** Violet (owner chose sample 3 of 3, 2026-12-28), light theme only; `.tf-topbar` in `styles.css`.
 - **Next, after "approved":** the same menu on every other page that has several sections (one page at a time, pages with tabs keep their tabs inside the matching item); visual baselines refreshed by CI.

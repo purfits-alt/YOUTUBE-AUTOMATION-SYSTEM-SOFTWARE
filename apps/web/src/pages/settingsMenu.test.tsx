@@ -12,7 +12,7 @@ function renderAt(path: string) {
 }
 
 describe("Settings header menu (owner request 2026-12-28)", () => {
-  it("lists every section A to Z, numbered, in the sticky top bar", async () => {
+  it("lists every section A to Z in the sticky top bar", async () => {
     resetTestApi();
     renderAt("/settings");
     const menu = await screen.findByTestId("page-menu");
@@ -21,17 +21,17 @@ describe("Settings header menu (owner request 2026-12-28)", () => {
       .getAllByRole("tab")
       .map((tab) => tab.textContent);
     expect(names).toEqual([
-      "1.Admin licences",
-      "2.Backups",
-      "3.Branding",
-      "4.General",
-      "5.Invitations",
-      "6.My voice",
-      "7.Sign-in & security",
-      "8.Team channels",
-      "9.Team hub",
-      "10.Users and roles",
-      "11.Video editors",
+      "Admin licences",
+      "Backups",
+      "Branding",
+      "General",
+      "Invitations",
+      "My voice",
+      "Sign-in & security",
+      "Team channels",
+      "Team hub",
+      "Users and roles",
+      "Video editors",
     ]);
   });
 

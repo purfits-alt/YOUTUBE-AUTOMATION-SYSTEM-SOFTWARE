@@ -159,7 +159,7 @@ export const PAGE_MENU_SLOT = "tf-page-menu";
 
 export function TopBar() {
   return (
-    <header className="sticky top-0 z-30 border-b border-line bg-surface/80 backdrop-blur-md">
+    <header className="tf-topbar sticky top-0 z-30 border-b border-line bg-surface/80 backdrop-blur-md">
       <div className="flex flex-wrap items-center gap-2 px-3 py-2 sm:px-4">
         <span className="me-1 font-bold sm:hidden">
           <BrandName />

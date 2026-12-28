@@ -515,3 +515,80 @@ input[type="file"]:active::file-selector-button {
 .tf-card:hover .tf-i3d-art {
   animation-duration: 1.6s;
 }
+
+/* The top bar in Violet (owner's choice 2026-12-28, sample 3): the logo's purple-to-pink, with white
+   text. Light theme only; the dark theme keeps its dark bar. The pink end is deep enough for white
+   text (contrast ≥ 4.5:1 along the whole gradient). */
+html:not(.dark) .tf-topbar {
+  background: linear-gradient(90deg, #5b3df5, #8b3fd9 55%, #c0306b);
+  border-color: transparent;
+  box-shadow: 0 6px 18px -10px rgb(15 18 34 / 0.45);
+}
+html:not(.dark) .tf-topbar > div + div {
+  border-color: rgb(255 255 255 / 0.2);
+}
+html:not(.dark) .tf-topbar a[data-testid="channel-switcher"],
+html:not(.dark) .tf-topbar [data-testid="quota-meter"],
+html:not(.dark) .tf-topbar [data-testid="quota-meter"] .text-muted,
+html:not(.dark) .tf-topbar > div > span.font-bold {
+  color: #fff;
+}
+html:not(.dark) .tf-topbar [role="tab"][aria-selected="false"] {
+  color: #fff;
+}
+html:not(.dark) .tf-topbar [role="tab"][aria-selected="false"]:hover {
+  background: rgb(255 255 255 / 0.15);
+}
+html:not(.dark) .tf-topbar [role="tab"][aria-selected="true"] {
+  background: #fff;
+  color: #4c2fd8;
+}
+
+/* Page header menu items (owner, 2026-12-28: bold, animated, hoverable): they slide in one after
+   another, lift with a glow and a growing underline on hover, and their icon moves faster. */
+@keyframes tf-menu-in {
+  from {
+    opacity: 0;
+    transform: translateY(-6px);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+.tf-menu-item {
+  position: relative;
+  animation: tf-menu-in 0.35s ease-out both;
+  transition:
+    transform 0.18s ease,
+    box-shadow 0.18s ease,
+    background-color 0.18s ease;
+}
+.tf-menu-item::after {
+  content: "";
+  position: absolute;
+  inset-inline: 0.75rem;
+  bottom: 0.2rem;
+  height: 2px;
+  border-radius: 2px;
+  background: currentColor;
+  transform: scaleX(0);
+  transform-origin: center;
+  transition: transform 0.22s ease;
+  opacity: 0.85;
+}
+.tf-menu-item:hover,
+.tf-menu-item:focus-visible {
+  transform: translateY(-2px) scale(1.04);
+  box-shadow: 0 8px 18px -10px rgb(15 18 34 / 0.55);
+}
+.tf-menu-item:hover::after,
+.tf-menu-item:focus-visible::after {
+  transform: scaleX(1);
+}
+.tf-menu-item[aria-selected="true"]::after {
+  transform: scaleX(0);
+}
+.tf-menu-item:hover .tf-i3d-art {
+  animation-duration: 1.2s;
+}

@@ -20,7 +20,7 @@ export interface PageSection {
  * menu across the top, like a website's header menu, inside the sticky top bar (so it stays in
  * view while the page scrolls). Picking one shows only that section.
  * The open section is in the address (`#id`), so links, Back and a reload keep it.
- * The items are numbered and in A to Z order (owner, 2026-12-28: "ascending order"); `home` is
+ * The items are in A to Z order, in bold, without numbers (owner, 2026-12-28); `home` is
  * the one that opens when the address names none.
  * Keyboard: the WAI-ARIA tabs pattern (arrow keys, Home, End).
  */
@@ -88,12 +88,12 @@ export function SectionMenu({
               data-testid={`section-tab-${s.id}`}
               onClick={() => open(s.id)}
               onKeyDown={(e) => onKey(e, i)}
-              className={`group flex items-center gap-2 rounded-xl px-3 py-1.5 text-sm font-medium transition ${
+              style={{ animationDelay: `${String(i * 45)}ms` }}
+              className={`tf-menu-item group flex items-center gap-2 rounded-xl px-3 py-1.5 text-sm font-bold transition ${
                 on ? "tf-btn-3d tf-btn-accent bg-accent text-accent-fg" : "text-fg hover:bg-surface-2"
               }`}
             >
               <Icon3D kind={s.icon} className="tf-i3d-sm" />
-              <span className="tabular-nums opacity-70">{i + 1}.</span>
               {s.label}
             </button>
           );
