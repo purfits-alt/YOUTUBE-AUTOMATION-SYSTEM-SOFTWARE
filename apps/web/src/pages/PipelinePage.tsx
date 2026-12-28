@@ -371,6 +371,13 @@ export function PipelinePage() {
       )}
       {data && (
         <div className="space-y-4" data-testid={data.projects.length > 0 ? "state-success" : undefined}>
+          {data.projects.length === 0 && (
+            <StateCard
+              message={t("pages.pipeline.empty")}
+              actionLabel={t("pages.pipeline.emptyAction")}
+              onAction={() => void navigate(channelId ? `/channels/${channelId}/ideas` : "/channels")}
+            />
+          )}
           {/* Owner request 2026-12-28: each part of the pipeline opens from the header menu. */}
           <SectionMenu
             label={t("pipeline.menu")}
@@ -399,13 +406,7 @@ export function PipelinePage() {
                 content: (
                   <>
                     {data.projects.length === 0 ? (
-                      <StateCard
-                        message={t("pages.pipeline.empty")}
-                        actionLabel={t("pages.pipeline.emptyAction")}
-                        onAction={() =>
-                          void navigate(channelId ? `/channels/${channelId}/ideas` : "/channels")
-                        }
-                      />
+                      <p className="text-sm text-muted">{t("pipeline.noVideos")}</p>
                     ) : (
                       <Card title={t("pipeline.videos")}>
                         <ul className="divide-y divide-line" data-testid="pipeline-projects">

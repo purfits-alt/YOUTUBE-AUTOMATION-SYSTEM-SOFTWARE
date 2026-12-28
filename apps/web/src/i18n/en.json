@@ -1680,7 +1680,8 @@
     },
     "menu": "Pipeline sections",
     "menuChannels": "Channels",
-    "menuStations": "Stations"
+    "menuStations": "Stations",
+    "noVideos": "No videos for this channel yet."
   },
   "channelArt": {
     "title": "Channel art",
