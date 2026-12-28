@@ -9,6 +9,7 @@ import { problemText } from "../channels/common";
 import { asProblem, LoadingSkeleton, PageTitle, SafetyNote } from "../PageView";
 import { getPage } from "../registry";
 import { CandidateStatus, CONFIDENCE_TONE, LEVEL_TONE, ScoreFooter, ScoreText } from "./common";
+import { GroupMenu } from "../../components/GroupMenu";
 
 export function NichePage() {
   const page = getPage("niche");
@@ -59,6 +60,7 @@ export function NichePage() {
   const c = cand.data;
   return (
     <div className="space-y-4" data-testid="page-niche">
+      <GroupMenu page={page} />
       <PageTitle page={page} />
       <SafetyNote />
       {cand.isPending && <LoadingSkeleton />}

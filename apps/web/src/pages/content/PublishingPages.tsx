@@ -11,6 +11,7 @@ import { inputCls, problemText } from "../channels/common";
 import { asProblem, LoadingSkeleton, PageTitle } from "../PageView";
 import { getPage } from "../registry";
 import { ChannelScopeNote, usePickedChannel } from "../../components/ChannelScope";
+import { GroupMenu } from "../../components/GroupMenu";
 
 type Upload = Schemas["UploadJobOut"];
 type Row = Schemas["ScheduleRowOut"];
@@ -150,6 +151,7 @@ export function UploadsPage() {
   const rows = query.data?.items ?? [];
   return (
     <div className="space-y-4" data-testid="page-uploads">
+      <GroupMenu page={getPage("uploads")} />
       <PageTitle page={getPage("uploads")} />
       <p className="text-sm text-muted">{t("uploadsPage.hint")}</p>
       <ChannelScopeNote />
@@ -224,6 +226,7 @@ export function SchedulePage() {
   const rows = query.data ?? [];
   return (
     <div className="space-y-4" data-testid="page-schedule">
+      <GroupMenu page={getPage("schedule")} />
       <PageTitle page={getPage("schedule")} />
       <p className="text-sm text-muted">{t("schedulePage.hint")}</p>
       <ChannelScopeNote />

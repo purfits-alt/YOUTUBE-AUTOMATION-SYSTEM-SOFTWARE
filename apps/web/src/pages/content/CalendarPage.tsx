@@ -12,6 +12,7 @@ import { problemText } from "../channels/common";
 import { asProblem, LoadingSkeleton, PageTitle } from "../PageView";
 import { getPage } from "../registry";
 import { IdeaStateBadge } from "./common";
+import { GroupMenu } from "../../components/GroupMenu";
 
 function iso(d: Date): string {
   return `${String(d.getFullYear())}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
@@ -110,6 +111,7 @@ export function CalendarPage() {
   const weekdays = days.slice(0, 7).map((d) => d.toLocaleDateString(undefined, { weekday: "short" }));
   return (
     <div className="space-y-4" data-testid="page-calendar">
+      <GroupMenu page={page} />
       <PageTitle page={page}>
         <div className="flex flex-wrap items-center gap-2">
           <Button onClick={() => shift(-1)} aria-label={t("calendarPage.prev")}>

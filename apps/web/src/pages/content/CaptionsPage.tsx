@@ -12,6 +12,7 @@ import { LoadingSkeleton, PageTitle } from "../PageView";
 import { getPage } from "../registry";
 import { OtherChannelNote, ProjectProblem, ProjectSwitcher, useRememberProject } from "./ProjectMissing";
 import { StepGuide } from "./StepGuide";
+import { GroupMenu } from "../../components/GroupMenu";
 
 type CaptionsOut = Schemas["CaptionsOut"];
 type CaptionTrackOut = Schemas["CaptionTrackOut"];
@@ -312,6 +313,7 @@ export function CaptionsPage() {
   const running = Boolean(data?.job && ["QUEUED", "RUNNING"].includes(data.job.status));
   return (
     <div className="space-y-4" data-testid="page-captions">
+      <GroupMenu page={getPage("captions")} projectId={id} />
       <PageTitle page={getPage("captions")} />
       <ProjectSwitcher id={id} page="captions" />
       <StepGuide id={id} />

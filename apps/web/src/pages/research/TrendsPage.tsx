@@ -10,6 +10,7 @@ import { problemText } from "../channels/common";
 import { asProblem, LoadingSkeleton, PageTitle, SafetyNote } from "../PageView";
 import { getPage } from "../registry";
 import { CONFIDENCE_TONE } from "./common";
+import { GroupMenu } from "../../components/GroupMenu";
 
 export function TrendsPage() {
   const page = getPage("trends");
@@ -55,6 +56,7 @@ export function TrendsPage() {
   const list = trends.data ?? [];
   return (
     <div className="space-y-4" data-testid="page-trends">
+      <GroupMenu page={page} />
       <PageTitle page={page}>
         <Button variant="primary" disabled={!channelId} onClick={() => void scan()}>
           {t("trendsPage.scan")}

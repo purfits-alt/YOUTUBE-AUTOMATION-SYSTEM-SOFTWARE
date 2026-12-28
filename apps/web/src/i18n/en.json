@@ -3655,5 +3655,8 @@
   },
   "channelScope": {
     "showing": "Showing {name} only. Pick another channel in the channel picker at the top."
+  },
+  "groupMenu": {
+    "label": "{group} pages"
   }
 }

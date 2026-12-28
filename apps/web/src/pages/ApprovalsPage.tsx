@@ -12,6 +12,7 @@ import { asProblem, LoadingSkeleton, PageTitle } from "./PageView";
 import { getPage } from "./registry";
 import { useFold } from "../components/Fold";
 import { ChannelScopeNote, usePickedChannel } from "../components/ChannelScope";
+import { GroupMenu } from "../components/GroupMenu";
 
 type Detail = Schemas["ApprovalDetailOut"];
 type Privacy = Schemas["UploadChoicesIn"]["privacy_status"];
@@ -325,6 +326,7 @@ export function ApprovalsPage() {
 
   return (
     <div className="space-y-4" data-testid="page-approvals">
+      <GroupMenu page={page} />
       <PageTitle page={page}>
         <label className="flex items-center gap-2 text-sm">
           <input type="checkbox" checked={all} onChange={(e) => setAll(e.target.checked)} />

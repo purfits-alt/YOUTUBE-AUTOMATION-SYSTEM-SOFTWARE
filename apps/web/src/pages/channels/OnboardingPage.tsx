@@ -21,6 +21,7 @@ import { asProblem, LoadingSkeleton, PageTitle } from "../PageView";
 import { getPage } from "../registry";
 import { ChosenArt, useChannelArt } from "./ChannelArt";
 import { inputCls, problemText, StateBadge, TokenBadge } from "./common";
+import { GroupMenu } from "../../components/GroupMenu";
 
 /** Official help pages per step (checked 2026-11-09; see PROJECT_PROGRESS Phase 4). */
 const HELP: Record<StepOut["step_code"], string[]> = {
@@ -696,6 +697,7 @@ export function OnboardingPage() {
   const ch = channel.data;
   return (
     <div className="space-y-4" data-testid="page-onboarding">
+      <GroupMenu page={page} />
       <PageTitle page={page}>
         {ch && (
           <div className="flex flex-wrap items-center gap-2">

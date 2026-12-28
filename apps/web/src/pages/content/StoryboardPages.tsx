@@ -20,6 +20,7 @@ import { getPage } from "../registry";
 import { OtherChannelNote, ProjectProblem, ProjectSwitcher, useRememberProject } from "./ProjectMissing";
 import { StepGuide } from "./StepGuide";
 import { StockFirst, StockPicker } from "./StockPicker";
+import { GroupMenu } from "../../components/GroupMenu";
 
 const STYLES = [
   "kinetic_text",
@@ -224,6 +225,7 @@ export function StoryboardPage() {
     setDrafts((all) => ({ ...all, [sceneId]: { ...(all[sceneId] as Draft), ...patch } }));
   return (
     <div className="space-y-4" data-testid="page-storyboard">
+      <GroupMenu page={getPage("storyboard")} projectId={id} />
       <PageTitle page={getPage("storyboard")} />
       <ProjectSwitcher id={id} page="storyboard" />
       <StepGuide id={id} />
@@ -740,6 +742,7 @@ export function VisualsPage() {
   const working = Boolean(data?.job && ["QUEUED", "RUNNING"].includes(data.job.status));
   return (
     <div className="space-y-4" data-testid="page-visuals">
+      <GroupMenu page={getPage("visuals")} projectId={id} />
       <PageTitle page={getPage("visuals")} />
       <ProjectSwitcher id={id} page="visuals" />
       <StepGuide id={id} />

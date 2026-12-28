@@ -8,6 +8,7 @@ import { asProblem, LoadingSkeleton, PageTitle } from "../PageView";
 import { getPage } from "../registry";
 import { ACTIVE, RenderCard } from "./RenderCard";
 import { ChannelScopeNote, usePickedChannel } from "../../components/ChannelScope";
+import { GroupMenu } from "../../components/GroupMenu";
 
 /** Page 19 — Render Manager (Phase 9 step D): every preview and final video, its progress, waits
  * (memory, night window), quality report and actions. */
@@ -29,6 +30,7 @@ export function RendersPage() {
   const rows = query.data ?? [];
   return (
     <div className="space-y-4" data-testid="page-renders">
+      <GroupMenu page={getPage("renders")} />
       <PageTitle page={getPage("renders")} />
       <p className="text-sm text-muted">{t("rendersPage.hint")}</p>
       <ChannelScopeNote />

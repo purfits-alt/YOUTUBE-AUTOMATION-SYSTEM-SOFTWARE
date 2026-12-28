@@ -20,6 +20,7 @@ import {
   useChannelName,
   type Format,
 } from "./common";
+import { GroupMenu } from "../../components/GroupMenu";
 
 const FILTERS = [
   "ALL",
@@ -498,6 +499,7 @@ export function IdeasPage() {
   const list = ideas.data?.items ?? [];
   return (
     <div className="space-y-4" data-testid="page-ideas">
+      <GroupMenu page={page} />
       <PageTitle page={page}>
         <div className="flex flex-wrap gap-2">
           <Button variant="primary" disabled={!channelId} onClick={() => setGenerating(true)}>

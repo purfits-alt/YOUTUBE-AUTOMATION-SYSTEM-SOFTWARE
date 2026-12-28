@@ -12,6 +12,7 @@ import { LoadingSkeleton, PageTitle } from "../PageView";
 import { getPage } from "../registry";
 import { OtherChannelNote, ProjectProblem, ProjectSwitcher, useRememberProject } from "./ProjectMissing";
 import { StepGuide } from "./StepGuide";
+import { GroupMenu } from "../../components/GroupMenu";
 
 type ThumbnailOut = Schemas["ThumbnailOut"];
 type CheckOut = Schemas["CheckOut"];
@@ -357,6 +358,7 @@ export function ThumbnailsPage() {
   const running = data?.job && ["QUEUED", "RUNNING"].includes(data.job.status);
   return (
     <div className="space-y-4" data-testid="page-thumbnails">
+      <GroupMenu page={getPage("thumbnails")} projectId={id} />
       <PageTitle page={getPage("thumbnails")} />
       <ProjectSwitcher id={id} page="thumbnails" />
       <StepGuide id={id} />
