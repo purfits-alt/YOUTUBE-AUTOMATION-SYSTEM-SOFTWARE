@@ -7,6 +7,7 @@ import { ProblemDisplay } from "../components/ProblemDisplay";
 import { BackupsCard } from "./BackupsCard";
 import { AdminLicencesCard } from "./AdminLicencesCard";
 import { BrandCard } from "./BrandCard";
+import { MyPortalCard, PortalQueueCard } from "./ClientPortal";
 import { InvitationsCard } from "./InvitationsCard";
 import { TeamHubCard } from "./TeamHubCard";
 import { UsersCard } from "./UsersCard";
@@ -326,6 +327,17 @@ function Sessions() {
   );
 }
 
+/** Phase 15T T5: which edition this PC runs (the same query the sign-in gate uses). */
+function useEdition(): "admin" | "team" | undefined {
+  const team = useQuery({
+    queryKey: ["team-status"],
+    queryFn: () => call(() => api.GET("/api/v1/team/status")),
+    staleTime: 60_000,
+  });
+  const edition = team.data?.edition;
+  return edition === "admin" || edition === "team" ? edition : undefined;
+}
+
 /** Page 31 — Settings & Integrations (real system settings, 2FA, password, sessions since Phase 3). */
 export function SettingsPage() {
   const me = useMe().data;
@@ -336,6 +348,8 @@ export function SettingsPage() {
 /** A team member's Settings (Phase 15T T1): only their own sign-in; the PC's settings are the Admin's. */
 function MySettings() {
   const page = getPage("settings");
+  const me = useMe().data;
+  const edition = useEdition();
   return (
     <div className="space-y-4" data-testid="page-settings">
       <PageTitle page={page} />
@@ -344,6 +358,11 @@ function MySettings() {
         <TwoFactor />
         <ChangePassword />
         <Sessions />
+        {edition === "team" && me?.permissions.includes("channel.manage") && (
+          <div className="xl:col-span-2">
+            <MyPortalCard />
+          </div>
+        )}
       </div>
     </div>
   );
@@ -351,6 +370,7 @@ function MySettings() {
 
 function AdminSettings() {
   const page = getPage("settings");
+  const edition = useEdition();
   const query = useQuery({
     queryKey: ["page", "settings"],
     queryFn: () => call(() => api.GET("/api/v1/settings")),
@@ -368,6 +388,8 @@ function AdminSettings() {
           <TwoFactor />
           <ChangePassword />
           <Sessions />
+          {/* Phase 15T T5: members' channels (Admin PC) or this PC's own client portal (team member PC). */}
+          <div className="xl:col-span-2">{edition === "team" ? <MyPortalCard /> : <PortalQueueCard />}</div>
           <div className="xl:col-span-2">
             <UsersCard />
           </div>

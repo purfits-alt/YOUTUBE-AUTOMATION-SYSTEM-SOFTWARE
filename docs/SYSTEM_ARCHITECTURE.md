@@ -345,7 +345,7 @@ sequenceDiagram
 - `youtube.upload` for uploads.
 - `youtube.force-ssl` only when captions, comment moderation or metadata updates are enabled.
 - `yt-analytics.readonly` for analytics.
-- No monetary scope (D-8).
+- Monetary scope only on the Admin PC, opt-in per co-owned channel (D-8 changed 2026-12-26; Phase 15T T5).
 
 ## 9. Upload flow
 

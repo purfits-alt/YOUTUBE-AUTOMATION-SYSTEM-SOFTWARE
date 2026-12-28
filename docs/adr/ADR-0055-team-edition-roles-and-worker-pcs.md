@@ -113,6 +113,13 @@
 - **What travels:** the licence id, the PC code, the TubeForge version and three counts (channels, projects, uploads in 7 days). No videos, scripts, passwords, tokens or AI keys (D-17). Earnings come in T5.
 - **Free:** Tailscale Personal (free). TubeForge installs it with winget only after the owner says Y, and never a paid plan.
 
+**Amendment 2026-12-28 (Phase 15T T5, owner: "Approve T5 plan"): client portals and earnings.**
+- **Send, then approve:** a team member connects a channel made in their own Google account and presses **Send for approval** (Settings › Client portal). The PC sends it through the hub (new signed route `/hub/v1/channel`). The owner approves it in Users and roles › *person* › Client portal, or in Settings › Channels from team members (`channel_requests`, migration 0050).
+- **Approve needs two things:** the channel connected **on the Admin PC with the owner's own YouTube sign-in** (that proves the owner's account manages it), and the owner's tick **"I am an Owner of this channel"**, because YouTube's API cannot tell an Owner from a Manager. Approve also links the person to that channel (`user_channels`).
+- **Uploads only when approved:** on a team member PC, preflight **I-13** refuses every upload from a channel that is not APPROVED (`REFUSED_PORTAL`). Every signed answer from the hub (send and each check-in) carries the member's channel statuses, so approval, rejection and **Remove** reach the PC within 6 hours, or at once with Check now. A member PC without a hub licence cannot send, so it cannot upload: the hub is needed to publish from a member PC.
+- **Earnings (D-8 changed by the owner 2026-12-26):** the read-only `yt-analytics-monetary.readonly` permission, asked only on the Admin PC and only when the owner presses **Read earnings** for a co-owned channel (incremental consent; refused on a member PC). The daily analytics job then adds `estimatedRevenue`; a channel outside the YouTube Partner Program answers 403 and simply has none. Figures are YouTube's estimates in US dollars, from the day TubeForge began reading them.
+- **The person's profile** shows their channels with status, views, watch time and subscribers (28 days), estimated earnings (last day, this month, so far) and the person's total, their PC with its last check-in and version, and the work their PC reports (videos made, approved and published per channel — counts only).
+
 ## Free-tier status
 Tailscale Personal (free; paid plans never enabled), Gmail sending, YouTube Analytics read: free ✔. Introduces no paid dependency ✔.
 

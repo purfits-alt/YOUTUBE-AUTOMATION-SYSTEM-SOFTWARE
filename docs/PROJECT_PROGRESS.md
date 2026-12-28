@@ -80,7 +80,7 @@ P1 Foundation ─┬─ P2 Frontend shell
 | D-5 | TTS — **decided: owner voice > Kokoro > Piper (ADR-0008)** | ✅ C2 |
 | D-6 | Privacy-policy hosting — **proposed: GitHub Pages of this public repo (free); domain verification only needed if consent screen goes "In production" with sensitive scopes — detailed in Step 0.5** | C2/C4 |
 | D-7 | Dashboard network exposure — **decided: localhost only** | ✅ C0 |
-| D-8 | Monetary Analytics scope — **decided: not now** | ✅ C0 |
+| D-8 | Monetary Analytics scope — **decided: not now** (C0); **changed by the owner 2026-12-26** (TEAM_ROLES_PLAN §5): read-only, Admin PC only, opt-in per co-owned channel (Phase 15T T5) | ✅ C0 · ✅ 2026-12-26 |
 | D-9 | Media retention & backup — **decided: 30-day intermediates, daily DB+secrets backup** | ✅ C1 |
 | D-10 | Windows 10 EOL — **decided: accept risk with mitigations**; update: enrol in free consumer ESU (to Oct 2027) | ✅ C0 / C2 |
 | D-11 | Research data policy under YouTube Data Aggregation rule — **decided: conservative (ADR-0015)** | ✅ C2 |
@@ -2782,7 +2782,7 @@ Free-tier check: introduces no paid dependency ✔.
 - Test: `src/components/icon3d.test.tsx`. The Overview and Trending screenshot baselines are refreshed by CI.
 - Free-tier check: introduces no paid dependency ✔ (own artwork, no download).
 
-### T5 — Client portals and earnings (plan, 2026-12-28, owner: "move to T5"; waiting for "Approve T5 plan")
+### T5 — Client portals and earnings (2026-12-28, owner: "Approve T5 plan")
 From TEAM_ROLES_PLAN §5 (decision D2). Two PRs' worth of work in one branch: T5a backend, T5b web and docs.
 - **Worker PC — client portal (Settings › Client portal):** the member connects their own Gmail channel (the existing Connect flow), then presses **Send for approval**. The request goes to the Admin PC through the hub (new signed route `/hub/v1/channel-request`). Until approved, the channel can prepare videos but **every upload is refused** (new guard `CHANNEL_NOT_APPROVED`, team edition only).
 - **Admin PC — Users › *person* › Client portal:** pending, approved and removed channels; a notification when one waits.
@@ -2796,3 +2796,7 @@ From TEAM_ROLES_PLAN §5 (decision D2). Two PRs' worth of work in one branch: T5
 - **Docs:** ADR-0055 amendment (the monetary permission, opt-in, Admin PC only), OAUTH_SECURITY scope table, both PC guides (the member adds the owner as Owner; the owner adds the member's Gmail as a test user), BUILD_TRACKER T5.
 - **Free-tier check:** YouTube Analytics API is free within its quota; introduces no paid dependency ✔.
 - **Owner's part (when T5 is merged):** add each member's Gmail as a test user of your Google client; each member invites your Google account as **Owner** in YouTube; on the Admin PC connect each channel with your own sign-in and tick "Read earnings".
+- **Built (2026-12-28):** migration 0050; hub route `/hub/v1/channel`; signed answers carry the portal statuses; preflight I-13 `REFUSED_PORTAL`; OAuth feature `earnings` (Admin PC only) and `estimatedRevenue` in the daily snapshots (a 403 from a non-partner channel is skipped); the member report adds videos made/approved/published per channel; API `api/v1/portal.py`; web `pages/ClientPortal.tsx` (member card, Admin queue card, person dialog); notification `team.channel_waiting`.
+- **Honest limits:** YouTube's API cannot tell an Owner from a Manager (hence the tick). Earnings start from the day TubeForge began reading them (the first fetch backfills 28 days). A member PC without a hub licence cannot send a channel, so it cannot upload.
+- **Tests:** `tests/integration/test_client_portal.py` (send → notify → tick → approve → check-in → profile numbers and earnings → earnings refused on a member PC → remove → resend; connect-first and reject), `test_youtube_core.py` I-13, `test_analytics.py` earnings, `src/pages/clientPortal.test.tsx` (4).
+- **Docs:** ADR-0055 amendment, OAUTH_SECURITY scope row (D-8 changed 2026-12-26 in every doc that said "not requested"), BACKEND and FRONTEND spec rows, TEAM_ROLES_PLAN §5, ADMIN_PC_GUIDE PART D3, TEAM_MEMBER_PC_GUIDE STEP 7, BUILD_TRACKER T5 🟡.

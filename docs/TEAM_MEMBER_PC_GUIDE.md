@@ -103,6 +103,21 @@ next check-in; your work stays on it. Only counts are sent (version, channels, p
 uploads), never your videos, scripts, passwords or keys.
 
 ---------------------------------------------------------------------------
+STEP 7. Your channels: make them, add your Admin as Owner, send for approval
+---------------------------------------------------------------------------
+A channel uploads from this PC only after your Admin approves it.
+1. Ask your Admin to add your Gmail as a test user of their Google project (once).
+2. In YouTube, with your own Gmail, make the channel as a Brand Account channel.
+3. In YouTube > Settings > Permissions > Invite: your Admin's Gmail, role Owner. You stay
+   the primary owner.
+4. In TubeForge: Channels > Add channel, and connect it with your own Gmail.
+5. Settings > Client portal: press "Send for approval" next to the channel.
+6. When your Admin approves it, the channel shows "Approved" (within 6 hours, or press
+   Check now). Until then you can prepare videos, but nothing uploads.
+Only counts about your work are sent (videos made, approved, published), never videos,
+scripts, passwords or keys.
+
+---------------------------------------------------------------------------
 EVERY DAY / UPDATES
 ---------------------------------------------------------------------------
 Start:   double-click the TubeForge icon on the desktop.
