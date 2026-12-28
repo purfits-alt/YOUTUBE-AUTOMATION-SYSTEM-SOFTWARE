@@ -3387,7 +3387,8 @@
     },
     "show": "Show key",
     "savedKey": "Saved key for PC {code}. TubeForge asked for your password first and noted it in the log.",
-    "another": "Make a licence for another PC"
+    "another": "Make a licence for another PC",
+    "sendEmail": "Send by e-mail"
   },
   "activate": {
     "title": "Open this PC with your licence",
@@ -3409,7 +3410,15 @@
     "sendCodeOwner": "New Admin: send this code to the owner. They make an Admin licence for this PC and send it to you.",
     "adminLicence": "Paste the Admin licence",
     "orAdminFile": "…or choose the .tfadmin file",
-    "submitAdmin": "Open this Admin PC"
+    "submitAdmin": "Open this Admin PC",
+    "inviteTitle": "I have an invitation code",
+    "inviteHelp": "Your Admin's invitation e-mail has a code like TFI-ABCD-EFGH-JKMN-PQRS. Type it here: TubeForge makes a reply code that holds the invitation and this PC's code.",
+    "inviteCode": "Invitation code",
+    "makeReply": "Make my reply code",
+    "replyCode": "Your reply code (send all of it)",
+    "copyReply": "Copy the reply code",
+    "replyHelp": "Send it back to your Admin (reply to the invitation e-mail or by message). They send you the licence: paste it below.",
+    "pcCodeNoInvite": "No invitation code? This PC's code"
   },
   "adminLicences": {
     "title": "Admin licences (new Admin PCs)",
@@ -3461,5 +3470,55 @@
     "tooBig": "The logo is larger than 48 KB. Use a smaller picture.",
     "nameFirst": "Save a name first, then the logo.",
     "preview": "How it looks"
+  },
+  "invites": {
+    "title": "Invitations (team member PCs)",
+    "intro": "Invite a person to work on their own PC: their name, Gmail, role and channels. TubeForge makes a one-time invitation code (valid 7 days) and the invitation e-mail. You read the e-mail first; it is sent only when you press Send. On their PC they type the code and send you back a reply code. Paste it here: TubeForge makes their PC licence, with no PC code to type.",
+    "sender": "Invitations are sent from {email}.",
+    "noSender": "E-mail sending is not ready: {why}",
+    "name": "Their name",
+    "email": "Their Gmail",
+    "role": "Role",
+    "channels": "Channels",
+    "ends": "Their licence ends",
+    "days": "after {n} days",
+    "noEnd": "No end date",
+    "make": "Make the invitation",
+    "list": "Invitations",
+    "none": "No invitations yet.",
+    "code": "Code …{hint}",
+    "until": "Code valid until {date}",
+    "sentAt": "E-mailed {date}",
+    "notSent": "Not e-mailed yet",
+    "onPc": "Licence made for {name} (PC {code})",
+    "status": {
+      "INVITED": "Invited",
+      "ACCEPTED": "Licence made",
+      "EXPIRED": "Ended",
+      "CANCELLED": "Cancelled"
+    },
+    "show": "Show the e-mail",
+    "cancel": "Cancel",
+    "cancelled": "Invitation cancelled.",
+    "made": "Invitation made for {name}. Read the e-mail, then send it.",
+    "dialogTitle": "Invitation for {name}",
+    "theCode": "Invitation code (valid 7 days, use once)",
+    "to": "To: {to}",
+    "subject": "Subject: {subject}",
+    "mailText": "The e-mail",
+    "send": "Send from my Gmail",
+    "sendLicence": "Send the licence by e-mail",
+    "copyMail": "Copy the e-mail",
+    "copied": "Copied.",
+    "close": "Close",
+    "replyTitle": "Paste a reply code",
+    "replyHelp": "The reply code from the person's PC starts with TFR1. Paste all of it.",
+    "reply": "Reply code",
+    "accept": "Make their licence",
+    "accepted": "Licence made for {name} on PC {code}. Send it to them.",
+    "licenceTitle": "Licence for {name}",
+    "licenceText": "The licence (send all of it)",
+    "copyLicence": "Copy the licence",
+    "download": "Download {file}"
   }
 }

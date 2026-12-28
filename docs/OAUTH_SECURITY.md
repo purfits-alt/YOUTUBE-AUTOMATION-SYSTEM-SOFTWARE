@@ -96,6 +96,10 @@ Enforced by a FastAPI dependency `require(permission, channel_id)` on every rout
   - only the owner's PC makes Admin licences: on a C3, `/admin-licences` answers 403 `ONLY_OWNER_PC` (D-18 c);
   - Admin licences are saved sealed with the master key (`admin_licences.token_enc`, AAD `admin_licences:token_enc:<id>`) and shown again only after password re-entry (audit `admin_licence.key_shown`);
   - a C3's own name and logo (D-18 a): PNG/JPEG/WebP only, checked by magic bytes, ≤ 48 KB, served with `nosniff`; SVG is refused (it can carry scripts).
+- **Invitations (Phase 15T T3):**
+  - a one-time `TFI-` code per person (80 random bits, valid 7 days, single use), sealed with the master key (`invitations.code_enc`, AAD `invitations:code_enc:<id>`) and looked up by SHA-256; never listed, shown again only after password re-entry (audit `invitation.code_shown`);
+  - the reply code (`TFR1.`) carries the invitation code, the PC code and a cleaned PC name; it opens nothing by itself and is used up when accepted; accepting needs the Admin's password re-entry;
+  - e-mails to the person go only on the Admin's press, from the Admin's working Gmail sender (`gmail.send` only); each send or failure is logged.
 - **Honest limit (ADR-0055):** the repository is public, so this stops ordinary users, not a programmer who rebuilds TubeForge from source.
 - Tests: `tests/unit/test_team_licence.py`, `tests/integration/test_team_licences.py`.
 

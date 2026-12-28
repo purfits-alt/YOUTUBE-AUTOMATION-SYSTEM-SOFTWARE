@@ -208,15 +208,28 @@ C2-5. Settings > Backups:
 ---------------------------------------------------------------------------
 PART D - Giving a team member a PC (what you do on the Admin PC)
 ---------------------------------------------------------------------------
-D-1. Settings & Integrations > Users and roles > Add a person: their name, their Gmail, their
-     role (Editor, Author or Subscriber/Worker) and their channels.
-D-2. Send them the team member guide ("TubeForge - Team member PC guide (C2).txt" in your
-     Guides folder). They install with install-team-pc.ps1 and send you THEIR PC'S CODE.
-D-3. Users and roles > the person > PC licences: paste their PC's code, choose an end date,
-     press "Make the licence" (TubeForge asks for your password). Copy the licence or download
-     the .tflicence file and send it to them (chat or USB stick).
-D-4. Every licence is saved: "Show key" shows it again at any time. "Revoke" stops it.
-     A new licence for the same person replaces the old one (one person, one PC).
+The easy way: an invitation (it needs no PC code typed).
+D-1. Settings & Integrations > Invitations (team member PCs): their name, their Gmail, their
+     role (Editor, Author or Subscriber/Worker), when their licence ends, and their channels.
+     Press "Make the invitation" (TubeForge asks for your password).
+D-2. You see the invitation code (TFI-...) and the e-mail exactly as it will be sent. Press
+     "Send from my Gmail" to send it (it is sent only when you press it), or "Copy the e-mail"
+     and send it yourself. Sending needs a Gmail connected in Notification Center > Channels >
+     E-mail. The code works for 7 days, once.
+D-3. They install with install-team-pc.ps1 (the e-mail has the steps), type the code on their
+     PC and send you back their REPLY CODE (it starts with TFR1.).
+D-4. Invitations > Paste a reply code: paste it and press "Make their licence". TubeForge makes
+     the licence for THEIR PC. Press "Send the licence by e-mail" (or copy / download the
+     .tflicence file and send it). They paste it, choose their password and sign in.
+
+The by-hand way (no e-mail): Users and roles > Add a person, send them the team member guide
+("TubeForge - Team member PC guide (C2).txt" in your Guides folder); they send you THEIR PC'S
+CODE; Users and roles > the person > PC licences: paste it, choose an end date, press
+"Make the licence", and send them the licence.
+
+D-5. Every licence is saved: "Show key" shows it again at any time, and "Send by e-mail" sends
+     it again. "Revoke" stops it. A new licence for the same person replaces the old one
+     (one person, one PC).
      Your own AI keys are never shared: each person adds their own free keys.
 
 

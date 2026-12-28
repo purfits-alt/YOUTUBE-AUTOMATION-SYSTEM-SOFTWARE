@@ -262,6 +262,18 @@ function Licences({ user, onClose }: { user: User; onClose: (changed: boolean) =
       setError(problem(e));
     }
   };
+  const sendMail = async (id: string) => {
+    setError(null);
+    try {
+      const out = await call(() =>
+        api.POST("/api/v1/licences/{licence_id}/send", { params: { path: { licence_id: id } } }),
+      );
+      if (out.ok) toast(out.message);
+      else setError(out.message);
+    } catch (e) {
+      setError(problem(e));
+    }
+  };
   const download = (out: Issued) => {
     const url = URL.createObjectURL(new Blob([out.token + "\n"], { type: "text/plain" }));
     const a = document.createElement("a");
@@ -324,6 +336,7 @@ function Licences({ user, onClose }: { user: User; onClose: (changed: boolean) =
               <Button onClick={() => download(issued)}>
                 {t("licences.download", { file: issued.file_name })}
               </Button>
+              <Button onClick={() => void sendMail(issued.licence.id)}>{t("licences.sendEmail")}</Button>
             </div>
             <p className="text-xs text-muted">{t("licences.howToSend")}</p>
             <Button onClick={() => setIssued(null)}>{t("licences.another")}</Button>

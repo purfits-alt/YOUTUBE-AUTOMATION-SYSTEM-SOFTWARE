@@ -269,3 +269,85 @@ describe("Settings › Admin licences and Name and logo (Phase 15T T2c, D-18)", 
     expect((await screen.findAllByText("Sara Studio")).length).toBeGreaterThan(1);
   });
 });
+
+describe("Settings › Invitations (Phase 15T T3)", () => {
+  it("the Admin invites by Gmail, reads the e-mail, sends it on a press, then turns the reply into a licence", async () => {
+    resetTestApi();
+    renderAt("/settings");
+    const card = await screen.findByTestId("invitations-card");
+    expect(await within(card).findByTestId("invite-sender")).toHaveTextContent("owner@gmail.com");
+    expect(card).toHaveTextContent("No invitations yet.");
+    fireEvent.change(within(card).getByLabelText("Their name"), { target: { value: "Bilal" } });
+    fireEvent.change(within(card).getByLabelText("Their Gmail"), { target: { value: "bilal@gmail.com" } });
+    fireEvent.change(within(card).getByLabelText("Role"), { target: { value: "EDITOR" } });
+    fireEvent.change(within(card).getByLabelText("Their licence ends"), { target: { value: "90" } });
+    fireEvent.click(within(card).getByLabelText("Calm Science"));
+    fireEvent.click(within(card).getByRole("button", { name: "Make the invitation" }));
+    const dialog = await screen.findByTestId("shown-invite");
+    expect(within(dialog).getByTestId("invite-code")).toHaveTextContent("TFI-ABCD-EFGH-JKMN-7KQ2");
+    expect(dialog).toHaveTextContent("To: bilal@gmail.com");
+    expect(userRequests().at(-1)).toMatchObject({
+      kind: "invite",
+      body: { email: "bilal@gmail.com", role: "EDITOR", channel_ids: ["ch-1"], licence_days: 90 },
+    });
+    expect(userRequests().some((r) => (r as { kind: string }).kind === "invite-send")).toBe(false);
+    fireEvent.click(within(dialog).getByRole("button", { name: "Send from my Gmail" }));
+    expect(await within(dialog).findByRole("status")).toHaveTextContent("Sent from owner@gmail.com.");
+    fireEvent.click(within(dialog).getByRole("button", { name: "Close" }));
+    const row = await within(card).findByTestId("invite-row");
+    await waitFor(() => expect(row).toHaveTextContent("E-mailed"));
+    expect(row).toHaveTextContent("Invited");
+
+    fireEvent.change(within(card).getByLabelText("Reply code"), { target: { value: "not a reply code" } });
+    fireEvent.click(within(card).getByRole("button", { name: "Make their licence" }));
+    expect(await within(card).findByRole("alert")).toHaveTextContent("not a whole reply code");
+    fireEvent.change(within(card).getByLabelText("Reply code"), {
+      target: { value: ["TFR1", "sample-reply"].join(".") },
+    });
+    fireEvent.click(within(card).getByRole("button", { name: "Make their licence" }));
+    const licence = await screen.findByTestId("shown-licence");
+    expect(licence).toHaveTextContent("BIWKM-M3YL3-4YAQJ-7IHK2");
+    expect(within(licence).getByLabelText("The licence (send all of it)")).toHaveValue(
+      ["TFL1", "invited", "sample"].join("."),
+    );
+    fireEvent.click(within(licence).getByRole("button", { name: "Send the licence by e-mail" }));
+    expect(await within(licence).findByRole("status")).toHaveTextContent("Sent");
+    expect(userRequests().at(-1)).toMatchObject({ kind: "licence-send", id: "l-inv" });
+    fireEvent.click(within(licence).getByRole("button", { name: "Close" }));
+    await waitFor(() => expect(within(card).getByTestId("invite-row")).toHaveTextContent("Licence made"));
+    expect(within(card).getByTestId("invite-row")).toHaveTextContent("BILAL-PC");
+  });
+
+  it("without a working Gmail it says where to connect one and Send stays off", async () => {
+    resetTestApi({
+      invitations: { items: [], sender: null, sender_problem: "No Gmail is connected for sending." },
+    });
+    renderAt("/settings");
+    const card = await screen.findByTestId("invitations-card");
+    expect(await within(card).findByTestId("invite-sender")).toHaveTextContent("No Gmail is connected");
+    fireEvent.change(within(card).getByLabelText("Their name"), { target: { value: "Bilal" } });
+    fireEvent.change(within(card).getByLabelText("Their Gmail"), { target: { value: "bilal@gmail.com" } });
+    fireEvent.click(within(card).getByRole("button", { name: "Make the invitation" }));
+    const dialog = await screen.findByTestId("shown-invite");
+    expect(within(dialog).getByRole("button", { name: "Send from my Gmail" })).toBeDisabled();
+    expect(within(dialog).getByRole("button", { name: "Copy the e-mail" })).toBeEnabled();
+  });
+
+  it("a team member PC turns the invitation code into a reply code for the Admin", async () => {
+    resetTestApi({ team: LOCKED_PC, signedIn: false });
+    renderAt("/");
+    const box = await screen.findByTestId("invite-reply");
+    fireEvent.change(within(box).getByLabelText("Invitation code"), { target: { value: "hello there" } });
+    fireEvent.click(within(box).getByRole("button", { name: "Make my reply code" }));
+    expect(await within(box).findByRole("alert")).toHaveTextContent("Check the invitation code.");
+    fireEvent.change(within(box).getByLabelText("Invitation code"), {
+      target: { value: "tfi-abcd-efgh-jkmn-7kq2" },
+    });
+    fireEvent.click(within(box).getByRole("button", { name: "Make my reply code" }));
+    expect(await within(box).findByLabelText("Your reply code (send all of it)")).toHaveValue(
+      ["TFR1", "sample-reply"].join("."),
+    );
+    expect(within(box).getByRole("button", { name: "Copy the reply code" })).toBeInTheDocument();
+    expect(screen.getByTestId("pc-code")).toHaveTextContent("BIWKM-M3YL3-4YAQJ-7IHK2");
+  });
+});

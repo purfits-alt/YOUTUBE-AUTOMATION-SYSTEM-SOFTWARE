@@ -184,6 +184,71 @@ const activateSchema = z
  * - A worker PC (Team edition, ADR-0055 T2): the licence from its Admin.
  * - A new Admin PC (C3, owner decision D-18): the Admin licence from the owner.
  */
+/** Phase 15T T3: on a team member PC, the invitation code becomes the reply code for the Admin. */
+function InvitationReply() {
+  const [code, setCode] = useState("");
+  const [reply, setReply] = useState<string | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  const [copied, setCopied] = useState(false);
+  const make = async () => {
+    setError(null);
+    try {
+      const out = await call(() => api.POST("/api/v1/team/reply-code", { body: { code } }));
+      setReply(out.reply);
+      setCopied(false);
+    } catch (e) {
+      setError(message(e));
+    }
+  };
+  return (
+    <div className="mt-4 rounded-lg border border-line p-3" data-testid="invite-reply">
+      <p className="text-sm font-medium">{t("activate.inviteTitle")}</p>
+      <p className="mt-1 text-xs text-muted">{t("activate.inviteHelp")}</p>
+      <label className="mt-2 block text-sm" htmlFor="invite-code">
+        {t("activate.inviteCode")}
+        <input
+          id="invite-code"
+          className={`${inputCls} font-mono`}
+          placeholder="TFI-ABCD-EFGH-JKMN-PQRS"
+          spellCheck={false}
+          value={code}
+          onChange={(e) => setCode(e.target.value)}
+        />
+      </label>
+      <Button className="mt-2" onClick={() => void make()} disabled={code.trim().length < 10}>
+        {t("activate.makeReply")}
+      </Button>
+      {error && (
+        <p role="alert" className="mt-2 text-sm text-danger-text">
+          {error}
+        </p>
+      )}
+      {reply && (
+        <div className="mt-3 space-y-2">
+          <label className="block text-sm" htmlFor="invite-reply-text">
+            {t("activate.replyCode")}
+            <textarea
+              id="invite-reply-text"
+              readOnly
+              rows={3}
+              value={reply}
+              className={`${inputCls} font-mono text-xs`}
+            />
+          </label>
+          <Button
+            onClick={() => {
+              void navigator.clipboard?.writeText(reply).then(() => setCopied(true));
+            }}
+          >
+            {copied ? t("activate.copied") : t("activate.copyReply")}
+          </Button>
+          <p className="text-xs text-muted">{t("activate.replyHelp")}</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
 function Activation({
   status,
   onDone,
@@ -237,9 +302,10 @@ function Activation({
           <p className="mt-1 text-sm text-muted">{status.message ?? t("activate.intro")}</p>
         </>
       )}
+      {!admin && <InvitationReply />}
       {status.pc_code && (
         <div className="mt-4 rounded-lg border border-line p-3">
-          <p className="text-sm font-medium">{t("activate.pcCode")}</p>
+          <p className="text-sm font-medium">{t(admin ? "activate.pcCode" : "activate.pcCodeNoInvite")}</p>
           <p className="mt-1 font-mono text-lg tracking-wide" data-testid="pc-code">
             {status.pc_code}
           </p>

@@ -254,10 +254,10 @@ Each phase lists its steps and **your part** for that module.
 | T2 Admin key, PC-bound licences, `setup -Edition team` | ✅ PC code, signed licences, locked worker PC, Settings › Users › PC licences (2026-12-27) |
 | T2b Only the owner's PC is an Admin PC (pinned Admin key); separate Admin / team installers and guides | ✅ (2026-12-27) |
 | T2c New Admin PCs (C3: white label or a second business), opened by an Admin licence made only on C1; own name and logo; end date | ✅ (2026-12-27, D-18): Settings › Admin licences and Name and logo cards, install-new-admin-pc.ps1, C3 guide |
-| T3 E-mail invitations and activation codes | ⬜ |
+| T3 E-mail invitations and activation codes | ✅ (2026-12-28): Settings › Invitations: invite by Gmail, role and channels; one-time code (7 days); the e-mail is sent from your Gmail only when you press Send; the member's PC makes a reply code; paste it and the PC licence is made with no PC code typed; licences can be e-mailed too |
 | T4 Tailscale hub link: activate, check-in, revoke, daily report | ⬜ |
 | T5 Client portals: workers' own Gmail channels, you added as Owner, approve each channel; earnings in the admin panel | ⬜ |
-| T6 Admin and Team new-PC guides | 🟡 C1, C2 and C3 guides and installers done (2026-12-27); the rest with T3/T4 (invitations, hub) |
+| T6 Admin and Team new-PC guides | 🟡 C1, C2 and C3 guides and installers done (2026-12-27); invitation steps in the team member and Admin guides (T3, 2026-12-28); the hub part with T4 |
 | T7 Full test on the test channel | ⬜ |
 | Your part: a free Tailscale account; workers add your Google account as Owner of their channels; their Gmail as test users of your Google client | ⬜ (when T4/T5 come) |
 

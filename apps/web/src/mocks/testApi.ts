@@ -162,6 +162,7 @@ interface State {
   team: TeamStatusOut;
   brand: Schemas["BrandOut"];
   adminLicences: Schemas["AdminLicencesOut"];
+  invitations: Schemas["InvitationsOut"];
   controls: Controls;
   reauthUntil: number;
   settings: SettingsOut;
@@ -338,6 +339,7 @@ function initial(): State {
     team: ADMIN_PC,
     brand: { name: null, has_logo: false, logo_type: null, editable: true },
     adminLicences: { owner_pc: true, this_pc: null, items: [] },
+    invitations: { items: [], sender: "owner@gmail.com", sender_problem: null },
     controls: {
       emergency_stop: { active: false, reason: null, since: null, by: null },
       publishing_kill_switch: false,
@@ -808,6 +810,108 @@ export const testApiHandlers: HttpHandler[] = [
   http.delete("/api/v1/brand/logo", () => {
     state.brand = { ...state.brand, has_logo: false, logo_type: null };
     return HttpResponse.json(state.brand);
+  }),
+  http.get("/api/v1/invitations", () => HttpResponse.json(state.invitations)),
+  http.post("/api/v1/invitations", async ({ request }) => {
+    const body = (await request.json()) as Schemas["InvitationIn"];
+    state.userRequests.push({ kind: "invite", body });
+    const invitation: Schemas["InvitationOut"] = {
+      id: `inv-${String(state.userRequests.length)}`,
+      user_id: "u-9",
+      email: body.email,
+      display_name: body.display_name,
+      role: body.role,
+      channels: [],
+      code_hint: "7KQ2",
+      licence_days: body.licence_days ?? null,
+      created_at: "2026-12-28T09:00:00Z",
+      expires_at: "2027-01-04T09:00:00Z",
+      sent_at: null,
+      accepted_at: null,
+      pc_name: null,
+      pc_code: null,
+      licence_id: null,
+      status: "INVITED",
+    };
+    state.invitations = { ...state.invitations, items: [invitation, ...state.invitations.items] };
+    const out: Schemas["InvitationCodeOut"] = {
+      invitation,
+      code: ["TFI", "ABCD", "EFGH", "JKMN", "7KQ2"].join("-"),
+      email: { to: body.email, subject: "[TubeForge] Your invitation", text: "Hello, your code is below." },
+    };
+    return HttpResponse.json(out, { status: 201 });
+  }),
+  http.post("/api/v1/invitations/:id/send", ({ params }) => {
+    state.userRequests.push({ kind: "invite-send", id: params.id });
+    const items = state.invitations.items.map((i) =>
+      i.id === params.id ? { ...i, sent_at: "2026-12-28T09:01:00Z" } : i,
+    );
+    state.invitations = { ...state.invitations, items };
+    const invitation = items.find((i) => i.id === params.id) ?? null;
+    return HttpResponse.json({ ok: true, message: "Sent from owner@gmail.com.", invitation });
+  }),
+  http.post("/api/v1/invitations/:id/cancel", ({ params }) => {
+    state.userRequests.push({ kind: "invite-cancel", id: params.id });
+    const items = state.invitations.items.map((i) =>
+      i.id === params.id ? { ...i, status: "CANCELLED" } : i,
+    );
+    state.invitations = { ...state.invitations, items };
+    return HttpResponse.json(items.find((i) => i.id === params.id));
+  }),
+  http.post("/api/v1/invitations/accept", async ({ request }) => {
+    const body = (await request.json()) as Schemas["AcceptIn"];
+    state.userRequests.push({ kind: "invite-accept", body });
+    if (!body.reply.trim().startsWith("TFR1.")) {
+      return problem(422, "REPLY_INVALID", "Reply code", "That is not a whole reply code.");
+    }
+    const first = state.invitations.items[0];
+    if (!first)
+      return problem(404, "INVITATION_UNKNOWN", "Unknown invitation", "No invitation has that code.");
+    const invitation: Schemas["InvitationOut"] = {
+      ...first,
+      status: "ACCEPTED",
+      pc_name: "BILAL-PC",
+      pc_code: "BIWKM-M3YL3-4YAQJ-7IHK2",
+      licence_id: "l-inv",
+    };
+    state.invitations = { ...state.invitations, items: [invitation, ...state.invitations.items.slice(1)] };
+    const issued: Schemas["IssuedOut"] = {
+      licence: {
+        id: "l-inv",
+        pc_code: "BIWKM-M3YL3-4YAQJ-7IHK2",
+        role: first.role,
+        channels: [],
+        issued_at: "2026-12-28T09:10:00Z",
+        expires_at: null,
+        revoked_at: null,
+        status: "ACTIVE",
+        saved: true,
+      },
+      token: ["TFL1", "invited", "sample"].join("."),
+      file_name: "bilal.tflicence",
+    };
+    const out: Schemas["AcceptedOut"] = {
+      invitation,
+      issued,
+      email: { to: first.email, subject: "[TubeForge] Your licence", text: "Paste the licence below." },
+    };
+    return HttpResponse.json(out);
+  }),
+  http.post("/api/v1/licences/:id/send", ({ params }) => {
+    state.userRequests.push({ kind: "licence-send", id: params.id });
+    return HttpResponse.json({ ok: true, message: "Sent from owner@gmail.com.", invitation: null });
+  }),
+  http.post("/api/v1/team/reply-code", async ({ request }) => {
+    const body = (await request.json()) as Schemas["ReplyIn"];
+    state.userRequests.push({ kind: "reply-code", body });
+    if (!/^TFI-?/i.test(body.code.trim())) {
+      return problem(422, "INVITE_CODE_INVALID", "Invitation code", "Check the invitation code.");
+    }
+    return HttpResponse.json({
+      reply: ["TFR1", "sample-reply"].join("."),
+      pc_code: state.team.pc_code ?? "",
+      pc_name: "BILAL-PC",
+    });
   }),
   http.get("/api/v1/admin-licences", () => HttpResponse.json(state.adminLicences)),
   http.post("/api/v1/admin-licences", async ({ request }) => {
