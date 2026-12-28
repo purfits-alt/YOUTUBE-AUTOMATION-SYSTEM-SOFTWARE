@@ -49,7 +49,16 @@ from tubeforge.audit import SYSTEM, record
 from tubeforge.auth import passwords, scope
 from tubeforge.auth.permissions import TEAM_ROLES
 from tubeforge.db.ids import uuid7
-from tubeforge.db.models import Channel, Invitation, Licence, Role, User, UserChannel, UserRole
+from tubeforge.db.models import (
+    Channel,
+    Invitation,
+    Licence,
+    Role,
+    SystemSettings,
+    User,
+    UserChannel,
+    UserRole,
+)
 from tubeforge.notify import gmail, rules
 from tubeforge.notify.senders import SendError
 from tubeforge.secrets import SecretBox, aad
@@ -84,7 +93,10 @@ class InvitationOut(BaseModel):
     pc_name: str | None
     pc_code: str | None = Field(description="The PC the licence was made for, once accepted.")
     licence_id: uuid.UUID | None
-    status: str = Field(description="INVITED, ACCEPTED, EXPIRED or CANCELLED")
+    status: str = Field(
+        description="INVITED, REPLIED (waiting for your press), ACCEPTED, EXPIRED or CANCELLED"
+    )
+    reply_at: datetime | None = Field(default=None, description="T4: when their PC answered through the hub.")
 
 
 class InvitationsOut(BaseModel):
@@ -145,7 +157,9 @@ def _status(row: Invitation, now: datetime) -> str:
         return "ACCEPTED"
     if row.cancelled_at:
         return "CANCELLED"
-    return "EXPIRED" if row.expires_at <= now else "INVITED"
+    if row.expires_at <= now:
+        return "EXPIRED"
+    return "REPLIED" if row.reply_at else "INVITED"
 
 
 def _role_of(db: Db, user_id: uuid.UUID) -> str:
@@ -187,8 +201,9 @@ def _out(db: Db, row: Invitation, now: datetime | None = None) -> InvitationOut:
         role=_role_of(db, user.id), channels=_channel_names(db, user.id),
         code_hint=row.code_hash[-4:].upper(), licence_days=row.licence_days, created_at=row.created_at,
         expires_at=row.expires_at, sent_at=row.sent_at, accepted_at=row.accepted_at, pc_name=row.pc_name,
-        pc_code=machine.pretty(licence.machine_id) if licence else None, licence_id=row.licence_id,
-        status=_status(row, when),
+        pc_code=machine.pretty(licence.machine_id) if licence
+        else machine.pretty(row.reply_pc_code) if row.reply_pc_code else None,
+        licence_id=row.licence_id, status=_status(row, when), reply_at=row.reply_at,
     )  # fmt: skip
 
 
@@ -211,6 +226,28 @@ def invitation_email(
     channels = ", ".join(_channel_names(db, user.id)) or "none yet (your Admin adds them later)"
     days = row.licence_days
     ends = f"{days} days after your PC is opened" if days else "no end date"
+    system = db.get(SystemSettings, 1)
+    hub_address = system.hub_address if system and system.hub_enabled else None
+    steps = (
+        f"""2. Install Tailscale (free) and sign in with the account {_admin_name(p)} shares with you:
+     winget install --id Tailscale.Tailscale -e
+3. Open http://127.0.0.1:8765. Under "I have an invitation code", type the code above, and as
+   "Your Admin's hub address" type:
+
+     {hub_address}
+
+   then press "Send my reply". {_admin_name(p)} presses "Make their licence"; your PC fetches it
+   by itself within a few minutes.
+4. Choose your own password and sign in with {user.email}.
+   (No Tailscale? Press "Make my reply code" instead and send the code to {_admin_name(p)}.)"""
+        if hub_address
+        else f"""2. Open http://127.0.0.1:8765. Under "I have an invitation code", type the code above and
+   press "Make my reply code".
+3. Copy the reply code (it starts with TFR1.) and send it back to {_admin_name(p)} by reply to this
+   e-mail or by message.
+4. {_admin_name(p)} sends you your licence. Paste it into "Paste the licence", choose your own
+   password, and sign in with {user.email}."""
+    )
     text = f"""Hello {user.display_name},
 
 {_admin_name(p)} invites you to work with {brand} on your own PC.
@@ -232,12 +269,7 @@ WHAT TO DO
      powershell -ExecutionPolicy Bypass -File .\\install-team-pc.ps1
 
    The full guide: {GUIDE_URL}
-2. Open http://127.0.0.1:8765. Under "I have an invitation code", type the code above and
-   press "Make my reply code".
-3. Copy the reply code (it starts with TFR1.) and send it back to {_admin_name(p)} by reply to this
-   e-mail or by message.
-4. {_admin_name(p)} sends you your licence. Paste it into "Paste the licence", choose your own
-   password, and sign in with {user.email}.
+{steps}
 
 Never send your password to anyone. This code opens nothing on its own: only your Admin can turn
 it into a licence, and only for your PC.
@@ -409,7 +441,7 @@ def create_invitation(body: InvitationIn, request: Request, db: Db, p: Manage) -
 
 def _open(db: Db, row: Invitation, now: datetime) -> None:
     status = _status(row, now)
-    if status == "INVITED":
+    if status in ("INVITED", "REPLIED"):
         return
     messages = {
         "ACCEPTED": "This invitation was already used. Make a new one for another PC.",
@@ -483,6 +515,20 @@ def accept_reply(body: AcceptIn, request: Request, db: Db, p: Manage) -> Accepte
             404, "INVITATION_UNKNOWN", "Unknown invitation",
             "No invitation on this PC has that code. Was it made on another Admin PC?",
         )  # fmt: skip
+    if row.reply_pc_code and machine.normalise(row.reply_pc_code) != machine.normalise(reply.pc_code):
+        raise ProblemError(
+            409, "REPLY_OTHER_PC", "Another PC answered",
+            "A different PC already answered this invitation through the hub. Cancel it and make a new one.",
+        )  # fmt: skip
+    out = _make(db, request, p, row, reply.pc_code, reply.pc_name or None, row.reply_pc_key, "invitation")
+    db.commit()
+    return out
+
+
+def _make(
+    db: Db, request: Request, p: Principal, row: Invitation, pc_code: str, pc_name: str | None,
+    pc_key: bytes | None, via: str,
+) -> AcceptedOut:  # fmt: skip
     now = datetime.now(UTC)
     _open(db, row, now)
     user = db.get(User, row.user_id)
@@ -491,14 +537,25 @@ def accept_reply(body: AcceptIn, request: Request, db: Db, p: Manage) -> Accepte
     role = _role_of(db, user.id)
     if role not in TEAM_ROLES:
         raise ProblemError(409, "NOT_A_TEAM_MEMBER", "No team role", "Give them a team role first.")
-    issued = sign_licence(db, request, p, user, role, reply.pc_code, row.licence_days, via="invitation")
-    row.accepted_at, row.licence_id, row.pc_name = now, issued.licence.id, reply.pc_name or None
+    issued = sign_licence(db, request, p, user, role, pc_code, row.licence_days, via=via, pc_key=pc_key)
+    row.accepted_at, row.licence_id, row.pc_name = now, issued.licence.id, pc_name or row.pc_name
     db.flush()
     _audit(request, db, p, "invitation.accepted", row, email=user.email,
-           pc=machine.pretty(reply.pc_code), pc_name=reply.pc_name)  # fmt: skip
-    out = AcceptedOut(
+           pc=machine.pretty(pc_code), pc_name=pc_name, via=via)  # fmt: skip
+    return AcceptedOut(
         invitation=_out(db, row, now), issued=issued, email=licence_email(db, request, p, user, issued.token)
     )
+
+
+@router.post("/invitations/{invitation_id}/approve", response_model=AcceptedOut)
+def approve_reply(invitation_id: uuid.UUID, request: Request, db: Db, p: Manage) -> AcceptedOut:
+    """Make their licence: the reply came through the hub; their PC fetches the licence itself."""
+    admin_pc_only(request)
+    require_recent_reauth(p)
+    row = _find(db, invitation_id)
+    if row.reply_pc_code is None or row.reply_at is None:
+        raise ProblemError(409, "NO_REPLY", "No answer yet", "Their PC has not answered through the hub yet.")
+    out = _make(db, request, p, row, row.reply_pc_code, row.pc_name, row.reply_pc_key, "hub")
     db.commit()
     return out
 

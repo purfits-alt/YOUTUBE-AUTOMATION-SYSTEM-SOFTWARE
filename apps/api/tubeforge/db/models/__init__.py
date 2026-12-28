@@ -128,6 +128,10 @@ class Licence(Base):
     revoked_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
     token_enc: Mapped[bytes | None]
     key_id: Mapped[str | None] = mapped_column(Text)
+    pc_public_key: Mapped[bytes | None]
+    last_seen_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_version: Mapped[str | None] = mapped_column(Text)
+    last_report: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
 
 
 class AdminLicence(Base):
@@ -167,6 +171,9 @@ class Invitation(Base):
     licence_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("licences.id"))
     cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
     cancelled_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    reply_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    reply_pc_code: Mapped[str | None] = mapped_column(Text)
+    reply_pc_key: Mapped[bytes | None]
 
 
 class InstalledAdminLicence(Base):
@@ -190,6 +197,37 @@ class InstalledLicence(Base):
     user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
     admin_public_key: Mapped[bytes]
     installed_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
+    hub: Mapped[str | None] = mapped_column(Text)
+    last_checkin_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    last_ok_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    checkin_problem: Mapped[str | None] = mapped_column(Text)
+    revoked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class TeamPcKey(Base):
+    """Phase 15T T4: on a team member PC, its own Ed25519 key for signed check-ins."""
+
+    __tablename__ = "team_pc_key"
+    id: Mapped[int] = mapped_column(SmallInteger, primary_key=True, default=1)
+    public_key: Mapped[bytes]
+    private_key_enc: Mapped[bytes]
+    key_id: Mapped[str] = mapped_column(Text)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
+
+
+class HubJoin(Base):
+    """Phase 15T T4: on a team member PC, an invitation sent to the Admin's hub, waiting for the licence."""
+
+    __tablename__ = "hub_join"
+    id: Mapped[int] = mapped_column(SmallInteger, primary_key=True, default=1)
+    hub: Mapped[str] = mapped_column(Text)
+    code_enc: Mapped[bytes]
+    key_id: Mapped[str] = mapped_column(Text)
+    sent_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
+    last_poll_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    status: Mapped[str] = mapped_column(Text, default="WAITING")
+    problem: Mapped[str | None] = mapped_column(Text)
+    licence: Mapped[str | None] = mapped_column(Text)
 
 
 class Session(Base):
@@ -233,6 +271,8 @@ class SystemSettings(Base):
     brand_name: Mapped[str | None] = mapped_column(Text)
     brand_logo: Mapped[bytes | None]
     brand_logo_type: Mapped[str | None] = mapped_column(Text)
+    hub_enabled: Mapped[bool] = mapped_column(Boolean, default=False)
+    hub_address: Mapped[str | None] = mapped_column(Text)
     settings: Mapped[dict[str, Any]] = mapped_column(JSONB)
     version: Mapped[int] = mapped_column(Integer, default=1)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")

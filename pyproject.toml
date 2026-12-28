@@ -36,6 +36,7 @@ tubeforge-api = "tubeforge.cli:run_api"
 tubeforge-worker = "tubeforge_workers.cli:main"
 tubeforge-db = "tubeforge.cli:db_main"
 tubeforge-admin = "tubeforge.admin:main"
+tubeforge-hub = "tubeforge.cli:run_hub"
 
 [dependency-groups]
 dev = [

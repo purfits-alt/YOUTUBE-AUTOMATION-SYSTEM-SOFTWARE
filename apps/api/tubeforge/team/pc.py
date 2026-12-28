@@ -6,7 +6,9 @@
   come from the same Admin.
 - Activation makes the licence holder's local account (or keeps it on a renewal). There is no Admin
   account on a worker PC, and never an OWNER role.
-- Revocation reaches the PC at its daily check-in with the Admin's hub (step T4).
+- Revocation reaches the PC at its check-in with the Admin's hub (T4, ``hub_member``). A licence
+  that names a hub locks the PC when the hub answers REVOKED, or after 7 days without a good
+  check-in (it opens again at the next good one). A licence without a hub works as before.
 """
 
 from __future__ import annotations
@@ -67,6 +69,24 @@ def state(db: Session, settings: Settings, now: datetime | None = None) -> PcSta
         data = check(row.token, this_pc=code, pinned_key=row.admin_public_key, now=now)
     except LicenceError as exc:
         return PcState("team", code, False, exc.code, exc.message)
+    if row.revoked_at is not None:
+        return PcState(
+            "team", code, False, "LICENCE_REVOKED",
+            "Your Admin revoked this PC's licence. Your work stays on this PC. "
+            "Ask your Admin for a new licence.",
+            licence=data,
+        )  # fmt: skip
+    if data.hub:
+        from tubeforge.team.hub import OFFLINE_LOCK
+
+        last = max(row.last_ok_at or row.installed_at, row.installed_at)
+        if (now or datetime.now(UTC)) - last >= OFFLINE_LOCK:
+            return PcState(
+                "team", code, False, "HUB_OFFLINE",
+                "This PC has not reached your Admin's PC for 7 days. Turn Tailscale on, make sure your "
+                "Admin's TubeForge is running, then press Check now.",
+                licence=data,
+            )  # fmt: skip
     return PcState("team", code, True, licence=data, user_id=row.user_id)
 
 
@@ -252,5 +272,7 @@ def activate(
     row.licence_id = data.licence_id
     row.user_id = user.id
     row.installed_at = when
+    row.hub = data.hub
+    row.revoked_at, row.checkin_problem, row.last_ok_at, row.last_checkin_at = None, None, None, None
     db.flush()
     return PcState("team", code, True, licence=data, user_id=user.id), made
