@@ -2820,3 +2820,4 @@ From TEAM_ROLES_PLAN §5 (decision D2). Two PRs' worth of work in one branch: T5
 - **Channel row (owner: "add a channel and channel picker placed in top bar, above the header bar"):** the picker and an "Add a channel" button now sit in their own row of the top bar, right above the page header menu.
 - **Pipeline empty state:** with no videos the page shows the "start a video" card above the menu (it was hidden inside the Videos section, which broke the e2e empty-state check on main after PR #130).
 
+- **Screenshots after PR #131:** the PR was merged before CI refreshed the visual baselines (new channel row and group menus); a follow-up branch commit refreshes them.
