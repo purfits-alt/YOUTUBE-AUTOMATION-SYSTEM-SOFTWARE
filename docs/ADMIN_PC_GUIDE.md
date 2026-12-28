@@ -234,6 +234,42 @@ D-5. Every licence is saved: "Show key" shows it again at any time, and "Send by
 
 
 ---------------------------------------------------------------------------
+PART D2 - The Team hub: licences and check-ins by themselves (Tailscale, free)
+---------------------------------------------------------------------------
+With the Team hub on, a team member's PC sends its reply to you by itself, fetches its
+licence by itself after your press, and checks in every few hours. A licence you revoke
+then locks their PC at its next check-in, and a PC that cannot reach you for 7 days locks
+until it can. Only counts travel (version, channels, projects, uploads); never videos,
+scripts, passwords or keys. Nothing is opened to the internet: only your own private
+Tailscale network.
+
+Once, on this Admin PC:
+D2-1. Make a free Tailscale account at tailscale.com (the free Personal plan; never a paid
+      plan). Sign in with your Gmail.
+D2-2. In PowerShell:
+        cd "D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE\app\infra\windows"
+        powershell -ExecutionPolicy Bypass -File .\tubeforge.ps1 install-tailscale
+      Type Y. Then open Tailscale (Start menu) and sign in.
+D2-3. powershell -ExecutionPolicy Bypass -File .\tubeforge.ps1 hub-firewall
+      Windows asks to allow it: click Yes. It opens port 8766 to Tailscale only.
+D2-4. Open http://127.0.0.1:8765 > Settings & Integrations > Team hub (Tailscale). It shows
+      "Tailscale is running here: 100.x.y.z". Press "Turn the hub on" (your password).
+D2-5. powershell -ExecutionPolicy Bypass -File .\tubeforge.ps1 start
+      status then shows "Team hub ... listens on 100.x.y.z:8766 (Tailscale only)".
+
+For each team member:
+D2-6. In Tailscale (the admin console in your browser), share your network with them
+      ("Invite users"), so their PC can reach yours.
+D2-7. Send the invitation as in PART D. With the hub on, the e-mail carries your hub address.
+D2-8. When their PC answers, the invitation shows "Waiting for you" (and you get a
+      notification). Press "Make their licence". Their PC fetches it within 10 minutes.
+D2-9. Users and roles > the person > PC licences shows "Last check-in", their version and
+      their counts. "Revoke" locks their PC at its next check-in.
+
+The hub is off until you turn it on, and the dashboard itself stays on this PC only.
+
+
+---------------------------------------------------------------------------
 PART E - A new, separate Admin PC (white label or your second business)
 ---------------------------------------------------------------------------
 Only YOUR PC makes Admin licences (owner decision D-18). A new Admin PC is empty and separate:

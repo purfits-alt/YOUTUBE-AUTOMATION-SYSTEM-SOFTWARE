@@ -4,7 +4,8 @@ Sources (highest priority first): init kwargs → environment variables (``TUBEF
 → TOML file (``TUBEFORGE_CONFIG`` or ``<home>/config/tubeforge.toml``) → defaults.
 
 Only non-secret configuration belongs in the TOML file. The server always binds to a
-loopback address (OAUTH_SECURITY §2/§6); anything else is rejected at startup.
+loopback address (OAUTH_SECURITY §2/§6); anything else is rejected at startup. The one exception
+is the separate Team hub (``tubeforge-hub``, ADR-0055 T4): Admin PC only, this PC's Tailscale address only.
 """
 
 from __future__ import annotations

@@ -343,6 +343,19 @@ export function InvitationsCard() {
       toast(problem(e), "danger");
     }
   };
+  const approve = async (inv: Invitation) => {
+    try {
+      const out = await call(() =>
+        api.POST("/api/v1/invitations/{invitation_id}/approve", {
+          params: { path: { invitation_id: inv.id } },
+        }),
+      );
+      toast(t("invites.approved", { name: inv.display_name }));
+      open({ kind: "licence", name: out.invitation.display_name, issued: out.issued, mail: out.email });
+    } catch (e) {
+      toast(problem(e), "danger");
+    }
+  };
   const data = list.data;
   return (
     <Card title={t("invites.title")}>
@@ -382,20 +395,44 @@ export function InvitationsCard() {
                         {t("invites.code", { hint: inv.code_hint })} ·{" "}
                         {inv.status === "ACCEPTED"
                           ? t("invites.onPc", { name: inv.pc_name ?? "PC", code: inv.pc_code ?? "" })
-                          : inv.status === "INVITED"
-                            ? `${t("invites.until", { date: date(inv.expires_at) })} · ${
-                                inv.sent_at
-                                  ? t("invites.sentAt", { date: date(inv.sent_at) })
-                                  : t("invites.notSent")
-                              }`
-                            : ""}
+                          : inv.status === "REPLIED"
+                            ? t("invites.replied", {
+                                name: inv.pc_name ?? "PC",
+                                code: inv.pc_code ?? "",
+                                date: date(inv.reply_at ?? inv.created_at),
+                              })
+                            : inv.status === "INVITED"
+                              ? `${t("invites.until", { date: date(inv.expires_at) })} · ${
+                                  inv.sent_at
+                                    ? t("invites.sentAt", { date: date(inv.sent_at) })
+                                    : t("invites.notSent")
+                                }`
+                              : ""}
                       </span>
                     </span>
                     <Badge
-                      tone={inv.status === "ACCEPTED" ? "ok" : inv.status === "INVITED" ? "info" : "neutral"}
+                      tone={
+                        inv.status === "ACCEPTED"
+                          ? "ok"
+                          : inv.status === "REPLIED"
+                            ? "warn"
+                            : inv.status === "INVITED"
+                              ? "info"
+                              : "neutral"
+                      }
                     >
-                      {t(`invites.status.${inv.status as "INVITED" | "ACCEPTED" | "EXPIRED" | "CANCELLED"}`)}
+                      {t(
+                        `invites.status.${inv.status as "INVITED" | "REPLIED" | "ACCEPTED" | "EXPIRED" | "CANCELLED"}`,
+                      )}
                     </Badge>
+                    {inv.status === "REPLIED" && (
+                      <>
+                        <Button variant="primary" onClick={() => void approve(inv)}>
+                          {t("invites.approve")}
+                        </Button>
+                        <Button onClick={() => void cancel(inv)}>{t("invites.cancel")}</Button>
+                      </>
+                    )}
                     {inv.status === "INVITED" && (
                       <>
                         <Button onClick={() => void show(inv)}>{t("invites.show")}</Button>

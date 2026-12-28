@@ -300,6 +300,17 @@ function Licences({ user, onClose }: { user: User; onClose: (changed: boolean) =
                   {t(`licences.status.${l.status}`)}
                 </Badge>
                 <span className="text-xs text-muted">{t("licences.until", { date: day(l.expires_at) })}</span>
+                <span className="text-xs text-muted" data-testid="licence-seen">
+                  {l.last_seen_at
+                    ? t("licences.seen", {
+                        when: new Date(l.last_seen_at).toLocaleString(),
+                        version: l.last_version ?? "?",
+                        channels: l.last_report?.channels ?? 0,
+                        projects: l.last_report?.projects ?? 0,
+                        uploads: l.last_report?.uploads_7d ?? 0,
+                      })
+                    : t("licences.neverSeen")}
+                </span>
                 <span className="ms-auto flex gap-2">
                   {l.saved && <Button onClick={() => void showKey(l.id)}>{t("licences.show")}</Button>}
                   {l.status === "ACTIVE" && (

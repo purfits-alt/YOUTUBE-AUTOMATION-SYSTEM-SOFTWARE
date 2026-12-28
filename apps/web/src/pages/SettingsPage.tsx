@@ -8,6 +8,7 @@ import { BackupsCard } from "./BackupsCard";
 import { AdminLicencesCard } from "./AdminLicencesCard";
 import { BrandCard } from "./BrandCard";
 import { InvitationsCard } from "./InvitationsCard";
+import { TeamHubCard } from "./TeamHubCard";
 import { UsersCard } from "./UsersCard";
 import { useToast } from "../components/Toasts";
 import { Badge, Button, Card } from "../components/ui";
@@ -370,6 +371,10 @@ function AdminSettings() {
           {/* Phase 15T T3: invite team member PCs by e-mail. */}
           <div className="xl:col-span-2">
             <InvitationsCard />
+          </div>
+          {/* Phase 15T T4: team member PCs fetch licences and check in over Tailscale. */}
+          <div className="xl:col-span-2">
+            <TeamHubCard />
           </div>
           {/* Phase 15T T2c (owner decision D-18): new Admin PCs, and this PC's own name and logo. */}
           <div className="xl:col-span-2">
