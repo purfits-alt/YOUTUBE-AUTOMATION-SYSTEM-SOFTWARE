@@ -384,6 +384,16 @@ def issue_licence(user_id: uuid.UUID, body: LicenceIn, request: Request, db: Db,
             "PC code",
             "A PC code has 20 letters and digits, like ABCDE-FGHIJ-KLMNO-PQRST.",
         )
+    out = sign_licence(db, request, p, user, role, body.pc_code, body.days)
+    db.commit()
+    return out
+
+
+def sign_licence(
+    db: Db, request: Request, p: Principal, user: User, role: str, pc_code: str, days: int | None,
+    *, via: str | None = None,
+) -> IssuedOut:  # fmt: skip
+    """Sign, save (sealed) and log a licence for this person on one PC; earlier ones are revoked."""
     now = datetime.now(UTC)
     channels = [
         {"id": str(c.id), "name": c.name}
@@ -400,8 +410,8 @@ def issue_licence(user_id: uuid.UUID, body: LicenceIn, request: Request, db: Db,
         .values(revoked_at=now, revoked_by=p.user.id)
     )
     row = Licence(
-        id=uuid7(), user_id=user.id, machine_id=machine.normalise(body.pc_code), role=role, channels=channels,
-        issued_by=p.user.id, issued_at=now, expires_at=now + timedelta(days=body.days) if body.days else None,
+        id=uuid7(), user_id=user.id, machine_id=machine.normalise(pc_code), role=role, channels=channels,
+        issued_by=p.user.id, issued_at=now, expires_at=now + timedelta(days=days) if days else None,
     )  # fmt: skip
     db.add(row)
     db.flush()
@@ -415,14 +425,26 @@ def issue_licence(user_id: uuid.UUID, body: LicenceIn, request: Request, db: Db,
         token.encode(), purpose=LICENCE_SEAL_PURPOSE, associated=aad("licences", "token_enc", str(row.id))
     )
     row.token_enc, row.key_id = sealed.ciphertext, sealed.key_id
+    details: dict[str, object] = {
+        "email": user.email, "role": role, "pc": machine.pretty(row.machine_id), "days": days,
+    }  # fmt: skip
+    if via:
+        details["via"] = via
     record(
         db, actor=p.actor, action="licence.issued", entity_type="licence", entity_id=str(row.id),
-        details={"email": user.email, "role": role, "pc": machine.pretty(row.machine_id), "days": body.days},
-        ip=client_ip(request), request_id=request_id(request),
+        details=details, ip=client_ip(request), request_id=request_id(request),
     )  # fmt: skip
-    out = IssuedOut(licence=licence_out(row, now), token=token, file_name=_file_name(user.email))
-    db.commit()
-    return out
+    return IssuedOut(licence=licence_out(row, now), token=token, file_name=_file_name(user.email))
+
+
+def licence_token(request: Request, row: Licence) -> str:
+    """Open a saved licence key (the caller checks it was saved)."""
+    assert row.token_enc is not None and row.key_id is not None
+    box: SecretBox = request.app.state.secret_box
+    return box.open(
+        row.token_enc, key_id=row.key_id, purpose=LICENCE_SEAL_PURPOSE,
+        associated=aad("licences", "token_enc", str(row.id)),
+    ).decode()  # fmt: skip
 
 
 @router.post("/licences/{licence_id}/key", response_model=IssuedOut)
@@ -438,11 +460,7 @@ def show_licence_key(licence_id: uuid.UUID, request: Request, db: Db, p: Manage)
             409, "KEY_NOT_SAVED", "Key not saved",
             "This licence was made before keys were saved. Make a new licence for this PC.",
         )  # fmt: skip
-    box: SecretBox = request.app.state.secret_box
-    token = box.open(
-        row.token_enc, key_id=row.key_id, purpose=LICENCE_SEAL_PURPOSE,
-        associated=aad("licences", "token_enc", str(row.id)),
-    ).decode()  # fmt: skip
+    token = licence_token(request, row)
     user = db.get(User, row.user_id)
     record(
         db, actor=p.actor, action="licence.key_shown", entity_type="licence", entity_id=str(row.id),

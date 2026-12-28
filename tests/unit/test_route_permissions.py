@@ -68,5 +68,6 @@ def test_only_login_is_public(settings: Settings) -> None:
         "/api/v1/team/admin-activate",
         "/api/v1/brand",
         "/api/v1/brand/logo",
+        "/api/v1/team/reply-code",  # T3: the invitation code becomes a reply code before sign-in
         "/oauth/callback",
     ]

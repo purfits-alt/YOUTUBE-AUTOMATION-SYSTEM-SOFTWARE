@@ -8,6 +8,8 @@ For owners whose PC or internet provider blocks mail ports 465 and 587. Everythi
 - **Several Gmail accounts**: each row of ``gmail_accounts`` has its own encrypted refresh token
   and the client it was made with. A token made with another client is not used ("Reconnect
   required") and is kept. One account is the sender; alerts go to that account's own address.
+  The one exception: invitations and licences to a team member (Phase 15T T3), sent to that
+  person only when the Admin presses Send (``api/v1/invitations.py``).
 - **Sign-in**: system browser, loopback ``/oauth/callback``, PKCE S256, single-use 10-minute
   ``state`` (``oauth_pending_flows.purpose = 'NOTIFY_GMAIL'``), ``access_type=offline``,
   ``prompt=consent``.

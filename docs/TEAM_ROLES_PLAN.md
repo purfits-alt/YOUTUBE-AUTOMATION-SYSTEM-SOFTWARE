@@ -176,7 +176,7 @@ How it works:
 | **T0** | ADRs; PRD NG-8, ADR-0013 and CLAUDE.md updated; this plan approved | – |
 | **T1** | Users and roles on one PC: `users` gain a role; permission checks on every API route; the web hides what a role can't do; tests for each role × route | Admin panel › Users (local), sign in as another role |
 | **T2** | Admin key, licences, editions: key in Credential Manager and in backups; machine ID; signed licence check at start; `setup -Edition team` leaves admin out | Team edition install on a test PC |
-| **T3** | Invitations by e-mail: invite form, one-time codes, e-mail through the existing Gmail sender (approval as now), activation | Invite yourself on a second PC |
+| **T3** ✅ | Invitations by e-mail: invite form, one-time codes, e-mail through the existing Gmail sender (approval as now), activation. **Built 2026-12-28:** the member PC makes a reply code (code + PC code); pasting it makes the licence (ADR-0055 build note) | Invite yourself on a second PC |
 | **T4** | Hub link (option from D1): activate, check-in, revoke, daily report; offline lock after 7 days | PCs list: last seen, version, revoke |
 | **T5** | Client portals: the worker's own Gmail channel, you added as Owner, approval in your admin panel (uploads only after approval); monetary analytics read on the Admin PC; user profile with channels, work and earnings | Users › profile › client portal › earnings |
 | **T6** | Guides: Admin vs Team new-PC guides; the invitation e-mail text; the update command per edition | Two guides in `D:\…\Guides` |

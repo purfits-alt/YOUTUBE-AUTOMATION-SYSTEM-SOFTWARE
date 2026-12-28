@@ -13,7 +13,8 @@ WHAT A TEAM MEMBER PC IS
     A licence for another PC, or a copy of TubeForge without a licence, stays locked.
   - You use your OWN free AI keys, made with your own Gmail. The Admin's keys are never shared.
 
-STEP 1. Ask your Admin to add you (your name, your Gmail, your role and your channels).
+STEP 1. Your Admin invites you: you get an e-mail with an INVITATION CODE (TFI-...), valid
+        7 days. (No e-mail? Ask your Admin to add you; then use STEP 3B below.)
         Use only the team member installer below (install-team-pc.ps1).
 
 ---------------------------------------------------------------------------
@@ -49,12 +50,18 @@ By hand instead (only if the installer tells you to): PART A and PART B at the e
 
 
 ---------------------------------------------------------------------------
-STEP 3. Send THIS PC'S CODE to your Admin
+STEP 3. Send your REPLY CODE to your Admin
 ---------------------------------------------------------------------------
-Open http://127.0.0.1:8765. It says "Open this PC with your licence" and shows THIS PC'S
-CODE (like ABCDE-FGHIJ-KLMNO-PQRST). Press "Copy the code" and send it to your Admin.
+Open http://127.0.0.1:8765. It says "Open this PC with your licence".
+1. Under "I have an invitation code", type the code from the invitation e-mail
+   (like TFI-ABCD-EFGH-JKMN-PQRS) and press "Make my reply code".
+2. Press "Copy the reply code" and send it to your Admin (reply to the invitation e-mail,
+   or by message). It starts with TFR1.
+3. Your Admin sends you your licence (an e-mail, a text or a .tflicence file).
+
+STEP 3B (no invitation code): the page also shows THIS PC'S CODE (like
+ABCDE-FGHIJ-KLMNO-PQRST). Press "Copy the code" and send it to your Admin instead.
 (In PowerShell also:  powershell -ExecutionPolicy Bypass -File .\tubeforge.ps1 pc-code)
-Your Admin makes your licence and sends it to you (text or a .tflicence file).
 
 
 ---------------------------------------------------------------------------
@@ -91,6 +98,8 @@ Stop:    powershell -ExecutionPolicy Bypass -File .\tubeforge.ps1 stop
 IF SOMETHING GOES WRONG
 ---------------------------------------------------------------------------
 - "This PC has no licence yet": do STEP 3 and STEP 4.
+- "Check the invitation code": type it again (letters O and 0, I and 1 count the same).
+  Codes work for 7 days, once: an ended code needs a new invitation from your Admin.
 - "This licence is for another PC": the licence was made for a different PC code. Send THIS
   PC'S CODE to your Admin again; they make a new licence.
 - "This licence has ended" or it was revoked: ask your Admin for a new licence.

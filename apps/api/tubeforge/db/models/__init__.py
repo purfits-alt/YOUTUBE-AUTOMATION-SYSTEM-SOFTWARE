@@ -148,6 +148,27 @@ class AdminLicence(Base):
     key_id: Mapped[str] = mapped_column(Text)
 
 
+class Invitation(Base):
+    """Phase 15T T3: a one-time invitation code for one team member (valid 7 days)."""
+
+    __tablename__ = "invitations"
+    id: Mapped[uuid.UUID] = _id()
+    user_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("users.id"))
+    code_hash: Mapped[str] = mapped_column(Text)
+    code_enc: Mapped[bytes]
+    key_id: Mapped[str] = mapped_column(Text)
+    licence_days: Mapped[int | None] = mapped_column(Integer)
+    created_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default="now()")
+    expires_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    accepted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    pc_name: Mapped[str | None] = mapped_column(Text)
+    licence_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("licences.id"))
+    cancelled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    cancelled_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"))
+
+
 class InstalledAdminLicence(Base):
     """Phase 15T T2c: on a new Admin PC (C3), the Admin licence from the owner that opens it."""
 

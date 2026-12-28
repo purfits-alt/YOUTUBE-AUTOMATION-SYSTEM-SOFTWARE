@@ -97,6 +97,13 @@
   - `install-new-admin-pc.ps1` and `docs/NEW_ADMIN_PC_GUIDE.md`.
 - **Amendment to the 2026-12-27 pin decision:** an Admin-edition PC opens with the owner's pinned key (C1) **or** with a valid Admin licence from that key (C3). Nothing else opens one.
 
+**Build note 2026-12-28 (Phase 15T T3, owner approved the plan): invitations by e-mail.**
+- The Admin invites a person (name, Gmail, role, channels, licence end) in Settings › Invitations. TubeForge adds them as a team member and makes a one-time `TFI-` code (80 bits, valid 7 days, single use), kept sealed with the master key and as a SHA-256 (migration 0048, `tubeforge/team/invite.py`).
+- **Nothing is e-mailed on its own:** the Admin reads the invitation e-mail and presses Send; it goes from the Admin's own working Gmail sender (ADR-0052/0053, scope `gmail.send` only). The Admin can copy it and send it another way instead. This is the first e-mail TubeForge sends to someone other than the owner; it is always the owner's press, and each send is logged.
+- On the member's PC the lock screen turns the code into a **reply code** (`TFR1.`: the code, that PC's code and name). The Admin pastes it; TubeForge signs the PC licence for that PC (no PC code to type) and uses the invitation up. The reply code opens nothing by itself.
+- The licence can be e-mailed on a press as well. No invitation, reply code or e-mail carries an AI provider key (D-17).
+- Until T4 (the Tailscale link) the codes travel by e-mail or a message app; T4 makes the reply and the licence travel by themselves.
+
 ## Free-tier status
 Tailscale Personal (free; paid plans never enabled), Gmail sending, YouTube Analytics read: free ✔. Introduces no paid dependency ✔.
 

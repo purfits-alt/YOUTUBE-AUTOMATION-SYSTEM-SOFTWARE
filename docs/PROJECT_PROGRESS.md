@@ -2737,3 +2737,19 @@ Free-tier check: introduces no paid dependency ✔.
 - **Honest limit:** as for the rest of T2: the code is public; revocation reaches a PC only with the T4 check-in, so the end date is what stops it until then.
 - Tests: `tests/integration/test_admin_licences.py` (4), `tests/unit/test_route_permissions.py`, `tests/unit/test_windows_installer.py`, `tests/unit/test_windows_script.py`, `src/pages/users.test.tsx` (4 new).
 - Free-tier check: introduces no paid dependency ✔.
+
+### T3 — Invitations by e-mail (2026-12-28, owner: "Approve T3 plan")
+- **Plan (approved):** invite by name, Gmail, role and channels; a one-time code (7 days); the e-mail is shown first and sent only when the owner presses Send; the member's PC makes a reply code (invitation + PC code); pasting it makes the licence with no PC code typed; T4 later carries the codes by itself.
+- **Built:**
+  - **database (migration 0048):** `invitations` (code sealed with the master key + SHA-256, 7-day end, sent / accepted / cancelled, the PC name, the licence it made);
+  - **codes** (`tubeforge/team/invite.py`): `TFI-XXXX-XXXX-XXXX-XXXX` (80 random bits; O/0 and I/L/1 read the same) and the reply code `TFR1.` (code + PC code + cleaned PC name);
+  - **API** (`api/v1/invitations.py`): `/invitations` (make, show, send, cancel, accept), `/licences/{id}/send`, and `POST /team/reply-code` on a member PC; the licence signing is one shared helper for both ways in;
+  - **sending:** from the owner's working Gmail sender to the person, only on the owner's press; each send or failure is in the audit log; without a working Gmail the card says where to connect one, and the e-mail can be copied instead;
+  - **Settings › Invitations (team member PCs)** card: form, code and e-mail preview, Send, the reply-code paste, the licence with Send / Copy / Download, the list with status;
+  - **PC licences dialog:** "Send by e-mail";
+  - **locked member PC:** "I have an invitation code" → "Make my reply code" → "Copy the reply code";
+  - **guides:** Admin PC guide PART D (invitation way first, by-hand way kept); team member guide STEP 1, STEP 3 (reply code) and STEP 3B (PC code).
+- **Owner's part:** to send invitations from TubeForge, a Gmail connected in Notification Center › Channels › E-mail (already done if your alerts arrive by Gmail). Otherwise copy the e-mail and send it yourself.
+- **Not yet (T4):** the reply code and the licence still travel by e-mail or message; T4 (Tailscale) carries them by itself and adds the check-in that makes revocation reach the PC.
+- Tests: `tests/unit/test_invite_codes.py` (4), `tests/integration/test_invitations.py` (3), `tests/unit/test_route_permissions.py`, `src/pages/users.test.tsx` (3 new).
+- Free-tier check: introduces no paid dependency ✔ (Gmail API sending is free).

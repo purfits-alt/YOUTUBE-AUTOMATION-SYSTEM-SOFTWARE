@@ -7,6 +7,7 @@ import { ProblemDisplay } from "../components/ProblemDisplay";
 import { BackupsCard } from "./BackupsCard";
 import { AdminLicencesCard } from "./AdminLicencesCard";
 import { BrandCard } from "./BrandCard";
+import { InvitationsCard } from "./InvitationsCard";
 import { UsersCard } from "./UsersCard";
 import { useToast } from "../components/Toasts";
 import { Badge, Button, Card } from "../components/ui";
@@ -365,6 +366,10 @@ function AdminSettings() {
           <Sessions />
           <div className="xl:col-span-2">
             <UsersCard />
+          </div>
+          {/* Phase 15T T3: invite team member PCs by e-mail. */}
+          <div className="xl:col-span-2">
+            <InvitationsCard />
           </div>
           {/* Phase 15T T2c (owner decision D-18): new Admin PCs, and this PC's own name and logo. */}
           <div className="xl:col-span-2">
