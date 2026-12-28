@@ -127,6 +127,6 @@ describe("Channel row in the top bar (owner request 2026-12-28)", () => {
     renderAt("/renders");
     const row = await screen.findByTestId("channel-row");
     expect(row.closest("header")).not.toBeNull();
-    expect(await within(row).findByTestId("channel-switcher")).toBeInTheDocument();
+    expect(await within(row).findByTestId("channel-switcher")).toBeTruthy();
   });
 });
