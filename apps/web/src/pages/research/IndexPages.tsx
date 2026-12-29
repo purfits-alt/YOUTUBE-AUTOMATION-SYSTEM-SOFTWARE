@@ -11,6 +11,7 @@ import { ChannelArtPanel } from "../channels/ChannelArt";
 import { asProblem, LoadingSkeleton, PageTitle } from "../PageView";
 import { getPage } from "../registry";
 import { CandidateStatus, ScoreText } from "./common";
+import { GroupMenu } from "../../components/GroupMenu";
 
 /** Menu entry for the Branding Studio: every blueprint, newest first; open one to edit it. */
 export function BlueprintsIndexPage() {
@@ -22,6 +23,7 @@ export function BlueprintsIndexPage() {
   });
   return (
     <div className="space-y-4" data-testid="page-blueprints">
+      <GroupMenu page={page} />
       <PageTitle page={page} />
       {list.isPending && <LoadingSkeleton />}
       {list.isError && <ProblemDisplay problem={asProblem(list.error)} onRetry={() => void list.refetch()} />}
@@ -131,6 +133,7 @@ export function NichesIndexPage() {
   const candidates = detail.data?.candidates_list ?? [];
   return (
     <div className="space-y-4" data-testid="page-niches">
+      <GroupMenu page={page} />
       <PageTitle page={page} />
       {(reports.isPending || (latest && detail.isPending)) && <LoadingSkeleton />}
       {failed && <ProblemDisplay problem={asProblem(failed.error)} onRetry={() => void failed.refetch()} />}
