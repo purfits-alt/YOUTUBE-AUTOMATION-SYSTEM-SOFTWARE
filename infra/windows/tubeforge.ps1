@@ -766,6 +766,7 @@ function Copy-Guides {
     if ((Get-Edition) -ne 'team') {
         $guides['ADMIN_PC_GUIDE.md'] = 'TubeForge - Admin PC guide (C1).txt'
         $guides['NEW_ADMIN_PC_GUIDE.md'] = 'TubeForge - New Admin PC guide (C3).txt'
+        $guides['TEAM_TEST_T7.md'] = 'TubeForge - Team test (T7).txt'
     }
     # The older single guide's copy now points to the two files (it is overwritten, not left stale).
     if (Test-Path -LiteralPath (Join-Path $Paths.Guides 'TubeForge - New PC setup guide.txt')) {
