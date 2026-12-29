@@ -125,6 +125,10 @@ def test_setup_puts_the_new_pc_guide_on_the_install_drive() -> None:
     assert "throw" not in guide
     # Owner request 2026-12-27: two separate guides; the Admin PC guide only on the Admin PC.
     assert "'TEAM_MEMBER_PC_GUIDE.md' = 'TubeForge - Team member PC guide (C2).txt'" in guide
+    # Owner request 2026-12-29: the Tailscale and Team hub steps as their own guide, on every PC.
+    shared = guide.split("if ((Get-Edition) -ne 'team') {")[0]
+    tailscale = "$guides['TAILSCALE_SETUP_GUIDE.md'] = 'TubeForge - Tailscale and Team hub setup guide.txt'"
+    assert tailscale in shared
     admin_only = guide.split("if ((Get-Edition) -ne 'team') {")[1].split("}")[0]
     assert "$guides['ADMIN_PC_GUIDE.md'] = 'TubeForge - Admin PC guide (C1).txt'" in admin_only
     assert "$guides['NEW_ADMIN_PC_GUIDE.md'] = 'TubeForge - New Admin PC guide (C3).txt'" in admin_only
