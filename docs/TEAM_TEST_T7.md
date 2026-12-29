@@ -27,7 +27,8 @@ STEP 1. Tailscale on both PCs (free)                                 [ ]
    (Personal plan, free; sign in with your own Gmail; never choose a paid plan).
 2. Admin guide PART D2, steps D2-2 to D2-5: install-tailscale, hub-firewall, turn the hub on
    in Settings & Integrations > Team hub (Tailscale), then tubeforge.ps1 start.
-   Check: tubeforge.ps1 status shows "Team hub ... listens on 100.x.y.z:8766 (Tailscale only)".
+   Check: tubeforge.ps1 status shows "[OK  ] hub  running". (A browser on http://100.x.y.z:8766
+   shows {"detail":"Not Found"}: normal, the hub has no page.)
 3. Tailscale admin console: "Invite users" with the second Gmail (D2-6).
 
 

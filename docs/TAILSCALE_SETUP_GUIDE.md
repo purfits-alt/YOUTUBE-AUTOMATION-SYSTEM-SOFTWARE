@@ -67,7 +67,9 @@ Admin PC is signed out, team PCs cannot reach it.
 4. In PowerShell:
      powershell -ExecutionPolicy Bypass -File .\tubeforge.ps1 start
      powershell -ExecutionPolicy Bypass -File .\tubeforge.ps1 status
-   Check: status shows "Team hub ... listens on 100.x.y.z:8766 (Tailscale only)".
+   Check: status shows "[OK  ] hub  running (pid ...)".
+   (Opening http://100.x.y.z:8766 in a browser shows {"detail":"Not Found"}. That is normal:
+   the hub has no page; only TubeForge on the team PCs talks to it.)
    Your Admin side is now working. From now on "start" (and the desktop icon) starts the
    hub too.
 
@@ -115,7 +117,8 @@ IF SOMETHING GOES WRONG
 ===========================================================================
 - No "Tailscale is running here" line (1E step 2): Tailscale is signed out. Do 1B step 4
   again, then refresh the page.
-- status shows no "Team hub" line (1E step 4): press "Turn the hub on" again, then run start.
+- status shows no "hub  running" line (1E step 4): press "Turn the hub on" again, then run
+  start. The hub stops by itself when it is off in Settings or Tailscale is signed out.
 - "hub-firewall" says FAIL: answer Windows' question with Yes, and make sure Tailscale is
   installed (1B) first.
 - The invitation never shows "Waiting for you": check that Tailscale says "Connected" on
