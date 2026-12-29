@@ -258,7 +258,8 @@ D2-3. powershell -ExecutionPolicy Bypass -File .\tubeforge.ps1 hub-firewall
 D2-4. Open http://127.0.0.1:8765 > Settings & Integrations > Team hub (Tailscale). It shows
       "Tailscale is running here: 100.x.y.z". Press "Turn the hub on" (your password).
 D2-5. powershell -ExecutionPolicy Bypass -File .\tubeforge.ps1 start
-      status then shows "Team hub ... listens on 100.x.y.z:8766 (Tailscale only)".
+      status then shows "[OK  ] hub  running". (Opening http://100.x.y.z:8766 in a browser
+      shows {"detail":"Not Found"}: that is normal; the hub has no page, only TubeForge talks to it.)
 
 For each team member:
 D2-6. In Tailscale (the admin console in your browser), share your network with them
