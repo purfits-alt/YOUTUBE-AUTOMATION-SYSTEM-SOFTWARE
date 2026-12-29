@@ -243,6 +243,9 @@ until it can. Only counts travel (version, channels, projects, uploads); never v
 scripts, passwords or keys. Nothing is opened to the internet: only your own private
 Tailscale network.
 
+Every step in one place: "TubeForge - Tailscale and Team hub setup guide.txt"
+in your Guides folder.
+
 Once, on this Admin PC:
 D2-1. Make a free Tailscale account at tailscale.com (the free Personal plan; never a paid
       plan). Sign in with your Gmail.

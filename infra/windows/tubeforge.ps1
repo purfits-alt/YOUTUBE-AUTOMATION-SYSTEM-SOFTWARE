@@ -763,6 +763,7 @@ function Copy-Guides {
     # every setup and update (update runs setup), as two files: the Admin PC guide (C1, on the Admin PC
     # only) and the team member PC guide (C2). Plain text, so a double-click opens it in Notepad.
     $guides = [ordered]@{ 'TEAM_MEMBER_PC_GUIDE.md' = 'TubeForge - Team member PC guide (C2).txt' }
+    $guides['TAILSCALE_SETUP_GUIDE.md'] = 'TubeForge - Tailscale and Team hub setup guide.txt'  # owner 2026-12-29
     if ((Get-Edition) -ne 'team') {
         $guides['ADMIN_PC_GUIDE.md'] = 'TubeForge - Admin PC guide (C1).txt'
         $guides['NEW_ADMIN_PC_GUIDE.md'] = 'TubeForge - New Admin PC guide (C3).txt'
