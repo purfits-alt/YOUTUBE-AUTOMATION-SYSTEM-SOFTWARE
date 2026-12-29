@@ -121,8 +121,8 @@ describe("Pages with one section show their sidebar group (owner report 2026-12-
   });
 });
 
-describe("Channel row in the top bar (owner request 2026-12-28)", () => {
-  it("shows the channel picker in its own row of the sticky top bar", async () => {
+describe("Channel picker in the top bar (owner approved 2026-12-28)", () => {
+  it("sits in the first row of the sticky top bar", async () => {
     resetTestApi();
     renderAt("/renders");
     const row = await screen.findByTestId("channel-row");

@@ -97,18 +97,19 @@ function ChannelRow() {
   return (
     <div
       data-testid="channel-row"
-      className="flex flex-wrap items-center gap-3 border-t border-line px-3 py-1.5 sm:px-4"
+      className="mx-auto flex flex-wrap items-center justify-center gap-2 lg:flex-nowrap"
     >
-      <span className="text-sm font-bold">{t("topbar.channel")}</span>
       <ChannelSwitcher />
       {channels.length > 0 && (
         <Link
           to="/channels"
           data-testid="add-channel"
+          title={t("topbar.addChannel")}
+          aria-label={t("topbar.addChannel")}
           className="tf-btn-3d inline-flex min-h-9 items-center gap-1 rounded-lg border border-line bg-surface px-3 text-sm font-semibold hover:bg-surface-2"
         >
           <span aria-hidden="true">+</span>
-          {t("topbar.addChannel")}
+          <span className="hidden 2xl:inline">{t("topbar.addChannel")}</span>
         </Link>
       )}
     </div>
@@ -183,13 +184,16 @@ export const PAGE_MENU_SLOT = "tf-page-menu";
 export function TopBar() {
   return (
     <header className="tf-topbar sticky top-0 z-30 border-b border-line bg-surface/80 backdrop-blur-md">
-      <div className="flex flex-wrap items-center gap-2 px-3 py-2 sm:px-4">
+      <div className="flex flex-wrap items-center gap-2 px-3 py-2 sm:px-4 lg:flex-nowrap">
         <span className="me-1 font-bold sm:hidden">
           <BrandName />
         </span>
         <EmergencyStop />
         <GlobalSearch />
-        <div className="ms-auto flex items-center gap-2">
+        {/* Owner request 2026-12-28 (approved): the channel picker and "Add a channel" sit in this row,
+            centred between Search and the controls on the right. */}
+        <ChannelRow />
+        <div className="flex items-center gap-2">
           <QuotaMeter />
           <Bell />
           <div className="hidden sm:block">
@@ -203,9 +207,6 @@ export function TopBar() {
           <ThemeSelect />
         </div>
       </div>
-      {/* Owner request 2026-12-28: the channel picker and "Add a channel" have their own row, above the
-          page header menu, so every page shows which channel it works on. */}
-      <ChannelRow />
       {/* The page header menu (components/SectionMenu.tsx) sits here, so it stays at the top. */}
       <div id={PAGE_MENU_SLOT} className="border-t border-line px-3 py-1.5 empty:hidden sm:px-4" />
     </header>
