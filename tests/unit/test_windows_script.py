@@ -128,6 +128,7 @@ def test_setup_puts_the_new_pc_guide_on_the_install_drive() -> None:
     admin_only = guide.split("if ((Get-Edition) -ne 'team') {")[1].split("}")[0]
     assert "$guides['ADMIN_PC_GUIDE.md'] = 'TubeForge - Admin PC guide (C1).txt'" in admin_only
     assert "$guides['NEW_ADMIN_PC_GUIDE.md'] = 'TubeForge - New Admin PC guide (C3).txt'" in admin_only
+    assert "$guides['TEAM_TEST_T7.md'] = 'TubeForge - Team test (T7).txt'" in admin_only  # Phase 15T T7
     docs = SCRIPT.parents[2] / "docs"
     admin = (docs / "ADMIN_PC_GUIDE.md").read_text(encoding="utf-8")
     for step in (
