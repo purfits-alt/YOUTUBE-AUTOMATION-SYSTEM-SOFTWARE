@@ -533,13 +533,17 @@ html:not(.dark) .tf-topbar [data-testid="quota-meter"] .text-muted,
 html:not(.dark) .tf-topbar > div > span.font-bold {
   color: #fff;
 }
-html:not(.dark) .tf-topbar [role="tab"][aria-selected="false"] {
+/* Every header menu looks the same (owner 2026-12-29: "where is white, where is black"): section
+   tabs and the page links of a sidebar group both use white text, the open one a white pill. */
+html:not(.dark) .tf-topbar .tf-menu-item:not([aria-selected="true"]):not([aria-current="page"]) {
+  background: transparent;
   color: #fff;
 }
-html:not(.dark) .tf-topbar [role="tab"][aria-selected="false"]:hover {
+html:not(.dark) .tf-topbar .tf-menu-item:not([aria-selected="true"]):not([aria-current="page"]):hover {
   background: rgb(255 255 255 / 0.15);
 }
-html:not(.dark) .tf-topbar [role="tab"][aria-selected="true"] {
+html:not(.dark) .tf-topbar .tf-menu-item[aria-selected="true"],
+html:not(.dark) .tf-topbar .tf-menu-item[aria-current="page"] {
   background: #fff;
   color: #4c2fd8;
 }
@@ -586,7 +590,8 @@ html:not(.dark) .tf-topbar [role="tab"][aria-selected="true"] {
 .tf-menu-item:focus-visible::after {
   transform: scaleX(1);
 }
-.tf-menu-item[aria-selected="true"]::after {
+.tf-menu-item[aria-selected="true"]::after,
+.tf-menu-item[aria-current="page"]::after {
   transform: scaleX(0);
 }
 .tf-menu-item:hover .tf-i3d-art {

@@ -2822,3 +2822,4 @@ From TEAM_ROLES_PLAN §5 (decision D2). Two PRs' worth of work in one branch: T5
 
 - **Screenshots after PR #131:** the PR was merged before CI refreshed the visual baselines (new channel row and group menus); a follow-up branch commit refreshes them.
 - **Screenshots after PR #132:** #132 was merged before the approved one-row channel picker landed; the branch carries that layout and refreshes the visual baselines for it.
+- **Header menus look the same (owner, 2026-12-29):** the Channel Branding Studio list page got its header menu, and every header menu now uses white text on the violet bar with the open page as a white pill (group page links used dark text before).
