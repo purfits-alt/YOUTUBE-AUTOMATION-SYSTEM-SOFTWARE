@@ -300,6 +300,25 @@ D3-8. "Remove" stops the channel uploading at their next check-in. To take away 
 
 
 ---------------------------------------------------------------------------
+PART D4 - A team member gets a new PC, or leaves
+---------------------------------------------------------------------------
+New or repaired PC (one person, one PC):
+D4-1. They install TubeForge on the new PC (install-team-pc.ps1).
+D4-2. Send them a new invitation (PART D), or make a licence from THEIR new PC'S CODE.
+      The new licence replaces the old one: the old PC locks at its next check-in.
+D4-3. Their channels stay approved; they connect them again on the new PC.
+
+They leave the team:
+D4-4. Users and roles > the person > PC licences: "Revoke". Their PC locks at its next
+      check-in (with the Team hub) or when the licence ends (without it).
+D4-5. Settings & Integrations > Channels from team members: "Remove" each of their
+      channels. Removed channels cannot upload from any team PC.
+D4-6. Tailscale admin console: remove them from your network.
+D4-7. The channels belong to THEIR Google account. If you agreed otherwise, settle it in
+      YouTube > Settings > Permissions; TubeForge never changes YouTube permissions.
+
+
+---------------------------------------------------------------------------
 PART E - A new, separate Admin PC (white label or your second business)
 ---------------------------------------------------------------------------
 Only YOUR PC makes Admin licences (owner decision D-18). A new Admin PC is empty and separate:
@@ -348,4 +367,10 @@ IF SOMETHING GOES WRONG
 - "This is not the Admin PC": this copy does not hold the owner's Admin key. The owner moves the
   Admin PC with PART C1 (backup folder + USB key file); a new user installs a TEAM MEMBER PC (the C2 guide);
   a new, separate Admin pastes the Admin licence you made (PART E, the C3 guide).
+- A member's channel says "Not connected on this PC": do D3-4 first, then approve.
+- An invitation never shows "Waiting for you": check D2-4 and D2-5 (status shows the hub),
+  that you shared Tailscale with them (D2-6), and that Tailscale is on at both ends.
+  Without the hub, ask for their reply code and paste it (PART D, D-4).
+- A member's PC locked after 7 days: their PC could not reach yours. Start TubeForge here,
+  keep Tailscale on, and ask them to press "Check now".
 - Anything else: run  tubeforge.ps1 doctor  and send the red FAIL lines.
