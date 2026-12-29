@@ -118,6 +118,21 @@ Only counts about your work are sent (videos made, approved, published), never v
 scripts, passwords or keys.
 
 ---------------------------------------------------------------------------
+STEP 8. A new PC, or leaving the team
+---------------------------------------------------------------------------
+A licence works on ONE PC only. For a new or repaired PC:
+1. Install TubeForge on the new PC (STEP 2).
+2. Ask your Admin for a new invitation (STEP 3), or send THIS PC'S CODE (STEP 3B).
+3. Open the new PC with the new licence (STEP 4). The new licence replaces the old one:
+   the old PC locks at its next check-in.
+4. Add your own free AI keys again (STEP 5) and connect your channels again (STEP 7,
+   points 4 and 5). Videos and scripts on the old PC stay on the old PC.
+
+Leaving the team: your Admin revokes your licence and removes your channels; this PC
+locks at its next check-in. Your channels stay in YOUR Google account. In YouTube >
+Settings > Permissions you can remove your Admin's access yourself.
+
+---------------------------------------------------------------------------
 EVERY DAY / UPDATES
 ---------------------------------------------------------------------------
 Start:   double-click the TubeForge icon on the desktop.
@@ -142,6 +157,13 @@ IF SOMETHING GOES WRONG
 - "This licence is for another PC": the licence was made for a different PC code. Send THIS
   PC'S CODE to your Admin again; they make a new licence.
 - "This licence has ended" or it was revoked: ask your Admin for a new licence.
+- "Your Admin has not approved this channel yet": do STEP 7 point 5, then wait for your
+  Admin's approval (or press "Check now" after they tell you).
+- The channel shows "Rejected" or "Removed": ask your Admin why. Check that your Admin's
+  Gmail is an Owner (not a Manager) in YouTube > Settings > Permissions, then send it again.
+- "This PC is not linked to your Admin's hub": your licence was not made through the Team
+  hub. Ask your Admin for the hub address and a new invitation (STEP 3, the easy way).
+- Forgot your TubeForge password?  tubeforge.ps1 reset-password  and choose a new one.
 - "winget is not recognized": update "App Installer" from Microsoft Store.
 - "uv / git / psql not found" after installing: close PowerShell and open a new one.
 - The page says "The TubeForge backend is not responding": run  tubeforge.ps1 repair-db
@@ -210,4 +232,4 @@ B4. Start TubeForge:
 
       powershell -ExecutionPolicy Bypass -File .\tubeforge.ps1 start
 
-    Then do STEP 3 below.
+    Then do STEP 3 above.
