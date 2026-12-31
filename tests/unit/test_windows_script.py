@@ -264,3 +264,12 @@ def test_the_team_hub_is_tailscale_only_and_optional() -> None:
     assert "Name = 'hub';          Exe = 'tubeforge-hub.exe'" in text and "Optional = $true" in text
     start = text.split("function Invoke-Start")[1].split("\nfunction ")[0]
     assert "(Get-Edition) -ne 'admin') { continue }" in start  # a team PC never runs the hub
+
+
+def test_the_password_check_never_passes_an_empty_name() -> None:
+    # Owner report 2026-12-31: reset-password passed --name '' and Windows PowerShell dropped the empty
+    # value, so the checker refused every password ("argument --name: expected one argument").
+    read = _function("Read-OwnerPassword")
+    assert "--name $Name)" not in read
+    assert "if ($Name) { $checkArgs += @('--name', $Name) }" in read
+    assert "& $admin @checkArgs" in read
