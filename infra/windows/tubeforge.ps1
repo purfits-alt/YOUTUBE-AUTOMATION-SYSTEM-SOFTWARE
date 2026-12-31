@@ -695,7 +695,11 @@ function Read-OwnerPassword([string]$Email, [string]$Name) {
         $first = ConvertFrom-SecurePassword (Read-Host 'Password' -AsSecureString)
         if (-not $first) { Write-Check 'Password' 'WARN' 'empty - type a password, then press Enter'; continue }
         $env:TUBEFORGE_OWNER_PASSWORD = $first
-        $problems = @(& $admin check-password --email $Email --name $Name)
+        # Owner report 2026-12-31: Windows PowerShell drops an empty argument, so "--name ''" reached
+        # the checker as "--name" with no value and every password was refused. Pass it only when set.
+        $checkArgs = @('check-password', '--email', $Email)
+        if ($Name) { $checkArgs += @('--name', $Name) }
+        $problems = @(& $admin @checkArgs 2>&1)
         if ($LASTEXITCODE -ne 0) {
             Remove-Item Env:\TUBEFORGE_OWNER_PASSWORD -ErrorAction SilentlyContinue
             Write-Check 'Password' 'WARN' ("not accepted: " + ($problems -join ' '))
@@ -751,7 +755,7 @@ function Initialize-Owner {
 
 function Invoke-ResetPassword {
     Set-TubeForgeEnvironment
-    $email = Read-Host 'Owner e-mail address'
+    $email = Read-Host 'E-mail address of the account (yours, or a team member on this PC)'
     Read-OwnerPassword $email '' | Out-Null
     try { & (Join-Path $VenvScripts 'tubeforge-admin.exe') reset-password --email $email }
     finally { Remove-Item Env:\TUBEFORGE_OWNER_PASSWORD -ErrorAction SilentlyContinue }
