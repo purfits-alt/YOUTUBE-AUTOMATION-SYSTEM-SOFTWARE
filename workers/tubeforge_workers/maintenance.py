@@ -9,7 +9,7 @@ import uuid
 from collections.abc import Callable, Iterator
 from contextlib import contextmanager
 from dataclasses import asdict
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -56,6 +56,7 @@ TREND_SCAN_CRON = "0 1 * * *"  # 06:00 PKT (UTC+5), CHANNEL_DISCOVERY_SPEC §5
 TEAM_HUB_CRON = (
     "*/10 * * * *"  # Phase 15T T4: a team member PC fetches a waiting licence / checks in with the hub
 )
+HEALTH_CRON = "10 4 * * 1"  # Phase 16 B: Mondays 09:10 PKT, the weekly health report
 BACKUP_CRON = "0 22 * * *"  # Phase 15 A: 03:00 PKT, database backup (DEPLOYMENT_GUIDE §7, ADR-0054)
 
 log = get_logger("tubeforge.jobs")
@@ -1182,6 +1183,29 @@ def semrs_summary(timestamp: int) -> str:
 
     with _notify_deps() as (db, box, senders):
         return dispatch.semrs_daily_summary(db, box, senders)
+
+
+def health_weekly(timestamp: int) -> str:
+    """health.weekly (Phase 16 B): the last 7 days' PRD §8 numbers as one notification on Monday."""
+    from tubeforge import health_report
+
+    settings = get_settings()
+    with Session(get_engine(settings.database_url), expire_on_commit=False) as db:
+        report = health_report.build(db, days=7, data_dir=settings.resolved_data_dir)
+        title, body = health_report.summary_text(report)
+        notify_owners(
+            db,
+            event_type="health.weekly",
+            severity="WARNING" if report.problems else "INFO",
+            title=title,
+            body=body,
+            dedup_key=f"health.weekly:{report.end:%G-W%V}",
+            dedup_window=timedelta(days=6),
+            link="/security#health",
+        )
+        db.commit()
+    log.info("health.weekly", title=title)
+    return title
 
 
 def _backup_failed(db: Session, title: str, body: str, key: str) -> None:

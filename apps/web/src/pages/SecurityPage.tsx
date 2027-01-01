@@ -7,6 +7,7 @@ import { t } from "../i18n";
 import { api, call } from "../lib/api/client";
 import { asProblem, LoadingSkeleton, PageTitle } from "./PageView";
 import { getPage } from "./registry";
+import { HealthReportCard } from "./security/HealthReportCard";
 import { PostureCard } from "./security/PostureCard";
 import { SectionMenu } from "../components/SectionMenu";
 
@@ -147,6 +148,7 @@ export function SecurityPage() {
             ),
           },
           { id: "posture", label: t("security.postureMenu"), icon: "shield", content: <PostureCard /> },
+          { id: "health", label: t("security.healthMenu"), icon: "chart", content: <HealthReportCard /> },
         ]}
       />
     </div>

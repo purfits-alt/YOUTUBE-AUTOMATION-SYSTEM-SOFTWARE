@@ -203,3 +203,40 @@ def run_security_posture(request: Request, db: Db, p: SecurityView) -> PostureRu
     )
     db.commit()
     return PostureRunOut(queued=queued)
+
+
+# ------------------------------------------------------------------ weekly health report (Phase 16 B)
+class HealthLineOut(BaseModel):
+    key: str
+    label: str
+    value: str
+    target: str
+    status: Literal["OK", "WARN", "BAD", "NONE"]
+    detail: str
+
+
+class HealthReportOut(BaseModel):
+    start: datetime
+    end: datetime
+    days: int
+    lines: list[HealthLineOut]
+    test_uploads: int
+
+
+@router.get("/health-report", response_model=HealthReportOut)
+def health_report(
+    request: Request, db: Db, _: SecurityView, days: Annotated[int, Query(ge=1, le=90)] = 7
+) -> HealthReportOut:
+    """PRD §8's success numbers for the last ``days`` days (7 = the weekly report, 30 = the launch review).
+
+    Worked out from stored data each time; test-channel uploads are counted on their own."""
+    from tubeforge import health_report as hr
+
+    report = hr.build(db, days=days, data_dir=request.app.state.settings.resolved_data_dir)
+    return HealthReportOut(
+        start=report.start,
+        end=report.end,
+        days=report.days,
+        lines=[HealthLineOut(**vars(line)) for line in report.lines],
+        test_uploads=report.test_uploads,
+    )

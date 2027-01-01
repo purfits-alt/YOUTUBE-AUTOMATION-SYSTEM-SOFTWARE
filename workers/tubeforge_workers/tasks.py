@@ -69,6 +69,7 @@ def make_blueprint() -> procrastinate.Blueprint:
         ("notify.dispatch", maintenance.NOTIFY_CRON, maintenance.notify_dispatch),
         ("notify.semrs_summary", maintenance.SEMRS_SUMMARY_CRON, maintenance.semrs_summary),
         ("mnt.backup", maintenance.BACKUP_CRON, maintenance.daily_backup),
+        ("mnt.health_weekly", maintenance.HEALTH_CRON, maintenance.health_weekly),
         ("team.hub", maintenance.TEAM_HUB_CRON, maintenance.team_hub),
     ]
     for name, cron, fn in periodic:

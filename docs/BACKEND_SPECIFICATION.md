@@ -593,6 +593,7 @@ Delivery (A29, `tubeforge.notify`): `notify.dispatch` every minute (notify queue
 | GET | `/audit-log/verify-chain` | `{ok, first_broken_id?}` | `security.view` |
 | GET | `/security-events` | Page (filter kind, severity) | `security.view` |
 | GET | `/security/posture` | checks: TOTP on, keyring OK, token health, backups recent, last dependency audit, Windows ESU hint, outbound allowlist status. **As built (Phase 11 step E):** `{security, system}` — the latest A30 report (`generated_at`, `worst`, `checks[]` of code/status/title/detail/fix) and the latest A31 report (`generated_at`, `agents_checked`, `jobs_running`, `chain_ok`, `chain_checked`, `anomalies[]`); each null until it has run once | `security.view` |
+| GET | `/health-report?days=7` | **Phase 16 step B:** PRD §8 numbers for the last `days` (1–90) days, worked out from stored data each time: `{start, end, days, lines[] of key/label/value/target/status (OK/WARN/BAD/NONE)/detail, test_uploads}`. Lines: money, blocked_audit_uploads, unintended_public, reliability, duplicates, owner_wait, throughput, value_add, growth, disk. Job `mnt.health_weekly` (Mondays 09:10 PKT) sends the 7-day summary as notification `health.weekly` | `security.view` |
 | POST | `/security/posture/run` | run A30 and A31 now (jobs `a30.posture`, `a31.system_scan`; a job still waiting is not queued twice; audit `security.posture_run`) → 202 `{queued}` | `security.view` |
 
 ## 5. Background jobs (Procrastinate task names)

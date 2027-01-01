@@ -186,6 +186,19 @@ describe("app shell", () => {
     expect(await screen.findByText(/Checks started/)).toBeInTheDocument();
   });
 
+  it("Security › Weekly health shows the goals for 7 and 30 days", async () => {
+    renderAt("/security#health");
+    const report = await screen.findByTestId("health-report");
+    expect(await within(report).findByTestId("health-money")).toHaveTextContent("Good");
+    expect(within(report).getByTestId("health-disk")).toHaveTextContent("Fix now");
+    expect(within(report).getByTestId("health-disk")).toHaveTextContent("Free some space (runbook 5).");
+    expect(within(report).getByTestId("health-growth")).toHaveTextContent("Not yet");
+    expect(report).toHaveTextContent("3 test-channel uploads are not counted here.");
+    fireEvent.click(screen.getByTestId("health-days-30"));
+    expect(await within(report).findByText("90% (9 of 10)")).toBeInTheDocument();
+    expect(within(report).getByTestId("health-reliability")).toHaveTextContent("Look at");
+  });
+
   it("Sign out returns to the sign-in screen", async () => {
     renderAt("/");
     fireEvent.click(await screen.findByTestId("sign-out"));

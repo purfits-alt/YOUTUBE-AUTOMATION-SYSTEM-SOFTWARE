@@ -87,6 +87,7 @@ CATALOGUE: tuple[EventInfo, ...] = (
     EventInfo("system.report", "Security", "System report", "WARNING"),
     EventInfo("notify.signin_needed", "Security", "Alert channel needs sign-in again", "CRITICAL"),
     EventInfo("backup.failed", "Security", "Backup or restore test failed", "WARNING"),
+    EventInfo("health.weekly", "Security", "Weekly health report", "INFO"),
     EventInfo("team.reply_waiting", "Approvals", "Team member waiting for their licence", "INFO"),
     EventInfo("team.channel_waiting", "Approvals", "Team member's channel waiting for approval", "INFO"),
 )
@@ -104,6 +105,7 @@ IMMEDIATE_INFO = frozenset(
         "upload.published",
         "narration.record",
         "external_edit.returned",
+        "health.weekly",
     }
 )
 WEEKLY_INFO = frozenset({"provider.reverify"})
