@@ -125,6 +125,19 @@ def _kids_text(kids: bool | None) -> str:
     return "Yes, made for kids." if kids else "No, not made for kids."
 
 
+def _ai_todo(assessment: object | None) -> str:
+    """The open AI-label item: TubeForge's suggestion and where to confirm it (never set for the owner)."""
+    if assessment is None:
+        return (
+            "Not confirmed yet. Make the title and description first; TubeForge then checks for AI content."
+        )
+    label = "show the label" if getattr(assessment, "recommended_value", False) else "no label"
+    return (
+        f"Not confirmed yet. TubeForge suggests: {label}. In the “AI-content label” card below, "
+        "press Use this suggestion (or choose yourself), then Confirm."
+    )
+
+
 def checklist(db: Session, project: VideoProject) -> Checklist:
     pid = project.id
     base = f"/projects/{pid}"
@@ -170,7 +183,7 @@ def checklist(db: Session, project: VideoProject) -> Checklist:
         Item("captions", captions_synced, caption_detail(), f"{base}/captions"),
         Item("made_for_kids", kids is not None, _kids_text(kids), f"{base}/seo"),
         Item("ai_label", ai is not None and bool(ai_reason),
-             "Not confirmed yet." if ai is None else
+             _ai_todo(assessment) if ai is None else
              (f"{'Label' if ai else 'No label'}: {ai_reason[:120]}"), f"{base}/seo"),
     ]  # fmt: skip
     facts = {

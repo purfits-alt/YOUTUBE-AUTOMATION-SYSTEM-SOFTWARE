@@ -112,6 +112,9 @@ def test_owner_decisions_complete_the_checklist_and_send_it_to_the_final_checks(
     }  # fmt: skip
     complete(db, project)
     assert open_items(db, project) == {"made_for_kids", "ai_label"}
+    ai_item = next(i for i in pk.checklist(db, project).items if i.code == "ai_label")
+    # Owner request 2027-01-01: the open item shows TubeForge's suggestion and where to confirm it.
+    assert "TubeForge suggests:" in ai_item.detail and "Use this suggestion" in ai_item.detail
     with pytest.raises(pk.NotAllowedError, match="made_for_kids, ai_label"):
         pk.submit(db, project, user_id=user.id)
 
