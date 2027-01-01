@@ -2556,7 +2556,9 @@
     "again": "Make 3 more",
     "generate": "Make 3 thumbnails",
     "making": "TubeForge is making the thumbnails. This takes about a minute.",
-    "hint": "Newest first. Compare them, then choose one. A failed check cannot be chosen; a warning can."
+    "hint": "Newest first. Compare them, then choose one. A failed check cannot be chosen; a warning can.",
+    "nextStep": "Chosen. Next: open YouTube SEO Studio, finish the packaging checklist there, and press Send to the final checks.",
+    "nextStepGo": "Open YouTube SEO Studio"
   },
   "captionsPage": {
     "generate": "Make captions from the script",

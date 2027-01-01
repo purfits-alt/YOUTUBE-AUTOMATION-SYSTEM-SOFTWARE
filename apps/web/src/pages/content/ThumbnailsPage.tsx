@@ -391,6 +391,21 @@ export function ThumbnailsPage() {
             </span>
           </section>
           {data.job && <JobProgress job={data.job} />}
+          {data.selected_id && data.project_state === "PACKAGING" && (
+            <div
+              role="status"
+              data-testid="thumb-next-step"
+              className="flex flex-wrap items-center gap-3 rounded-lg bg-ok-soft px-3 py-2 text-sm text-ok-text"
+            >
+              <span>{t("thumbnailsPage.nextStep")}</span>
+              <Link
+                to={`/projects/${id}/seo`}
+                className="tf-btn-3d tf-btn-accent ms-auto inline-flex min-h-9 items-center rounded-lg bg-accent px-3.5 py-1.5 font-medium text-accent-fg hover:brightness-110"
+              >
+                {t("thumbnailsPage.nextStepGo")}
+              </Link>
+            </div>
+          )}
           {data.why_not && (
             <p className="rounded-lg bg-info-soft px-3 py-2 text-sm text-info-text">{data.why_not}</p>
           )}
