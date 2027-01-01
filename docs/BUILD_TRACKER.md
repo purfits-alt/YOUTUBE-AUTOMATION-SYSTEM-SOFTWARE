@@ -267,7 +267,7 @@ Each phase lists its steps and **your part** for that module.
 | Real channel live (Private-only ON → OFF after 3 tests) | ⬜ your part, after the test-channel run (Phase 12 demo / Phase 15 step C2); the 3-test rule is already enforced (Phase 4) |
 | Publishing kill switch button (owner: "Yes add the button", 2027-01-01) | ✅ **Stop uploads** / **Let uploads run again** (password) on the Upload Manager |
 | Runbooks | ✅ step A (2027-01-01): `docs/runbooks/` (re-auth, quota, failed upload, provider limit, disk full, Emergency Stop, restore), one file in Guides on the Admin PC; every screen label checked against the app by a test |
-| Monitoring and weekly review | ⬜ step B: weekly health report (PRD §8 numbers for the last 7 days + free space on D:), its page and a Monday notification |
+| Monitoring and weekly review | ✅ step B (2027-01-01): **Audit & Security › Weekly health** (last 7 or 30 days, each goal Good / Look at / Fix now / Not yet, with what to do) and a Monday 09:10 notification "Weekly health: …" |
 | 30-day launch review | ⬜ step C: launch date = Private-only turned off on the real channel; the 30-day report against PRD §8 and your SEMI-AUTO decision recorded |
 | Your part: none listed (your approvals at each publish) | — |
 

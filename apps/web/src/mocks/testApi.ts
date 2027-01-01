@@ -1395,6 +1395,58 @@ export const testApiHandlers: HttpHandler[] = [
   ),
   http.get("/api/v1/security-events", () => HttpResponse.json({ items: [], next_cursor: null })),
   http.get("/api/v1/security/posture", () => HttpResponse.json(posture)),
+  http.get("/api/v1/health-report", ({ request }) => {
+    const days = Number(new URL(request.url).searchParams.get("days") ?? 7);
+    const end = "2027-01-04T04:10:00Z";
+    return HttpResponse.json({
+      start: days === 30 ? "2026-12-05T04:10:00Z" : "2026-12-28T04:10:00Z",
+      end,
+      days,
+      test_uploads: 3,
+      lines: [
+        {
+          key: "money",
+          label: "Money spent",
+          value: "0.00 · 0 paid calls",
+          target: "0 spent, 0 paid calls",
+          status: "OK",
+          detail: "",
+        },
+        {
+          key: "unintended_public",
+          label: "Videos made public without your choice",
+          value: "0",
+          target: "0",
+          status: "OK",
+          detail: "",
+        },
+        {
+          key: "reliability",
+          label: "Videos finished without failing",
+          value: days === 30 ? "90% (9 of 10)" : "100% (2 of 2)",
+          target: "≥ 95%",
+          status: days === 30 ? "WARN" : "OK",
+          detail: days === 30 ? "Open Pipeline: the failed videos say why." : "",
+        },
+        {
+          key: "disk",
+          label: "Free space for TubeForge's data",
+          value: "12 GB",
+          target: "≥ 20 GB",
+          status: "BAD",
+          detail: "Free some space (runbook 5).",
+        },
+        {
+          key: "growth",
+          label: "Growth suggestions reviewed",
+          value: "0 accepted · 0 rejected · 0 new",
+          target: "reviewed every week",
+          status: "NONE",
+          detail: "",
+        },
+      ],
+    });
+  }),
   http.post("/api/v1/security/posture/run", () =>
     HttpResponse.json({ queued: ["a30.posture", "a31.system_scan"] }, { status: 202 }),
   ),

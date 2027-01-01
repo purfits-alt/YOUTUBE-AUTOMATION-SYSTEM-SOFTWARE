@@ -12,6 +12,6 @@
 2. **Old backups:** **Settings & Integrations › Backups › Old backups** › **Keep** › **Only the newest** 5, then **Save**. Older backups and their extra copies are removed; the newest one and the newest tested one always stay.
 3. **Published videos:** copy `D:\YOUTUBE AUTOMATION SYSTEM SOFTWARE\data\media` to an external drive first. After that, delete the renders of videos that are already on YouTube (step 1).
 4. **Windows:** Settings › System › Storage › Temporary files, and empty the Recycle Bin.
-5. Keep at least 20 GB free on D:. A 10-minute render needs a few GB while it works.
+5. Keep at least 20 GB free on D:. **Audit & Security › Weekly health** shows the free space, and the Monday notification warns when it is under 20 GB. A 10-minute render needs a few GB while it works.
 
 Never delete the `pgdata` folder or the `backups` folder by hand.

@@ -609,7 +609,22 @@
       "INFO": "Info"
     },
     "menu": "Audit & Security sections",
-    "postureMenu": "Security posture"
+    "postureMenu": "Security posture",
+    "healthMenu": "Weekly health"
+  },
+  "health": {
+    "title": "Weekly health report",
+    "period": "Period",
+    "week": "Last 7 days",
+    "month": "Last 30 days",
+    "hint": "Your launch goals, worked out from what TubeForge already keeps. Each Monday morning the last 7 days also arrive as a notification.",
+    "window": "From {start} to {end}",
+    "target": "Goal: {target}",
+    "ok": "Good",
+    "warn": "Look at",
+    "bad": "Fix now",
+    "none": "Not yet",
+    "testUploads": "{n} test-channel uploads are not counted here."
   },
   "settingsPage": {
     "general": "General",

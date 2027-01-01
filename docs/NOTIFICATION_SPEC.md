@@ -44,6 +44,7 @@
 | `provider.reverify_due` | INFO | in-app, weekly digest | provider / 7 d |
 | `summary.daily` | INFO | Telegram or email | day |
 | `summary.weekly` | INFO | Telegram or email | ISO week |
+| `health.weekly` (Phase 16 B: weekly health report; WARNING when a goal needs fixing) | INFO / WARNING | in-app, Telegram (immediate) | ISO week / 6 d |
 
 The owner can change channels and digest mode per event (`notification_preferences`), except that CRITICAL events always go in-app plus at least one other enabled channel.
 

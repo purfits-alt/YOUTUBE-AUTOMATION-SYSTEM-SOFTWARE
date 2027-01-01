@@ -61,7 +61,7 @@ describe("Header menus on the other pages (owner request 2026-12-28)", () => {
 
   it.each([
     ["/agents", ["Agents", "Recent runs"]],
-    ["/security", ["Audit log", "Security events", "Security posture"]],
+    ["/security", ["Audit log", "Security events", "Security posture", "Weekly health"]],
     ["/notifications", ["Channels", "Deliveries", "Inbox", "What goes where"]],
   ])("%s lists its sections A to Z in the top bar", async (path, expected) => {
     resetTestApi();
