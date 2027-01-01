@@ -75,6 +75,14 @@ def test_kill_switches_and_publishing_switch(owner_client: tuple[TestClient, dic
         "/api/v1/system/publishing-kill-switch", json={"active": True, "reason": "holiday"}, headers=_idem(h)
     )
     assert pub.json()["publishing_kill_switch"] is True
+    # Turning it off lets uploads run again: the password first, like clearing Emergency Stop.
+    off = {"active": False, "reason": "back from holiday"}
+    denied = c.post("/api/v1/system/publishing-kill-switch", json=off, headers=_idem(h))
+    assert denied.status_code == 403 and denied.json()["code"] == "REAUTH_REQUIRED"
+    assert c.get("/api/v1/system/controls").json()["publishing_kill_switch"] is True
+    assert c.post("/api/v1/auth/reauth", json={"password": OWNER_PASSWORD}, headers=h).status_code == 204
+    back = c.post("/api/v1/system/publishing-kill-switch", json=off, headers=_idem(h))
+    assert back.status_code == 200 and back.json()["publishing_kill_switch"] is False
     bad = c.post(
         "/api/v1/system/kill-switches",
         json={"scope": "NOPE", "target_id": "x", "reason": "abc"},

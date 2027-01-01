@@ -156,8 +156,8 @@ Each phase lists its steps and **your part** for that module.
 | Quality checks (black, frozen, silence, loudness) | ✅ step C (2026-12-05): A23 checks every final in one FFmpeg pass (black, frozen, silence, loudness, true peak, A/V, size, length, Shorts rules), ignores intended stills and pauses, stores the report; passed → packaging, sound wrong → automatic re-render (max 2), else the project fails and you are told what was found |
 | Video Studio, Render Manager | ✅ step D (2026-12-05): Video Studio shows the cut, preview and final with players, per-scene edits and the instruction box, Approve the cut; the quality report with each finding and its fix; accept warnings with a reason (password asked) or go back to the cut; Render Manager lists every render with Start now, Cancel and Render again |
 | External editors (hand-off and return, declaration) | ✅ step E (2026-12-06): 14 apps listed in Settings, all off until you turn one on; *Edit in another app* puts the video, pictures, narration and music in a folder and opens it with the app; bring the export back (folder or upload) with a declaration; library music needs licence proof on a monetised channel; the same quality check; TubeForge's own final is kept and can be chosen again |
-| Benchmarks on your PC | 🟡 step F (2026-12-06): `tubeforge.ps1 benchmark` times a 2-minute sample preview, final, quality check and voice and scales them to a 10-minute video; first measurement on the build machine (final ≈ 22 min for 10 min of video) · your part: run it once on your PC and send the table ⬜ |
-| Your part: run `tubeforge.ps1 update`, then `tubeforge.ps1 benchmark` (a few minutes), and send the table it prints | ⬜ |
+| Benchmarks on your PC | ✅ step F (2026-12-06): `tubeforge.ps1 benchmark` times a 2-minute sample preview, final, quality check and voice and scales them to a 10-minute video; first measurement on the build machine (final ≈ 22 min for 10 min of video) · your part: done 2026-12-27 ✅ |
+| Your part: run `tubeforge.ps1 update`, then `tubeforge.ps1 benchmark` (a few minutes), and send the table it prints | ✅ 2026-12-27 (sent in Phase 15 step E; VIDEO_PRODUCTION_SPEC §11) |
 
 ## Phase 10 — Thumbnails & SEO ✅ (built 2026-12-11; approved 2026-12-13)
 | Step | Status |
@@ -261,13 +261,14 @@ Each phase lists its steps and **your part** for that module.
 | T7 Full test on the test channel | 🟡 my part done 2026-12-29: the whole demo as one automatic test (invite → hub licence → make a video → approve the channel → revoke locks; a copied licence does not open); your checklist `docs/TEAM_TEST_T7.md` (Guides › "TubeForge - Team test (T7).txt"); your part: the real try on two PCs and the test channel. Done so far (2026-12-31): invitation e-mailed to the Author; the Author signed in on the Admin PC and the sidebar shows only what an Author may use. Waiting for the second PC |
 | Your part: a free Tailscale account; workers add your Google account as Owner of their channels; their Gmail as test users of your Google client | ⬜ (T4 and T5 are built: ADMIN_PC_GUIDE PART D2 and D3) |
 
-## Phase 16 — Launch & monitoring ⬜
+## Phase 16 — Launch & monitoring 🟡 started 2027-01-01 (owner: "start next phase")
 | Step | Status |
 |---|---|
-| Real channel live (Private-only ON → OFF after 3 tests) | ⬜ |
-| Runbooks | ⬜ |
-| Monitoring and weekly review | ⬜ |
-| 30-day launch review | ⬜ |
+| Real channel live (Private-only ON → OFF after 3 tests) | ⬜ your part, after the test-channel run (Phase 12 demo / Phase 15 step C2); the 3-test rule is already enforced (Phase 4) |
+| Publishing kill switch button (owner: "Yes add the button", 2027-01-01) | ✅ **Stop uploads** / **Let uploads run again** (password) on the Upload Manager |
+| Runbooks | ✅ step A (2027-01-01): `docs/runbooks/` (re-auth, quota, failed upload, provider limit, disk full, Emergency Stop, restore), one file in Guides on the Admin PC; every screen label checked against the app by a test |
+| Monitoring and weekly review | ⬜ step B: weekly health report (PRD §8 numbers for the last 7 days + free space on D:), its page and a Monday notification |
+| 30-day launch review | ⬜ step C: launch date = Private-only turned off on the real channel; the 30-day report against PRD §8 and your SEMI-AUTO decision recorded |
 | Your part: none listed (your approvals at each publish) | — |
 
 ## After completion — White-label selling (not scheduled) ⬜

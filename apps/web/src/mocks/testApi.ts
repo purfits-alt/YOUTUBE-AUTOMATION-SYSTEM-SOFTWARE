@@ -133,6 +133,7 @@ const OWNER: Me = {
     "dashboard.view",
     "emergency.activate",
     "emergency.clear",
+    "publishing.control",
     "security.view",
     "settings.manage",
   ],
@@ -1269,6 +1270,15 @@ export const testApiHandlers: HttpHandler[] = [
       ...state.controls,
       emergency_stop: { active: false, reason: null, since: null, by: null },
     };
+    return HttpResponse.json(state.controls);
+  }),
+  http.post("/api/v1/system/publishing-kill-switch", async ({ request }) => {
+    const body = (await request.json()) as { active: boolean; reason: string };
+    if (body.reason.trim().length < 3) return problem(422, "VALIDATION_ERROR", "Reason", "Too short.");
+    if (!body.active && Date.now() > state.reauthUntil) {
+      return problem(403, "REAUTH_REQUIRED", "Confirm it's you", "This action needs your password again.");
+    }
+    state.controls = { ...state.controls, publishing_kill_switch: body.active };
     return HttpResponse.json(state.controls);
   }),
   http.get("/api/v1/settings", () =>

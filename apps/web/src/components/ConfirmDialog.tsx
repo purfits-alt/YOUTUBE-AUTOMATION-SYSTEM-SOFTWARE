@@ -13,6 +13,7 @@ export function ConfirmDialog({
   onClose,
   children,
   testId,
+  confirmDisabled = false,
 }: {
   open: boolean;
   title: string;
@@ -23,6 +24,8 @@ export function ConfirmDialog({
   onClose: () => void;
   children?: ReactNode;
   testId?: string;
+  /** Keeps the confirm button off until the dialog's own fields are filled in. */
+  confirmDisabled?: boolean;
 }) {
   const [busy, setBusy] = useState(false);
   return (
@@ -35,7 +38,7 @@ export function ConfirmDialog({
         </Button>
         <Button
           variant={danger ? "danger" : "primary"}
-          disabled={busy}
+          disabled={busy || confirmDisabled}
           onClick={() => {
             setBusy(true);
             Promise.resolve(onConfirm()).finally(() => setBusy(false));

@@ -84,6 +84,34 @@ describe("app shell", () => {
     expect(screen.queryByText(/all automation is paused/)).not.toBeInTheDocument();
   });
 
+  it("Upload Manager: Stop uploads with a reason; letting them run again asks for the password", async () => {
+    // Owner request 2027-01-01 (Phase 16): a button for the publishing kill switch.
+    renderAt("/uploads");
+    const button = await screen.findByTestId("publishing-switch-button");
+    expect(button).toHaveTextContent("Stop uploads");
+    fireEvent.click(button);
+    const on = await screen.findByTestId("publishing-switch-on");
+    const confirm = within(on).getByRole("button", { name: "Stop uploads" });
+    expect(confirm).toBeDisabled();
+    fireEvent.change(within(on).getByLabelText("Reason (at least 3 characters)"), {
+      target: { value: "holiday" },
+    });
+    fireEvent.click(confirm);
+    expect(await screen.findByText(/Publishing kill switch is ON/)).toBeInTheDocument();
+    await waitFor(() => expect(button).toHaveTextContent("Let uploads run again"));
+    expect(screen.getByText("Uploads stopped")).toBeInTheDocument();
+
+    fireEvent.click(button);
+    const off = await screen.findByTestId("publishing-switch-off");
+    fireEvent.click(within(off).getByRole("button", { name: "Let uploads run again" }));
+    const reauth = await screen.findByTestId("reauth-modal");
+    await waitFor(() => expect(reauth).toHaveAttribute("open"));
+    fireEvent.change(within(reauth).getByLabelText("Password"), { target: { value: "owner-password" } });
+    fireEvent.click(within(reauth).getByRole("button", { name: "Confirm" }));
+    await waitFor(() => expect(button).toHaveTextContent("Stop uploads"));
+    expect(screen.queryByText(/Publishing kill switch is ON/)).not.toBeInTheDocument();
+  });
+
   it("opens global search with Ctrl+K and finds pages", async () => {
     renderAt("/");
     await screen.findByTestId("state-success");

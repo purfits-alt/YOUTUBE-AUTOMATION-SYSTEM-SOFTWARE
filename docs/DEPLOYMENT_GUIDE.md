@@ -111,7 +111,7 @@ If a migration fails, setup stops and TubeForge stays stopped. The database copy
   - **Extra copy folder** (external drive or USB stick, for example `E:\TubeForge backups`). Every backup is copied there and checked. If the drive is not plugged in, the backup is still made and you get a **Backup made, extra copy missing** alert.
   - Backups found in those folders that are not in the list (from another PC or before a reinstall) are shown; **Add and test** adds one and tests it.
 - **Keep the external drive safe:** backup files hold your channel names, scripts and settings in readable form. Every password and sign-in in them stays encrypted, and only your key file plus its passphrase opens those (OAUTH_SECURITY §11, B-4).
-- **Old backups:** Settings › Backups › *Old backups* › **Keep: only the newest 5 / 7 / 10 / 15 / 20**.
+- **Old backups:** Settings › Backups › *Old backups* › **Keep** › **Only the newest 5 / 7 / 10 / 15 / 20**.
   - Older backups and their extra copies are then deleted automatically. The newest one and the newest one whose restore test passed always stay.
   - Every backup also has **Delete** (asks for your password; your last backup cannot be deleted).
   - The page's sections fold open and closed.
@@ -148,14 +148,17 @@ If a migration fails, setup stops and TubeForge stays stopped. The database copy
 5. Windows Credential Manager › Windows Credentials › remove **TubeForge / master-key-v1**.
 6. Optional: uninstall PostgreSQL 16 (Apps › Installed apps), or drop only the `tubeforge` database.
 
-## 10. Troubleshooting (runbooks in Phase 16)
+## 10. Troubleshooting
+**Runbooks (Phase 16):** `docs/runbooks/`, also in `Guides\TubeForge - What to do when something goes wrong.txt` on the Admin PC. They cover a channel that needs sign-in, waiting for quota, a failed upload, a provider limit, a full disk, Emergency Stop and restore.
+
 | Symptom | Fix |
 |---|---|
 | Wikipedia research is refused or slow (HTTP 403/429) | Wikimedia asks API users for contact details. Add a line `research_contact = "https://your-site-or-e-mail"` to `config\tubeforge.toml`, then `stop` and `start` |
-| Dashboard won't open | `tubeforge.ps1 status`; check the PostgreSQL service; `doctor` |
+| Dashboard won't open, or "backend is not responding" | `tubeforge.ps1 status`, then `repair-db`, then `doctor` |
 | `setup` says "failed to remove file … tubeforge-api.exe … being used by another process" | TubeForge was running. Since Phase 5, `setup` stops it first and starts it again afterwards; on an older copy run `tubeforge.ps1 stop`, then `setup` |
-| "Needs sign-in" | Click "Reconnect with Google"; if it repeats every 7 days, consider §5 |
-| Quota wait | Wait for the reset (shown in PKT) or reduce research searches |
-| Provider limit reached | The fallback provider runs or the task waits; adjust limits in Cost & Usage |
-| Render very slow | Use LONG_720, the night window, close other apps; check RAM in System health |
-| Disk low on D: | Asset Library › cleanup intermediates; move old masters to another drive |
+| "Needs sign-in" | runbook 1 (`docs/runbooks/01-reauth.md`) |
+| "Waiting for quota" | runbook 2 |
+| An upload failed or was refused | runbook 3 |
+| Provider limit reached | runbook 4 |
+| Render very slow | Use LONG_720, the night window, close other apps (VIDEO_PRODUCTION_SPEC §11) |
+| Disk low on D: | runbook 5 |

@@ -273,3 +273,12 @@ def test_the_password_check_never_passes_an_empty_name() -> None:
     assert "--name $Name)" not in read
     assert "if ($Name) { $checkArgs += @('--name', $Name) }" in read
     assert "& $admin @checkArgs" in read
+
+
+def test_setup_joins_the_runbooks_into_one_guide_on_the_admin_pc() -> None:
+    # Phase 16: docs/runbooks (README, then 01-07) as one plain-text file in the Guides folder.
+    guide = _function("Copy-Guides")
+    runbooks = guide.split("$runbooks = ")[1]
+    assert "(Get-Edition) -ne 'team'" in runbooks
+    assert "'TubeForge - What to do when something goes wrong.txt'" in runbooks
+    assert "Sort-Object Name" in runbooks
