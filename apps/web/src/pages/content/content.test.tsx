@@ -1497,6 +1497,13 @@ describe("Thumbnail Creator (Phase 10 step A)", () => {
     );
     await waitFor(() => expect(screen.getByTestId("thumb-th-2").closest("li")).toHaveTextContent("✓Chosen"));
     expect(content.thumbnails.selected_id).toBe("th-2");
+    // The next step is spelled out once a thumbnail is chosen (owner report 2027-01-01).
+    const next = await screen.findByTestId("thumb-next-step");
+    expect(next).toHaveTextContent("press Send to the final checks");
+    expect(within(next).getByRole("link", { name: "Open YouTube SEO Studio" })).toHaveAttribute(
+      "href",
+      "/projects/p-101/seo",
+    );
   });
 
   it("makes a new batch with a wish, and a new variant with my text", async () => {
