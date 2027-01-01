@@ -1,4 +1,5 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { PublishingSwitch } from "../../components/PublishingSwitch";
 import { useState } from "react";
 import { Link } from "react-router";
 import { ProblemDisplay } from "../../components/ProblemDisplay";
@@ -152,7 +153,9 @@ export function UploadsPage() {
   return (
     <div className="space-y-4" data-testid="page-uploads">
       <GroupMenu page={getPage("uploads")} />
-      <PageTitle page={getPage("uploads")} />
+      <PageTitle page={getPage("uploads")}>
+        <PublishingSwitch />
+      </PageTitle>
       <p className="text-sm text-muted">{t("uploadsPage.hint")}</p>
       <ChannelScopeNote />
       {query.isPending && <LoadingSkeleton />}

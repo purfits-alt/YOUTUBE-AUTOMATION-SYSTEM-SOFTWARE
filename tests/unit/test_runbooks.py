@@ -12,7 +12,7 @@ RUNBOOKS = ROOT / "docs" / "runbooks"
 NOT_APP_TEXT = {
     "What you see", "Why", "What to do", "Why and what to do", "When", "When to use it",
     "What you need", "To start again", "Restore on the same PC", "what you see", "what to do",
-    "Safety rules that never change", "What you see** on the **Upload Manager",
+    "Safety rules that never change", "What you see** on the **Upload Manager", "Smaller switches",
 }  # fmt: skip
 TOPICS = ["reauth", "quota", "failed-upload", "provider-limit", "disk-full", "emergency-stop", "restore"]
 

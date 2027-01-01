@@ -91,7 +91,7 @@ Legend: **Perm** = permission code (OAUTH_SECURITY §3) · 🔁 = `Idempotency-K
 | GET | `/system/controls` | → `{emergency_stop, publishing_kill_switch, kill_switches[]}` | `dashboard.view` |
 | POST | `/system/emergency-stop` 🔁 | `{reason}` → controls | `emergency.activate` |
 | POST | `/system/emergency-stop/clear` 🔁🔐 | `{reason}` → controls | `emergency.clear` |
-| POST | `/system/publishing-kill-switch` 🔁 | `{active, reason}` → controls | `publishing.control` |
+| POST | `/system/publishing-kill-switch` 🔁 | `{active, reason}` → controls; turning it off (`active: false`) needs a recent re-auth, like clearing Emergency Stop (2027-01-01) | `publishing.control` |
 | POST | `/system/kill-switches` 🔁 | `{scope, target_id, reason}` → KillSwitch | `controls.manage` |
 | DELETE | `/system/kill-switches/{id}` | → 204 | `controls.manage` |
 | GET | `/users` | → `{items[] (id, email, display_name, role, admin, channels[] {id, name}, two_step, last_login_at, created_at), roles[] (name, description, permissions[], team), channels[]}` (Phase 15T T1) | `settings.manage` |

@@ -12,9 +12,9 @@
    - **Upload Manager** shows uploads.
    - **Pipeline** shows each video's step.
 
-**A smaller switch:** a kill switch on one AI agent or model stops only that one. It is on the **AI Agent Control Center** (agents) and the **Cost & Usage Manager** (models).
-
-If a red line says "Publishing kill switch is ON", uploads and schedule changes wait until it is turned off.
+**Smaller switches**
+- **Stop uploads** (on the **Upload Manager**) stops only uploads and publish-time changes; videos are still made and wait there. Type a reason and confirm. A red line then says "Publishing kill switch is ON". To undo it, press **Let uploads run again**; TubeForge asks for your password.
+- A kill switch on one AI agent or model stops only that one. It is on the **AI Agent Control Center** (agents) and the **Cost & Usage Manager** (models).
 
 **To start again**
 1. Press **STOPPED**, then **Clear Emergency Stop**. TubeForge asks for your password.

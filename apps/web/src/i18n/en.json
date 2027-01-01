@@ -66,6 +66,19 @@
     "stoppedToast": "Emergency Stop is active.",
     "clearedToast": "Emergency Stop cleared."
   },
+  "pubSwitch": {
+    "turnOn": "Stop uploads",
+    "turnOff": "Let uploads run again",
+    "onBadge": "Uploads stopped",
+    "hint": "Stops only uploads and schedule changes. Videos are still made and wait in the Upload Manager.",
+    "onTitle": "Stop all uploads now?",
+    "onBody": "No video is uploaded and no publish time changes until you turn this off. Videos are still made; nothing is deleted.",
+    "offTitle": "Let uploads run again?",
+    "offBody": "Approved videos start uploading again, each with the same safety checks. You will be asked for your password.",
+    "reason": "Reason (at least 3 characters)",
+    "onToast": "Uploads are stopped.",
+    "offToast": "Uploads can run again."
+  },
   "banners": {
     "estop": "Emergency Stop is active — all automation is paused. Reason: {reason}",
     "killSwitch": "Publishing kill switch is ON — no uploads or schedule changes will run.",

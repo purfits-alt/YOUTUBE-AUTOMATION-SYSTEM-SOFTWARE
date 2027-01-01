@@ -245,6 +245,10 @@ def publishing_kill_switch(
     db: Db,
     p: Annotated[Principal, Depends(require("publishing.control"))],
 ) -> Any:
+    # Turning it on stops uploads at once; turning it off lets them run again, so the password is asked
+    # first, as for clearing Emergency Stop (owner request 2027-01-01: a button on the Upload Manager).
+    if not body.active:
+        require_recent_reauth(p)
     idem = Idempotency(db, request, p.user.id, body)
     if (replayed := idem.replay()) is not None:
         return replayed

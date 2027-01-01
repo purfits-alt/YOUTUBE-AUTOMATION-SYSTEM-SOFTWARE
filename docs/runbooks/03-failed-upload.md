@@ -11,7 +11,7 @@
 2. **Refused:** read the reason. It is usually one of these:
    - the channel **Needs sign-in**: runbook 1
    - **Waiting for quota**: runbook 2
-   - **Emergency Stop** or the **Publishing kill switch** is on (a red line at the top of every page says so): runbook 6
+   - **Emergency Stop** is on, or uploads were stopped with **Stop uploads** (a red line at the top of every page says so): runbook 6
    - the approval has expired, or the video changed after approval: approve it again in the **Owner Approval Center**
 
    Then press **Upload now**.
