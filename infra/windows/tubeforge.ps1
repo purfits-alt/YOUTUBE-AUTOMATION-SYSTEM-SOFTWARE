@@ -788,6 +788,20 @@ function Copy-Guides {
             Write-Check 'Guide' 'WARN' "could not copy $name to $($Paths.Guides)"
         }
     }
+    # Phase 16: the runbooks (docs\runbooks, README first, then 01-07) joined into one file, Admin PC only.
+    $runbooks = Join-Path $AppDir 'docs\runbooks'
+    if ((Get-Edition) -ne 'team' -and (Test-Path -LiteralPath $runbooks)) {
+        $target = Join-Path $Paths.Guides 'TubeForge - What to do when something goes wrong.txt'
+        $parts = @(Join-Path $runbooks 'README.md') + @(Get-ChildItem -LiteralPath $runbooks -Filter '0*.md' -File |
+            Sort-Object Name | ForEach-Object { $_.FullName })
+        try {
+            $text = ($parts | ForEach-Object { Get-Content -LiteralPath $_ -Raw -Encoding UTF8 }) -join "`r`n`r`n"
+            Set-Content -LiteralPath $target -Value $text -Encoding UTF8
+            Write-Check 'Guide' 'OK' $target
+        } catch {
+            Write-Check 'Guide' 'WARN' "could not write the runbooks to $($Paths.Guides)"
+        }
+    }
 }
 
 function New-DesktopShortcut {
