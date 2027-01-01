@@ -1054,7 +1054,29 @@ function Invoke-Status {
         Write-Check 'Readiness' 'WARN' 'API not ready (see data\logs)'
         $allUp = $false
     }
+    Show-NextSteps
     if ($allUp) { return 0 } else { return 1 }
+}
+
+# What needs the owner now (owner request 2027-01-01): read-only, from TubeForge's own data.
+# Each line says what to do and where in the dashboard; 'status' stays a look, it changes nothing.
+function Show-NextSteps {
+    Write-Host ''
+    Write-Host 'What needs you' -ForegroundColor Cyan
+    if (-not (Test-DatabasePort)) {
+        Write-Check 'Next step' 'WARN' 'start the database first: tubeforge.ps1 repair-db'
+        return
+    }
+    $admin = Join-Path $VenvScripts 'tubeforge-admin.exe'
+    if (-not (Test-Path -LiteralPath $admin)) { Write-Check 'Next step' 'WARN' 'run: tubeforge.ps1 setup'; return }
+    $lines = @(& $admin next-steps 2>$null)
+    if ($lines.Count -eq 0) { Write-Check 'Next step' 'INFO' 'could not read the list (see data\logs)'; return }
+    foreach ($line in $lines) {
+        $parts = "$line" -split "`t", 2
+        if ($parts.Count -lt 2) { continue }
+        $state = switch ($parts[0]) { 'CRITICAL' { 'FAIL' } 'WARN' { 'WARN' } 'TODO' { 'INFO' } default { 'OK' } }
+        Write-Check 'Next step' $state $parts[1]
+    }
 }
 
 function Invoke-InstallTailscale {

@@ -312,6 +312,22 @@ def similarity_check() -> int:
     return 0
 
 
+def next_steps() -> int:
+    """What needs the owner now (tubeforge.ps1 status). Read-only; 0 = nothing, 1 = something to do."""
+    from tubeforge import next_steps as ns
+
+    settings = get_settings()
+    with Session(get_engine(settings.database_url)) as db:
+        steps = ns.gather(db, settings.resolved_data_dir)
+    if not steps:
+        print("OK\tNothing needs you right now.")
+        return 0
+    for step in steps:
+        # ">" not "›": the Windows console may not show the arrow (cp437/cp1252 pipes).
+        print(f"{step.level}\t{step.text.replace(' › ', ' > ')}")
+    return 1
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="tubeforge-admin")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -322,6 +338,7 @@ def main(argv: list[str] | None = None) -> None:
     owner.add_argument("--email", required=True)
     owner.add_argument("--name", default="Owner")
     sub.add_parser("has-owner")
+    sub.add_parser("next-steps", help="what needs you now (read-only)")
     check = sub.add_parser("check-password")
     check.add_argument("--email", required=True)
     check.add_argument("--name", default="Owner")
@@ -386,6 +403,8 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(create_owner(args.email, args.name))
     if args.cmd == "reset-password":
         sys.exit(reset_password(args.email))
+    if args.cmd == "next-steps":
+        sys.exit(next_steps())
     if args.cmd == "check-password":
         sys.exit(check_password(args.email, args.name))
     sys.exit(has_owner())
