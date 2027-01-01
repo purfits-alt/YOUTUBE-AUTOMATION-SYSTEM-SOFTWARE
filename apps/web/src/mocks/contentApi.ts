@@ -984,7 +984,7 @@ export function packagingMock(seo: SeoOut, audits: PackagingOut["audits"] = []):
     { code: "chapters", ok: true, detail: "Chapters are valid.", link: `${base}/seo` },
     { code: "captions", ok: true, detail: "In time with the voice.", link: `${base}/captions` },
     { code: "made_for_kids", ok: kids !== null, detail: kids === null ? "Not decided yet." : kids ? "Yes, made for kids." : "No, not made for kids.", link: `${base}/seo` },
-    { code: "ai_label", ok: ai !== null, detail: ai === null ? "Not confirmed yet." : `${ai ? "Label" : "No label"}: ${seo.disclosure?.owner_reason ?? ""}`, link: `${base}/seo` },
+    { code: "ai_label", ok: ai !== null, detail: ai === null ? `Not confirmed yet. TubeForge suggests: ${seo.disclosure?.recommended_value ? "show the label" : "no label"}. In the “AI-content label” card below, press Use this suggestion (or choose yourself), then Confirm.` : `${ai ? "Label" : "No label"}: ${seo.disclosure?.owner_reason ?? ""}`, link: `${base}/seo` },
   ]; // prettier-ignore
   const ready = items.every((i) => i.ok);
   const state = seo.project_state;

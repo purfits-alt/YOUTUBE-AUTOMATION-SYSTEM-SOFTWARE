@@ -1702,6 +1702,22 @@ describe("Packaging decisions and checklist (Phase 10 step D)", () => {
     await waitFor(() => expect(content.seo.project_state).toBe("PACKAGING"));
   });
 
+  it("suggests the AI-label choice and a reason, and saves only when I confirm", async () => {
+    renderAt("/projects/p-101/seo");
+    const box = await screen.findByTestId("disclosure-suggestion");
+    expect(box).toHaveTextContent("TubeForge suggests: No label.");
+    expect(box).toHaveTextContent(
+      "Nothing realistic that a viewer could take as a real person, place or event: Narration by a text-to-speech voice; Motion graphics, charts and on-screen text drawn by TubeForge.",
+    );
+    expect(screen.getByRole("button", { name: "Confirm" })).toBeDisabled();
+    fireEvent.click(within(box).getByRole("button", { name: "Use this suggestion" }));
+    expect(screen.getByLabelText("No label")).toBeChecked();
+    expect(content.seo.disclosure?.owner_confirmed_value).toBeNull(); // nothing saved yet
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    await waitFor(() => expect(content.seo.disclosure?.owner_confirmed_value).toBe(false));
+    expect(content.seo.disclosure?.owner_reason).toMatch(/^Nothing realistic/);
+  });
+
   it("asks for a longer reason to skip the label TubeForge recommends", async () => {
     const d = content.seo.disclosure;
     if (d) content.seo = { ...content.seo, disclosure: { ...d, recommended_value: true } };

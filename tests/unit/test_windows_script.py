@@ -282,3 +282,14 @@ def test_setup_joins_the_runbooks_into_one_guide_on_the_admin_pc() -> None:
     assert "(Get-Edition) -ne 'team'" in runbooks
     assert "'TubeForge - What to do when something goes wrong.txt'" in runbooks
     assert "Sort-Object Name" in runbooks
+
+
+def test_status_ends_with_what_needs_you_and_changes_nothing() -> None:
+    # Owner request 2027-01-01: status suggests what to do next, read from TubeForge's own data.
+    assert "Show-NextSteps" in _function("Invoke-Status")
+    steps = _function("Show-NextSteps")
+    assert "'What needs you'" in steps
+    assert "& $admin next-steps" in steps
+    assert "repair-db" in steps  # no database: say how to start it instead of failing
+    for verb in ("Stop-", "Remove-", "Set-Content", " restore", " backup"):
+        assert verb not in steps, verb

@@ -157,6 +157,22 @@ export function KidsDecision({ data, decidable }: { data: SeoOut; decidable: boo
   );
 }
 
+/**
+ * TubeForge's suggested reason for its AI-label recommendation, written from the checked elements
+ * (owner request 2027-01-01). Only a suggestion: the owner still chooses and presses Confirm.
+ */
+export function suggestedReason(data: DisclosureOut): string {
+  const list = (xs: string[]) => xs.map((x) => x.replace(/[.\s]+$/, "")).join("; ");
+  const realistic = data.reasons.filter((r) => r.trigger).map((r) => r.element);
+  const other = data.reasons.filter((r) => !r.trigger).map((r) => r.element);
+  const text = data.recommended_value
+    ? t("packaging.aiWhyYes", { what: list(realistic.length ? realistic : other) })
+    : other.length
+      ? t("packaging.aiWhyNo", { what: list(other) })
+      : t("packaging.aiWhyNoNothing");
+  return text.slice(0, 500);
+}
+
 /** The owner confirms or changes the AI-label value, always with a reason. */
 export function DisclosureConfirm({
   projectId,
@@ -176,6 +192,7 @@ export function DisclosureConfirm({
     setValue(saved);
     setReason(data.owner_reason ?? "");
   }, [saved, data.owner_reason]);
+  const suggestion = suggestedReason(data);
   const needed = reasonNeeded(data.recommended_value, value);
   const short = tidy(reason).length < needed;
   const against = data.recommended_value && value === false;
@@ -203,6 +220,31 @@ export function DisclosureConfirm({
     >
       <legend className="sr-only">{t("packaging.aiTitle")}</legend>
       <p className="font-medium">{t("packaging.aiTitle")}</p>
+      {decidable && (
+        <div
+          className="space-y-2 rounded-lg bg-info-soft px-3 py-2 text-info-text"
+          data-testid="disclosure-suggestion"
+        >
+          <p>
+            {t("packaging.aiSuggests", {
+              value: data.recommended_value ? t("packaging.aiYes") : t("packaging.aiNo"),
+            })}
+          </p>
+          <p className="italic" dir="auto">
+            {suggestion}
+          </p>
+          <Button
+            disabled={value === data.recommended_value && tidy(reason) === suggestion}
+            onClick={() => {
+              setValue(data.recommended_value);
+              setReason(suggestion);
+            }}
+          >
+            {t("packaging.aiUseSuggestion")}
+          </Button>
+          <p className="text-xs">{t("packaging.aiYouDecide")}</p>
+        </div>
+      )}
       <div className="flex flex-wrap gap-4">
         {[true, false].map((v) => (
           <label key={String(v)} className="flex items-center gap-2">
