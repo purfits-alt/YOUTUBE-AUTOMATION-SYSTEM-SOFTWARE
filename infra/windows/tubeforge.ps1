@@ -1086,18 +1086,16 @@ function Show-NextSteps {
 # Read-only; paste the lines to support.
 function Invoke-VideoReport {
     if (-not (Test-DatabasePort)) { Write-Check 'Video report' 'FAIL' 'start the database first: tubeforge.ps1 repair-db'; return 1 }
-    $admin = Join-Path $VenvScripts 'tubeforge-admin.exe'
-    if (-not (Test-Path -LiteralPath $admin)) { Write-Check 'Video report' 'FAIL' 'run: tubeforge.ps1 setup'; return 1 }
-    & $admin video-report --title $Title
+    # Invoke-Admin: Out-Host, so the lines show (a program's output would become the return value).
+    Invoke-Admin @('video-report', '--title', $Title)
     return $LASTEXITCODE
 }
 
 # Each AI agent: on/off, last run, results in the last 7 days and the last error (2027-01-02). Read-only.
 function Invoke-AgentReport {
     if (-not (Test-DatabasePort)) { Write-Check 'Agent report' 'FAIL' 'start the database first: tubeforge.ps1 repair-db'; return 1 }
-    $admin = Join-Path $VenvScripts 'tubeforge-admin.exe'
-    if (-not (Test-Path -LiteralPath $admin)) { Write-Check 'Agent report' 'FAIL' 'run: tubeforge.ps1 setup'; return 1 }
-    & $admin agent-report
+    # Invoke-Admin: Out-Host, so the lines show (a program's output would become the return value).
+    Invoke-Admin @('agent-report')
     return $LASTEXITCODE
 }
 

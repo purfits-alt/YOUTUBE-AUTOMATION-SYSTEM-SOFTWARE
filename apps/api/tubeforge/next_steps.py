@@ -193,29 +193,75 @@ def _voices(db: Session, data_dir: Path) -> list[Step]:
     return out
 
 
+#: What a heavy-worker job makes, in the owner's words.
+TASK_WORDS = {
+    "render.run": "a render", "content.narration": "a voice-over", "content.assemble": "a video cut",
+    "content.visuals": "scene visuals", "content.thumbnails": "thumbnails", "content.captions": "captions",
+    "media.voice_preview": "a voice sample",
+}  # fmt: skip
+JOB_HUNG = timedelta(hours=3)
+
+
+def _task_words(task: str) -> str:
+    return TASK_WORDS.get(task.split(":", 1)[-1], task)
+
+
 def _workers(db: Session, now: datetime) -> list[Step]:
     """Jobs that were due over 15 minutes ago and no worker has taken (owner report 2027-01-02: videos
-    stuck at the voice-over, rendering and editing). The heavy worker makes voices, cuts and renders."""
+    stuck at the voice-over, rendering and editing). The heavy worker makes voices, cuts and renders one
+    at a time, so the line names what it is busy with, for which video and since when."""
     from tubeforge.queue import HEAVY_QUEUES
 
     rows = db.execute(
         text(
-            "SELECT j.queue_name, count(*) FROM procrastinate_jobs j"
+            "SELECT j.queue_name, j.task_name, count(*) FROM procrastinate_jobs j"
             " WHERE j.status = 'todo' AND (j.scheduled_at IS NULL OR j.scheduled_at < :old)"
             " AND EXISTS (SELECT 1 FROM procrastinate_events e WHERE e.job_id = j.id"
-            " AND e.type = 'deferred' AND e.at < :old) GROUP BY j.queue_name"
+            " AND e.type = 'deferred' AND e.at < :old) GROUP BY j.queue_name, j.task_name"
         ),
         {"old": now - JOB_STUCK},
     ).all()
-    counts: dict[str, int] = {str(q): int(str(n)) for q, n in rows}
-    heavy = sum(n for q, n in counts.items() if q in HEAVY_QUEUES)
-    light = sum(n for q, n in counts.items() if q not in HEAVY_QUEUES)
+    heavy: dict[str, int] = {}
+    light = 0
+    for queue, task, n in rows:
+        if str(queue) in HEAVY_QUEUES:
+            heavy[_task_words(str(task))] = heavy.get(_task_words(str(task)), 0) + int(str(n))
+        else:
+            light += int(str(n))
     out: list[Step] = []
     if heavy:
-        what = _plural(heavy, "job has", "jobs have")
-        out.append(Step("WARN", f"{what} waited over 15 minutes for the heavy worker (voice-overs, video "
-                                "cuts, renders): it is not running or is stuck. Run tubeforge.ps1 stop, then "
-                                "tubeforge.ps1 start."))  # fmt: skip
+        total = sum(heavy.values())
+        what = _plural(total, "job has", "jobs have")
+        kinds = ", ".join(f"{n} × {k}" for k, n in sorted(heavy.items(), key=lambda kv: -kv[1]))
+        busy = db.execute(
+            text(
+                "SELECT j.task_name, j.args->>'project_id', (SELECT max(e.at) FROM procrastinate_events e"
+                " WHERE e.job_id = j.id AND e.type = 'started') FROM procrastinate_jobs j"
+                " JOIN procrastinate_workers w ON w.id = j.worker_id"
+                " WHERE j.status = 'doing' AND j.queue_name = ANY(:q) AND w.last_heartbeat > :alive"
+            ),
+            {"q": list(HEAVY_QUEUES), "alive": now - timedelta(minutes=5)},
+        ).first()
+        if busy is None:
+            out.append(Step("WARN", f"{what} waited over 15 minutes for the heavy worker ({kinds}), and it "
+                                    "is not working on anything: run tubeforge.ps1 stop, then tubeforge.ps1 "
+                                    "start."))  # fmt: skip
+        else:
+            task, pid, since = busy
+            title = ""
+            if pid:
+                project = db.get(VideoProject, pid)
+                title = f" for “{project.working_title}”" if project is not None else ""
+            began = since if isinstance(since, datetime) else now
+            minutes = max(0, int((now - began).total_seconds() // 60))
+            doing = f"{_task_words(str(task))}{title}, for {minutes} min"
+            if now - began > JOB_HUNG:
+                out.append(Step("WARN", f"{what} waited for the heavy worker ({kinds}). It has been making "
+                                        f"{doing}: that looks stuck. Run tubeforge.ps1 stop, then "
+                                        "tubeforge.ps1 start (that job then runs again)."))  # fmt: skip
+            else:
+                out.append(Step("TODO", f"{what} waited for the heavy worker ({kinds}). It makes one at a "
+                                        f"time and is busy with {doing}; the others follow."))  # fmt: skip
     if light:
         what = _plural(light, "job has", "jobs have")
         out.append(Step("WARN", f"{what} waited over 15 minutes for the light worker (research, scripts, "
