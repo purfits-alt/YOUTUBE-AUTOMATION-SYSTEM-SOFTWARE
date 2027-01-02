@@ -1938,10 +1938,18 @@ export const contentHandlers: HttpHandler[] = [
   http.get("/api/v1/projects", ({ request }) => {
     if (new URL(request.url).searchParams.get("state") === "CANCELLED") {
       // A cancelled video of another channel (owner report 2027-01-02: listed from every channel).
+      const gone = (id: string) => ({
+        ...content.researching,
+        id,
+        state: "CANCELLED",
+        allowed_commands: ["reopen"],
+      });
       const cancelled = content.commandRequests.some((r) => r.cmd === "reopen")
         ? []
-        : [{ ...content.researching, id: "p-cancelled", channel_id: "ch-2", state: "CANCELLED",
-             working_title: "Understanding RAG", allowed_commands: ["reopen"] }]; // prettier-ignore
+        : [
+            { ...gone("p-cancelled"), working_title: "Understanding RAG" },
+            { ...gone("p-cancelled-2"), channel_id: "ch-other", working_title: "Cooking basics" },
+          ];
       return HttpResponse.json({ items: cancelled, next_cursor: null });
     }
     return HttpResponse.json({ items: [content.project, content.researching], next_cursor: null });

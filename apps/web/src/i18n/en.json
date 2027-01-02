@@ -1422,7 +1422,9 @@
     "emptyAction": "Open Idea Generator",
     "pipeline": "See the whole production line.",
     "cancelledTitle": "Cancelled videos",
-    "cancelledHint": "Videos you cancelled, from every channel. Nothing of them was deleted: press Reopen this video to bring one back. It comes back paused; press Resume to continue where it stopped."
+    "cancelledHint": "Videos you cancelled in this channel. Nothing of them was deleted: press Reopen this video to bring one back. It comes back paused; press Resume to continue where it stopped.",
+    "cancelledNone": "No cancelled videos in this channel.",
+    "cancelledElsewhere": "Cancelled in other channels: {list}. Choose that channel at the top to reopen it there."
   },
   "scriptPage": {
     "target": "target {s} s",

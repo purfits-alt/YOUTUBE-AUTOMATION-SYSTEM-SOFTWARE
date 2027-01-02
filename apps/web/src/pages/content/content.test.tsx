@@ -17,10 +17,12 @@ function renderAt(path: string) {
 }
 
 describe("Cancelled videos (owner report 2027-01-02)", () => {
-  it("lists cancelled videos from every channel and reopens one", async () => {
+  it("lists the chosen channel's cancelled videos with Reopen, and names those of other channels", async () => {
     const router = renderAt("/projects");
     const list = await screen.findByTestId("cancelled-list");
     expect(list).toHaveTextContent("Understanding RAG");
+    expect(list).not.toHaveTextContent("Cooking basics"); // another channel's: named, not reopened here
+    expect(screen.getByTestId("cancelled-elsewhere")).toHaveTextContent("“Cooking basics”");
     expect(screen.getByTestId("project-list")).not.toHaveTextContent("Understanding RAG");
     fireEvent.click(within(list).getByRole("button", { name: "Reopen this video" }));
     await waitFor(() => expect(router.state.location.pathname).toBe("/projects/p-cancelled/script"));
