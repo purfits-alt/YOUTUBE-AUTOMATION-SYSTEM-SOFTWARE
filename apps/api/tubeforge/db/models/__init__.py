@@ -473,6 +473,7 @@ class VideoProject(Base):
     format: Mapped[str] = mapped_column(Text)
     state: Mapped[str] = mapped_column(Text)
     resume_to_state: Mapped[str | None] = mapped_column(Text)
+    first_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))  # 0051: Do this video first
     working_title: Mapped[str] = mapped_column(Text)
     packaging_promise: Mapped[dict[str, Any] | None] = mapped_column(JSONB)
     target_duration_s: Mapped[int] = mapped_column(Integer)

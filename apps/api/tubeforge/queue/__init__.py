@@ -77,6 +77,47 @@ class ProcrastinateQueue:
         return job_id
 
 
+#: The queue priority of the jobs of the video the owner chose with *Do this video first* (0051).
+FIRST_PRIORITY = 10
+
+
+def _priority(db: Any, args: dict[str, Any]) -> int:
+    """A job of the video that goes first is taken before the others (higher runs first)."""
+    from sqlalchemy import text
+
+    project = args.get("project_id")
+    if not project:
+        return 0
+    first = db.execute(
+        text("SELECT 1 FROM video_projects WHERE id = CAST(:p AS uuid) AND first_at IS NOT NULL"),
+        {"p": str(project)},
+    ).first()
+    return FIRST_PRIORITY if first is not None else 0
+
+
+def set_first(db: Any, project_id: Any, first: bool) -> int:
+    """*Do this video first*: this video's waiting jobs move to the front; any other video that was
+    first goes back to the normal order. Returns how many waiting jobs are now first."""
+    from sqlalchemy import text
+
+    pid = str(project_id)
+    others = "UPDATE video_projects SET first_at = NULL WHERE first_at IS NOT NULL AND id <> CAST(:p AS uuid)"
+    db.execute(text(others), {"p": pid})
+    db.execute(text("UPDATE video_projects SET first_at = CASE WHEN :f THEN now() ELSE NULL END"
+                    " WHERE id = CAST(:p AS uuid)"), {"p": pid, "f": first})  # fmt: skip
+    db.execute(
+        text(
+            "UPDATE procrastinate_jobs SET priority = CASE WHEN args->>'project_id' = :p AND :f THEN :hi"
+            " ELSE 0 END WHERE status = 'todo' AND (args->>'project_id' = :p OR priority > 0)"
+        ),
+        {"p": pid, "f": first, "hi": FIRST_PRIORITY},
+    )
+    moved = db.execute(
+        text("SELECT count(*) FROM procrastinate_jobs WHERE status = 'todo' AND priority > 0")
+    ).scalar_one()
+    return int(moved)
+
+
 def defer_in_transaction(
     db: Any,
     name: str,
@@ -101,10 +142,11 @@ def defer_in_transaction(
     from sqlalchemy.exc import IntegrityError
 
     stmt = text(
-        "SELECT unnest(procrastinate_defer_jobs_v1(ARRAY[ROW(:queue, :task, 0, :lock, :qlock,"
+        "SELECT unnest(procrastinate_defer_jobs_v1(ARRAY[ROW(:queue, :task, :priority, :lock, :qlock,"
         " CAST(:args AS jsonb), CAST(:at AS timestamptz))::procrastinate_job_to_defer_v1])) AS id"
     )
     params = {
+        "priority": _priority(db, args),
         "queue": queue,
         "task": task_name(name),
         "lock": lock,

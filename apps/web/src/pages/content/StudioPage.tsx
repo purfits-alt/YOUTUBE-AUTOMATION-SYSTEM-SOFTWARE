@@ -217,6 +217,20 @@ function Instruction({ data, onChanged }: { data: TimelineOut; onChanged: () => 
 
 /** Page 13 — Video Studio (Phase 9 step D): the cut, its preview, simple edits, approve, the final
  * video and its quality check. */
+/** Stages with nothing left for the workers to make: no "Do this video first" (API NOT_FIRST). */
+const NOT_FIRST = [
+  "READY_FOR_APPROVAL",
+  "APPROVED",
+  "UPLOADING",
+  "PROCESSING",
+  "SCHEDULED",
+  "PRIVATE_DONE",
+  "PUBLISHED",
+  "ANALYZING",
+  "ARCHIVED",
+  "CANCELLED",
+];
+
 export function StudioPage() {
   const { id = "" } = useParams();
   const toast = useToast();
@@ -256,6 +270,21 @@ export function StudioPage() {
         }),
       );
       toast(t(`studioPage.done.${cmd}`));
+      refresh();
+    } catch (e) {
+      toast(problemText(e), "danger");
+    }
+  };
+  // Owner request 2027-01-02: a video the owner waits for goes to the front of the workers' line.
+  const goFirst = async (first: boolean) => {
+    try {
+      const out = await call(() =>
+        api.POST("/api/v1/projects/{project_id}/first", {
+          params: { path: { project_id: id } },
+          body: { first },
+        }),
+      );
+      toast(first ? t("studioPage.first.done", { n: String(out.jobs_first) }) : t("studioPage.first.off"));
       refresh();
     } catch (e) {
       toast(problemText(e), "danger");
@@ -350,6 +379,11 @@ export function StudioPage() {
                 ? t(`content.projectState.${data.project_state}`)
                 : data.project_state}
             </Badge>
+            {project.data?.first && (
+              <span data-testid="goes-first">
+                <Badge tone="info">{t("studioPage.first.badge")}</Badge>
+              </span>
+            )}
             {data.current && (
               <span>
                 {t("studioPage.summary", {
@@ -372,6 +406,15 @@ export function StudioPage() {
                   {t(`studioPage.cmd.${c}`)}
                 </Button>
               ))}
+              {project.data && !NOT_FIRST.includes(project.data.state) && (
+                <Button
+                  variant="secondary"
+                  onClick={() => void goFirst(!project.data.first)}
+                  data-testid="do-first"
+                >
+                  {project.data.first ? t("studioPage.first.stop") : t("studioPage.first.start")}
+                </Button>
+              )}
               <Link className="text-accent underline" to={`/projects/${id}/voice`}>
                 {t("studioPage.toVoice")}
               </Link>

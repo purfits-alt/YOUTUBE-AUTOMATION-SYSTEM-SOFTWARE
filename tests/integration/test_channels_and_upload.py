@@ -610,3 +610,45 @@ def test_reopen_a_cancelled_video_needs_the_password(world: World) -> None:
     project = reopened.json()["project"]
     assert project["state"] == "PAUSED" and project["allowed_commands"] == ["resume", "cancel"]
     assert world.post(f"/api/v1/projects/{pid}/commands/resume").json()["project"]["state"] == "IDEA"
+
+
+def test_do_this_video_first_moves_its_jobs_to_the_front(world: World) -> None:
+    """Owner request 2027-01-02: the RAG video waited behind 9 voice-overs. *Do this video first* gives
+    its waiting and later jobs a higher priority; one video at a time; it ends at the final approval."""
+    from tubeforge.queue import FIRST_PRIORITY, defer_in_transaction
+
+    cid = world.new_channel()
+    make = lambda t: world.post("/api/v1/projects", {"channel_id": cid, "format": "LONG", "working_title": t})  # noqa: E731
+    rag, other = make("Understanding RAG").json()["id"], make("Whisper Explained").json()["id"]
+    with world.db() as db:
+        for pid in (other, rag):
+            defer_in_transaction(db, "content.narration", queue="heavy", args={"project_id": pid})
+        db.commit()
+
+    def priorities() -> dict[str, int]:
+        query = "SELECT args->>'project_id', priority FROM procrastinate_jobs WHERE status = 'todo'"
+        rows = world.env.sql(query + " AND task_name LIKE '%narration'")
+        return {str(p): int(str(n)) for p, n in rows}
+
+    r = world.post(f"/api/v1/projects/{rag}/first", {"first": True})
+    assert r.status_code == 200, r.text
+    assert r.json()["project"]["first"] is True and r.json()["jobs_first"] == 1
+    assert priorities() == {rag: FIRST_PRIORITY, other: 0}
+    with world.db() as db:  # a job queued later for the same video goes first too
+        defer_in_transaction(db, "content.assemble", queue="heavy", args={"project_id": rag})
+        db.commit()
+    assert (
+        world.env.sql("SELECT priority FROM procrastinate_jobs WHERE task_name LIKE '%assemble'")[0][0] == 10
+    )
+
+    world.post(f"/api/v1/projects/{other}/first", {"first": True})  # only one video goes first
+    assert priorities() == {rag: 0, other: FIRST_PRIORITY}
+    assert world.client.get(f"/api/v1/projects/{rag}").json()["first"] is False
+    off = world.post(f"/api/v1/projects/{other}/first", {"first": False})
+    assert off.json()["project"]["first"] is False and priorities() == {rag: 0, other: 0}
+
+    world.post(f"/api/v1/projects/{rag}/first", {"first": True})
+    assert world.post(f"/api/v1/projects/{rag}/commands/cancel").status_code == 200
+    assert world.client.get(f"/api/v1/projects/{rag}").json()["first"] is False  # cancelled: no longer first
+    refused = world.post(f"/api/v1/projects/{rag}/first", {"first": True})
+    assert refused.status_code == 409 and refused.json()["code"] == "NOTHING_TO_MAKE"

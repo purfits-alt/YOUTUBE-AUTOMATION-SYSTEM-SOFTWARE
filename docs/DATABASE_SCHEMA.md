@@ -380,6 +380,7 @@ CREATE TABLE video_projects (                         -- (SD)
   format text NOT NULL CHECK (format IN ('LONG','SHORT')),
   state text NOT NULL,                                -- enum project_state
   resume_to_state text NULL,
+  first_at timestamptz NULL,                          -- owner pressed "Do this video first" (0051): its waiting jobs get a higher queue priority; at most one video; NULL = normal order
   working_title text NOT NULL,
   packaging_promise jsonb NULL,                       -- {title, thumbnail_text, promise_statement, approved_at} — contract for intro/thumbnail/title
   target_duration_s int NOT NULL,
