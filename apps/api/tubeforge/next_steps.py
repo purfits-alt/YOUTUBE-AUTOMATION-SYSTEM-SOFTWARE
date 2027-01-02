@@ -157,6 +157,37 @@ def _health(db: Session, data_dir: Path, now: datetime) -> list[Step]:
     ]
 
 
+def _voices(db: Session, data_dir: Path) -> list[Step]:
+    """Videos whose narration waits (owner report 2027-01-02: the clone was chosen, two videos kept the
+    old voice and did not move on): a voice that cannot be used now (often the clone tools are not
+    installed), or takes in the old voice on a video past the voice-over."""
+    from tubeforge_agents import narration as nar
+
+    out: list[Step] = []
+    rows = db.scalars(
+        select(VideoProject).where(
+            VideoProject.deleted_at.is_(None),
+            VideoProject.state.in_(nar.NARRATION_STATES | nar.REVOICE_STATES),
+        )
+    )
+    for project in rows:
+        channel = db.get(Channel, project.channel_id)
+        if channel is None:
+            continue
+        choice = nar.voice_choice(db, channel, data_dir, project)
+        title = f"“{project.working_title}”"
+        if project.state in nar.NARRATION_STATES and choice.blocked:
+            out.append(Step("WARN", f"{title} waits at the voice-over: {choice.blocked}"))
+        elif project.state in nar.REVOICE_STATES and nar.stale_takes(db, project, choice):
+            if choice.blocked:
+                out.append(Step("WARN", f"{title} is still in the old voice, and the new voice can't be "
+                                        f"used yet: {choice.blocked}"))  # fmt: skip
+            else:
+                out.append(Step("TODO", f"{title} is still in the old voice: open it in the AI Video Studio "
+                                        "and press Narrate again in my voice."))  # fmt: skip
+    return out
+
+
 def gather(db: Session, data_dir: Path, now: datetime | None = None) -> list[Step]:
     """Everything that needs the owner, most urgent first."""
     now = now or datetime.now(UTC)
@@ -165,6 +196,7 @@ def gather(db: Session, data_dir: Path, now: datetime | None = None) -> list[Ste
         *_channels(db),
         *_health(db, data_dir, now),
         *_videos(db),
+        *_voices(db, data_dir),
         *_backups(db, now),
         *_invitations(db, now),
     ]

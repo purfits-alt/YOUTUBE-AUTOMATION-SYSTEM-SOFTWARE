@@ -592,3 +592,21 @@ def test_old_notifications_can_be_deleted(world: World, add_user) -> None:  # ty
         # Only the remaining notification's own in-app delivery row is left (Phase 14).
         left = db.scalars(select(NotificationDelivery)).all()
         assert [(d.channel, d.state) for d in left] == [("IN_APP", "SENT")]
+
+
+def test_reopen_a_cancelled_video_needs_the_password(world: World) -> None:
+    """Owner request 2027-01-02 (ADR-0056): a cancelled video shows "Reopen this video"; reopening asks
+    for the password again and brings it back PAUSED (Resume continues at its stage)."""
+    cid = world.new_channel()
+    r = world.post("/api/v1/projects", {"channel_id": cid, "format": "LONG", "working_title": "Bridges"})
+    pid = r.json()["id"]
+    assert world.post(f"/api/v1/projects/{pid}/commands/cancel").status_code == 200
+    assert world.client.get(f"/api/v1/projects/{pid}").json()["allowed_commands"] == ["reopen"]
+    refused = world.post(f"/api/v1/projects/{pid}/commands/reopen")
+    assert refused.status_code == 403 and refused.json()["code"] == "REAUTH_REQUIRED"
+    world.reauth()
+    reopened = world.post(f"/api/v1/projects/{pid}/commands/reopen")
+    assert reopened.status_code == 200, reopened.text
+    project = reopened.json()["project"]
+    assert project["state"] == "PAUSED" and project["allowed_commands"] == ["resume", "cancel"]
+    assert world.post(f"/api/v1/projects/{pid}/commands/resume").json()["project"]["state"] == "IDEA"

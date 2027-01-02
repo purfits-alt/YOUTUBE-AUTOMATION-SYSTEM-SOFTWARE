@@ -511,3 +511,35 @@ def test_a_video_narrated_before_the_clone_is_narrated_again_in_it(
     assert take is not None and take.source == "OWNER_CLONE"
     again = client.get(f"/api/v1/projects/{past.id}/narration", headers=h).json()
     assert again["stale_takes"] == 0 and again["can_revoice"] is False
+
+
+def test_without_the_clone_tools_the_waiting_videos_are_named(
+    api: tuple[TestClient, dict[str, str]], db: Session, env: Env
+) -> None:
+    """Owner report 2027-01-02: the channel was set to the clone, but two videos kept the old voice and
+    did not move on (the clone tools were not installed). Applying says so, and `status` names them."""
+    from tubeforge import next_steps
+
+    client, h = api
+    pid = _ready(client, h, db, env)
+    box, data_dir = client.app.state.secret_box, client.app.state.settings.resolved_data_dir  # type: ignore[attr-defined]
+    past = voiceover_project(db)
+    assert nar.run_narration(db, data_dir, past.id, box=box).spoken == 3
+    past.state = "ROUGH_CUT_REVIEW"
+    waiting = VideoProject(id=uuid7(), channel_id=past.channel_id, working_title="Second video", format="LONG",
+                           state="VOICEOVER", target_duration_s=480, render_profile={})  # fmt: skip
+    db.add(waiting)
+    db.commit()
+    stand_in = clone._override
+    clone.use_clone(None)  # the clone tools are not installed on this PC
+    try:
+        applied = client.post(f"/api/v1/voice-profiles/{pid}/apply",
+                              json={"channel_ids": [str(past.channel_id)]}, headers=h).json()  # fmt: skip
+        assert applied[0]["applied"] and "install-voice-clone" in applied[0]["message"]
+        db.expire_all()
+        steps = [s.text for s in next_steps.gather(db, data_dir)]
+    finally:
+        clone.use_clone(stand_in)
+    assert any(s.startswith("“Second video” waits at the voice-over") and "install-voice-clone" in s
+               for s in steps)  # fmt: skip
+    assert any("is still in the old voice" in s and "install-voice-clone" in s for s in steps)

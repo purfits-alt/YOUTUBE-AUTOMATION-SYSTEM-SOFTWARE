@@ -782,6 +782,53 @@ def test_universal_pause_resume_cancel_fail_retry(db: Session, env: Env) -> None
     assert exc.value.code == "TERMINAL_STATE"
 
 
+def test_a_cancelled_video_can_be_reopened_by_the_owner(db: Session, env: Env) -> None:
+    """Owner request 2027-01-02 (ADR-0056): a cancelled video comes back PAUSED; Resume continues at its
+    stage. From the final checks on it restarts at packaging; a video that went to YouTube cannot."""
+    w = world(db, env)
+    owner = w.actor("OWNER")
+    p = _project(w, "SCRIPTING")
+    engine.transition(db, PROJECT, p.id, "cancel", actor=owner)
+    with pytest.raises(TransitionRejected) as exc:
+        engine.transition(db, PROJECT, p.id, "reopen", actor=w.actor("SYSTEM"))
+    assert exc.value.code == "ACTOR_NOT_ALLOWED"
+    assert engine.transition(db, PROJECT, p.id, "reopen", actor=owner).to_state == "PAUSED"
+    assert db.get_one(VideoProject, p.id).resume_to_state == "SCRIPTING"
+    assert engine.transition(db, PROJECT, p.id, "resume", actor=owner).to_state == "SCRIPTING"
+    with pytest.raises(TransitionRejected):  # only a cancelled video can be reopened
+        engine.transition(db, PROJECT, p.id, "reopen", actor=owner)
+
+    paused = _project(w, "VOICEOVER")  # paused first, then cancelled: back to the voice-over
+    engine.transition(db, PROJECT, paused.id, "pause", actor=owner)
+    engine.transition(db, PROJECT, paused.id, "cancel", actor=owner)
+    engine.transition(db, PROJECT, paused.id, "reopen", actor=owner)
+    assert db.get_one(VideoProject, paused.id).resume_to_state == "VOICEOVER"
+
+    ready = _project(w, "READY_FOR_APPROVAL")  # the checks and the approval start again
+    engine.transition(db, PROJECT, ready.id, "cancel", actor=owner)
+    engine.transition(db, PROJECT, ready.id, "reopen", actor=owner)
+    assert db.get_one(VideoProject, ready.id).resume_to_state == "PACKAGING"
+
+    published = _project(w, "PUBLISHED")
+    engine.transition(db, PROJECT, published.id, "cancel", actor=owner)
+    with pytest.raises(TransitionRejected, match="already went to YouTube"):
+        engine.transition(db, PROJECT, published.id, "reopen", actor=owner)
+
+
+def test_cancelling_a_video_stops_its_renders(db: Session, env: Env) -> None:
+    """Owner report 2027-01-02: the render kept running after its video was cancelled."""
+    w = world(db, env)
+    render = make(w, MACHINES["render_job"], "RUNNING")
+    finished = make(w, MACHINES["render_job"], "SUCCEEDED")
+    finished.project_id = render.project_id
+    db.flush()
+    engine.transition(db, PROJECT, render.project_id, "cancel", actor=w.actor("OWNER"))
+    assert db.get_one(RenderJob, render.id).state == "CANCELLED"
+    assert db.get_one(RenderJob, finished.id).state == "SUCCEEDED"  # a finished render is kept
+    engine.transition(db, PROJECT, render.project_id, "reopen", actor=w.actor("OWNER"))
+    assert db.get_one(VideoProject, render.project_id).resume_to_state == "RENDERING"
+
+
 def test_failed_project_notifies_the_owner(db: Session, env: Env) -> None:
     w = world(db, env)
     p = _project(w, "RENDERING")

@@ -536,6 +536,16 @@ def apply_to_channels(
         record(db, actor=p.actor, action="voice.config_saved", entity_type="channel",
                entity_id=str(channel.id), details=details)  # fmt: skip
         done = f"Narrated in your voice (starting from {voice.label})."
+        if not clone.installed(_data_dir(request)):
+            # owner report 2027-01-02: without the clone tools the videos wait at the voice-over
+            done += (
+                " Your voice clone is not installed on this PC yet, so videos wait at the voice-over: "
+                "run tubeforge.ps1 install-voice-clone (or record the narration yourself)."
+            )
+            results.append(
+                ApplyResultOut(channel_id=channel.id, title=channel.name, applied=True, message=done)
+            )
+            continue
         queued, waiting = revoice(db, channel_projects(db, channel.id))
         if queued:
             done += f" {queued} video(s) at Voice-over are being narrated again in your voice."

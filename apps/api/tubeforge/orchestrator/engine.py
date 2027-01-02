@@ -35,6 +35,14 @@ HUMAN_TYPES = {"OWNER", "USER"}  # API users; their permissions were checked by 
 ACTOR_TYPES = {OWNER, ORCH, AGENT, AUDITOR, SYSTEM}
 UNIVERSAL_EVENTS = {"pause", "resume", "cancel", "fail", "retry"}
 SYSTEM_RESUME_REASONS = {"quota", "resources"}
+#: Reopening a cancelled video (owner request 2027-01-02, ADR-0056): it comes back PAUSED, and Resume
+#: continues at the stage it was cancelled in. Everything from the final checks on starts again at
+#: packaging (the checks, the approval and the upload are done again); a video that reached YouTube
+#: stays cancelled.
+REOPEN_AT_PACKAGING = {"QC_AUDIT", "BLOCKED", "READY_FOR_APPROVAL", "APPROVED"}
+NOT_REOPENABLE = {
+    "UPLOADING", "PROCESSING", "SCHEDULED", "PRIVATE_DONE", "PUBLISHED", "ANALYZING", "ARCHIVED",
+}  # fmt: skip
 
 
 class TransitionRejected(Exception):  # noqa: N818 - domain wording
@@ -142,6 +150,15 @@ for _state in ("PACKAGING", "BLOCKED", "CANCELLED"):
     on_enter("video_project", _state)(_close_open_approval)
 
 
+@on_enter("video_project", "CANCELLED")
+def _stop_renders(db: Session, machine: Machine, entity: Any, result: TransitionResult, actor: Actor) -> None:
+    """A cancelled video's renders stop too (owner report 2027-01-02). A running render stops after the
+    current scene; its finished scenes are kept, so a reopened video does not start from scratch."""
+    from tubeforge_agents.rendering import cancel_active
+
+    cancel_active(db, entity.id, "The video was cancelled.")
+
+
 # -------------------------------------------------------------------------------------- engine
 @dataclass
 class _Plan:
@@ -150,6 +167,7 @@ class _Plan:
     universal: bool = False
     gate_auto: bool = False
     reasons: list[str] = field(default_factory=list)
+    resume_to: str | None = None  # reopen: the stage Resume continues at
 
 
 def emergency_stop_active(db: Session) -> bool:
@@ -203,6 +221,41 @@ def _plan(
             raise TransitionRejected("ACTOR_NOT_ALLOWED", [why])
         plan.gate_auto = True
     return plan
+
+
+def reopen_stage(db: Session, entity_id: uuid.UUID) -> str | None:
+    """The stage a cancelled video was in (from its history): the state it was cancelled from, or,
+    when it was paused or failed then, the state before that."""
+    rows = db.scalars(
+        select(WorkflowTransition)
+        .where(WorkflowTransition.entity_type == "video_project", WorkflowTransition.entity_id == entity_id)
+        .order_by(WorkflowTransition.occurred_at.desc(), WorkflowTransition.id.desc())
+    )
+    wanted = "CANCELLED"
+    for row in rows:
+        if row.to_state != wanted:
+            continue
+        if row.from_state not in {"PAUSED", "FAILED"}:
+            return row.from_state
+        wanted = row.from_state
+    return None
+
+
+def _plan_reopen(db: Session, machine: Machine, entity: Any, who: str) -> _Plan:
+    if machine.entity_type != "video_project" or entity.state != "CANCELLED":
+        raise TransitionRejected("INVALID_TRANSITION", ["Only a cancelled video can be reopened."])
+    if who != OWNER:
+        raise TransitionRejected("ACTOR_NOT_ALLOWED", ["Only the owner can reopen a video."])
+    stage = reopen_stage(db, entity.id)
+    if stage is None:
+        unknown = "TubeForge can't tell which stage this video was in."
+        raise TransitionRejected("INVALID_TRANSITION", [unknown])
+    if stage in NOT_REOPENABLE:
+        raise TransitionRejected(
+            "INVALID_TRANSITION", ["This video already went to YouTube, so it can't be reopened."]
+        )
+    resume_to = "PACKAGING" if stage in REOPEN_AT_PACKAGING else stage
+    return _Plan(edge=None, target="PAUSED", universal=True, resume_to=resume_to)
 
 
 def _plan_universal(
@@ -268,7 +321,10 @@ def transition(
         raise TransitionRejected("NOT_FOUND", [f"No such {machine.entity_type}."])
     who = actor_class(actor)
     channel = _channel_of(db, machine, entity)
-    plan = _plan(machine, entity, event, who, payload, channel)
+    if event == "reopen":
+        plan = _plan_reopen(db, machine, entity, who)
+    else:
+        plan = _plan(machine, entity, event, who, payload, channel)
 
     exempt = plan.target in {"PAUSED", "CANCELLED"} or (plan.edge is not None and plan.edge.es_exempt)
     if emergency_stop_active(db) and not exempt:
@@ -287,6 +343,8 @@ def transition(
         entity.resume_to_state = from_state
     elif plan.universal and from_state in {"PAUSED", "FAILED"} and hasattr(entity, "resume_to_state"):
         entity.resume_to_state = None
+    if plan.resume_to is not None:
+        entity.resume_to_state = plan.resume_to
     entity.state = plan.target
     row = WorkflowTransition(
         entity_type=machine.entity_type,

@@ -24,7 +24,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from tubeforge.api.deps import Db, Principal, client_ip, request_id, require
+from tubeforge.api.deps import Db, Principal, client_ip, request_id, require, require_recent_reauth
 from tubeforge.api.errors import ProblemError, not_found, problem_doc
 from tubeforge.api.idempotency import Idempotency
 from tubeforge.api.pagination import Limit, Page, clamp_limit
@@ -74,7 +74,7 @@ SCRIPT_EDIT_STATES = {"SCRIPTING", "SCRIPT_REVIEW"}
 Command = Literal[
     "start", "retry-research", "retry-script", "retry-storyboard", "retry-visuals", "retry-voice", "retry-assembly", "finish-narration", "reopen-script", "approve-research", "request-research-changes", "approve-script", "request-script-changes", "redo-research",
     "approve-cut", "request-cut-changes", "redo-voice", "retry", "pause", "resume", "cancel", "choose-fix-path",
-    "reopen-cut", "start-upload",
+    "reopen-cut", "start-upload", "reopen",
 ]  # fmt: skip
 LATER: set[str] = set()
 # Which command the owner can use in which state (the engine still decides).
@@ -94,6 +94,7 @@ COMMANDS_BY_STATE: dict[str, list[str]] = {
     "APPROVED": ["start-upload", "cancel"],  # Phase 12 A: again, after a safety check held it back
     "PAUSED": ["resume", "cancel"],
     "FAILED": ["retry", "cancel"],
+    "CANCELLED": ["reopen"],  # owner request 2027-01-02 (ADR-0056): back as PAUSED; Resume continues
 }
 #: The job that works on a project in each state, and its queue (Phase 8 B: storyboard, visuals).
 JOB_FOR_STATE = {
@@ -738,12 +739,15 @@ def project_command(
     p: Edit,
     body: CommandIn | None = None,
 ) -> Any:
-    """``approve-*`` need ``content.approve``; ``cancel`` needs ``project.cancel``."""
+    """``approve-*`` need ``content.approve``; ``cancel`` and ``reopen`` need ``project.cancel`` (``reopen``
+    also the password within the last 5 minutes)."""
     body = body or CommandIn()
     if cmd.startswith("approve-") and not p.has("content.approve"):
         raise ProblemError(403, "FORBIDDEN", "Not allowed", "You may not approve this gate.")
-    if cmd == "cancel" and not p.has("project.cancel"):
-        raise ProblemError(403, "FORBIDDEN", "Not allowed", "You may not cancel projects.")
+    if cmd in ("cancel", "reopen") and not p.has("project.cancel"):
+        raise ProblemError(403, "FORBIDDEN", "Not allowed", "You may not cancel or reopen projects.")
+    if cmd == "reopen":
+        require_recent_reauth(p)  # bringing back a cancelled video needs the password again
     if cmd in LATER:
         raise ProblemError(
             409, "NOT_AVAILABLE_YET", "Coming later", "This step arrives with video assembly (Phase 9)."
@@ -866,7 +870,7 @@ def project_command(
     db.flush()
     db.refresh(project)
     jobs: list[int] = []
-    if result.from_state != result.to_state and cmd != "pause":
+    if result.from_state != result.to_state and cmd not in ("pause", "reopen"):
         jobs = _queue(db, project.state, project, instruction, extra_queries, redo=cmd == "redo-voice")
     _audit(
         request, db, p, f"project.{cmd}", project, from_state=result.from_state, to_state=result.to_state,
