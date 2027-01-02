@@ -1072,8 +1072,21 @@ function Show-NextSteps {
     }
     $admin = Join-Path $VenvScripts 'tubeforge-admin.exe'
     if (-not (Test-Path -LiteralPath $admin)) { Write-Check 'Next step' 'WARN' 'run: tubeforge.ps1 setup'; return }
-    $lines = @(& $admin next-steps 2>$null)
-    if ($lines.Count -eq 0) { Write-Check 'Next step' 'INFO' 'could not read the list (see data\logs)'; return }
+    # Windows PowerShell turns any line on stderr into a stopping error under 'Stop', and status then
+    # ended silently after the heading (owner 2027-01-02). Read with 'Continue' and show the error.
+    $ErrorActionPreference = 'Continue'
+    Set-TubeForgeEnvironment
+    $env:PYTHONIOENCODING = 'utf-8:replace'
+    $output = @(& $admin next-steps 2>&1)
+    $code = $LASTEXITCODE
+    $lines = @($output | Where-Object { $_ -isnot [System.Management.Automation.ErrorRecord] })
+    $errors = @($output | Where-Object { $_ -is [System.Management.Automation.ErrorRecord] } |
+        ForEach-Object { "$_".Trim() } | Where-Object { $_ })
+    if ($code -gt 1 -or $lines.Count -eq 0) {
+        $why = if ($errors.Count -gt 0) { $errors[-1] } else { 'no answer' }
+        Write-Check 'Next step' 'WARN' "could not read the list: $why (paste this line to support)"
+        return
+    }
     foreach ($line in $lines) {
         $parts = "$line" -split "`t", 2
         if ($parts.Count -lt 2) { continue }

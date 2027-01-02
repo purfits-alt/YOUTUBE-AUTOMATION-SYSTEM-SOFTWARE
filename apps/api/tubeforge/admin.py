@@ -318,7 +318,10 @@ CONSOLE_ASCII = str.maketrans({"›": ">", "×": "x", "“": '"', "”": '"', "�
 
 
 def _console(line: str) -> str:
-    return line.replace(" › ", " > ").translate(CONSOLE_ASCII)
+    """Plain ASCII: any other letter (a title with "→", an emoji) becomes "?" so printing to a Windows
+    pipe can never fail (owner 2027-01-02: status stopped after "What needs you")."""
+    plain = line.replace(" › ", " > ").translate(CONSOLE_ASCII)
+    return plain.encode("ascii", "replace").decode("ascii")
 
 
 def next_steps() -> int:
