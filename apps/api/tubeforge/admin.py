@@ -312,6 +312,15 @@ def similarity_check() -> int:
     return 0
 
 
+#: The Windows console may not show these (cp437/cp1252 pipes): "├ù" for "×" (owner 2027-01-02).
+CONSOLE_ASCII = str.maketrans({"›": ">", "×": "x", "“": '"', "”": '"', "‘": "'", "’": "'", "·": "-",
+                               "—": "-", "–": "-", "…": "..."})  # fmt: skip
+
+
+def _console(line: str) -> str:
+    return line.replace(" › ", " > ").translate(CONSOLE_ASCII)
+
+
 def next_steps() -> int:
     """What needs the owner now (tubeforge.ps1 status). Read-only; 0 = nothing, 1 = something to do."""
     from tubeforge import next_steps as ns
@@ -323,8 +332,7 @@ def next_steps() -> int:
         print("OK\tNothing needs you right now.")
         return 0
     for step in steps:
-        # ">" not "›": the Windows console may not show the arrow (cp437/cp1252 pipes).
-        print(f"{step.level}\t{step.text.replace(' › ', ' > ')}")
+        print(f"{step.level}\t{_console(step.text)}")
     return 1
 
 
@@ -335,7 +343,7 @@ def video_report(title: str) -> int:
     settings = get_settings()
     with Session(get_engine(settings.database_url)) as db:
         for line in ns.video_report(db, title):
-            print(line)
+            print(_console(line))
     return 0
 
 
@@ -346,7 +354,7 @@ def agent_report() -> int:
     settings = get_settings()
     with Session(get_engine(settings.database_url)) as db:
         for line in ns.agent_report(db):
-            print(line)
+            print(_console(line))
     return 0
 
 

@@ -308,3 +308,11 @@ def test_video_report_is_read_only_and_passes_the_title() -> None:
         in text.split("function Invoke-AgentReport")[1].split("\nfunction ")[0]
     )
     assert "| Out-Host" in text.split("function Invoke-Admin")[1].split("\nfunction ")[0]
+
+
+def test_console_lines_are_plain_ascii() -> None:
+    """Owner's status 2027-01-02 showed "├ù" for "×" and "ΓÇ£" for "“" in the Windows console."""
+    from tubeforge.admin import _console
+
+    line = _console("8 × a voice-over for “RAG” · stage — Settings › Backups")
+    assert line == '8 x a voice-over for "RAG" - stage - Settings > Backups' and line.isascii()
