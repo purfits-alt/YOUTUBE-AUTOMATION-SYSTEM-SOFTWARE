@@ -162,3 +162,40 @@ def test_agent_report_names_failing_agents_and_their_last_error(env: Env, tmp_pa
     assert "A09_RESEARCH [research] ON: 0 / 1 / 0 / 0" in text_ and "No provider is ready." in text_
     assert lines[-1] == "1 agent(s) are off or had no successful run this week."
     assert "A09_RESEARCH FAILED — No provider is ready." in video
+
+
+def test_a_busy_heavy_worker_names_its_job_the_video_and_how_long(env: Env, tmp_path: Path) -> None:
+    """Owner's status 2027-01-02: 13 jobs waited for the heavy worker while it was running. The line says
+    what it is busy with (one at a time), or that it looks stuck after 3 hours."""
+    from sqlalchemy import text
+
+    from tubeforge.queue import defer_in_transaction
+
+    with Session(create_engine(env.db_url), expire_on_commit=False) as db:
+        channel = Channel(name="Open Node AI", state="ACTIVE", content_language="en")
+        db.add(channel)
+        db.flush()
+        p = _project(db, channel, "VOICEOVER")
+        waiting = defer_in_transaction(db, "content.assemble", queue="heavy", args={"project_id": str(p.id)})
+        busy = defer_in_transaction(db, "content.narration", queue="heavy", args={"project_id": str(p.id)})
+        add_worker = "INSERT INTO procrastinate_workers (last_heartbeat) VALUES (:t) RETURNING id"
+        worker = db.execute(text(add_worker), {"t": NOW}).scalar_one()
+        db.execute(text("UPDATE procrastinate_jobs SET status = 'doing', worker_id = :w WHERE id = :j"),
+                   {"w": worker, "j": busy})  # fmt: skip
+        db.execute(text("UPDATE procrastinate_events SET at = :at WHERE job_id = :j"),
+                   {"at": NOW - timedelta(hours=1), "j": waiting})  # fmt: skip
+        db.execute(
+            text("DELETE FROM procrastinate_events WHERE job_id = :j AND type = 'started'"), {"j": busy}
+        )
+        db.execute(text("INSERT INTO procrastinate_events (job_id, type, at) VALUES (:j, 'started', :at)"),
+                   {"j": busy, "at": NOW - timedelta(minutes=40)})  # fmt: skip
+        db.commit()
+        text_ = "\n".join(s.text for s in next_steps.gather(db, tmp_path, now=NOW))
+        assert "1 job has waited for the heavy worker (1 × a video cut)" in text_
+        assert "busy with a voice-over for “RAG”, for 40 min; the others follow" in text_
+
+        db.execute(text("UPDATE procrastinate_events SET at = :at WHERE job_id = :j AND type = 'started'"),
+                   {"j": busy, "at": NOW - timedelta(hours=4)})  # fmt: skip
+        db.commit()
+        text_ = "\n".join(s.text for s in next_steps.gather(db, tmp_path, now=NOW))
+    assert "making a voice-over for “RAG”, for 240 min: that looks stuck" in text_

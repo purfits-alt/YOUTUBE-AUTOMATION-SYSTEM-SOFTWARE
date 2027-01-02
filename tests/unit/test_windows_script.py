@@ -300,6 +300,11 @@ def test_video_report_is_read_only_and_passes_the_title() -> None:
     text = SCRIPT.read_text(encoding="utf-8")
     assert "'video-report' { exit (Invoke-VideoReport) }" in text and "[string]$Title = ''" in text
     body = text.split("function Invoke-VideoReport")[1].split("\nfunction ")[0]
-    assert "& $admin video-report --title $Title" in body
+    # Owner report 2027-01-02: both printed nothing (the output became the function's return value).
+    assert "Invoke-Admin @('video-report', '--title', $Title)" in body
     assert "'agent-report' { exit (Invoke-AgentReport) }" in text
-    assert "& $admin agent-report" in text.split("function Invoke-AgentReport")[1].split("\nfunction ")[0]
+    assert (
+        "Invoke-Admin @('agent-report')"
+        in text.split("function Invoke-AgentReport")[1].split("\nfunction ")[0]
+    )
+    assert "| Out-Host" in text.split("function Invoke-Admin")[1].split("\nfunction ")[0]
