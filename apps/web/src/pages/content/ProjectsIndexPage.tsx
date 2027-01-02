@@ -68,6 +68,11 @@ export function ProjectsIndexPage() {
                     <Badge tone="info">{t(`content.projectState.${p.state}`)}</Badge>
                   </span>
                 </div>
+                {p.state === "CANCELLED" && (
+                  <p className="text-sm text-muted" data-testid={`cancelled-hint-${p.id}`}>
+                    {t("projectsPage.cancelledHint")}
+                  </p>
+                )}
                 {p.progress && (
                   <div className="max-w-md">
                     <JobProgress job={p.progress} compact />

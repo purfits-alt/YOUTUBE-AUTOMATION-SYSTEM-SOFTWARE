@@ -22,7 +22,7 @@
    - `SYSTEM` — monitors such as token health, quota or emergency stop.
 5. **Universal states** (any non-terminal state can move to them):
    - `PAUSED` — by Emergency Stop, a kill switch or the owner. It stores `resume_to` = the previous state. Resuming needs an OWNER action. A SYSTEM resume is allowed only for quota and resource waits.
-   - `CANCELLED` — OWNER only. Terminal.
+   - `CANCELLED` — OWNER only. Terminal, except that the owner can **reopen** a cancelled video project (ADR-0056): it moves to `PAUSED` with `resume_to` = the stage it was cancelled in (from the final checks on: `PACKAGING`; `UPLOADING` or later: not possible). Entering `CANCELLED` cancels the video's unfinished renders.
    - `FAILED` — SYSTEM/AGENT after retries are exhausted. OWNER may retry, which moves the entity back to the last stable state.
 6. **Mode-dependent approvals.** "Owner approval" gates below apply in MANUAL mode. In SEMI-AUTOMATIC mode only the gates marked **[S]** remain. In FULLY-AUTOMATIC mode only gates marked **[F]** remain; the others are satisfied by an **auto-approval record** produced by the owner-accepted rule set, if the rule conditions hold (audit scores ≥ thresholds, topic allowed, caps not exceeded, not in quiet hours). **As built (2026-12-28):** in SEMI-AUTOMATIC mode a research brief with no contradicted claims and a promise the research backs moves on to the script by itself (`approve_research` by ORCH, then `content.script`); any other brief waits for the owner. The script and the rough cut stay owner gates ([S]), as does every Approval Request.
 7. **Emergency Stop** blocks every transition except → `PAUSED` / `CANCELLED`.
@@ -133,7 +133,7 @@ stateDiagram-v2
     ARCHIVED --> [*]
 ```
 
-Universal: any non-terminal state → `PAUSED` | `CANCELLED` | `FAILED`.
+Universal: any non-terminal state → `PAUSED` | `CANCELLED` | `FAILED`. Owner only: `CANCELLED` → `PAUSED` (`reopen`, ADR-0056).
 
 ### Guard table (Video Project)
 

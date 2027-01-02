@@ -110,6 +110,22 @@ def _cancel(db: Session, job: RenderJob, reason: str, actor: Actor = RENDERER) -
     job.finished_at = datetime.now(UTC)
 
 
+def cancel_active(db: Session, project_id: uuid.UUID, reason: str) -> int:
+    """Cancel every render of a project that has not finished. Returns how many were cancelled."""
+    jobs = list(
+        db.scalars(
+            select(RenderJob).where(
+                RenderJob.project_id == project_id,
+                RenderJob.state.in_((*ACTIVE, "QC_CHECK")),
+                RenderJob.deleted_at.is_(None),
+            )
+        )
+    )
+    for job in jobs:
+        _cancel(db, job, reason)
+    return sum(1 for job in jobs if job.state == "CANCELLED")
+
+
 def request_render(
     db: Session,
     project: VideoProject,

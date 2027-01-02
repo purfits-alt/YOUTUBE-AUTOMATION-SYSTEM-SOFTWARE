@@ -1420,7 +1420,8 @@
     "hint": "Each approved idea becomes a project. Open one to review its research and script.",
     "empty": "No projects yet. Approve an idea to start one.",
     "emptyAction": "Open Idea Generator",
-    "pipeline": "See the whole production line."
+    "pipeline": "See the whole production line.",
+    "cancelledHint": "Cancelled. Open it and press Reopen this video to bring it back."
   },
   "scriptPage": {
     "target": "target {s} s",
@@ -1441,6 +1442,7 @@
       "pause": "Pause",
       "resume": "Resume",
       "cancel": "Cancel project",
+      "reopen": "Reopen this video",
       "retry-research": "Research again",
       "retry-script": "Write again",
       "reopen-script": "Reopen the script",
@@ -1455,6 +1457,7 @@
       "redo-voice": "Narrate again in my voice"
     },
     "done": {
+      "reopen": "Reopened. It is paused: press Resume to continue where it stopped.",
       "start": "Research started.",
       "approve-research": "Research approved: the script is being written.",
       "request-research-changes": "New research requested.",

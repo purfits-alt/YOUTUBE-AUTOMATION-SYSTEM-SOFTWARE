@@ -50,7 +50,8 @@ type Command =
   | "retry"
   | "pause"
   | "resume"
-  | "cancel";
+  | "cancel"
+  | "reopen";
 
 interface ScriptBody {
   promise_delivery?: { promise_statement?: string; delivered_at_s?: number; text?: string };

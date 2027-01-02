@@ -46413,7 +46413,7 @@
     },
     "/api/v1/projects/{project_id}/commands/{cmd}": {
       "post": {
-        "description": "``approve-*`` need ``content.approve``; ``cancel`` needs ``project.cancel``.",
+        "description": "``approve-*`` need ``content.approve``; ``cancel`` and ``reopen`` need ``project.cancel`` (``reopen``\nalso the password within the last 5 minutes).",
         "operationId": "project_command_api_v1_projects__project_id__commands__cmd__post",
         "parameters": [
           {
@@ -46455,7 +46455,8 @@
                 "cancel",
                 "choose-fix-path",
                 "reopen-cut",
-                "start-upload"
+                "start-upload",
+                "reopen"
               ],
               "title": "Cmd",
               "type": "string"

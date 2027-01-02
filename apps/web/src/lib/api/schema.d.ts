@@ -2858,7 +2858,8 @@ export interface paths {
         put?: never;
         /**
          * Project Command
-         * @description ``approve-*`` need ``content.approve``; ``cancel`` needs ``project.cancel``.
+         * @description ``approve-*`` need ``content.approve``; ``cancel`` and ``reopen`` need ``project.cancel`` (``reopen``
+         *     also the password within the last 5 minutes).
          */
         post: operations["project_command_api_v1_projects__project_id__commands__cmd__post"];
         delete?: never;
@@ -29957,7 +29958,7 @@ export interface operations {
             header?: never;
             path: {
                 project_id: string;
-                cmd: "start" | "retry-research" | "retry-script" | "retry-storyboard" | "retry-visuals" | "retry-voice" | "retry-assembly" | "finish-narration" | "reopen-script" | "approve-research" | "request-research-changes" | "approve-script" | "request-script-changes" | "redo-research" | "approve-cut" | "request-cut-changes" | "redo-voice" | "retry" | "pause" | "resume" | "cancel" | "choose-fix-path" | "reopen-cut" | "start-upload";
+                cmd: "start" | "retry-research" | "retry-script" | "retry-storyboard" | "retry-visuals" | "retry-voice" | "retry-assembly" | "finish-narration" | "reopen-script" | "approve-research" | "request-research-changes" | "approve-script" | "request-script-changes" | "redo-research" | "approve-cut" | "request-cut-changes" | "redo-voice" | "retry" | "pause" | "resume" | "cancel" | "choose-fix-path" | "reopen-cut" | "start-upload" | "reopen";
             };
             cookie?: never;
         };
