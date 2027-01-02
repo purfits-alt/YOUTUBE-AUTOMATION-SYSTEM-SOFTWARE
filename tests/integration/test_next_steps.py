@@ -153,6 +153,7 @@ def test_agent_report_names_failing_agents_and_their_last_error(env: Env, tmp_pa
             run("A11_SCRIPTWRITING", "FAILED", "The free provider answered 429: rate limit.", "PROVIDER", 1)
         )
         db.add(run("A09_RESEARCH", "FAILED", "No provider is ready.", "UNAVAILABLE", 2))
+        db.add(run("A02_NICHE_DISCOVERY", "RUNNING", None, None, 30))  # TubeForge was stopped meanwhile
         db.commit()
         lines = next_steps.agent_report(db, now=NOW)
         video = "\n".join(next_steps.video_report(db, "RAG"))
@@ -161,6 +162,8 @@ def test_agent_report_names_failing_agents_and_their_last_error(env: Env, tmp_pa
     assert "last problem: PROVIDER: The free provider answered 429: rate limit." in text_
     assert "A09_RESEARCH [research] ON: 0 / 1 / 0 / 0" in text_ and "No provider is ready." in text_
     assert lines[-1] == "1 agent(s) are off or had no successful run this week."
+    assert "A02_NICHE_DISCOVERY ON: 0 / 0 / 0 / 0, last run" in text_ and "left unfinished" in text_
+    assert "A15_VOICEOVER [voice-over] ON: no AI, TubeForge's own code does this step" in text_
     assert "A09_RESEARCH FAILED — No provider is ready." in video
 
 

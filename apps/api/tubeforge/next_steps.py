@@ -197,7 +197,7 @@ def _voices(db: Session, data_dir: Path) -> list[Step]:
 TASK_WORDS = {
     "render.run": "a render", "content.narration": "a voice-over", "content.assemble": "a video cut",
     "content.visuals": "scene visuals", "content.thumbnails": "thumbnails", "content.captions": "captions",
-    "media.voice_preview": "a voice sample",
+    "media.voice_preview": "a voice sample", "media.recording": "your recording",
 }  # fmt: skip
 JOB_HUNG = timedelta(hours=3)
 
@@ -411,6 +411,14 @@ AGENT_STAGE = {
 OK_RUN = ("SUCCEEDED", "REPAIRED")
 
 
+def _uses_ai(agent_code: str) -> bool:
+    """Agents with a prompt ask an AI; the others (voice-over, assembly, captions, upload…) are
+    TubeForge's own code, so "never ran" is normal for them (owner's agent-report 2027-01-02)."""
+    from tubeforge_agents.prompting import PROMPTS
+
+    return (PROMPTS / agent_code).is_dir()
+
+
 def agent_report(db: Session, *, now: datetime | None = None) -> list[str]:
     """``tubeforge.ps1 agent-report``: per AI agent, whether it is on, its last run and its results in
     the last 7 days with the last error. Read-only; TubeForge's own records (no prompts, no keys)."""
@@ -435,9 +443,22 @@ def agent_report(db: Session, *, now: datetime | None = None) -> list[str]:
         stopped = sum(r.status == "ABORTED" for r in runs)
         stage = f" [{AGENT_STAGE[code]}]" if code in AGENT_STAGE else ""
         state = "ON" if cfg.enabled else "OFF"
+        if not runs and last is None and not _uses_ai(cfg.agent_code):
+            out.append(f"{cfg.agent_code}{stage} {state}: no AI, TubeForge's own code does this step")
+            continue
+        # a run left RUNNING for over an hour: TubeForge was stopped while it ran (it is not busy)
+        left = [r for r in runs if r.status == "RUNNING" and now - r.started_at > timedelta(hours=1)]
         line = f"{cfg.agent_code}{stage} {state}: {ok} / {failed} / {quota} / {stopped}"
-        line += f", last run {_when(last.started_at)} {last.status}" if last else ", never ran"
+        if last is None:
+            line += ", never ran"
+        elif last.status == "RUNNING" and now - last.started_at > timedelta(hours=1):
+            line += (
+                f", last run {_when(last.started_at)} left unfinished (TubeForge was stopped while it ran)"
+            )
+        else:
+            line += f", last run {_when(last.started_at)} {last.status}"
         out.append(line)
+        runs = [r for r in runs if r not in left]
         newest = sorted(runs, key=lambda r: r.started_at, reverse=True)
         bad = next((r for r in newest if r.status not in (*OK_RUN, "RUNNING")), None)
         if bad is not None and bad.error_detail:
