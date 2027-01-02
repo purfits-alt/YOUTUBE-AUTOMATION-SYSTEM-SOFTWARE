@@ -90,7 +90,7 @@ export function ProjectsIndexPage() {
 /** The chosen channel's cancelled videos, each with "Reopen this video" (owner report 2027-01-02,
  * ADR-0056; work stays channel by channel). It comes back paused; Resume continues. Cancelled videos of
  * other channels are only named, with their channel, so the owner knows which channel to choose. */
-function CancelledVideos() {
+export function CancelledVideos() {
   const { channelId } = useSelectedChannel();
   const toast = useToast();
   const navigate = useNavigate();

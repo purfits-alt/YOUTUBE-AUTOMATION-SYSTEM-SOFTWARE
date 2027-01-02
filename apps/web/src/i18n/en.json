@@ -2256,6 +2256,7 @@
       "VOICEOVER": "voice-over",
       "ASSEMBLY": "editing",
       "PAUSED": "paused",
+      "CANCELLED": "cancelled (open it to reopen)",
       "FAILED": "stopped",
       "CANCELLED": "cancelled",
       "DONE": "done"
