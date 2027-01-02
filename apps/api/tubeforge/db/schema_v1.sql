@@ -531,6 +531,7 @@ CREATE TABLE video_projects (
   format text NOT NULL CHECK (format IN ('LONG','SHORT')),
   state text NOT NULL CHECK (state IN ('IDEA', 'RESEARCHING', 'RESEARCH_REVIEW', 'SCRIPTING', 'SCRIPT_REVIEW', 'STORYBOARDING', 'ASSET_GENERATION', 'VOICEOVER', 'ASSEMBLY', 'ROUGH_CUT_REVIEW', 'EXTERNAL_EDITING', 'RENDERING', 'PACKAGING', 'QC_AUDIT', 'BLOCKED', 'READY_FOR_APPROVAL', 'APPROVED', 'UPLOADING', 'PROCESSING', 'SCHEDULED', 'PRIVATE_DONE', 'PUBLISHED', 'ANALYZING', 'ARCHIVED', 'PAUSED', 'CANCELLED', 'FAILED')),
   resume_to_state text NULL,
+  first_at timestamptz NULL,
   working_title text NOT NULL,
   packaging_promise jsonb NULL,
   target_duration_s int NOT NULL,

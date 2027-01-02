@@ -1323,6 +1323,17 @@ describe("Video Studio (real API, Phase 9 step D)", () => {
     await waitFor(() => expect(content.project.state).toBe("RENDERING"));
   });
 
+  it("Do this video first puts the video at the front of the line, and back (owner request 2027-01-02)", async () => {
+    content.project = { ...content.project, state: "ASSEMBLY", first: false };
+    renderAt("/projects/p-101/studio");
+    fireEvent.click(await screen.findByRole("button", { name: "Do this video first" }));
+    expect(await screen.findByText(/This video goes first: 3 of its waiting jobs/)).toBeInTheDocument();
+    expect(await screen.findByTestId("goes-first")).toHaveTextContent("Goes first");
+    fireEvent.click(await screen.findByRole("button", { name: "Back to the normal order" }));
+    expect(await screen.findByText("Back to the normal order.")).toBeInTheDocument();
+    await waitFor(() => expect(content.project.first).toBe(false));
+  });
+
   it("after a failed final: shows the findings, accepts warnings with a reason, or goes back to the cut", async () => {
     content.project = {
       ...content.project,

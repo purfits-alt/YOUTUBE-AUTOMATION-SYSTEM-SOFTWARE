@@ -1037,6 +1037,7 @@ function initial(): ContentState {
     locked_script_version_id: null,
     originality_score: null,
     is_test: false,
+    first: false,
     version: 1,
     created_at: NOW,
     updated_at: NOW,
@@ -2231,6 +2232,12 @@ export const contentHandlers: HttpHandler[] = [
       ...(refusal ? { script_refusal: { ...refusal, changed: true } } : {}),
     };
     return HttpResponse.json(content.project);
+  }),
+  // Do this video first (owner request 2027-01-02): one video at a time goes to the front.
+  http.post("/api/v1/projects/:id/first", async ({ request }) => {
+    const { first } = (await request.json()) as { first: boolean };
+    content.project = { ...content.project, first };
+    return HttpResponse.json({ project: content.project, jobs_first: first ? 3 : 0 });
   }),
   http.post("/api/v1/projects/:id/commands/:cmd", async ({ params, request }) => {
     const text = await request.text();

@@ -2258,7 +2258,6 @@
       "PAUSED": "paused",
       "CANCELLED": "cancelled (open it to reopen)",
       "FAILED": "stopped",
-      "CANCELLED": "cancelled",
       "DONE": "done"
     }
   },
@@ -2403,7 +2402,14 @@
     "shotsQueued": "Finding more pictures for the long scenes. A new cut and preview follow.",
     "captionsOn": "Show captions on the video",
     "captionsOnNote": "Captions drawn on the picture",
-    "captionsOffNote": "Captions left to YouTube's caption button"
+    "captionsOffNote": "Captions left to YouTube's caption button",
+    "first": {
+      "start": "Do this video first",
+      "stop": "Back to the normal order",
+      "badge": "Goes first",
+      "done": "This video goes first: {n} of its waiting jobs are at the front of the line. Voice-overs, cuts and renders still run one at a time.",
+      "off": "Back to the normal order."
+    }
   },
   "externalEdit": {
     "title": "Edit in another app",

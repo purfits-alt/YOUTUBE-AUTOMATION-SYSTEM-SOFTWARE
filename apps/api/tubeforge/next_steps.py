@@ -233,6 +233,9 @@ def _workers(db: Session, now: datetime) -> list[Step]:
         total = sum(heavy.values())
         what = _plural(total, "job has", "jobs have")
         kinds = ", ".join(f"{n} × {k}" for k, n in sorted(heavy.items(), key=lambda kv: -kv[1]))
+        first = db.scalars(select(VideoProject).where(VideoProject.first_at.is_not(None)).limit(1)).first()
+        if first is not None:
+            kinds += f"; “{first.working_title}” goes first"
         busy = db.execute(
             text(
                 "SELECT j.task_name, j.args->>'project_id', (SELECT max(e.at) FROM procrastinate_events e"
@@ -344,6 +347,8 @@ def video_report(db: Session, title: str = "") -> list[str]:
         out.append(
             f"   stage: {p.state}" + (f" (resumes to {p.resume_to_state})" if p.resume_to_state else "")
         )
+        if p.first_at is not None:
+            out.append(f"   goes first (Do this video first, since {_when(p.first_at)})")
         out.append(f"   final chosen: {'yes' if p.final_render_job_id else 'no'} · "
                    f"thumbnail chosen: {'yes' if p.selected_thumbnail_id else 'no'}")  # fmt: skip
         moves = db.scalars(

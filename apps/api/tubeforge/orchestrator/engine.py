@@ -159,6 +159,19 @@ def _stop_renders(db: Session, machine: Machine, entity: Any, result: Transition
     cancel_active(db, entity.id, "The video was cancelled.")
 
 
+def _first_done(db: Session, machine: Machine, entity: Any, result: TransitionResult, actor: Actor) -> None:
+    """*Do this video first* ends when the video has nothing left for the workers to make (0051)."""
+    if entity.first_at is not None:
+        from tubeforge.queue import set_first
+
+        set_first(db, entity.id, False)
+        entity.first_at = None
+
+
+for _state in ("READY_FOR_APPROVAL", "CANCELLED", "ARCHIVED"):
+    on_enter("video_project", _state)(_first_done)
+
+
 # -------------------------------------------------------------------------------------- engine
 @dataclass
 class _Plan:

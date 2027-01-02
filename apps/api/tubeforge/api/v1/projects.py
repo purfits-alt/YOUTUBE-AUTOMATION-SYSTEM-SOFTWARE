@@ -168,6 +168,7 @@ class ProjectOut(BaseModel):
     version: int
     created_at: datetime
     updated_at: datetime
+    first: bool = Field(default=False, description="The owner chose Do this video first (0051).")
     allowed_commands: list[str] = Field(default_factory=list)
     checks: list[GuardOut] = Field(
         default_factory=list, description="Guards of the next owner gate, from current data."
@@ -518,6 +519,7 @@ def project_out(db: Session, row: VideoProject) -> ProjectOut:
         commands = ["retry", "choose-fix-path", "cancel"]  # the final failed: render again or edit the cut
     return ProjectOut(
         **data,
+        first=row.first_at is not None,
         allowed_commands=commands,
         checks=_checks(db, row),
         progress=project_progress(db, row),
@@ -727,6 +729,37 @@ def edit_project(
     _audit(request, db, p, "project.edited", row, fields=sorted(values))
     db.commit()
     return project_out(db, row)
+
+
+class FirstIn(BaseModel):
+    first: bool = True
+
+
+class FirstOut(BaseModel):
+    project: ProjectOut
+    jobs_first: int = Field(description="Waiting jobs of this video now at the front of the line.")
+
+
+#: Stages after which the video has nothing left for the workers to make.
+NOT_FIRST = {"READY_FOR_APPROVAL", "APPROVED", "UPLOADING", "PROCESSING", "SCHEDULED", "PRIVATE_DONE",
+             "PUBLISHED", "ANALYZING", "ARCHIVED", "CANCELLED"}  # fmt: skip
+
+
+@router.post("/projects/{project_id}/first", response_model=FirstOut, responses=WRITE)
+def do_first(project_id: uuid.UUID, body: FirstIn, request: Request, db: Db, p: Edit) -> FirstOut:
+    """*Do this video first* (owner request 2027-01-02): this video's waiting jobs go to the front of
+    the workers' line; the heavy worker still makes one at a time. ``first: false`` = normal order."""
+    from tubeforge.queue import set_first
+
+    row = _project(db, project_id)
+    if body.first and row.state in NOT_FIRST:
+        raise ProblemError(409, "NOTHING_TO_MAKE", "Nothing to make",
+                           "This video has nothing left for TubeForge to make.")  # fmt: skip
+    moved = set_first(db, row.id, body.first)
+    _audit(request, db, p, "project.first" if body.first else "project.first_off", row)
+    db.commit()
+    db.refresh(row)
+    return FirstOut(project=project_out(db, row), jobs_first=moved if body.first else 0)
 
 
 @router.post("/projects/{project_id}/commands/{cmd}", response_model=CommandOut, responses=WRITE)
