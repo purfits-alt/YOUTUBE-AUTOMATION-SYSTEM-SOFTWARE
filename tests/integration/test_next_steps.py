@@ -123,14 +123,19 @@ def test_video_report_shows_stage_renders_and_jobs(env: Env, tmp_path: Path) -> 
                          error_detail=night))  # fmt: skip
         defer_in_transaction(db, "render.run", queue="heavy", args={"project_id": str(p.id)})
         db.commit()
+        p.first_at = datetime(2027, 1, 2, 6, 20, tzinfo=UTC)
+        db.commit()
+        db.execute(text("SET TIME ZONE 'Asia/Karachi'"))  # the owner's PC: times still read in UTC
+        db.expire_all()
         lines = "\n".join(next_steps.video_report(db, "rag"))
         assert next_steps.video_report(db, "no such video") == [
             "No video found with “no such video” in its title."
         ]
     assert "“Understanding RAG” (Open Node AI, LONG)" in lines
     assert "stage: RENDERING" in lines
+    assert "goes first (Do this video first, since 2027-01-02 06:20 UTC)" in lines
     assert "FINAL WAITING_RESOURCES" in lines and "night render window" in lines
-    assert "render.run on heavy: todo" in lines
+    assert "render.run on heavy: todo, number 1 in the heavy line" in lines
 
 
 def test_agent_report_names_failing_agents_and_their_last_error(env: Env, tmp_path: Path) -> None:
