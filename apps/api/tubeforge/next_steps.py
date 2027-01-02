@@ -9,7 +9,7 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Literal
 
-from sqlalchemy import func, select
+from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from tubeforge.db.models import (
@@ -17,6 +17,7 @@ from tubeforge.db.models import (
     Backup,
     Channel,
     Invitation,
+    RenderJob,
     SystemSettings,
     VideoProject,
 )
@@ -25,6 +26,7 @@ Level = Literal["CRITICAL", "WARN", "TODO"]
 BACKUP_STALE = timedelta(days=2)
 RESTORE_TEST_STALE = timedelta(days=30)
 INVITE_SOON = timedelta(days=3)
+JOB_STUCK = timedelta(minutes=15)
 HEALTH_KEYS = ("money", "unintended_public", "duplicates", "blocked_audit_uploads", "disk")
 
 
@@ -188,6 +190,70 @@ def _voices(db: Session, data_dir: Path) -> list[Step]:
     return out
 
 
+def _workers(db: Session, now: datetime) -> list[Step]:
+    """Jobs that were due over 15 minutes ago and no worker has taken (owner report 2027-01-02: videos
+    stuck at the voice-over, rendering and editing). The heavy worker makes voices, cuts and renders."""
+    from tubeforge.queue import HEAVY_QUEUES
+
+    rows = db.execute(
+        text(
+            "SELECT j.queue_name, count(*) FROM procrastinate_jobs j"
+            " WHERE j.status = 'todo' AND (j.scheduled_at IS NULL OR j.scheduled_at < :old)"
+            " AND EXISTS (SELECT 1 FROM procrastinate_events e WHERE e.job_id = j.id"
+            " AND e.type = 'deferred' AND e.at < :old) GROUP BY j.queue_name"
+        ),
+        {"old": now - JOB_STUCK},
+    ).all()
+    counts: dict[str, int] = {str(q): int(str(n)) for q, n in rows}
+    heavy = sum(n for q, n in counts.items() if q in HEAVY_QUEUES)
+    light = sum(n for q, n in counts.items() if q not in HEAVY_QUEUES)
+    out: list[Step] = []
+    if heavy:
+        what = _plural(heavy, "job has", "jobs have")
+        out.append(Step("WARN", f"{what} waited over 15 minutes for the heavy worker (voice-overs, video "
+                                "cuts, renders): it is not running or is stuck. Run tubeforge.ps1 stop, then "
+                                "tubeforge.ps1 start."))  # fmt: skip
+    if light:
+        what = _plural(light, "job has", "jobs have")
+        out.append(Step("WARN", f"{what} waited over 15 minutes for the light worker (research, scripts, "
+                                "checks): run tubeforge.ps1 stop, then tubeforge.ps1 start."))  # fmt: skip
+    return out
+
+
+def _stalled(db: Session) -> list[Step]:
+    """What each video at rendering, the cut review, external editing or paused is waiting for."""
+    out: list[Step] = []
+    rows = db.scalars(
+        select(VideoProject).where(
+            VideoProject.deleted_at.is_(None),
+            VideoProject.state.in_(("RENDERING", "ROUGH_CUT_REVIEW", "EXTERNAL_EDITING", "PAUSED")),
+        )
+    )
+    for project in rows:
+        title = f"“{project.working_title}”"
+        if project.state == "PAUSED":
+            out.append(Step("TODO", f"{title} is paused: open it in Script Studio and press Resume."))
+        elif project.state == "ROUGH_CUT_REVIEW":
+            out.append(Step("TODO", f"{title} waits for you: watch the preview in the AI Video Studio and "
+                                    "press Approve the cut (the final video renders next)."))  # fmt: skip
+        elif project.state == "EXTERNAL_EDITING":
+            out.append(Step("TODO", f"{title} is in Edit in another app: upload the exported video there, "
+                                    "or press Stop and go back."))  # fmt: skip
+        else:
+            final = db.scalars(
+                select(RenderJob)
+                .where(RenderJob.project_id == project.id, RenderJob.kind == "FINAL")
+                .order_by(RenderJob.created_at.desc())
+                .limit(1)
+            ).first()
+            if final is None or final.state in ("CANCELLED", "FAILED", "QC_FAILED"):
+                out.append(Step("WARN", f"{title} is at rendering, but no final render is running: open "
+                                        "Render Manager and press Render again."))  # fmt: skip
+            elif final.state in ("QUEUED", "WAITING_RESOURCES") and final.error_detail:
+                out.append(Step("TODO", f"{title} renders later: {final.error_detail} (Render Manager)"))
+    return out
+
+
 def gather(db: Session, data_dir: Path, now: datetime | None = None) -> list[Step]:
     """Everything that needs the owner, most urgent first."""
     now = now or datetime.now(UTC)
@@ -197,6 +263,8 @@ def gather(db: Session, data_dir: Path, now: datetime | None = None) -> list[Ste
         *_health(db, data_dir, now),
         *_videos(db),
         *_voices(db, data_dir),
+        *_stalled(db),
+        *_workers(db, now),
         *_backups(db, now),
         *_invitations(db, now),
     ]
