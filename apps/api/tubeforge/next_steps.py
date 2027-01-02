@@ -13,6 +13,8 @@ from sqlalchemy import func, select, text
 from sqlalchemy.orm import Session
 
 from tubeforge.db.models import (
+    AgentConfiguration,
+    AgentRun,
     ApprovalRequest,
     Backup,
     Channel,
@@ -324,6 +326,16 @@ def video_report(db: Session, title: str = "") -> list[str]:
             out.append(f"     {_when(r.created_at)}  {r.kind} {r.state} {done}{chosen}{gone}{note}")
         if not renders:
             out.append("     none")
+        runs = db.scalars(
+            select(AgentRun).where(AgentRun.project_id == p.id).order_by(AgentRun.started_at.desc()).limit(10)
+        ).all()
+        out.append("   AI agent runs (newest first):")
+        for run in runs:
+            why = f" — {run.error_detail[:160]}" if run.error_detail else ""
+            by = f" via {run.provider_code}" if run.provider_code else ""
+            out.append(f"     {_when(run.started_at)}  {run.agent_code} {run.status}{by}{why}")
+        if not runs:
+            out.append("     none")
         jobs = db.execute(
             text(
                 "SELECT j.task_name, j.queue_name, j.status, j.scheduled_at, j.attempts,"
@@ -340,4 +352,55 @@ def video_report(db: Session, title: str = "") -> list[str]:
             out.append(f"     {at}  {task} on {queue}: {status}{later}, tries {attempts}")
         if not jobs:
             out.append("     none")
+    return out
+
+
+#: Owner report 2027-01-02 ("the AI agents don't do their job"): which stage each content agent serves.
+AGENT_STAGE = {
+    "A08": "ideas", "A09": "research", "A10": "fact check", "A11": "script", "A12": "storyboard",
+    "A13": "scene visuals", "A14": "AI pictures", "A15": "voice-over", "A16": "assembly",
+    "A17": "editing", "A18": "thumbnails", "A19": "title & description", "A20": "captions",
+    "A21": "copyright check", "A22": "policy check", "A23": "quality check",
+}  # fmt: skip
+OK_RUN = ("SUCCEEDED", "REPAIRED")
+
+
+def agent_report(db: Session, *, now: datetime | None = None) -> list[str]:
+    """``tubeforge.ps1 agent-report``: per AI agent, whether it is on, its last run and its results in
+    the last 7 days with the last error. Read-only; TubeForge's own records (no prompts, no keys)."""
+    now = now or datetime.now(UTC)
+    since = now - timedelta(days=7)
+    out = ["AI agents, last 7 days (ok / failed / waiting for quota / stopped):"]
+    problems = 0
+    for cfg in db.scalars(select(AgentConfiguration).order_by(AgentConfiguration.agent_code)):
+        code = cfg.agent_code.split("_")[0]
+        runs = db.scalars(
+            select(AgentRun).where(AgentRun.agent_code == cfg.agent_code, AgentRun.started_at >= since)
+        ).all()
+        last = db.scalars(
+            select(AgentRun)
+            .where(AgentRun.agent_code == cfg.agent_code)
+            .order_by(AgentRun.started_at.desc())
+            .limit(1)
+        ).first()
+        ok = sum(r.status in OK_RUN for r in runs)
+        failed = sum(r.status == "FAILED" for r in runs)
+        quota = sum(r.status == "WAITING_QUOTA" for r in runs)
+        stopped = sum(r.status == "ABORTED" for r in runs)
+        stage = f" [{AGENT_STAGE[code]}]" if code in AGENT_STAGE else ""
+        state = "ON" if cfg.enabled else "OFF"
+        line = f"{cfg.agent_code}{stage} {state}: {ok} / {failed} / {quota} / {stopped}"
+        line += f", last run {_when(last.started_at)} {last.status}" if last else ", never ran"
+        out.append(line)
+        newest = sorted(runs, key=lambda r: r.started_at, reverse=True)
+        bad = next((r for r in newest if r.status not in (*OK_RUN, "RUNNING")), None)
+        if bad is not None and bad.error_detail:
+            out.append(f"    last problem: {bad.error_class or bad.status}: {bad.error_detail[:200]}")
+        if not cfg.enabled or (runs and ok == 0):
+            problems += 1
+    out.append(
+        f"{problems} agent(s) are off or had no successful run this week."
+        if problems
+        else "Every agent that ran this week finished at least once."
+    )
     return out

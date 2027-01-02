@@ -41,7 +41,7 @@ param(
     [Parameter(Position = 0)]
     [ValidateSet('doctor', 'setup', 'start', 'stop', 'status', 'update', 'reset-password', 'benchmark',
         'backup', 'export-key', 'restore-test', 'restore', 'allow-restore-test', 'db-local-only',
-        'install-voice-clone', 'move-out', 'repair-db', 'pc-code', 'install-tailscale', 'hub-firewall', 'video-report')]
+        'install-voice-clone', 'move-out', 'repair-db', 'pc-code', 'install-tailscale', 'hub-firewall', 'video-report', 'agent-report')]
     [string]$Command = 'status',
 
     # backup / restore (Phase 15 step A, ADR-0054): the .dump file, the key file, where to save a key file.
@@ -1092,6 +1092,15 @@ function Invoke-VideoReport {
     return $LASTEXITCODE
 }
 
+# Each AI agent: on/off, last run, results in the last 7 days and the last error (2027-01-02). Read-only.
+function Invoke-AgentReport {
+    if (-not (Test-DatabasePort)) { Write-Check 'Agent report' 'FAIL' 'start the database first: tubeforge.ps1 repair-db'; return 1 }
+    $admin = Join-Path $VenvScripts 'tubeforge-admin.exe'
+    if (-not (Test-Path -LiteralPath $admin)) { Write-Check 'Agent report' 'FAIL' 'run: tubeforge.ps1 setup'; return 1 }
+    & $admin agent-report
+    return $LASTEXITCODE
+}
+
 function Invoke-InstallTailscale {
     # T4 (ADR-0055): Tailscale's free Personal plan joins the Admin PC and team member PCs in a private
     # network. Never a paid plan. TubeForge only installs it; you sign in yourself.
@@ -1257,4 +1266,5 @@ switch ($Command) {
     'install-tailscale' { exit (Invoke-InstallTailscale) }
     'hub-firewall' { exit (Invoke-HubFirewall) }
     'video-report' { exit (Invoke-VideoReport) }
+    'agent-report' { exit (Invoke-AgentReport) }
 }
