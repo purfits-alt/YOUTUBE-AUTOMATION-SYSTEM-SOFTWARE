@@ -26,6 +26,7 @@ import { asProblem, LoadingSkeleton, PageTitle } from "../PageView";
 import { getPage } from "../registry";
 import { useChannelName, VERDICT_TONE } from "./common";
 import { OtherChannelNote, ProjectProblem, ProjectSwitcher, useRememberProject } from "./ProjectMissing";
+import { CancelledVideos } from "./ProjectsIndexPage";
 import { StepGuide } from "./StepGuide";
 import { GroupMenu } from "../../components/GroupMenu";
 
@@ -1404,6 +1405,7 @@ export function ScriptStudioPage() {
           </div>
         </div>
       )}
+      <CancelledVideos />
     </div>
   );
 }

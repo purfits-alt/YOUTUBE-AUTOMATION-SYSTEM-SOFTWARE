@@ -17,7 +17,9 @@ type ProjectPage = Extract<
   "script" | "storyboard" | "visuals" | "voice" | "studio" | "thumbnails" | "seo" | "captions"
 >;
 
-/** The chosen channel's video projects, newest first (cancelled ones left out). */
+/** The chosen channel's video projects, newest first. Cancelled ones are listed last, so they can be
+ * opened and reopened (owner report 2027-01-02: the Script Studio menu opens the last video, not the
+ * list, so a cancelled video could not be found). */
 function useChannelProjects(channelId: string | undefined) {
   return useQuery({
     queryKey: ["projects", "switcher", channelId],
@@ -26,7 +28,10 @@ function useChannelProjects(channelId: string | undefined) {
       call(() =>
         api.GET("/api/v1/projects", { params: { query: { limit: 100, channel_id: channelId ?? "" } } }),
       ),
-    select: (d) => d.items.filter((p) => p.state !== "CANCELLED"),
+    select: (d) => [
+      ...d.items.filter((p) => p.state !== "CANCELLED"),
+      ...d.items.filter((p) => p.state === "CANCELLED"),
+    ],
   });
 }
 

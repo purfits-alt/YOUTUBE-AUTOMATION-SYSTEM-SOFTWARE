@@ -17,6 +17,12 @@ function renderAt(path: string) {
 }
 
 describe("Cancelled videos (owner report 2027-01-02)", () => {
+  it("shows the cancelled videos on the Script Studio page the menu opens", async () => {
+    renderAt(`/projects/${content.project.id}/script`);
+    const list = await screen.findByTestId("cancelled-list");
+    expect(within(list).getByRole("button", { name: "Reopen this video" })).toBeInTheDocument();
+  });
+
   it("lists the chosen channel's cancelled videos with Reopen, and names those of other channels", async () => {
     const router = renderAt("/projects");
     const list = await screen.findByTestId("cancelled-list");
