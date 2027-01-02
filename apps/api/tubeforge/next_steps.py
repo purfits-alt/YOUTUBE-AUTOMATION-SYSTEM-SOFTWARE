@@ -325,7 +325,9 @@ def gather(db: Session, data_dir: Path, now: datetime | None = None) -> list[Ste
 
 
 def _when(at: datetime | None) -> str:
-    return at.strftime("%Y-%m-%d %H:%M UTC") if at is not None else "-"
+    # The database hands times back in the PC's own time zone: turn them into UTC before saying "UTC"
+    # (owner's report 2027-01-02 showed "11:20 UTC" for 06:20 UTC).
+    return at.astimezone(UTC).strftime("%Y-%m-%d %H:%M UTC") if at is not None else "-"
 
 
 def video_report(db: Session, title: str = "") -> list[str]:
@@ -390,17 +392,21 @@ def video_report(db: Session, title: str = "") -> list[str]:
         jobs = db.execute(
             text(
                 "SELECT j.task_name, j.queue_name, j.status, j.scheduled_at, j.attempts,"
-                " (SELECT max(e.at) FROM procrastinate_events e WHERE e.job_id = j.id) AS last_at"
+                " (SELECT max(e.at) FROM procrastinate_events e WHERE e.job_id = j.id) AS last_at,"
+                " CASE WHEN j.status = 'todo' THEN 1 + (SELECT count(*) FROM procrastinate_jobs o"
+                "  WHERE o.status = 'todo' AND o.queue_name = j.queue_name AND (o.priority > j.priority"
+                "  OR (o.priority = j.priority AND o.id < j.id))) END AS place"
                 " FROM procrastinate_jobs j WHERE j.args->>'project_id' = :p ORDER BY j.id DESC LIMIT 10"
             ),
             {"p": str(p.id)},
         ).all()
         out.append("   background jobs (newest first):")
         for row in jobs:
-            task, queue, status, scheduled, attempts, last_at = row
+            task, queue, status, scheduled, attempts, last_at, place = row
             later = f", scheduled {_when(scheduled)}" if isinstance(scheduled, datetime) else ""
             at = _when(last_at if isinstance(last_at, datetime) else None)
-            out.append(f"     {at}  {task} on {queue}: {status}{later}, tries {attempts}")
+            line = f", number {place} in the {queue} line" if place is not None else ""
+            out.append(f"     {at}  {task} on {queue}: {status}{line}{later}, tries {attempts}")
         if not jobs:
             out.append("     none")
     return out

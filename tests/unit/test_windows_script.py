@@ -291,6 +291,9 @@ def test_status_ends_with_what_needs_you_and_changes_nothing() -> None:
     assert "'What needs you'" in steps
     assert "& $admin next-steps" in steps
     assert "repair-db" in steps  # no database: say how to start it instead of failing
+    # Owner 2027-01-02: a line on stderr stopped status silently after the heading under 'Stop'.
+    assert "$ErrorActionPreference = 'Continue'" in steps and "2>&1" in steps and "2>$null" not in steps
+    assert "could not read the list: $why" in steps
     for verb in ("Stop-", "Remove-", "Set-Content", " restore", " backup"):
         assert verb not in steps, verb
 
@@ -316,3 +319,4 @@ def test_console_lines_are_plain_ascii() -> None:
 
     line = _console("8 × a voice-over for “RAG” · stage — Settings › Backups")
     assert line == '8 x a voice-over for "RAG" - stage - Settings > Backups' and line.isascii()
+    assert _console("Idea → video 🎬") == "Idea ? video ?"  # any other letter can never fail to print
