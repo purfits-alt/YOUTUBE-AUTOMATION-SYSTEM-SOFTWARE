@@ -70,3 +70,28 @@ def test_cli_prints_plain_lines(env: Env, capsys: pytest.CaptureFixture[str]) ->
     assert code == 1
     assert "WARN\tNo database backup yet: Settings & Integrations > Backups > Back up now." in out
     assert "›" not in out  # the Windows console may not show it
+
+
+def test_stuck_videos_say_what_they_wait_for(env: Env, tmp_path: Path) -> None:
+    """Owner report 2027-01-02: videos stuck at the voice-over, rendering and editing. Each says what it
+    waits for, and jobs no worker took for 15 minutes point at the worker."""
+    from sqlalchemy import text
+
+    from tubeforge.queue import defer_in_transaction
+
+    with Session(create_engine(env.db_url), expire_on_commit=False) as db:
+        channel = Channel(name="Open Node AI", state="ACTIVE", content_language="en")
+        db.add(channel)
+        db.flush()
+        _project(db, channel, "RENDERING")  # no final render queued
+        _project(db, channel, "ROUGH_CUT_REVIEW")
+        _project(db, channel, "PAUSED")
+        job = defer_in_transaction(db, "content.narration", queue="heavy", args={"project_id": str(uuid7())})
+        db.execute(text("UPDATE procrastinate_events SET at = :at WHERE job_id = :j"),
+                   {"at": NOW - timedelta(hours=1), "j": job})  # fmt: skip
+        db.commit()
+        text_ = "\n".join(s.text for s in next_steps.gather(db, tmp_path, now=NOW))
+    assert "no final render is running: open Render Manager and press Render again" in text_
+    assert "press Approve the cut" in text_
+    assert "is paused: open it in Script Studio and press Resume" in text_
+    assert "1 job has waited over 15 minutes for the heavy worker" in text_
