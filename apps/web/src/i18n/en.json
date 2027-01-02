@@ -1421,7 +1421,10 @@
     "empty": "No projects yet. Approve an idea to start one.",
     "emptyAction": "Open Idea Generator",
     "pipeline": "See the whole production line.",
-    "cancelledHint": "Cancelled. Open it and press Reopen this video to bring it back."
+    "cancelledTitle": "Cancelled videos",
+    "cancelledHint": "Videos you cancelled in this channel. Nothing of them was deleted: press Reopen this video to bring one back. It comes back paused; press Resume to continue where it stopped.",
+    "cancelledNone": "No cancelled videos in this channel.",
+    "cancelledElsewhere": "Cancelled in other channels: {list}. Choose that channel at the top to reopen it there."
   },
   "scriptPage": {
     "target": "target {s} s",
