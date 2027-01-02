@@ -41,13 +41,16 @@ param(
     [Parameter(Position = 0)]
     [ValidateSet('doctor', 'setup', 'start', 'stop', 'status', 'update', 'reset-password', 'benchmark',
         'backup', 'export-key', 'restore-test', 'restore', 'allow-restore-test', 'db-local-only',
-        'install-voice-clone', 'move-out', 'repair-db', 'pc-code', 'install-tailscale', 'hub-firewall')]
+        'install-voice-clone', 'move-out', 'repair-db', 'pc-code', 'install-tailscale', 'hub-firewall', 'video-report')]
     [string]$Command = 'status',
 
     # backup / restore (Phase 15 step A, ADR-0054): the .dump file, the key file, where to save a key file.
     [string]$File = '',
     [string]$KeyFile = '',
     [string]$Out = '',
+
+    # video-report: part of the video's title (owner report 2027-01-02).
+    [string]$Title = '',
 
     [string]$InstallRoot = '',
 
@@ -1079,6 +1082,16 @@ function Show-NextSteps {
     }
 }
 
+# One video's stage, last moves, renders and background jobs (owner report 2027-01-02: "stuck").
+# Read-only; paste the lines to support.
+function Invoke-VideoReport {
+    if (-not (Test-DatabasePort)) { Write-Check 'Video report' 'FAIL' 'start the database first: tubeforge.ps1 repair-db'; return 1 }
+    $admin = Join-Path $VenvScripts 'tubeforge-admin.exe'
+    if (-not (Test-Path -LiteralPath $admin)) { Write-Check 'Video report' 'FAIL' 'run: tubeforge.ps1 setup'; return 1 }
+    & $admin video-report --title $Title
+    return $LASTEXITCODE
+}
+
 function Invoke-InstallTailscale {
     # T4 (ADR-0055): Tailscale's free Personal plan joins the Admin PC and team member PCs in a private
     # network. Never a paid plan. TubeForge only installs it; you sign in yourself.
@@ -1243,4 +1256,5 @@ switch ($Command) {
     'pc-code' { exit (Invoke-PcCode) }
     'install-tailscale' { exit (Invoke-InstallTailscale) }
     'hub-firewall' { exit (Invoke-HubFirewall) }
+    'video-report' { exit (Invoke-VideoReport) }
 }

@@ -255,7 +255,7 @@ def test_setup_can_make_a_worker_pc_and_prints_its_code() -> None:
 def test_the_team_hub_is_tailscale_only_and_optional() -> None:
     """T4 (ADR-0055): the firewall rule lets in Tailscale only, on port 8766; the dashboard stays local."""
     text = SCRIPT.read_text(encoding="utf-8")
-    assert "'install-tailscale', 'hub-firewall')]" in text
+    assert "'install-tailscale', 'hub-firewall', 'video-report')]" in text
     assert "winget.exe install --id Tailscale.Tailscale -e" in text and "[Y/N]" in text
     rule = text.split("function Invoke-HubFirewall")[1].split("\nfunction ")[0]
     assert "-InterfaceAlias 'Tailscale'" in rule and "100.64.0.0/10" in rule and "fd7a:115c:a1e0::/48" in rule
@@ -293,3 +293,11 @@ def test_status_ends_with_what_needs_you_and_changes_nothing() -> None:
     assert "repair-db" in steps  # no database: say how to start it instead of failing
     for verb in ("Stop-", "Remove-", "Set-Content", " restore", " backup"):
         assert verb not in steps, verb
+
+
+def test_video_report_is_read_only_and_passes_the_title() -> None:
+    """Owner report 2027-01-02: one video's stage, renders and jobs, to paste when it is stuck."""
+    text = SCRIPT.read_text(encoding="utf-8")
+    assert "'video-report' { exit (Invoke-VideoReport) }" in text and "[string]$Title = ''" in text
+    body = text.split("function Invoke-VideoReport")[1].split("\nfunction ")[0]
+    assert "& $admin video-report --title $Title" in body

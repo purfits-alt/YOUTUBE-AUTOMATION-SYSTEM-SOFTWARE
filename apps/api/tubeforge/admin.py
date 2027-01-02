@@ -328,6 +328,17 @@ def next_steps() -> int:
     return 1
 
 
+def video_report(title: str) -> int:
+    """One video's stage, moves, renders and jobs (tubeforge.ps1 video-report). Read-only."""
+    from tubeforge import next_steps as ns
+
+    settings = get_settings()
+    with Session(get_engine(settings.database_url)) as db:
+        for line in ns.video_report(db, title):
+            print(line)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="tubeforge-admin")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -339,6 +350,8 @@ def main(argv: list[str] | None = None) -> None:
     owner.add_argument("--name", default="Owner")
     sub.add_parser("has-owner")
     sub.add_parser("next-steps", help="what needs you now (read-only)")
+    report = sub.add_parser("video-report", help="one video's stage, renders and jobs (read-only)")
+    report.add_argument("--title", default="")
     check = sub.add_parser("check-password")
     check.add_argument("--email", required=True)
     check.add_argument("--name", default="Owner")
@@ -405,6 +418,8 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(reset_password(args.email))
     if args.cmd == "next-steps":
         sys.exit(next_steps())
+    if args.cmd == "video-report":
+        sys.exit(video_report(args.title))
     if args.cmd == "check-password":
         sys.exit(check_password(args.email, args.name))
     sys.exit(has_owner())

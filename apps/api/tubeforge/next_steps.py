@@ -20,6 +20,7 @@ from tubeforge.db.models import (
     RenderJob,
     SystemSettings,
     VideoProject,
+    WorkflowTransition,
 )
 
 Level = Literal["CRITICAL", "WARN", "TODO"]
@@ -270,3 +271,73 @@ def gather(db: Session, data_dir: Path, now: datetime | None = None) -> list[Ste
     ]
     order = {"CRITICAL": 0, "WARN": 1, "TODO": 2}
     return sorted(steps, key=lambda s: order[s.level])
+
+
+def _when(at: datetime | None) -> str:
+    return at.strftime("%Y-%m-%d %H:%M UTC") if at is not None else "-"
+
+
+def video_report(db: Session, title: str = "") -> list[str]:
+    """``tubeforge.ps1 video-report -Title T`` (owner report 2027-01-02: "the RAG video is stuck"):
+    one video's stage, its last moves, its renders and its background jobs, to paste to support.
+    Read-only. Titles, states and TubeForge's own messages only: no keys, no addresses."""
+    query = select(VideoProject).where(VideoProject.deleted_at.is_(None))
+    if title:
+        query = query.where(VideoProject.working_title.ilike(f"%{title}%"))
+    else:
+        query = query.where(VideoProject.state.not_in(("PUBLISHED", "ARCHIVED", "CANCELLED")))
+    projects = db.scalars(query.order_by(VideoProject.updated_at.desc()).limit(5)).all()
+    if not projects:
+        return [f"No video found{f' with “{title}” in its title' if title else ''}."]
+    out: list[str] = []
+    for p in projects:
+        channel = db.get(Channel, p.channel_id)
+        out.append(f"== “{p.working_title}” ({channel.name if channel else '?'}, {p.format})")
+        out.append(
+            f"   stage: {p.state}" + (f" (resumes to {p.resume_to_state})" if p.resume_to_state else "")
+        )
+        out.append(f"   final chosen: {'yes' if p.final_render_job_id else 'no'} · "
+                   f"thumbnail chosen: {'yes' if p.selected_thumbnail_id else 'no'}")  # fmt: skip
+        moves = db.scalars(
+            select(WorkflowTransition)
+            .where(WorkflowTransition.entity_type == "video_project", WorkflowTransition.entity_id == p.id)
+            .order_by(WorkflowTransition.id.desc())
+            .limit(8)
+        ).all()
+        out.append("   last moves (newest first):")
+        for m in moves:
+            why = f" — {m.reason[:120]}" if m.reason else ""
+            move = f"{m.from_state} -> {m.to_state} ({m.event}, {m.actor_type})"
+            out.append(f"     {_when(m.occurred_at)}  {move}{why}")
+        renders = db.scalars(
+            select(RenderJob)
+            .where(RenderJob.project_id == p.id)
+            .order_by(RenderJob.created_at.desc())
+            .limit(6)
+        ).all()
+        out.append("   renders (newest first):")
+        for r in renders:
+            gone = " [deleted]" if r.deleted_at else ""
+            chosen = " [the chosen final]" if r.id == p.final_render_job_id else ""
+            note = f" — {r.error_detail[:160]}" if r.error_detail else ""
+            done = f"{r.segments_done}/{r.segments_total} scenes"
+            out.append(f"     {_when(r.created_at)}  {r.kind} {r.state} {done}{chosen}{gone}{note}")
+        if not renders:
+            out.append("     none")
+        jobs = db.execute(
+            text(
+                "SELECT j.task_name, j.queue_name, j.status, j.scheduled_at, j.attempts,"
+                " (SELECT max(e.at) FROM procrastinate_events e WHERE e.job_id = j.id) AS last_at"
+                " FROM procrastinate_jobs j WHERE j.args->>'project_id' = :p ORDER BY j.id DESC LIMIT 10"
+            ),
+            {"p": str(p.id)},
+        ).all()
+        out.append("   background jobs (newest first):")
+        for row in jobs:
+            task, queue, status, scheduled, attempts, last_at = row
+            later = f", scheduled {_when(scheduled)}" if isinstance(scheduled, datetime) else ""
+            at = _when(last_at if isinstance(last_at, datetime) else None)
+            out.append(f"     {at}  {task} on {queue}: {status}{later}, tries {attempts}")
+        if not jobs:
+            out.append("     none")
+    return out

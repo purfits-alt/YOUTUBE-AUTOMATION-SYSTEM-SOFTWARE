@@ -95,3 +95,39 @@ def test_stuck_videos_say_what_they_wait_for(env: Env, tmp_path: Path) -> None:
     assert "press Approve the cut" in text_
     assert "is paused: open it in Script Studio and press Resume" in text_
     assert "1 job has waited over 15 minutes for the heavy worker" in text_
+
+
+def test_video_report_shows_stage_renders_and_jobs(env: Env, tmp_path: Path) -> None:
+    """tubeforge.ps1 video-report -Title RAG: the owner pastes this when a video is stuck (2027-01-02)."""
+    from sqlalchemy import text
+
+    from tubeforge.db.models import RenderJob
+    from tubeforge.queue import defer_in_transaction
+
+    with Session(create_engine(env.db_url), expire_on_commit=False) as db:
+        channel = Channel(name="Open Node AI", state="ACTIVE", content_language="en")
+        db.add(channel)
+        db.flush()
+        p = _project(db, channel, "RENDERING")
+        p.working_title = "Understanding RAG"
+        tv = uuid7()
+        db.execute(
+            text("INSERT INTO timeline_versions (id, project_id, channel_id, version, schema_version,"
+                 " timeline, content_sha256, created_by_type, created_by_id) VALUES (:i, :p, :c, 1, '1',"
+                 " '{}', :h, 'SYSTEM', 's')"),
+            {"i": tv, "p": p.id, "c": channel.id, "h": "a" * 64},
+        )  # fmt: skip
+        night = "Waiting for the night render window (01:00–07:00). Press Start now."
+        db.add(RenderJob(id=uuid7(), project_id=p.id, channel_id=channel.id, timeline_version_id=tv,
+                         kind="FINAL", state="WAITING_RESOURCES", preset={}, idempotency_key=str(uuid7()),
+                         error_detail=night))  # fmt: skip
+        defer_in_transaction(db, "render.run", queue="heavy", args={"project_id": str(p.id)})
+        db.commit()
+        lines = "\n".join(next_steps.video_report(db, "rag"))
+        assert next_steps.video_report(db, "no such video") == [
+            "No video found with “no such video” in its title."
+        ]
+    assert "“Understanding RAG” (Open Node AI, LONG)" in lines
+    assert "stage: RENDERING" in lines
+    assert "FINAL WAITING_RESOURCES" in lines and "night render window" in lines
+    assert "render.run on heavy: todo" in lines
