@@ -339,6 +339,17 @@ def video_report(title: str) -> int:
     return 0
 
 
+def agent_report() -> int:
+    """Per AI agent: on/off, last run, results in the last 7 days (tubeforge.ps1 agent-report)."""
+    from tubeforge import next_steps as ns
+
+    settings = get_settings()
+    with Session(get_engine(settings.database_url)) as db:
+        for line in ns.agent_report(db):
+            print(line)
+    return 0
+
+
 def main(argv: list[str] | None = None) -> None:
     parser = argparse.ArgumentParser(prog="tubeforge-admin")
     sub = parser.add_subparsers(dest="cmd", required=True)
@@ -352,6 +363,7 @@ def main(argv: list[str] | None = None) -> None:
     sub.add_parser("next-steps", help="what needs you now (read-only)")
     report = sub.add_parser("video-report", help="one video's stage, renders and jobs (read-only)")
     report.add_argument("--title", default="")
+    sub.add_parser("agent-report", help="each AI agent's recent runs and errors (read-only)")
     check = sub.add_parser("check-password")
     check.add_argument("--email", required=True)
     check.add_argument("--name", default="Owner")
@@ -420,6 +432,8 @@ def main(argv: list[str] | None = None) -> None:
         sys.exit(next_steps())
     if args.cmd == "video-report":
         sys.exit(video_report(args.title))
+    if args.cmd == "agent-report":
+        sys.exit(agent_report())
     if args.cmd == "check-password":
         sys.exit(check_password(args.email, args.name))
     sys.exit(has_owner())

@@ -131,3 +131,34 @@ def test_video_report_shows_stage_renders_and_jobs(env: Env, tmp_path: Path) -> 
     assert "stage: RENDERING" in lines
     assert "FINAL WAITING_RESOURCES" in lines and "night render window" in lines
     assert "render.run on heavy: todo" in lines
+
+
+def test_agent_report_names_failing_agents_and_their_last_error(env: Env, tmp_path: Path) -> None:
+    """Owner report 2027-01-02: "the AI agents don't do their job". Each agent: on/off, runs, last error."""
+    from tubeforge.db.models import AgentRun
+
+    with Session(create_engine(env.db_url), expire_on_commit=False) as db:
+        channel = Channel(name="Open Node AI", state="ACTIVE", content_language="en")
+        db.add(channel)
+        db.flush()
+        p = _project(db, channel, "SCRIPTING")
+
+        def run(code: str, status: str, err: str | None, cls: str | None, hours: int) -> AgentRun:
+            return AgentRun(id=uuid7(), agent_code=code, project_id=p.id, input_sha256="0" * 64, input={},
+                            status=status, error_class=cls, error_detail=err,
+                            started_at=NOW - timedelta(hours=hours))  # fmt: skip
+
+        db.add(run("A11_SCRIPTWRITING", "SUCCEEDED", None, None, 1))
+        db.add(
+            run("A11_SCRIPTWRITING", "FAILED", "The free provider answered 429: rate limit.", "PROVIDER", 1)
+        )
+        db.add(run("A09_RESEARCH", "FAILED", "No provider is ready.", "UNAVAILABLE", 2))
+        db.commit()
+        lines = next_steps.agent_report(db, now=NOW)
+        video = "\n".join(next_steps.video_report(db, "RAG"))
+    text_ = "\n".join(lines)
+    assert "A11_SCRIPTWRITING [script] ON: 1 / 1 / 0 / 0" in text_
+    assert "last problem: PROVIDER: The free provider answered 429: rate limit." in text_
+    assert "A09_RESEARCH [research] ON: 0 / 1 / 0 / 0" in text_ and "No provider is ready." in text_
+    assert lines[-1] == "1 agent(s) are off or had no successful run this week."
+    assert "A09_RESEARCH FAILED — No provider is ready." in video
