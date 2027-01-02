@@ -16,6 +16,18 @@ function renderAt(path: string) {
   return router;
 }
 
+describe("Cancelled videos (owner report 2027-01-02)", () => {
+  it("lists cancelled videos from every channel and reopens one", async () => {
+    const router = renderAt("/projects");
+    const list = await screen.findByTestId("cancelled-list");
+    expect(list).toHaveTextContent("Understanding RAG");
+    expect(screen.getByTestId("project-list")).not.toHaveTextContent("Understanding RAG");
+    fireEvent.click(within(list).getByRole("button", { name: "Reopen this video" }));
+    await waitFor(() => expect(router.state.location.pathname).toBe("/projects/p-cancelled/script"));
+    expect(content.commandRequests.at(-1)?.cmd).toBe("reopen");
+  });
+});
+
 describe("Idea Generator (real API)", () => {
   it("lists ideas with promise, similarity and owner prompt; shortlists, schedules and approves", async () => {
     const router = renderAt("/channels/ch-1/ideas");

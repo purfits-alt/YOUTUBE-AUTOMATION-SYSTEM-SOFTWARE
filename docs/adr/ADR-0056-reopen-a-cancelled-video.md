@@ -7,7 +7,7 @@
 - The video's render kept running after the cancel: cancelling a project did not cancel its render jobs.
 
 ## Decision
-- **Reopen (video projects only):** the owner's command `reopen` (button **Reopen this video** in Script Studio; the project list says how) moves a `CANCELLED` video to `PAUSED`. **Resume** then continues at its stage. It needs `project.cancel` and the password within the last 5 minutes. It is audited like every transition and allowed during Emergency Stop (it only reaches PAUSED; nothing runs).
+- **Reopen (video projects only):** the owner's command `reopen` (button **Reopen this video** in Script Studio, on the video's page and in the **Cancelled videos** card, which lists cancelled videos from every channel) moves a `CANCELLED` video to `PAUSED`. **Resume** then continues at its stage. It needs `project.cancel` and the password within the last 5 minutes. It is audited like every transition and allowed during Emergency Stop (it only reaches PAUSED; nothing runs).
   - The stage comes from the video's history: the state it was cancelled from, or, if it was paused or failed then, the state before that. This also works for videos cancelled before this change.
   - From the final checks on (`QC_AUDIT`, `BLOCKED`, `READY_FOR_APPROVAL`, `APPROVED`), it comes back at `PACKAGING`: the final checks, the approval and the upload are done again. No approval carries over (the upload-package request expired when it was cancelled).
   - A video that went to YouTube (`UPLOADING` or later) cannot be reopened.

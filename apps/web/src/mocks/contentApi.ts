@@ -1935,9 +1935,17 @@ export const contentHandlers: HttpHandler[] = [
     const it = content.ideas.find((i) => i.id === params.id);
     return HttpResponse.json({ ...it, date, project_state: null });
   }),
-  http.get("/api/v1/projects", () =>
-    HttpResponse.json({ items: [content.project, content.researching], next_cursor: null }),
-  ),
+  http.get("/api/v1/projects", ({ request }) => {
+    if (new URL(request.url).searchParams.get("state") === "CANCELLED") {
+      // A cancelled video of another channel (owner report 2027-01-02: listed from every channel).
+      const cancelled = content.commandRequests.some((r) => r.cmd === "reopen")
+        ? []
+        : [{ ...content.researching, id: "p-cancelled", channel_id: "ch-2", state: "CANCELLED",
+             working_title: "Understanding RAG", allowed_commands: ["reopen"] }]; // prettier-ignore
+      return HttpResponse.json({ items: cancelled, next_cursor: null });
+    }
+    return HttpResponse.json({ items: [content.project, content.researching], next_cursor: null });
+  }),
   http.get("/api/v1/projects/:id/where", ({ params }) => HttpResponse.json(whereOut(String(params.id)))),
   http.get("/api/v1/projects/:id", ({ params }) =>
     HttpResponse.json(params.id === content.researching.id ? content.researching : content.project),
